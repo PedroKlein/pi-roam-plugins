@@ -274,7 +274,10 @@ export default defineFacet((host) => {
 				local: async ({ query }) => {
 					const q = query.toLowerCase();
 
-					return (await localRepos()).filter((r) => r.identity.toLowerCase().includes(q)).slice(0, 30);
+					const found = (await localRepos()).filter((r) => r.identity.toLowerCase().includes(q));
+
+					// A search (the Repos page) answers the first 30; no query, every local repo (the prompt's folders).
+					return q === "" ? found : found.slice(0, 30);
 				},
 				remote: async ({ query }) => remoteRepos(query),
 				clone: async ({ repo: given }, ctx) => {

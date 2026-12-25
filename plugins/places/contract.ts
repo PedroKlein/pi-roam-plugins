@@ -141,7 +141,7 @@ export const ReposKind = placesPlugin.thing("repos", {
 		disconnect: method(obj({ from: RepoIdentity, to: RepoIdentity, kind: oneOf(...CONNECTION_KINDS) }), nul()),
 		/** Replaces the references and connections (an import). */
 		setLinks: method(obj({ references: arr(RepoReference), connections: arr(RepoConnection) }), nul()),
-		/** Local repos matching `query`. */
+		/** Local repos matching `query` (the first 30); every one for an empty query. */
 		local: method(obj({ query: str({ max: 200 }) }), arr(LocalRepo)),
 		/** The repos not cloned yet matching `query`: the person's and their orgs', on every account `gh` is signed in to. */
 		remote: method(obj({ query: str({ min: 2, max: 200 }) }), arr(RemoteRepo)),

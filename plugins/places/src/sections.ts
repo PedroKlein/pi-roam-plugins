@@ -72,7 +72,7 @@ function linkLines(
 			"References (repos to read for context, not to change):",
 			...references.map(
 				(r) =>
-					`- ${r.repo}: ${r.path === "" ? "not on this machine (`repos clone` it)" : r.path}` +
+					`- ${r.repo}: ${r.path === "" ? "`repos` doesn't find it on this machine" : r.path}` +
 					(r.reason === "" ? "" : ` (${r.reason})`),
 			),
 		);
@@ -161,7 +161,7 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 			const lines = repos.map((repo) => {
 				const path = pathOf(repo);
 
-				return path === "" ? `- ${repo}: not on this machine (\`repos clone\` it)` : `- ${repo}: ${path}`;
+				return path === "" ? `- ${repo}: \`repos\` doesn't find it on this machine` : `- ${repo}: ${path}`;
 			});
 
 			const text = [
