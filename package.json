@@ -1,0 +1,33 @@
+{
+	"name": "pi-roam-plugins",
+	"private": true,
+	"license": "MIT",
+	"type": "module",
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"scripts": {
+		"setup": "npm install --ignore-scripts && ./scripts/link-runtime.sh",
+		"format": "biome format --write . && eslint . --fix --max-warnings 0",
+		"format:check": "biome format .",
+		"lint": "biome lint --error-on-warnings . && eslint . --max-warnings 0",
+		"typecheck": "tsc -p .",
+		"check:plugins": "for d in plugins/*/; do pi-roam plugin check \"$d\" || exit 1; done",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"plugins/*/test/**/*.test.ts\"",
+		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-force-exit \"plugins/*/test/**/*.test.tsx\"",
+		"verify": "npm run format:check && npm run lint && npm run typecheck && npm run check:plugins && npm test && npm run test:page"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.3.5",
+		"@eslint/js": "10.0.1",
+		"@stylistic/eslint-plugin": "6.1.1",
+		"@testing-library/dom": "10.4.2",
+		"@testing-library/user-event": "14.6.14",
+		"@types/node": "22.20.8",
+		"eslint": "10.17.0",
+		"eslint-plugin-react-hooks": "7.1.1",
+		"jsdom": "31.0.1",
+		"typescript": "6.0.3",
+		"typescript-eslint": "8.77.0"
+	}
+}
