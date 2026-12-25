@@ -3,6 +3,7 @@
 // (one in Pi) and the agents' tool switches (one in Pi, overridable per place).
 import {
 	arr,
+	bool,
 	editor,
 	type IdOf,
 	int,
@@ -24,18 +25,26 @@ export const FolderText = str({ max: 1000 });
 /** A repo's identity, `host/owner/repo` as `repos list` names it. */
 export const RepoIdentity = str({ min: 3, max: 300, pattern: "^[^/\\s]+/[^/\\s]+/[^/\\s]+$" });
 
+/** A place's stable id in `place.json`: an import again updates the place instead of making another. */
+export const FileId = str({ min: 1, max: 100, pattern: "^[\\w.-]+$" });
+
 /** A Profile: a context (Work, Quick…) whose config reaches every session below it. */
 export const Profile = placesPlugin.workspace("profile", {
 	leaf: false,
 	make: { atLeast: editor },
-	input: obj({ configFolder: opt(FolderText), instructions: opt(str()) }),
+	input: obj({ configFolder: opt(FolderText), instructions: opt(str()), fileId: opt(FileId) }),
 });
 
 /** A Workstream: a logical grouping of work with its own memory and repos, inside a Profile or another Workstream. */
 export const Workstream = placesPlugin.workspace("workstream", {
 	leaf: false,
 	make: { atLeast: editor },
-	input: obj({ configFolder: opt(FolderText), instructions: opt(str()), repos: opt(arr(RepoIdentity)) }),
+	input: obj({
+		configFolder: opt(FolderText),
+		instructions: opt(str()),
+		repos: opt(arr(RepoIdentity)),
+		fileId: opt(FileId),
+	}),
 });
 
 /** What the last apply of `place.json` did: when, the items it made or changed, and what it couldn't use. */
@@ -124,24 +133,52 @@ export const WorkstreamSummary = obj({
 	configFolder: str(),
 });
 
-/** Every workstream, read only: what agents search when a task touches work outside their own. */
+/** A place as its view reads it: kind, path, `place.json` id and the things it was made with (`""`: none). */
+export const PlaceDetail = obj({
+	kind: str(),
+	path: str(),
+	fileId: str(),
+	configFolder: str(),
+	config: str(),
+	memory: str(),
+	repos: str(),
+});
+
+/** What an import did: the places made and updated (by path), what it couldn't do, and the top place. */
+export const ImportReport = obj({ workspace: str(), made: arr(str()), updated: arr(str()), problems: arr(str()) });
+
+/** What an export wrote: each place's folder. */
+export const ExportReport = obj({ folders: arr(str()) });
+
+/**
+ * Every place, read only: agents search the workstreams when a task touches work outside their own, and a place's view
+ * reads it. Import makes or updates places from a folder of `place.json` files; export writes a place and the places
+ * in it as one (Editor at Global).
+ */
 export const IndexKind = placesPlugin.thing("index", {
 	version: 1,
 	state: {},
 	methods: {
 		search: method(obj({ query: str({ min: 1, max: 200 }) }), arr(WorkstreamSummary)),
 		detail: method(obj({ workstream: str() }), WorkstreamSummary),
+		place: method(obj({ workspace: str() }), PlaceDetail),
+		importFolder: method(obj({ folder: FolderText, parent: str() }), ImportReport),
+		exportPlace: method(obj({ workspace: str(), folder: FolderText, memory: opt(bool()) }), ExportReport),
 	},
-	ticks: { read: { label: messages.message("tickRead"), gives: ["search", "detail"], atLeast: viewer } },
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["search", "detail", "place"], atLeast: viewer },
+		files: { label: messages.message("tickFiles"), gives: ["read", "importFolder", "exportPlace"], atLeast: editor },
+	},
 	seed: { name: "Workstreams index", input: {} },
 });
 
 /** The agents' tools, one switch each: the last part of each tool's name. */
-export const TOOL_SWITCHES = ["search", "read", "remember", "track", "untrack"] as const;
+export const TOOL_SWITCHES = ["search", "read", "remember", "track", "untrack", "import", "export"] as const;
 
 /** The agents' tools (`pedroklein__places__tools__<switch>`), switchable per place. */
 export const ToolsKind = placesPlugin.thing("tools", toolSwitches(TOOL_SWITCHES, "Profiles and Workstreams"));
 
+export const PlaceView = placesPlugin.view("place");
 export const MemoryView = placesPlugin.view("memory");
 export const ReposView = placesPlugin.view("repos");
 export const ConfigView = placesPlugin.view("config");

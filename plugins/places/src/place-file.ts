@@ -7,13 +7,38 @@ type Switches = Readonly<Record<string, boolean>>;
 /** One Roam item `place.json` asks for: which, its name, its make input, and a fingerprint of that input. */
 export type WantedItem =
 	| { readonly kind: "mcp"; readonly name: string; readonly input: { readonly transport: McpTransportInput } }
-	| { readonly kind: "skills" | "agents-files" | "templates"; readonly name: string; readonly input: Switches };
+	| { readonly kind: "skills" | "agents-files" | "templates"; readonly name: string; readonly input: Switches }
+	| { readonly kind: "defaults"; readonly name: string; readonly input: WantedModel };
+
+/** How hard a model thinks, as Roam's model choices take it. */
+export const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+/** The model new sessions below the place start with: a model id, its thinking level, and optionally its provider's name. */
+export interface WantedModel {
+	readonly model: string;
+	readonly thinking: (typeof THINKING)[number];
+	readonly provider?: string;
+}
+
+/** What `place.json` says about the place itself: its stable id, kind and name (for import), repos and model. */
+export interface PlaceMeta {
+	readonly id?: string;
+	readonly kind?: "profile" | "workstream";
+	readonly name?: string;
+	readonly repos: readonly string[];
+	readonly model?: WantedModel;
+}
 
 /** What a `place.json` asks for, and what in it couldn't be used. */
 export interface PlaceFile {
+	readonly meta: PlaceMeta;
 	readonly items: readonly WantedItem[];
 	readonly problems: readonly string[];
 }
+
+const META_KEYS = ["$schema", "id", "kind", "name", "repos", "model"];
+
+const IDENTITY = /^[^/\s]+\/[^/\s]+\/[^/\s]+$/;
 
 const SWITCH_KEYS = {
 	skills: ["user", "project"],
@@ -32,14 +57,15 @@ export function parsePlaceFile(text: string): PlaceFile {
 	try {
 		json = JSON.parse(text);
 	} catch (error) {
-		return { items: [], problems: [`place.json is not valid JSON: ${String(error)}`] };
+		return { meta: NO_META, items: [], problems: [`place.json is not valid JSON: ${String(error)}`] };
 	}
 
 	if (!isRecord(json)) {
-		return { items: [], problems: ["place.json is not an object"] };
+		return { meta: NO_META, items: [], problems: ["place.json is not an object"] };
 	}
 
 	const problems: string[] = [];
+	const meta = metaOf(json, problems);
 	const items: WantedItem[] = [...mcpItems(json["mcp"], problems)];
 
 	for (const kind of ["skills", "agents-files", "templates"] as const) {
@@ -51,12 +77,77 @@ export function parsePlaceFile(text: string): PlaceFile {
 	}
 
 	for (const key of Object.keys(json)) {
-		if (!["mcp", "skills", "agentsFiles", "templates", "$schema"].includes(key)) {
+		if (![...META_KEYS, "mcp", "skills", "agentsFiles", "templates"].includes(key)) {
 			problems.push(`place.json: unknown key "${key}" (left out)`);
 		}
 	}
 
-	return { items, problems };
+	if (meta.model !== undefined) {
+		items.push({ kind: "defaults", name: "Session defaults", input: meta.model });
+	}
+
+	return { meta, items, problems };
+}
+
+const NO_META: PlaceMeta = { repos: [] };
+
+function metaOf(json: Record<string, unknown>, problems: string[]): PlaceMeta {
+	const { id, kind, name, repos, model } = json;
+	const meta: { -readonly [K in keyof PlaceMeta]: PlaceMeta[K] } = { repos: [] };
+
+	if (typeof id === "string" && /^[\w.-]{1,100}$/.test(id)) {
+		meta.id = id;
+	} else if (id !== undefined) {
+		problems.push("place.json: id must be 1 to 100 letters, digits, '.', '_' or '-'");
+	}
+
+	if (kind === "profile" || kind === "workstream") {
+		meta.kind = kind;
+	} else if (kind !== undefined) {
+		problems.push('place.json: kind must be "profile" or "workstream"');
+	}
+
+	if (typeof name === "string" && name.trim() !== "" && name.length <= 200) {
+		meta.name = name.trim();
+	} else if (name !== undefined) {
+		problems.push("place.json: name must be a text of 1 to 200 characters");
+	}
+
+	if (Array.isArray(repos) && repos.every((r): r is string => typeof r === "string" && IDENTITY.test(r))) {
+		meta.repos = repos;
+	} else if (repos !== undefined) {
+		problems.push("place.json: repos must be a list of host/owner/repo");
+	}
+
+	const wanted = modelOf(model);
+
+	if (wanted !== undefined) {
+		meta.model = wanted;
+	} else if (model !== undefined) {
+		problems.push(
+			`place.json: model needs a "model" id, with optional "thinking" (${THINKING.join(", ")}) and "provider" (its name)`,
+		);
+	}
+
+	return meta;
+}
+
+function modelOf(value: unknown): WantedModel | undefined {
+	if (!isRecord(value) || typeof value["model"] !== "string" || value["model"] === "") {
+		return undefined;
+	}
+
+	const thinking = value["thinking"] ?? "medium";
+	const provider = value["provider"];
+	const level = THINKING.find((t) => t === thinking);
+
+	if (level === undefined || (provider !== undefined && typeof provider !== "string")) {
+		return undefined;
+	}
+
+	return provider === undefined
+		? { model: value["model"], thinking: level }
+		: { model: value["model"], thinking: level, provider };
 }
 
 /** A stable text for an item: the same input always gives the same text, whatever its keys' order. */

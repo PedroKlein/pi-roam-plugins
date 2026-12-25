@@ -1,7 +1,14 @@
 // The plugin on the server: its store, the two workspace kinds (what each place is made with; `place.json` applied
 // right after), the config, memory and repos kinds (kept in the store, so the index reads across places), the index
 // and the tool switches.
-import { type Ctx, defineFacet, invalid, type PiRoamPrincipal, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	type Ctx,
+	defineFacet,
+	invalid,
+	type PiRoamPrincipal,
+	type Reference,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { switchesValue } from "@earendil-works/pi-roam/v1/harness";
 import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
@@ -22,8 +29,10 @@ import {
 } from "./contract.ts";
 import { placesPlugin } from "./plugin.ts";
 import { applyPlaceFile } from "./src/apply.ts";
+import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
 import { cloneRepo, localRepos, readInstructions, readSkills, remoteRepos } from "./src/machine.ts";
+import { livePlace } from "./src/roam.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
 
@@ -41,6 +50,10 @@ export default defineFacet((host) => {
 				}
 
 				await store.putPlace({ workspace, kind: "profile", parent, name }, ctx);
+
+				if (input.fileId !== undefined) {
+					await store.setFileId({ workspace, fileId: input.fileId }, ctx);
+				}
 			});
 
 			return { things: startThings(input) };
@@ -53,7 +66,14 @@ export default defineFacet((host) => {
 
 	workspaceServer(host, Workstream, {
 		making: async ({ workspace, parent, name, input }, ctx) => {
-			await withStore(ctx, async (store) => store.putPlace({ workspace, kind: "workstream", parent, name }, ctx));
+			await withStore(ctx, async (store) => {
+				await store.putPlace({ workspace, kind: "workstream", parent, name }, ctx);
+
+				if (input.fileId !== undefined) {
+					await store.setFileId({ workspace, fileId: input.fileId }, ctx);
+				}
+			});
+
 			const repos = input.repos ?? [];
 			const defaults = await startDefaults(parent, repos, ctx);
 
@@ -114,9 +134,17 @@ export default defineFacet((host) => {
 				prompt: async () => {
 					const folder = current.value?.folder ?? "";
 
-					return folder === ""
-						? { instructions: "", skills: [] }
-						: { instructions: await readInstructions(folder), skills: await readSkills(folder) };
+					if (folder === "") {
+						return { instructions: "", skills: [] };
+					}
+
+					try {
+						return { instructions: await readInstructions(folder), skills: await readSkills(folder) };
+					} catch (error) {
+						const why = error instanceof Error ? error.message : String(error);
+
+						return { instructions: `(This config folder can't be read: ${why}.)`, skills: [] };
+					}
 				},
 			};
 		},
@@ -181,7 +209,6 @@ export default defineFacet((host) => {
 	thingServer(host, IndexKind, {
 		implement: ({ self }) => {
 			const store = self.get(PlacesStore, {});
-			const all = async (ctx: Ctx<PiRoamPrincipal>) => summaries(await store.all({}, ctx));
 
 			return {
 				search: async ({ query }, ctx) => {
@@ -190,7 +217,7 @@ export default defineFacet((host) => {
 						.split(/\s+/)
 						.filter((w) => w !== "");
 
-					return (await all(ctx))
+					return (await visibleWorkstreams(store, ctx))
 						.filter((w) => {
 							const text = [w.name, w.path, ...w.repos, w.memory, w.configFolder].join("\n").toLowerCase();
 
@@ -200,18 +227,86 @@ export default defineFacet((host) => {
 						.slice(0, 20);
 				},
 				detail: async ({ workstream }, ctx) => {
-					const found = (await all(ctx)).find((w) => w.workstream === workstream);
+					const found = (await visibleWorkstreams(store, ctx)).find((w) => w.workstream === workstream);
 
 					if (found === undefined) {
-						throw invalid("args", `No workstream ${workstream}.`);
+						throw invalid("args", `No workstream ${workstream} you may see.`);
 					}
 
 					return found;
+				},
+				place: async ({ workspace }, ctx) => {
+					const rows = await visibleRows(store, ctx);
+					const row = rows.find((r) => r.workspace === workspace);
+
+					if (row === undefined) {
+						throw invalid("args", `No profile or workstream ${workspace} you may see.`);
+					}
+
+					const at = await store.thingsAt({ workspace }, ctx);
+
+					return {
+						kind: row.kind,
+						path: pathIn(rows, workspace),
+						fileId: at.fileId,
+						configFolder: row.configFolder,
+						config: at.config,
+						memory: at.memory,
+						repos: at.repos,
+					};
+				},
+				importFolder: async ({ folder, parent }, ctx) => {
+					const things = await ctx.get(Things, {});
+
+					try {
+						return await importFolder({ folder, parent: parent as WorkspaceId }, { things, store }, ctx);
+					} catch (error) {
+						throw invalid("args", error instanceof Error ? error.message : String(error));
+					} finally {
+						things.release();
+					}
+				},
+				exportPlace: async ({ workspace, folder, memory }, ctx) => {
+					try {
+						return { folders: await exportPlace({ workspace, folder, memory: memory ?? false }, store, ctx) };
+					} catch (error) {
+						throw invalid("args", error instanceof Error ? error.message : String(error));
+					}
 				},
 			};
 		},
 	});
 });
+
+type StoreRef = Reference<typeof PlacesStore>;
+
+/** Every place the caller is present at, with its live name and parent (renames and moves show at once). */
+async function visibleRows(store: StoreRef, ctx: Ctx<PiRoamPrincipal>) {
+	const rows = await store.all({}, ctx);
+	const live = await Promise.all(rows.map(async (row) => livePlace(row.workspace, ctx)));
+
+	return rows.flatMap((row, i) => {
+		const now = live[i];
+
+		return now === undefined ? [] : [{ ...row, name: now.name, parent: now.parent }];
+	});
+}
+
+async function visibleWorkstreams(store: StoreRef, ctx: Ctx<PiRoamPrincipal>) {
+	return summaries(await visibleRows(store, ctx));
+}
+
+/** "Global → Work → kms" for `workspace` among `rows`. */
+function pathIn(rows: readonly { workspace: string; parent: string; name: string }[], workspace: string): string {
+	const byId = new Map(rows.map((r) => [r.workspace, r]));
+	const names: string[] = [];
+
+	for (let at = byId.get(workspace); at !== undefined && names.length < 50; at = byId.get(at.parent)) {
+		names.unshift(at.name);
+	}
+
+	return ["Global", ...names].join(" → ");
+}
 
 /** Runs `fn` with the store, released after. */
 async function withStore<T>(

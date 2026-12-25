@@ -26,7 +26,11 @@ export const PlaceRow = obj({
 	configFolder: str(),
 	memory: str(),
 	repos: arr(str()),
+	fileId: str(),
 });
+
+/** The things a place was made with (`""`: none), and its kind and `place.json` id. */
+export const PlaceThings = obj({ kind: str(), fileId: str(), config: str(), memory: str(), repos: str() });
 
 /** An item `place.json` made: its key (place, kind, name), its thing and the fingerprint of what made it. */
 export const ManagedRow = obj({ key: str(), workspace: str(), thing: str(), fingerprint: str() });
@@ -58,8 +62,14 @@ export const PlacesStore = placesPlugin.local("store", {
 		/** The config thing at `workspace` with its folder: none or one. */
 		configAt: method(obj({ workspace: str() }), arr(obj({ thing: str(), folder: str() }))),
 		forget: method(obj({ workspace: str() }), nul()),
-		/** Every place, with its config folder and (workstreams) memory and repos. */
+		/** Every place, with its config folder, (workstreams) memory and repos, and its `place.json` id. */
 		all: method(obj({}), arr(PlaceRow)),
+		/** The things a place was made with (`""`: none), and its kind and `place.json` id. */
+		thingsAt: method(obj({ workspace: str() }), PlaceThings),
+		/** Remembers the `place.json` id a place was imported from or exported as, so an import again updates it. */
+		setFileId: method(obj({ workspace: str(), fileId: str() }), nul()),
+		/** The place with `place.json` id `fileId`: `""` when none. */
+		byFileId: method(obj({ fileId: str() }), str()),
 	},
 });
 
@@ -87,6 +97,12 @@ const Configs = placesPlugin.table("configs", {
 	key: ["thing"],
 });
 
+const FileIds = placesPlugin.table("file-ids", {
+	version: 1,
+	columns: { workspace: str(), fileId: str() },
+	key: ["workspace"],
+});
+
 const Managed = placesPlugin.table("managed", {
 	version: 1,
 	columns: { key: str(), workspace: str(), thing: str(), fingerprint: str() },
@@ -101,6 +117,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		const repoLists = self.table(RepoLists);
 		const configs = self.table(Configs);
 		const managed = self.table(Managed);
+		const fileIds = self.table(FileIds);
 
 		const write = async (ctx: Parameters<typeof self.tx>[1], fn: (tx: Tx) => void): Promise<null> =>
 			self.tx(async (tx) => {
@@ -205,13 +222,64 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.deleteWhere(repoLists, (row) => eq(row.workspace, workspace));
 					tx.deleteWhere(configs, (row) => eq(row.workspace, workspace));
 					tx.deleteWhere(managed, (row) => eq(row.workspace, workspace));
+					tx.delete(fileIds, { workspace });
 				}),
+			setFileId: async ({ workspace, fileId }, ctx) =>
+				write(ctx, (tx) => {
+					tx.deleteWhere(fileIds, (row) => eq(row.fileId, fileId));
+					tx.put(fileIds, { workspace, fileId });
+				}),
+			thingsAt: async ({ workspace }, ctx) =>
+				self.tx(async (tx) => {
+					const first = async (rows: AsyncIterable<{ thing: string }>): Promise<string> => {
+						for await (const row of rows) {
+							return row.thing;
+						}
+
+						return "";
+					};
+
+					return {
+						kind: (await tx.get(places, { workspace }))?.kind ?? "",
+						fileId: (await tx.get(fileIds, { workspace }))?.fileId ?? "",
+						config: await first(
+							tx.rows(
+								configs,
+								query(Configs).where((r) => eq(r.workspace, workspace)),
+							),
+						),
+						memory: await first(
+							tx.rows(
+								memories,
+								query(Memories).where((r) => eq(r.workspace, workspace)),
+							),
+						),
+						repos: await first(
+							tx.rows(
+								repoLists,
+								query(RepoLists).where((r) => eq(r.workspace, workspace)),
+							),
+						),
+					};
+				}, ctx),
+			byFileId: async ({ fileId }, ctx) =>
+				self.tx(async (tx) => {
+					for await (const row of tx.rows(
+						fileIds,
+						query(FileIds).where((r) => eq(r.fileId, fileId)),
+					)) {
+						return row.workspace;
+					}
+
+					return "";
+				}, ctx),
 			all: async (_args, ctx) =>
 				self.tx(async (tx) => {
 					const byWorkspace = async <T>(rows: AsyncIterable<{ workspace: string } & T>) => collect(rows);
 					const mem = await byWorkspace(tx.rows(memories, query(Memories)));
 					const rep = await byWorkspace(tx.rows(repoLists, query(RepoLists)));
 					const cfg = await byWorkspace(tx.rows(configs, query(Configs)));
+					const ids = await byWorkspace(tx.rows(fileIds, query(FileIds)));
 					const out = [];
 
 					for await (const place of tx.rows(places, query(Places))) {
@@ -220,6 +288,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 							configFolder: cfg.get(place.workspace)?.folder ?? "",
 							memory: mem.get(place.workspace)?.text ?? "",
 							repos: reposOf(rep.get(place.workspace)?.repos ?? "[]"),
+							fileId: ids.get(place.workspace)?.fileId ?? "",
 						});
 					}
 

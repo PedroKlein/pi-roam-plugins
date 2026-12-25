@@ -54,6 +54,47 @@ describe("parsePlaceFile", () => {
 	});
 });
 
+describe("parsePlaceFile's place fields", () => {
+	it("reads the place's id, kind, name, repos and model, and asks for Session defaults with the model", () => {
+		const { meta, items, problems } = parsePlaceFile(
+			JSON.stringify({
+				id: "work.kms",
+				kind: "workstream",
+				name: "kms",
+				repos: ["github.com/o/r"],
+				model: { model: "claude-haiku-5.5", thinking: "low", provider: "GitHub Copilot" },
+			}),
+		);
+
+		assert.deepEqual(problems, []);
+
+		assert.deepEqual(meta, {
+			id: "work.kms",
+			kind: "workstream",
+			name: "kms",
+			repos: ["github.com/o/r"],
+			model: { model: "claude-haiku-5.5", thinking: "low", provider: "GitHub Copilot" },
+		});
+
+		assert.deepEqual(items, [
+			{
+				kind: "defaults",
+				name: "Session defaults",
+				input: { model: "claude-haiku-5.5", thinking: "low", provider: "GitHub Copilot" },
+			},
+		]);
+	});
+
+	it("thinks at medium unless told, and reports fields it can't use", () => {
+		const { meta, problems } = parsePlaceFile(
+			JSON.stringify({ id: "a b", kind: "team", repos: ["nope"], model: { model: "m" } }),
+		);
+
+		assert.deepEqual(meta, { repos: [], model: { model: "m", thinking: "medium" } });
+		assert.equal(problems.length, 3);
+	});
+});
+
 describe("fingerprintOf", () => {
 	it("is the same whatever the input's key order", () => {
 		const a = fingerprintOf({ kind: "skills", name: "Skills", input: { user: true, project: false } });

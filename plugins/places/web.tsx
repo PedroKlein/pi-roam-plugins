@@ -76,6 +76,8 @@ export default defineFacet((_host, self) => {
 			remember: { label: messages.message("toolRemember") },
 			track: { label: messages.message("toolTrack") },
 			untrack: { label: messages.message("toolUntrack") },
+			import: { label: messages.message("toolImport") },
+			export: { label: messages.message("toolExport") },
 		},
 	});
 

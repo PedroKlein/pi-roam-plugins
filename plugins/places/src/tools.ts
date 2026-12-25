@@ -1,19 +1,29 @@
 // The agents' tools (`pedroklein__places__tools__<switch>`: the full name is the tool's, its last part the switch), each while its switch is on: search and read any
 // workstream (the index), rewrite the nearest workstream's memory, add or remove its repos.
-import { agentTool, arr, described, obj, str } from "@earendil-works/pi-roam/v1";
+import { agentTool, arr, bool, described, obj, opt, str } from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { answered, type CodeModeTool, defineTool, getThingWith } from "@earendil-works/pi-roam/v1/worker/harness";
-import { IndexKind, MemoryKind, RepoIdentity, ReposKind, ToolsKind, WorkstreamSummary } from "../contract.ts";
+import {
+	ExportReport,
+	FolderText,
+	ImportReport,
+	IndexKind,
+	MemoryKind,
+	RepoIdentity,
+	ReposKind,
+	ToolsKind,
+	WorkstreamSummary,
+} from "../contract.ts";
 import { held } from "./held.ts";
 
 /** The description of the tools' namespace. */
 export const TOOLS_DESCRIPTION =
 	"Profiles and Workstreams: search and read any workstream in this Pi (read only, also those your session isn't " +
-	"in), keep your workstream's memory, change its repos.";
+	"in), keep your workstream's memory, change its repos, import and export places as folders of place.json files.";
 
 /** The tools, in the switches' order. */
 export function placesTools(): readonly CodeModeTool[] {
-	return [search(), read(), remember(), track(), untrack()];
+	return [search(), read(), remember(), track(), untrack(), importTool(), exportTool()];
 }
 
 function search(): CodeModeTool {
@@ -96,6 +106,50 @@ function untrack(): CodeModeTool {
 
 			return answered({});
 		},
+	});
+}
+
+function importTool(): CodeModeTool {
+	return defineTool({
+		name: agentTool(ToolsKind.name, "import"),
+		description:
+			"Imports places from `folder` (on Pi's machine; `~/…` or `host/owner/repo/…` inside a local repo): its " +
+			"place.json becomes a profile or workstream right below `parent` (a workspace id), each subfolder with a " +
+			"place.json one inside it, each with its folder as config folder. A place imported before (same place.json " +
+			"`id`) is updated instead. Needs Editor at Global. Answers `{ workspace, made, updated, problems }`.",
+		parameters: obj({ folder: FolderText, parent: described(str(), "The workspace the top place goes in.") }),
+		structuredOutputSchema: ImportReport,
+		execute: async ({ folder, parent }, _api, context) =>
+			answered(
+				await chord(
+					async (ctx) =>
+						(await getThingWith(IndexKind, need(held.index), "files", ctx)).importFolder({ folder, parent }, ctx),
+					context,
+				),
+			),
+	});
+}
+
+function exportTool(): CodeModeTool {
+	return defineTool({
+		name: agentTool(ToolsKind.name, "export"),
+		description:
+			"Exports a profile or workstream (`workspace`) and the places in it into `folder/<name>/`: place.json (id, " +
+			"kind, name, repos, the config folder's settings), instructions.md, skills/ and, with `memory`, memory.md. " +
+			"Needs Editor at Global. Answers `{ folders }`.",
+		parameters: obj({ workspace: str(), folder: FolderText, memory: opt(bool()) }),
+		structuredOutputSchema: ExportReport,
+		execute: async ({ workspace, folder, memory }, _api, context) =>
+			answered(
+				await chord(
+					async (ctx) =>
+						(await getThingWith(IndexKind, need(held.index), "files", ctx)).exportPlace(
+							memory === undefined ? { workspace, folder } : { workspace, folder, memory },
+							ctx,
+						),
+					context,
+				),
+			),
 	});
 }
 

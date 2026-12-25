@@ -1,9 +1,10 @@
 // What the plugin's server does on its own machine: `repos` through the person's login shell (their PATH),
 // and the config folder's files. Server code only.
 import { execFile } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { type PlaceFile, parsePlaceFile } from "./place-file.ts";
 import { skillHeader } from "./skill-file.ts";
 
 /** A local repo: its identity and folder. */
@@ -19,11 +20,139 @@ export interface FolderSkill {
 	readonly path: string;
 }
 
+/** A folder holding a place, as import reads it: its `place.json`, instructions, memory and the places in it. */
+export interface PlaceTree {
+	/** The folder, as the place's config folder keeps it (`host/owner/repo/…` inside a local repo, else its path). */
+	readonly folder: string;
+	readonly file: PlaceFile;
+	readonly memory: string | undefined;
+	readonly children: readonly PlaceTree[];
+}
+
+/** A place as export writes it: its folder's name, `place.json`, instructions, skills to copy, memory and children. */
+export interface PlaceExport {
+	readonly dir: string;
+	readonly placeJson: Record<string, unknown>;
+	readonly instructions: string;
+	readonly skillsFrom: string | undefined;
+	readonly memory: string | undefined;
+	readonly children: readonly PlaceExport[];
+}
+
 const SHELL = process.env["SHELL"] ?? "/bin/zsh";
+const LOCAL_TTL_MS = 60_000;
+const REPO_FOLDER = /^([^/\s]+\.[^/\s]+\/[^/\s]+\/[^/\s]+)(\/.*)?$/;
+let localCache: { readonly at: number; readonly repos: Promise<LocalRepo[]> } | undefined;
 
 /** `~/…` as a full path. */
 export function expandHome(folder: string): string {
 	return folder === "~" || folder.startsWith("~/") ? join(homedir(), folder.slice(1)) : folder;
+}
+
+/**
+ * A config folder as a full path: `~/…` expanded, and `host/owner/repo/…` (a folder inside a repo, the same on every
+ * machine) inside that repo's local worktree. Throws when the repo isn't cloned here.
+ */
+export async function folderPath(folder: string): Promise<string> {
+	const match = REPO_FOLDER.exec(folder);
+
+	if (match === null || isAbsolute(folder) || folder.startsWith("~")) {
+		return expandHome(folder);
+	}
+
+	const [, identity = "", rest = ""] = match;
+	const repo = (await cachedLocalRepos()).find((r) => r.identity === identity);
+
+	if (repo === undefined) {
+		throw new Error(`${identity} isn't cloned on this machine (repos resolve ${identity} --clone)`);
+	}
+
+	return join(repo.path, rest);
+}
+
+/** `path` as a config folder keeps it: `host/owner/repo/…` when it lies in a local repo's worktree, else itself. */
+export async function portableFolder(path: string): Promise<string> {
+	const full = expandHome(path);
+
+	for (const repo of await cachedLocalRepos()) {
+		const inside = relative(repo.path, full);
+
+		if (inside === "" || (!inside.startsWith("..") && !isAbsolute(inside))) {
+			return inside === "" ? repo.identity : `${repo.identity}/${inside.split(sep).join("/")}`;
+		}
+	}
+
+	return full;
+}
+
+/** The place in `folder` (its `place.json`) and, recursively, the places in its subfolders. */
+export async function readTree(folder: string): Promise<PlaceTree> {
+	const full = await folderPath(folder);
+	const text = await readText(join(full, "place.json"));
+
+	if (text === undefined) {
+		throw new Error(`${full} has no place.json`);
+	}
+
+	const entries = await readdir(full, { withFileTypes: true });
+	const children: PlaceTree[] = [];
+
+	for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+		if (entry.isDirectory() && entry.name !== "skills" && !entry.name.startsWith(".")) {
+			const sub = join(full, entry.name);
+
+			if ((await readText(join(sub, "place.json"))) !== undefined) {
+				children.push(await readTree(sub));
+			}
+		}
+	}
+
+	return {
+		folder: await portableFolder(full),
+		file: parsePlaceFile(text),
+		memory: await readText(join(full, "memory.md")),
+		children,
+	};
+}
+
+/**
+ * Writes `place` into `parent/<dir>` (and its children inside it): `place.json`, `instructions.md`, a copy of its
+ * skills and `memory.md`. Refuses a folder that holds something other than a place. Answers the folders written.
+ */
+export async function writeExport(parent: string, place: PlaceExport): Promise<string[]> {
+	const dir = join(expandHome(parent), place.dir);
+	const existing: string[] = await readdir(dir).catch(() => []);
+
+	if (existing.length > 0 && !existing.includes("place.json")) {
+		throw new Error(`${dir} exists and holds no place.json: export into an empty folder or a place's own`);
+	}
+
+	await mkdir(dir, { recursive: true });
+	await writeFile(join(dir, "place.json"), `${JSON.stringify(place.placeJson, null, "\t")}\n`);
+
+	if (place.instructions.trim() !== "") {
+		await writeFile(join(dir, "instructions.md"), `${place.instructions.trim()}\n`);
+	}
+
+	if (place.skillsFrom !== undefined) {
+		const from = join(await folderPath(place.skillsFrom), "skills");
+
+		if ((await readdir(from).catch(() => [])).length > 0 && from !== join(dir, "skills")) {
+			await cp(from, join(dir, "skills"), { recursive: true });
+		}
+	}
+
+	if (place.memory !== undefined && place.memory.trim() !== "") {
+		await writeFile(join(dir, "memory.md"), `${place.memory.trim()}\n`);
+	}
+
+	const written = [dir];
+
+	for (const child of place.children) {
+		written.push(...(await writeExport(dir, child)));
+	}
+
+	return written;
 }
 
 /** A repo as `repos` answers it in JSON: `worktree` is the folder to work in, empty when a bare repo lacks it. */
@@ -40,8 +169,24 @@ export async function localRepos(): Promise<LocalRepo[]> {
 	return rows.map((row) => ({ identity: row.path, path: workFolder(row) }));
 }
 
+/** `localRepos`, kept for a minute: resolving config folders shouldn't run `repos` on every prompt. */
+async function cachedLocalRepos(): Promise<LocalRepo[]> {
+	if (localCache === undefined || Date.now() - localCache.at > LOCAL_TTL_MS) {
+		const repos = localRepos();
+		localCache = { at: Date.now(), repos };
+
+		repos.catch(() => {
+			localCache = undefined;
+		});
+	}
+
+	return localCache.repos;
+}
+
 /** Clones `identity` with `repos resolve --clone` when it isn't local yet; answers the folder to work in. */
 export async function cloneRepo(identity: string): Promise<string> {
+	localCache = undefined;
+
 	return workFolder(parseJson(await shell(`repos resolve ${quote(identity)} --clone --json`, 300_000)) as ReposEntry);
 }
 
@@ -61,17 +206,17 @@ export async function remoteRepos(query: string): Promise<{ identity: string; de
 
 /** A config folder's `instructions.md` (`""` when there is none). */
 export async function readInstructions(folder: string): Promise<string> {
-	return (await readText(join(expandHome(folder), "instructions.md"))) ?? "";
+	return (await readText(join(await folderPath(folder), "instructions.md"))) ?? "";
 }
 
 /** A config folder's `place.json` text, `undefined` when there is none. */
 export async function readPlaceJson(folder: string): Promise<string | undefined> {
-	return readText(join(expandHome(folder), "place.json"));
+	return readText(join(await folderPath(folder), "place.json"));
 }
 
 /** The skills in a config folder's `skills/`: each folder's `SKILL.md`, by name. */
 export async function readSkills(folder: string): Promise<FolderSkill[]> {
-	const dir = join(expandHome(folder), "skills");
+	const dir = join(await folderPath(folder), "skills");
 	const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
 	const skills: FolderSkill[] = [];
 

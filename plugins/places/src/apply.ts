@@ -1,13 +1,24 @@
 // Applies a config folder's `place.json` to its place: makes Roam's own items it asks for (MCP servers, prompt
-// switches), remakes one whose entry changed, and removes the ones it made whose entry went. Items people made by
+// switches, a model in Session defaults), remakes one whose entry changed, and removes the ones it made whose entry went. Items people made by
 // hand are never touched. Server code only.
-import type { Ctx, PiRoamPrincipal, Reference, ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	type Ctx,
+	type PiRoamPrincipal,
+	type Reference,
+	type ThingId,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
 import { AgentsFilesKind, SkillsKind, TemplatesKind } from "@earendil-works/pi-roam/v1/prompt";
 import { makeThing, type Things } from "@earendil-works/pi-roam/v1/server";
+import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
+import { SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
 import { placesPlugin } from "../plugin.ts";
 import { readPlaceJson } from "./machine.ts";
 import { fingerprintOf, parsePlaceFile, type WantedItem } from "./place-file.ts";
+import { livePlace, modelChoice, thingAt } from "./roam.ts";
 import type { PlacesStore } from "./store.ts";
 
 /** What an apply did. */
@@ -43,11 +54,23 @@ export async function applyPlaceFile(
 		}
 
 		try {
+			const model = item.kind === "defaults" ? await modelChoice(item.input, workspace, ctx) : undefined;
+
+			if (model !== undefined && before === undefined) {
+				const own = await thingAt(SessionDefaultsKind, workspace, ctx);
+
+				if (own !== undefined) {
+					// The place's own Session defaults (a workstream's, made with it): its model follows the file.
+					applied.push(...(await setModel(own, model, ctx)));
+					continue;
+				}
+			}
+
 			if (before !== undefined) {
 				await things.remove({ thing: before.thing as ThingId }, ctx);
 			}
 
-			const thing = await makeItem(things, workspace, item, `${key}:${hashOf(fingerprint)}`, ctx);
+			const thing = await makeItem(things, workspace, item, `${key}:${hashOf(fingerprint)}`, model, ctx);
 			await store.putManaged({ key, workspace, thing, fingerprint }, ctx);
 			applied.push(`${before === undefined ? "made" : "changed"} ${labelOf(item)}`);
 		} catch (error) {
@@ -73,6 +96,7 @@ async function makeItem(
 	workspace: WorkspaceId,
 	item: WantedItem,
 	key: string,
+	model: ModelChoice | undefined,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<string> {
 	const by = { kind: "plugin", plugin: placesPlugin.name } as const;
@@ -87,11 +111,50 @@ async function makeItem(
 			return (await makeThing(things, AgentsFilesKind, { ...common, input: item.input }, ctx)).thing;
 		case "templates":
 			return (await makeThing(things, TemplatesKind, { ...common, input: item.input }, ctx)).thing;
+		case "defaults": {
+			const parent = (await livePlace(workspace, ctx))?.parent ?? "";
+			const above = await nearestDefaults(parent as WorkspaceId, ctx);
+			const defaults = { ...above, model: model ?? above.model };
+
+			return (await makeThing(things, SessionDefaultsKind, { ...common, input: { defaults } }, ctx)).thing;
+		}
 	}
 }
 
+/** Sets `ref`'s model to `model` unless it has it; the line to report. */
+async function setModel(
+	ref: Reference<typeof SessionDefaultsKind.contract>,
+	model: ModelChoice,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<string[]> {
+	const edit = withTicks(ref, "edit");
+
+	if (edit === undefined) {
+		throw new Error("you may not change this place's Session defaults");
+	}
+
+	const now = edit.defaults.value.model;
+
+	if (now?.provider === model.provider && now.model === model.model && now.thinking === model.thinking) {
+		return [];
+	}
+
+	await edit.setFields({ model }, ctx);
+
+	return [`set the model of Session defaults to ${model.model}`];
+}
+
 function labelOf(item: WantedItem): string {
-	return item.kind === "mcp" ? `MCP server ${item.name}` : item.name;
+	switch (item.kind) {
+		case "mcp":
+			return `MCP server ${item.name}`;
+		case "defaults":
+			return `Session defaults (${item.input.model})`;
+		case "skills":
+		case "agents-files":
+		case "templates":
+			return item.name;
+	}
 }
 
 /** A short hash of a text (FNV-1a), so a changed entry gets a new item key. */
