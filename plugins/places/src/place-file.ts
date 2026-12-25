@@ -8,7 +8,17 @@ type Switches = Readonly<Record<string, boolean>>;
 export type WantedItem =
 	| { readonly kind: "mcp"; readonly name: string; readonly input: { readonly transport: McpTransportInput } }
 	| { readonly kind: "skills" | "agents-files" | "templates"; readonly name: string; readonly input: Switches }
-	| { readonly kind: "defaults"; readonly name: string; readonly input: WantedModel };
+	| { readonly kind: "defaults"; readonly name: string; readonly input: WantedModel }
+	| { readonly kind: "tools"; readonly name: string; readonly input: WantedTools };
+
+/**
+ * An agent tools item `place.json` asks for, by its tools' namespace (`pi__tools__coding`): the switches off, sorted,
+ * and `enabled` for the kinds with one on/off switch of their own (code mode, subagents).
+ */
+export interface WantedTools {
+	readonly disabled: readonly string[];
+	readonly enabled?: boolean;
+}
 
 /** How hard a model thinks, as Roam's model choices take it. */
 export const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -50,7 +60,7 @@ const SWITCH_FIELDS = { skills: "skills", "agents-files": "agentsFiles", templat
 
 const SWITCH_NAMES = { skills: "Skills", "agents-files": "AGENTS.md files", templates: "Prompt templates" } as const;
 
-/** Parses a `place.json` text: its MCP servers and prompt switches; anything else is a problem, never a throw. */
+/** Parses a `place.json` text: its MCP servers, prompt switches and tool switches; anything else is a problem, never a throw. */
 export function parsePlaceFile(text: string): PlaceFile {
 	let json: unknown;
 
@@ -76,8 +86,10 @@ export function parsePlaceFile(text: string): PlaceFile {
 		}
 	}
 
+	items.push(...toolItems(json["tools"], problems));
+
 	for (const key of Object.keys(json)) {
-		if (![...META_KEYS, "mcp", "skills", "agentsFiles", "templates"].includes(key)) {
+		if (![...META_KEYS, "mcp", "skills", "agentsFiles", "templates", "tools"].includes(key)) {
 			problems.push(`place.json: unknown key "${key}" (left out)`);
 		}
 	}
@@ -231,6 +243,52 @@ function switchItem(kind: keyof typeof SWITCH_KEYS, value: unknown, problems: st
 	}
 
 	return { kind, name: SWITCH_NAMES[kind], input };
+}
+
+/** A tools namespace as agents read it: two or more parts of `[a-z0-9_]` joined by `__`, each starting with a letter. */
+const NAMESPACE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:__[a-z][a-z0-9]*(?:_[a-z0-9]+)*)+$/;
+
+const SWITCH = /^[a-z][a-z0-9_]*$/;
+
+function toolItems(value: unknown, problems: string[]): WantedItem[] {
+	if (value === undefined) {
+		return [];
+	}
+
+	if (!isRecord(value)) {
+		problems.push("place.json: tools is not an object of switches by tools namespace");
+
+		return [];
+	}
+
+	return Object.entries(value).flatMap(([namespace, switches]): WantedItem[] => {
+		if (!NAMESPACE.test(namespace) || !isRecord(switches)) {
+			problems.push(
+				`place.json: tools.${namespace} must be a tools namespace (like pi__tools__coding) set to an object of switches`,
+			);
+
+			return [];
+		}
+
+		const disabled: string[] = [];
+		let enabled: boolean | undefined;
+
+		for (const [name, on] of Object.entries(switches)) {
+			if (!SWITCH.test(name) || typeof on !== "boolean") {
+				problems.push(`place.json: tools.${namespace}.${name} must be a switch set to true or false`);
+			} else if (name === "enabled") {
+				enabled = on;
+			} else if (!on) {
+				disabled.push(name);
+			}
+		}
+
+		disabled.sort((a, b) => a.localeCompare(b));
+
+		const input = enabled === undefined ? { disabled } : { disabled, enabled };
+
+		return [{ kind: "tools", name: namespace, input }];
+	});
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

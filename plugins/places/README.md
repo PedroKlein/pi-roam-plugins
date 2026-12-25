@@ -39,9 +39,20 @@ plain Instructions item instead.
 	},
 	"skills": { "user": true, "project": true },                       // Roam's Skills switches at the place
 	"agentsFiles": { "serverGlobal": true, "machineGlobal": true, "workingFolder": true },
-	"templates": { "user": true, "project": true }
+	"templates": { "user": true, "project": true },
+	"tools": {                                                         // agent tool switches, by tools namespace
+		"pi__tools__coding": { "bash": false, "write": false },         // a switch left out stays on
+		"pi__harness__codemode": { "enabled": false }                    // code mode and subagents have "enabled"
+	}
 }
 ```
+
+`tools` makes one tool switches item per namespace, as Settings' agent tools: `pi__tools__coding`,
+`pi__terminals__tools`, `pi__subagents__tools`, `pi__harness__codemode`, `pi__harness__places`,
+`pi__control__tools`, `pi__model_tools__tools`, `pi__agent_to_agent__messages`, `pi__context__tools`,
+`pi__docs__tools`, `pi__ports__forwards`, `pi__vcs__tools` and `pedroklein__places__tools`. A switch is the last part
+of a tool's name (`bash`), or `manage` for the item's own make, config and switch tools. Since they change what agents
+may do, only people at Editor and agents at Admin of the place apply them.
 
 It is applied when the place is made and by **Apply place.json** on the Config folder's page. An apply makes what is
 new, remakes what changed and removes what went; items made by hand are never touched. No secrets in the file:

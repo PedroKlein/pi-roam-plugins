@@ -1,24 +1,65 @@
 // Applies a config folder's `place.json` to its place: makes Roam's own items it asks for (MCP servers, prompt
-// switches, a model in Session defaults), remakes one whose entry changed, and removes the ones it made whose entry went. Items people made by
+// switches, agent tool switches, a model in Session defaults), remakes one whose entry changed, and removes the ones it made whose entry went. Items people made by
 // hand are never touched. Server code only.
 import {
+	type AnyKind,
+	agentKind,
 	type Ctx,
+	mayMake,
 	type PiRoamPrincipal,
 	type Reference,
 	type ThingId,
+	Workspace,
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { MessagesKind } from "@earendil-works/pi-roam/v1/agent-to-agent";
+import { ContextToolsKind } from "@earendil-works/pi-roam/v1/context";
+import { PluginToolsKind } from "@earendil-works/pi-roam/v1/control";
+import { DocsToolsKind } from "@earendil-works/pi-roam/v1/docs";
+import { CodemodeKind, type ModelChoice, PlacesToolsKind } from "@earendil-works/pi-roam/v1/harness";
 import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
+import { ModelToolsKind } from "@earendil-works/pi-roam/v1/model-tools";
+import { PortsKind } from "@earendil-works/pi-roam/v1/ports";
 import { AgentsFilesKind, SkillsKind, TemplatesKind } from "@earendil-works/pi-roam/v1/prompt";
 import { makeThing, type Things } from "@earendil-works/pi-roam/v1/server";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
+import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
+import { TerminalToolsKind } from "@earendil-works/pi-roam/v1/terminals";
+import { CodingToolsKind } from "@earendil-works/pi-roam/v1/tools";
+import { ReviewToolsKind } from "@earendil-works/pi-roam/v1/vcs";
+import { ToolsKind } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
 import { readPlaceJson } from "./machine.ts";
 import { fingerprintOf, parsePlaceFile, type WantedItem } from "./place-file.ts";
 import { livePlace, modelChoice, thingAt } from "./roam.ts";
+
+/**
+ * The agent tools kinds `place.json`'s `tools` may switch, by their tools' namespace: the kind, its things' name, and
+ * whether it has an `enabled` switch of its own.
+ */
+const TOOL_KINDS: ReadonlyMap<string, { readonly Kind: AnyKind; readonly name: string; readonly enabled: boolean }> =
+	new Map(
+		(
+			[
+				[CodingToolsKind, "Coding tools", false],
+				[TerminalToolsKind, "Terminal tools", false],
+				[SubagentToolsKind, "Subagents", true],
+				[CodemodeKind, "Code mode", true],
+				[PlacesToolsKind, "Places and things", false],
+				[PluginToolsKind, "Plugin tools", false],
+				[ModelToolsKind, "Model tools", false],
+				[MessagesKind, "Agent to agent", false],
+				[ContextToolsKind, "Context tools", false],
+				[DocsToolsKind, "Docs", false],
+				[PortsKind, "Port forwards", false],
+				[ReviewToolsKind, "Review tools", false],
+				[ToolsKind, "Profiles and Workstreams", false],
+			] as const
+		).map(([Kind, name, enabled]) => [agentKind(Kind.name), { Kind, name, enabled }]),
+	);
+
 import type { PlacesStore } from "./store.ts";
 
 /** What an apply did. */
@@ -54,6 +95,10 @@ export async function applyPlaceFile(
 		}
 
 		try {
+			if (item.kind === "tools") {
+				await checkTools(item.name, item.input, workspace, ctx);
+			}
+
 			const model = item.kind === "defaults" ? await modelChoice(item.input, workspace, ctx) : undefined;
 
 			if (model !== undefined && before === undefined) {
@@ -111,6 +156,20 @@ async function makeItem(
 			return (await makeThing(things, AgentsFilesKind, { ...common, input: item.input }, ctx)).thing;
 		case "templates":
 			return (await makeThing(things, TemplatesKind, { ...common, input: item.input }, ctx)).thing;
+		case "tools": {
+			const { Kind, name } = toolKind(item.name);
+
+			// The kind is checked by `checkTools`; its input schema by the store.
+			return (
+				await makeThing(
+					things,
+					Kind as typeof CodingToolsKind,
+					{ ...common, name, input: item.input as never },
+					ctx,
+				)
+			).thing;
+		}
+
 		case "defaults": {
 			const parent = (await livePlace(workspace, ctx))?.parent ?? "";
 			const above = await nearestDefaults(parent as WorkspaceId, ctx);
@@ -118,6 +177,47 @@ async function makeItem(
 
 			return (await makeThing(things, SessionDefaultsKind, { ...common, input: { defaults } }, ctx)).thing;
 		}
+	}
+}
+
+function toolKind(namespace: string): { readonly Kind: AnyKind; readonly name: string; readonly enabled: boolean } {
+	const kind = TOOL_KINDS.get(namespace);
+
+	if (kind === undefined) {
+		throw new Error(`no agent tools here are named ${namespace} (these are: ${[...TOOL_KINDS.keys()].join(", ")})`);
+	}
+
+	return kind;
+}
+
+/**
+ * Refuses tool switches the caller may not set at `workspace`: a kind not known, `enabled` on a kind without it, or
+ * switches the caller may neither make there nor edit (people at Editor, agents at Admin: they change what agents may do).
+ */
+async function checkTools(
+	namespace: string,
+	input: { readonly enabled?: boolean },
+	workspace: WorkspaceId,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<void> {
+	const { Kind, enabled } = toolKind(namespace);
+
+	if (input.enabled !== undefined && !enabled) {
+		throw new Error(`${namespace} has no "enabled" switch: switch its tools one by one`);
+	}
+
+	const held = await ctx.get(Workspace, { workspace });
+	const makes = held.makes?.value;
+
+	if (makes !== undefined && mayMake(makes, Kind)) {
+		return;
+	}
+
+	// Every agent tools kind has an Edit tick (`AgentTools`): one kind's type stands for them all.
+	const here = await thingAt(Kind as typeof CodingToolsKind, workspace, ctx);
+
+	if (here === undefined || withTicks(here, "edit") === undefined) {
+		throw new Error("you may not switch agent tools here (people need Editor, agents Admin)");
 	}
 }
 
@@ -150,6 +250,8 @@ function labelOf(item: WantedItem): string {
 			return `MCP server ${item.name}`;
 		case "defaults":
 			return `Session defaults (${item.input.model})`;
+		case "tools":
+			return `Tool switches ${item.name}`;
 		case "skills":
 		case "agents-files":
 		case "templates":

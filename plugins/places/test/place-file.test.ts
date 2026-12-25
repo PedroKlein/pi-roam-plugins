@@ -46,6 +46,33 @@ describe("parsePlaceFile", () => {
 		assert.equal(problems.length, 3);
 	});
 
+	it("asks for a tool switches item per tools namespace: the switches off sorted, and enabled when given", () => {
+		const { items, problems } = parsePlaceFile(
+			JSON.stringify({
+				tools: {
+					pi__tools__coding: { write: false, bash: false, read: true },
+					pi__harness__codemode: { enabled: false },
+				},
+			}),
+		);
+
+		assert.deepEqual(problems, []);
+
+		assert.deepEqual(items, [
+			{ kind: "tools", name: "pi__tools__coding", input: { disabled: ["bash", "write"] } },
+			{ kind: "tools", name: "pi__harness__codemode", input: { disabled: [], enabled: false } },
+		]);
+	});
+
+	it("reports tools entries that aren't a namespace of switches", () => {
+		const { items, problems } = parsePlaceFile(
+			JSON.stringify({ tools: { coding: { bash: false }, pi__docs__tools: { list: "off", read: false } } }),
+		);
+
+		assert.deepEqual(items, [{ kind: "tools", name: "pi__docs__tools", input: { disabled: ["read"] } }]);
+		assert.equal(problems.length, 2);
+	});
+
 	it("never throws on broken JSON", () => {
 		const { items, problems } = parsePlaceFile("{ nope");
 
