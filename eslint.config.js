@@ -116,6 +116,16 @@ export default tseslint.config(
 		},
 	},
 	{
+		// node:test's describe and it return promises the runner awaits.
+		files: ["plugins/*/test/**/*"],
+		rules: {
+			"@typescript-eslint/no-floating-promises": [
+				"error",
+				{ allowForKnownSafeCalls: [{ from: "package", name: ["describe", "it", "test"], package: "node:test" }] },
+			],
+		},
+	},
+	{
 		files: ["**/*.js"],
 		extends: [tseslint.configs.disableTypeChecked],
 	},

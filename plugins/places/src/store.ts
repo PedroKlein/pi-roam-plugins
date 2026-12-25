@@ -1,0 +1,250 @@
+// The plugin's rows: every place it made (kind, parent, name), each config folder with its last apply, each
+// workstream's memory and repos, and the Roam items `place.json` made (so an apply changes only its own).
+import {
+	arr,
+	eq,
+	type FacetHost,
+	type JsonValue,
+	method,
+	nul,
+	obj,
+	type PiRoamPrincipal,
+	queries,
+	query,
+	type Static,
+	str,
+} from "@earendil-works/pi-roam/v1";
+import { ApplyReport } from "../contract.ts";
+import { placesPlugin } from "../plugin.ts";
+
+/** A place as the index reads it, with its workstream's memory and repos. */
+export const PlaceRow = obj({
+	workspace: str(),
+	kind: str(),
+	parent: str(),
+	name: str(),
+	configFolder: str(),
+	memory: str(),
+	repos: arr(str()),
+});
+
+/** An item `place.json` made: its key (place, kind, name), its thing and the fingerprint of what made it. */
+export const ManagedRow = obj({ key: str(), workspace: str(), thing: str(), fingerprint: str() });
+
+const NO_REPORT: Report = { at: 0, applied: [], problems: [] };
+
+type Report = Static<typeof ApplyReport>;
+
+/** The plugin's store: its rows, their named queries and every write. */
+export const PlacesStore = placesPlugin.local("store", {
+	version: 1,
+	params: {},
+	members: {
+		memories: queries(obj({ text: str() }), { one: obj({ thing: str() }) }),
+		repoLists: queries(obj({ repos: arr(str()) }), { one: obj({ thing: str() }) }),
+		configs: queries(obj({ workspace: str(), folder: str(), report: ApplyReport }), { one: obj({ thing: str() }) }),
+		putPlace: method(obj({ workspace: str(), kind: str(), parent: str(), name: str() }), nul()),
+		startMemory: method(obj({ thing: str(), workspace: str() }), nul()),
+		setMemory: method(obj({ thing: str(), text: str() }), nul()),
+		startRepos: method(obj({ thing: str(), workspace: str(), repos: arr(str()) }), nul()),
+		setRepos: method(obj({ thing: str(), repos: arr(str()) }), nul()),
+		startConfig: method(obj({ thing: str(), workspace: str(), folder: str() }), nul()),
+		setFolder: method(obj({ thing: str(), folder: str() }), nul()),
+		setReport: method(obj({ thing: str(), report: ApplyReport }), nul()),
+		managedOf: method(obj({ workspace: str() }), arr(ManagedRow)),
+		putManaged: method(ManagedRow, nul()),
+		dropManaged: method(obj({ key: str() }), nul()),
+		kindOf: method(obj({ workspace: str() }), str()),
+		/** The config thing at `workspace` with its folder: none or one. */
+		configAt: method(obj({ workspace: str() }), arr(obj({ thing: str(), folder: str() }))),
+		forget: method(obj({ workspace: str() }), nul()),
+		/** Every place, with its config folder and (workstreams) memory and repos. */
+		all: method(obj({}), arr(PlaceRow)),
+	},
+});
+
+const Places = placesPlugin.table("places", {
+	version: 1,
+	columns: { workspace: str(), kind: str(), parent: str(), name: str() },
+	key: ["workspace"],
+});
+
+const Memories = placesPlugin.table("memories", {
+	version: 1,
+	columns: { thing: str(), workspace: str(), text: str() },
+	key: ["thing"],
+});
+
+const RepoLists = placesPlugin.table("repo-lists", {
+	version: 1,
+	columns: { thing: str(), workspace: str(), repos: str() },
+	key: ["thing"],
+});
+
+const Configs = placesPlugin.table("configs", {
+	version: 1,
+	columns: { thing: str(), workspace: str(), folder: str(), report: str() },
+	key: ["thing"],
+});
+
+const Managed = placesPlugin.table("managed", {
+	version: 1,
+	columns: { key: str(), workspace: str(), thing: str(), fingerprint: str() },
+	key: ["key"],
+});
+
+/** Serves `PlacesStore` on `host`. */
+export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
+	host.serve(PlacesStore, (_params, self) => {
+		const places = self.table(Places);
+		const memories = self.table(Memories);
+		const repoLists = self.table(RepoLists);
+		const configs = self.table(Configs);
+		const managed = self.table(Managed);
+
+		const write = async (ctx: Parameters<typeof self.tx>[1], fn: (tx: Tx) => void): Promise<null> =>
+			self.tx(async (tx) => {
+				fn(tx);
+
+				return Promise.resolve(null);
+			}, ctx);
+
+		type Tx = Parameters<Parameters<typeof self.tx>[0]>[0];
+
+		return {
+			memories: self.queries(
+				memories,
+				{ map: ({ text }) => ({ text }), reads: ["text"] },
+				{ one: ({ thing }: { thing: string }) => query(Memories).where((row) => eq(row.thing, thing)) },
+			),
+			repoLists: self.queries(
+				repoLists,
+				{ map: ({ repos }) => ({ repos: reposOf(repos) }), reads: ["repos"] },
+				{ one: ({ thing }: { thing: string }) => query(RepoLists).where((row) => eq(row.thing, thing)) },
+			),
+			configs: self.queries(
+				configs,
+				{
+					map: ({ workspace, folder, report }) => ({ workspace, folder, report: reportOf(report) }),
+					reads: ["workspace", "folder", "report"],
+				},
+				{ one: ({ thing }: { thing: string }) => query(Configs).where((row) => eq(row.thing, thing)) },
+			),
+			putPlace: async (row, ctx) =>
+				write(ctx, (tx) => {
+					tx.put(places, row);
+				}),
+			startMemory: async ({ thing, workspace }, ctx) =>
+				write(ctx, (tx) => {
+					tx.put(memories, { thing, workspace, text: "" });
+				}),
+			setMemory: async ({ thing, text }, ctx) =>
+				write(ctx, (tx) => {
+					tx.update(memories, { thing }, { text });
+				}),
+			startRepos: async ({ thing, workspace, repos }, ctx) =>
+				write(ctx, (tx) => {
+					tx.put(repoLists, { thing, workspace, repos: JSON.stringify(repos) });
+				}),
+			setRepos: async ({ thing, repos }, ctx) =>
+				write(ctx, (tx) => {
+					tx.update(repoLists, { thing }, { repos: JSON.stringify(repos) });
+				}),
+			startConfig: async ({ thing, workspace, folder }, ctx) =>
+				write(ctx, (tx) => {
+					tx.put(configs, { thing, workspace, folder, report: JSON.stringify(NO_REPORT) });
+				}),
+			setFolder: async ({ thing, folder }, ctx) =>
+				write(ctx, (tx) => {
+					tx.update(configs, { thing }, { folder });
+				}),
+			setReport: async ({ thing, report }, ctx) =>
+				write(ctx, (tx) => {
+					tx.update(configs, { thing }, { report: JSON.stringify(report) });
+				}),
+			managedOf: async ({ workspace }, ctx) =>
+				self.tx(async (tx) => {
+					const rows = [];
+
+					for await (const row of tx.rows(
+						managed,
+						query(Managed).where((r) => eq(r.workspace, workspace)),
+					)) {
+						rows.push(row);
+					}
+
+					return rows;
+				}, ctx),
+			putManaged: async (row, ctx) =>
+				write(ctx, (tx) => {
+					tx.put(managed, row);
+				}),
+			dropManaged: async ({ key }, ctx) =>
+				write(ctx, (tx) => {
+					tx.delete(managed, { key });
+				}),
+			kindOf: async ({ workspace }, ctx) =>
+				self.tx(async (tx) => (await tx.get(places, { workspace }))?.kind ?? "", ctx),
+			configAt: async ({ workspace }, ctx) =>
+				self.tx(async (tx) => {
+					const rows = [];
+
+					for await (const row of tx.rows(
+						configs,
+						query(Configs).where((r) => eq(r.workspace, workspace)),
+					)) {
+						rows.push({ thing: row.thing, folder: row.folder });
+					}
+
+					return rows;
+				}, ctx),
+			forget: async ({ workspace }, ctx) =>
+				write(ctx, (tx) => {
+					tx.delete(places, { workspace });
+					tx.deleteWhere(memories, (row) => eq(row.workspace, workspace));
+					tx.deleteWhere(repoLists, (row) => eq(row.workspace, workspace));
+					tx.deleteWhere(configs, (row) => eq(row.workspace, workspace));
+					tx.deleteWhere(managed, (row) => eq(row.workspace, workspace));
+				}),
+			all: async (_args, ctx) =>
+				self.tx(async (tx) => {
+					const byWorkspace = async <T>(rows: AsyncIterable<{ workspace: string } & T>) => collect(rows);
+					const mem = await byWorkspace(tx.rows(memories, query(Memories)));
+					const rep = await byWorkspace(tx.rows(repoLists, query(RepoLists)));
+					const cfg = await byWorkspace(tx.rows(configs, query(Configs)));
+					const out = [];
+
+					for await (const place of tx.rows(places, query(Places))) {
+						out.push({
+							...place,
+							configFolder: cfg.get(place.workspace)?.folder ?? "",
+							memory: mem.get(place.workspace)?.text ?? "",
+							repos: reposOf(rep.get(place.workspace)?.repos ?? "[]"),
+						});
+					}
+
+					return out;
+				}, ctx),
+		};
+	});
+}
+
+async function collect<T extends { workspace: string }>(rows: AsyncIterable<T>): Promise<Map<string, T>> {
+	const map = new Map<string, T>();
+
+	for await (const row of rows) {
+		map.set(row.workspace, row);
+	}
+
+	return map;
+}
+
+function reposOf(text: string): string[] {
+	const parsed: JsonValue = JSON.parse(text) as JsonValue;
+
+	return Array.isArray(parsed) ? parsed.filter((r): r is string => typeof r === "string") : [];
+}
+
+function reportOf(text: string): Report {
+	return JSON.parse(text) as Report;
+}

@@ -1,0 +1,155 @@
+// The plugin's kinds, shared by every facet: two workspace kinds with no folder of their own (Profile, Workstream),
+// the things a place is made with (its Config folder, a workstream's Memory and Repos), the index of every workstream
+// (one in Pi) and the agents' tool switches (one in Pi, overridable per place).
+import {
+	arr,
+	editor,
+	type IdOf,
+	int,
+	method,
+	nul,
+	obj,
+	opt,
+	participant,
+	str,
+	viewer,
+} from "@earendil-works/pi-roam/v1";
+import { toolSwitches } from "@earendil-works/pi-roam/v1/harness";
+import { messages } from "./messages.ts";
+import { placesPlugin } from "./plugin.ts";
+
+/** A folder as typed (`~/` allowed), read on Pi's server machine. */
+export const FolderText = str({ max: 1000 });
+
+/** A repo's identity, `host/owner/repo` as `repos list` names it. */
+export const RepoIdentity = str({ min: 3, max: 300, pattern: "^[^/\\s]+/[^/\\s]+/[^/\\s]+$" });
+
+/** A Profile: a context (Work, Quick…) whose config reaches every session below it. */
+export const Profile = placesPlugin.workspace("profile", {
+	leaf: false,
+	make: { atLeast: editor },
+	input: obj({ configFolder: opt(FolderText), instructions: opt(str()) }),
+});
+
+/** A Workstream: a logical grouping of work with its own memory and repos, inside a Profile or another Workstream. */
+export const Workstream = placesPlugin.workspace("workstream", {
+	leaf: false,
+	make: { atLeast: editor },
+	input: obj({ configFolder: opt(FolderText), instructions: opt(str()), repos: opt(arr(RepoIdentity)) }),
+});
+
+/** What the last apply of `place.json` did: when, the items it made or changed, and what it couldn't use. */
+export const ApplyReport = obj({ at: int(), applied: arr(str()), problems: arr(str()) });
+
+/** What a config folder gives the agents' prompt. */
+export const FolderPrompt = obj({
+	instructions: str(),
+	skills: arr(obj({ name: str(), description: str(), path: str() })),
+});
+
+/**
+ * A place's config folder (made with the place, fixed): its `instructions.md` and `skills/` reach the prompt of every
+ * session below; its `place.json` makes Roam's own items at the place (MCP servers, prompt switches).
+ */
+export const ConfigKind = placesPlugin.thing("config", {
+	version: 1,
+	make: { atLeast: editor },
+	state: { folder: str(), report: ApplyReport },
+	methods: {
+		setFolder: method(obj({ folder: FolderText }), nul()),
+		/** Reads `place.json` again and makes the place's items match it. */
+		apply: method(undefined, ApplyReport),
+		/** What the folder gives the agents' prompt: `instructions.md` and the skills in `skills/`. */
+		prompt: method(undefined, FolderPrompt),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["folder", "report", "prompt"], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["read", "setFolder", "apply"], atLeast: editor },
+	},
+	input: obj({ folder: FolderText }),
+});
+
+/** A workstream's memory: one Markdown text agents keep current (Claude Code style). */
+export const MemoryKind = placesPlugin.thing("memory", {
+	version: 1,
+	make: { atLeast: editor },
+	state: { text: str() },
+	methods: { set: method(obj({ text: str({ max: 50_000 }) }), nul()) },
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["text"], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["read", "set"], atLeast: participant },
+	},
+	input: obj({}),
+});
+
+/** A local repo: its identity and folder. */
+export const LocalRepo = obj({ identity: str(), path: str() });
+
+/** A repo a GitHub host offers: its identity and description. */
+export const RemoteRepo = obj({ identity: str(), description: str() });
+
+/** A workstream's repos, by identity; `repos` finds or clones them. */
+export const ReposKind = placesPlugin.thing("repos", {
+	version: 1,
+	make: { atLeast: editor },
+	state: { repos: arr(str()) },
+	methods: {
+		add: method(obj({ repo: RepoIdentity }), nul()),
+		remove: method(obj({ repo: RepoIdentity }), nul()),
+		/** Local repos matching `query`. */
+		local: method(obj({ query: str({ max: 200 }) }), arr(LocalRepo)),
+		/** The signed-in person's and their orgs' repos matching `query`, on every host `gh` is signed in to. */
+		remote: method(obj({ query: str({ min: 2, max: 200 }) }), arr(RemoteRepo)),
+		/** Clones `repo` (a URL or identity) if it isn't local yet and adds it; answers its folder. */
+		clone: method(obj({ repo: str({ min: 3, max: 500 }) }), str()),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["repos"], atLeast: viewer },
+		edit: {
+			label: messages.message("tickEdit"),
+			gives: ["read", "add", "remove", "local", "remote", "clone"],
+			atLeast: participant,
+		},
+	},
+	input: obj({ repos: arr(RepoIdentity) }),
+});
+
+/** A workstream as the index answers it. */
+export const WorkstreamSummary = obj({
+	workstream: str(),
+	name: str(),
+	path: str(),
+	repos: arr(str()),
+	memory: str(),
+	configFolder: str(),
+});
+
+/** Every workstream, read only: what agents search when a task touches work outside their own. */
+export const IndexKind = placesPlugin.thing("index", {
+	version: 1,
+	state: {},
+	methods: {
+		search: method(obj({ query: str({ min: 1, max: 200 }) }), arr(WorkstreamSummary)),
+		detail: method(obj({ workstream: str() }), WorkstreamSummary),
+	},
+	ticks: { read: { label: messages.message("tickRead"), gives: ["search", "detail"], atLeast: viewer } },
+	seed: { name: "Workstreams index", input: {} },
+});
+
+/** The agents' tools, one switch each: the last part of each tool's name. */
+export const TOOL_SWITCHES = ["search", "read", "remember", "track", "untrack"] as const;
+
+/** The agents' tools (`pedroklein__places__tools__<switch>`), switchable per place. */
+export const ToolsKind = placesPlugin.thing("tools", toolSwitches(TOOL_SWITCHES, "Profiles and Workstreams"));
+
+export const MemoryView = placesPlugin.view("memory");
+export const ReposView = placesPlugin.view("repos");
+export const ConfigView = placesPlugin.view("config");
+
+export type ConfigId = IdOf<typeof ConfigKind>;
+export const ConfigId = str<ConfigId>();
+export type MemoryId = IdOf<typeof MemoryKind>;
+export const MemoryId = str<MemoryId>();
+export type ReposId = IdOf<typeof ReposKind>;
+export const ReposId = str<ReposId>();
+export type IndexId = IdOf<typeof IndexKind>;

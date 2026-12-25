@@ -1,0 +1,31 @@
+const HTTP_OR_SSH_URL = /^(?:https?:\/\/|ssh:\/\/git@)([^/:@\s]+)(?::\d+)?\/([^/\s]+)\/([^/\s]+)$/;
+const SCP_LIKE = /^git@([^:\s]+):([^/\s]+)\/([^/\s]+)$/;
+const IDENTITY = /^([^/:@\s]+)\/([^/\s]+)\/([^/\s]+)$/;
+
+/**
+ * A repo's identity (`host/owner/repo`) from a URL or an identity: `https://host/owner/repo(.git)`,
+ * `ssh://git@host/owner/repo.git`, `git@host:owner/repo.git` or `host/owner/repo`; `undefined` for anything else.
+ */
+export function identityOf(text: string): string | undefined {
+	const trimmed = text
+		.trim()
+		.replace(/\/$/, "")
+		.replace(/\.git$/, "");
+
+	const match = HTTP_OR_SSH_URL.exec(trimmed) ?? SCP_LIKE.exec(trimmed) ?? IDENTITY.exec(trimmed);
+
+	if (match === null) {
+		return undefined;
+	}
+
+	const [, host, owner, repo] = match;
+
+	return `${host ?? ""}/${owner ?? ""}/${repo ?? ""}`;
+}
+
+/** The SSH URL `repos clone` takes for an identity. */
+export function cloneUrlOf(identity: string): string {
+	const [host, owner, repo] = identity.split("/");
+
+	return `git@${host ?? ""}:${owner ?? ""}/${repo ?? ""}.git`;
+}

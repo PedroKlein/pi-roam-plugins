@@ -1,0 +1,107 @@
+// Applies a config folder's `place.json` to its place: makes Roam's own items it asks for (MCP servers, prompt
+// switches), remakes one whose entry changed, and removes the ones it made whose entry went. Items people made by
+// hand are never touched. Server code only.
+import type { Ctx, PiRoamPrincipal, Reference, ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
+import { AgentsFilesKind, SkillsKind, TemplatesKind } from "@earendil-works/pi-roam/v1/prompt";
+import { makeThing, type Things } from "@earendil-works/pi-roam/v1/server";
+import { placesPlugin } from "../plugin.ts";
+import { readPlaceJson } from "./machine.ts";
+import { fingerprintOf, parsePlaceFile, type WantedItem } from "./place-file.ts";
+import type { PlacesStore } from "./store.ts";
+
+/** What an apply did. */
+export interface ApplyResult {
+	readonly at: number;
+	readonly applied: string[];
+	readonly problems: string[];
+}
+
+type Store = Reference<typeof PlacesStore>;
+
+/** Makes the place's items match `place.json` in `folder`; what it did and what it couldn't. */
+export async function applyPlaceFile(
+	{ workspace, folder }: { readonly workspace: WorkspaceId; readonly folder: string },
+	{ things, store }: { readonly things: Reference<typeof Things>; readonly store: Store },
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<ApplyResult> {
+	const at = Date.now();
+	const text = await readPlaceJson(folder);
+	const wanted = text === undefined ? { items: [], problems: [] } : parsePlaceFile(text);
+	const problems = [...wanted.problems];
+	const applied: string[] = [];
+	const made = new Map((await store.managedOf({ workspace }, ctx)).map((row) => [row.key, row]));
+
+	for (const item of wanted.items) {
+		const key = `${workspace}:${item.kind}:${item.name}`;
+		const fingerprint = fingerprintOf(item);
+		const before = made.get(key);
+		made.delete(key);
+
+		if (before?.fingerprint === fingerprint) {
+			continue;
+		}
+
+		try {
+			if (before !== undefined) {
+				await things.remove({ thing: before.thing as ThingId }, ctx);
+			}
+
+			const thing = await makeItem(things, workspace, item, `${key}:${hashOf(fingerprint)}`, ctx);
+			await store.putManaged({ key, workspace, thing, fingerprint }, ctx);
+			applied.push(`${before === undefined ? "made" : "changed"} ${labelOf(item)}`);
+		} catch (error) {
+			problems.push(`${labelOf(item)}: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+
+	for (const gone of made.values()) {
+		try {
+			await things.remove({ thing: gone.thing as ThingId }, ctx);
+			await store.dropManaged({ key: gone.key }, ctx);
+			applied.push(`removed ${gone.key.slice(workspace.length + 1)}`);
+		} catch (error) {
+			problems.push(`${gone.key}: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+
+	return { at, applied, problems };
+}
+
+async function makeItem(
+	things: Reference<typeof Things>,
+	workspace: WorkspaceId,
+	item: WantedItem,
+	key: string,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<string> {
+	const by = { kind: "plugin", plugin: placesPlugin.name } as const;
+	const common = { workspace, name: item.name, by, key };
+
+	switch (item.kind) {
+		case "mcp":
+			return (await makeThing(things, McpServerKind, { ...common, input: item.input }, ctx)).thing;
+		case "skills":
+			return (await makeThing(things, SkillsKind, { ...common, input: item.input }, ctx)).thing;
+		case "agents-files":
+			return (await makeThing(things, AgentsFilesKind, { ...common, input: item.input }, ctx)).thing;
+		case "templates":
+			return (await makeThing(things, TemplatesKind, { ...common, input: item.input }, ctx)).thing;
+	}
+}
+
+function labelOf(item: WantedItem): string {
+	return item.kind === "mcp" ? `MCP server ${item.name}` : item.name;
+}
+
+/** A short hash of a text (FNV-1a), so a changed entry gets a new item key. */
+function hashOf(text: string): string {
+	let hash = 0x811c9dc5;
+
+	for (let i = 0; i < text.length; i++) {
+		hash ^= text.charCodeAt(i);
+		hash = Math.imul(hash, 0x01000193);
+	}
+
+	return (hash >>> 0).toString(16);
+}

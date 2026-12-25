@@ -2,7 +2,9 @@
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 	"root": true,
 	"extends": ["@earendil-works/pi-roam/biome.plugin.json"],
-	"files": { "includes": ["**", "!**/node_modules"] },
+	"files": {
+		"includes": ["**", "!**/node_modules"]
+	},
 	"linter": {
 		"rules": {
 			"style": {
@@ -10,7 +12,12 @@
 				"noParameterAssign": "error",
 				"useConst": "error"
 			},
-			"suspicious": { "noConsole": "error" }
+			"suspicious": {
+				"noConsole": "error"
+			},
+			"complexity": {
+				"useLiteralKeys": "off"
+			}
 		}
 	}
 }

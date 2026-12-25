@@ -8,7 +8,7 @@
 	},
 	"scripts": {
 		"setup": "npm install --ignore-scripts && ./scripts/link-runtime.sh",
-		"format": "biome format --write . && eslint . --fix --max-warnings 0",
+		"format": "eslint . --fix --max-warnings 0; biome check --write .",
 		"format:check": "biome format .",
 		"lint": "biome lint --error-on-warnings . && eslint . --max-warnings 0",
 		"typecheck": "tsc -p .",

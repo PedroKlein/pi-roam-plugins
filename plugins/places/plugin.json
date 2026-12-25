@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.places",
+	"version": "0.1.0",
+	"title": "Profiles and Workstreams",
+	"description": "Places with no folder of their own: Profiles (Work, Quick…) and Workstreams (memory and the repos you work on), configured from a folder you can share: instructions, skills, MCP servers and switches."
+}
