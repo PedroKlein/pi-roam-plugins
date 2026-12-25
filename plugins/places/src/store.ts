@@ -60,7 +60,7 @@ export const PlacesStore = placesPlugin.local("store", {
 		dropManaged: method(obj({ key: str() }), nul()),
 		kindOf: method(obj({ workspace: str() }), str()),
 		/** The config thing at `workspace` with its folder: none or one. */
-		configAt: method(obj({ workspace: str() }), arr(obj({ thing: str(), folder: str() }))),
+		configAt: method(obj({ workspace: str() }), arr(obj({ thing: str(), folder: str(), report: ApplyReport }))),
 		forget: method(obj({ workspace: str() }), nul()),
 		/** Every place, with its config folder, (workstreams) memory and repos, and its `place.json` id. */
 		all: method(obj({}), arr(PlaceRow)),
@@ -210,7 +210,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						configs,
 						query(Configs).where((r) => eq(r.workspace, workspace)),
 					)) {
-						rows.push({ thing: row.thing, folder: row.folder });
+						rows.push({ thing: row.thing, folder: row.folder, report: reportOf(row.report) });
 					}
 
 					return rows;

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `place.json` `tools`: agent tool switches by tools namespace (`pi__tools__coding`: `{ "bash": false }`;
+  `enabled` for code mode and subagents), applied only by people at Editor and agents at Admin of the place.
+- Import answers the problems of applying each `place.json`, not only of reading it.
+- A config folder outside any repo is kept as `~/…`.
+
 ## [0.1.0]
 
 - Profiles and Workstreams: places with no folder, configured from a config folder (`instructions.md`, `skills/`,

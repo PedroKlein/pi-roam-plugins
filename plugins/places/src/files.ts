@@ -49,8 +49,6 @@ async function importPlace(
 	const kind = meta.kind ?? (meta.repos.length > 0 ? "workstream" : "profile");
 	const name = meta.name ?? basename(tree.folder);
 	const here = `${path}${path === "" ? "" : " → "}${name}`;
-	report.problems.push(...problems.map((p) => `${here}: ${p}`));
-
 	const existing = meta.id === undefined ? "" : await deps.store.byFileId({ fileId: meta.id }, ctx);
 	const alive = existing !== "" && (await deps.store.kindOf({ workspace: existing }, ctx)) === kind;
 	let workspace: WorkspaceId;
@@ -77,6 +75,11 @@ async function importPlace(
 
 		report.made.push(here);
 	}
+
+	// The apply's report has the file's problems and those of applying it (made with the place, or by updatePlace).
+	const [config] = await deps.store.configAt({ workspace }, ctx);
+	const applied = config?.report.at === 0 ? problems : (config?.report.problems ?? problems);
+	report.problems.push(...applied.map((p) => `${here}: ${p}`));
 
 	if (tree.memory !== undefined) {
 		await adoptMemory(workspace, tree.memory, deps.store, ctx);
