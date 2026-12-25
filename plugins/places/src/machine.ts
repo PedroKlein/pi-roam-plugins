@@ -18,6 +18,8 @@ export interface FolderSkill {
 	readonly name: string;
 	readonly description: string;
 	readonly path: string;
+	/** Only when the person asks for it (`disable-model-invocation: true`). */
+	readonly manual: boolean;
 }
 
 /** A folder holding a place, as import reads it: its `place.json`, instructions, memory and the places in it. */
@@ -228,7 +230,13 @@ export async function readSkills(folder: string): Promise<FolderSkill[]> {
 
 		if (text !== undefined) {
 			const header = skillHeader(text);
-			skills.push({ name: header.name === "" ? entry.name : header.name, description: header.description, path });
+
+			skills.push({
+				name: header.name === "" ? entry.name : header.name,
+				description: header.description,
+				path,
+				manual: header.manual,
+			});
 		}
 	}
 

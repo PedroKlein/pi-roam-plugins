@@ -218,7 +218,7 @@ function ReposTab({
 	readonly workspace: WorkspaceId;
 	readonly thing: IdOf<typeof ReposKind>;
 }): JSX.Element {
-	const held = useThing(ReposKind, workspace, thing, ["repos"] as const);
+	const held = useThing(ReposKind, workspace, thing, ["repos", "references", "connections"] as const);
 
 	return held.kind === "ready" ? <ReposScreen held={held.held} /> : <Text>…</Text>;
 }

@@ -1,4 +1,4 @@
-import { Button, Input, Stack, Text } from "@earendil-works/elanor-react";
+import { Button, Heading, Input, Stack, Text } from "@earendil-works/elanor-react";
 import { ErrorLine, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type JSX, useState } from "react";
 import type { ReposKind } from "../contract.ts";
@@ -11,8 +11,13 @@ interface Hit {
 
 const URL_START = /^(https?:\/\/|ssh:\/\/|git@)/;
 
-/** The repos, each with Remove; a search over local repos, the person's and their orgs' remote repos, or a URL. */
-export function ReposScreen({ held }: Pick<ThingViewProps<typeof ReposKind, ["repos"]>, "held">): JSX.Element {
+type Held = Pick<ThingViewProps<typeof ReposKind, ["repos", "references", "connections"]>, "held">["held"];
+
+/**
+ * The repos, each with Remove; a search over local repos, the person's and their orgs' remote repos, or a URL; then the
+ * references and connections, each with Remove.
+ */
+export function ReposScreen({ held }: { readonly held: Held }): JSX.Element {
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const edit = held.can.edit;
@@ -113,6 +118,54 @@ export function ReposScreen({ held }: Pick<ThingViewProps<typeof ReposKind, ["re
 					{remote?.map((hit) => row(hit, t("cloneAdd"), () => void cloneAndAdd(hit.identity)))}
 				</Stack>
 			)}
+			<LinksBlock held={held} />
+			{action.error !== undefined && <ErrorLine text={action.error} />}
+		</Stack>
+	);
+}
+
+/** The references and connections, each with Remove; agents add them (or place.json does). */
+function LinksBlock({ held }: { readonly held: Held }): JSX.Element {
+	const { t } = useMessages(messages);
+	const action = useAction(held);
+	const edit = held.can.edit;
+	const { references, connections } = held.data;
+
+	return (
+		<Stack gap="small">
+			<Heading level={3}>{t("references")}</Heading>
+			{references.length === 0 && <Text>{t("noReferences")}</Text>}
+			{references.map((r) => (
+				<Stack key={r.repo} direction="row" gap="small">
+					<Text>{r.reason === "" ? r.repo : `${r.repo} — ${r.reason}`}</Text>
+					{edit !== undefined && (
+						<Button
+							hierarchy="secondary"
+							onClick={() => void action.run(async (ctx) => edit.unrefer({ repo: r.repo }, ctx))}
+						>
+							{t("remove")}
+						</Button>
+					)}
+				</Stack>
+			))}
+			<Heading level={3}>{t("connections")}</Heading>
+			{connections.length === 0 && <Text>{t("noConnections")}</Text>}
+			{connections.map((c) => (
+				<Stack key={`${c.from} ${c.kind} ${c.to}`} direction="row" gap="small">
+					<Text>{`${c.from} ${c.kind} ${c.to}${c.note === "" ? "" : ` — ${c.note}`}`}</Text>
+					{edit !== undefined && (
+						<Button
+							hierarchy="secondary"
+							onClick={() =>
+								void action.run(async (ctx) => edit.disconnect({ from: c.from, to: c.to, kind: c.kind }, ctx))
+							}
+						>
+							{t("remove")}
+						</Button>
+					)}
+				</Stack>
+			))}
+			<Text>{t("linksNote")}</Text>
 			{action.error !== undefined && <ErrorLine text={action.error} />}
 		</Stack>
 	);

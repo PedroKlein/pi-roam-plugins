@@ -17,7 +17,8 @@ on any machine that has the repo):
 
 ```text
 instructions.md            in the prompt of every session below the place
-skills/<name>/SKILL.md     listed for those sessions (name, description, where to read it)
+skills/<name>/SKILL.md     listed for those sessions (name, description, where to read it); one with
+                           `disable-model-invocation: true` is listed apart, for when the person asks for it
 place.json                 Roam items made at the place
 ```
 
@@ -32,6 +33,8 @@ plain Instructions item instead.
 	"kind": "profile",                                                 // or "workstream"
 	"name": "Work",
 	"repos": ["github.com/o/r"],                                       // a workstream's repos
+	"references": [{ "repo": "github.com/o/lib", "reason": "its API" }], // repos to read, not change
+	"connections": [{ "from": "github.com/o/r", "kind": "depends-on", "to": "github.com/o/lib", "note": "" }],
 	"model": { "model": "claude-opus-5.5", "thinking": "medium" },     // Session defaults; optional "provider" name
 	"mcp": {
 		"jira": { "url": "https://mcp.example.com/jira" },              // sign in from the item, in the app
@@ -59,6 +62,10 @@ new, remakes what changed and removes what went; items made by hand are never to
 servers that need a sign-in get it in the app.
 
 A `model` sets the place's Session defaults: a profile gets its own, a workstream's own (made with it) gets the model.
+A workstream's own Session defaults exist for its first repo's folder; its model follows the model above it unless its
+`place.json` sets one or someone changed it by hand (setting it back to the model above makes it follow again). An
+apply at a place passes the model down to every workstream below it; a model changed by hand above (not in a
+`place.json`) reaches them at the next apply.
 
 ## Place view, import and export
 
@@ -67,14 +74,16 @@ and import and export), **Memory**, **Repos** and **Config**.
 
 - **Import** reads a folder holding a `place.json` and makes a place from it right below the place you import into,
   and one inside it for every subfolder holding a `place.json`. Each place's config folder is its own folder. A place
-  imported before with the same `id` is updated instead (folder, `place.json` applied, repos set to the file's). A
+  imported before with the same `id` is updated instead (folder, `place.json` applied, a workstream's repos,
+  references and connections set to the file's). A
   `memory.md` becomes a workstream's memory when it has none yet.
-- **Export** writes a place and the places in it into `<folder>/<name>/`: `place.json` (id, kind, name, repos and its
+- **Export** writes a place and the places in it into `<folder>/<name>/`: `place.json` (id, kind, name, a workstream's
+  repos, references and connections, and its
   config folder's settings), `instructions.md`, `skills/` and, if asked, `memory.md`. A place without an id gets one.
 
 Both need Editor at Global, and are also agent tools.
 
-## Workstream memory and repos
+## Workstream memory, repos, references and connections
 
 - **Memory**: one Markdown text in the prompt of every session in the workstream. Agents rewrite it whole when they
   learn something a later session needs. A nested workstream shows only its own, and names the workstreams around it.
@@ -82,6 +91,12 @@ Both need Editor at Global, and are also agent tools.
   Repos page searches local repos and, with `repos search --remote`, your and your orgs' repos on every account `gh`
   is signed in to, and takes a pasted URL; a repo that isn't local is cloned with `repos resolve --clone`. A new
   workstream's sessions start in its first local repo's default-branch worktree.
+- **References**: repos the workstream reads but doesn't change (an API, a library, docs), each with a reason; listed
+  with their local folders, cloned when an agent adds one. A profile's `place.json` references reach every session
+  below it.
+- **Connections**: how two repos relate, `from` `kind` `to` (`depends-on`, `deploys-to`, `configures`, `shared-lib`,
+  `imports`, `consumes`, `related`), with a note. A profile's `place.json` connections reach every session below it.
+  Notes about a repo belong in the memory.
 
 ## Agent tools
 
@@ -93,6 +108,8 @@ One switchable set, under *Agent tools* in a place's Settings (`pedroklein__plac
 | `read` | Reads one workstream whole |
 | `remember` | Rewrites the session's workstream memory |
 | `track` / `untrack` | Adds (cloning if needed) or removes a repo of the session's workstream |
+| `reference` / `unreference` | Adds (cloning if needed, with a reason) or removes a reference of the session's workstream |
+| `connect` / `disconnect` | Adds or removes a connection between repos of the session's workstream |
 | `import` / `export` | Makes or updates places from a folder of `place.json` files; writes a place as one |
 
 Agents can also make places: `pedroklein__places__profile__make`, `pedroklein__places__workstream__make`.
@@ -101,8 +118,6 @@ Agents can also make places: `pedroklein__places__profile__make`, `pedroklein__p
 
 - `repos` (which uses `gh` for GitHub) and the config folder are read on the Pi's own machine (This device).
 - The index answers only places the caller may see, with their current names.
-- A workstream's Session defaults take the model above it when the workstream is made; a later change above doesn't
-  reach it (its own `place.json` `model` does).
+- A model changed by hand on a profile reaches the workstreams below at the next apply, not at once.
 - MCP servers that need a token header (not a sign-in) can't be declared yet: `place.json` takes no secrets.
-- The agent tools can't be switched off from `place.json` yet: switch them in the place's Settings.
 - Roam's stdio MCP servers take no environment variables: wrap the command (`env VAR=… cmd`) when one needs them.

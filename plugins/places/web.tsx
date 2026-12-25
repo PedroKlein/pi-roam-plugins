@@ -63,7 +63,13 @@ export default defineFacet((_host, self) => {
 		title: messages.message("repos"),
 		icon: LinkIcon,
 		views: [
-			{ id: ReposView, title: messages.message("repos"), area: "main", component: ReposScreen, read: ["repos"] },
+			{
+				id: ReposView,
+				title: messages.message("repos"),
+				area: "main",
+				component: ReposScreen,
+				read: ["repos", "references", "connections"],
+			},
 		],
 	});
 
@@ -80,6 +86,10 @@ export default defineFacet((_host, self) => {
 			remember: { label: messages.message("toolRemember") },
 			track: { label: messages.message("toolTrack") },
 			untrack: { label: messages.message("toolUntrack") },
+			reference: { label: messages.message("toolReference") },
+			unreference: { label: messages.message("toolUnreference") },
+			connect: { label: messages.message("toolConnect") },
+			disconnect: { label: messages.message("toolDisconnect") },
 			import: { label: messages.message("toolImport") },
 			export: { label: messages.message("toolExport") },
 		},

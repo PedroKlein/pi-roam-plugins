@@ -68,7 +68,17 @@ async function importPlace(
 						await makeWorkspace(
 							deps.things,
 							Workstream,
-							{ workspace: parent, name, input: { ...input, repos: [...meta.repos] }, by },
+							{
+								workspace: parent,
+								name,
+								input: {
+									...input,
+									repos: [...meta.repos],
+									references: [...meta.references],
+									connections: [...meta.connections],
+								},
+								by,
+							},
 							ctx,
 						)
 					).workspace;
@@ -125,7 +135,13 @@ async function updatePlace(workspace: WorkspaceId, tree: PlaceTree, deps: Deps, 
 	}
 
 	if (at.repos !== "") {
-		await deps.store.setRepos({ thing: at.repos, repos: [...tree.file.meta.repos] }, ctx);
+		const { repos, references, connections } = tree.file.meta;
+		await deps.store.setRepos({ thing: at.repos, repos: [...repos] }, ctx);
+
+		await deps.store.setLinks(
+			{ thing: at.repos, workspace, references: [...references], connections: [...connections] },
+			ctx,
+		);
 	}
 }
 
@@ -172,6 +188,17 @@ export async function exportPlace(
 
 		if (row.kind === "workstream") {
 			placeJson["repos"] = row.repos;
+			const links = await store.linksAt({ workspace: row.workspace }, ctx);
+			delete placeJson["references"];
+			delete placeJson["connections"];
+
+			if (links.references.length > 0) {
+				placeJson["references"] = links.references;
+			}
+
+			if (links.connections.length > 0) {
+				placeJson["connections"] = links.connections;
+			}
 		}
 
 		const children = rows.filter((r) => r.parent === row.workspace);

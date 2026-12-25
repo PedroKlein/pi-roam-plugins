@@ -1,9 +1,10 @@
 // The agents' tools (`pedroklein__places__tools__<switch>`: the full name is the tool's, its last part the switch), each while its switch is on: search and read any
 // workstream (the index), rewrite the nearest workstream's memory, add or remove its repos.
-import { agentTool, arr, bool, described, obj, opt, str } from "@earendil-works/pi-roam/v1";
+import { agentTool, arr, bool, described, obj, oneOf, opt, str } from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { answered, type CodeModeTool, defineTool, getThingWith } from "@earendil-works/pi-roam/v1/worker/harness";
 import {
+	CONNECTION_KINDS,
 	ExportReport,
 	FolderText,
 	ImportReport,
@@ -19,11 +20,24 @@ import { held } from "./held.ts";
 /** The description of the tools' namespace. */
 export const TOOLS_DESCRIPTION =
 	"Profiles and Workstreams: search and read any workstream in this Pi (read only, also those your session isn't " +
-	"in), keep your workstream's memory, change its repos, import and export places as folders of place.json files.";
+	"in), keep your workstream's memory, change its repos, references and connections, import and export places as " +
+	"folders of place.json files.";
 
 /** The tools, in the switches' order. */
 export function placesTools(): readonly CodeModeTool[] {
-	return [search(), read(), remember(), track(), untrack(), importTool(), exportTool()];
+	return [
+		search(),
+		read(),
+		remember(),
+		track(),
+		untrack(),
+		reference(),
+		unreference(),
+		connect(),
+		disconnect(),
+		importTool(),
+		exportTool(),
+	];
 }
 
 function search(): CodeModeTool {
@@ -101,6 +115,94 @@ function untrack(): CodeModeTool {
 		execute: async ({ repo }, _api, context) => {
 			await chord(
 				async (ctx) => (await getThingWith(ReposKind, need(held.repos), "edit", ctx)).remove({ repo }, ctx),
+				context,
+			);
+
+			return answered({});
+		},
+	});
+}
+
+function reference(): CodeModeTool {
+	return defineTool({
+		name: agentTool(ToolsKind.name, "reference"),
+		description:
+			"Adds `repo` (a URL or host/owner/repo) to your workstream's references, with `reason`: a repo kept on this " +
+			"machine for reading (an API, a library, docs), not worked on. Clones it with `repos clone` if it isn't " +
+			"here; adding it again updates the reason. Answers `{ path }`, its folder.",
+		parameters: obj({
+			repo: described(str({ min: 3, max: 500 }), "A repo URL or host/owner/repo."),
+			reason: described(str({ max: 500 }), "Why it's referenced, e.g. 'Roam API and built-in plugins'."),
+		}),
+		structuredOutputSchema: obj({ path: str() }),
+		execute: async ({ repo, reason }, _api, context) =>
+			answered({
+				path: await chord(
+					async (ctx) =>
+						(await getThingWith(ReposKind, need(held.repos), "edit", ctx)).refer({ repo, reason }, ctx),
+					context,
+				),
+			}),
+	});
+}
+
+function unreference(): CodeModeTool {
+	return defineTool({
+		name: agentTool(ToolsKind.name, "unreference"),
+		description:
+			"Removes `repo` (host/owner/repo) from your workstream's references; its folder stays. Answers `{}`.",
+		parameters: obj({ repo: RepoIdentity }),
+		structuredOutputSchema: obj({}),
+		execute: async ({ repo }, _api, context) => {
+			await chord(
+				async (ctx) => (await getThingWith(ReposKind, need(held.repos), "edit", ctx)).unrefer({ repo }, ctx),
+				context,
+			);
+
+			return answered({});
+		},
+	});
+}
+
+function connect(): CodeModeTool {
+	return defineTool({
+		name: agentTool(ToolsKind.name, "connect"),
+		description:
+			"Records how two repos relate, read `from` `kind` `to` (e.g. my-pi depends-on pi-roam-plugins), with an " +
+			"optional `note`, in your workstream; the same from, kind and to again updates the note. Use it for " +
+			"relations a later session needs to know, between repos or references. Answers `{}`.",
+		parameters: obj({
+			from: RepoIdentity,
+			to: RepoIdentity,
+			kind: described(oneOf(...CONNECTION_KINDS), "How `from` relates to `to`."),
+			note: opt(str({ max: 500 })),
+		}),
+		structuredOutputSchema: obj({}),
+		execute: async ({ from, to, kind, note }, _api, context) => {
+			await chord(
+				async (ctx) =>
+					(await getThingWith(ReposKind, need(held.repos), "edit", ctx)).connect(
+						{ from, to, kind, note: note ?? "" },
+						ctx,
+					),
+				context,
+			);
+
+			return answered({});
+		},
+	});
+}
+
+function disconnect(): CodeModeTool {
+	return defineTool({
+		name: agentTool(ToolsKind.name, "disconnect"),
+		description: "Removes the connection `from` `kind` `to` from your workstream. Answers `{}`.",
+		parameters: obj({ from: RepoIdentity, to: RepoIdentity, kind: oneOf(...CONNECTION_KINDS) }),
+		structuredOutputSchema: obj({}),
+		execute: async ({ from, to, kind }, _api, context) => {
+			await chord(
+				async (ctx) =>
+					(await getThingWith(ReposKind, need(held.repos), "edit", ctx)).disconnect({ from, to, kind }, ctx),
 				context,
 			);
 

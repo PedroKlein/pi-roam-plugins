@@ -100,6 +100,8 @@ describe("parsePlaceFile's place fields", () => {
 			kind: "workstream",
 			name: "kms",
 			repos: ["github.com/o/r"],
+			references: [],
+			connections: [],
 			model: { model: "claude-haiku-5.5", thinking: "low", provider: "GitHub Copilot" },
 		});
 
@@ -117,8 +119,28 @@ describe("parsePlaceFile's place fields", () => {
 			JSON.stringify({ id: "a b", kind: "team", repos: ["nope"], model: { model: "m" } }),
 		);
 
-		assert.deepEqual(meta, { repos: [], model: { model: "m", thinking: "medium" } });
+		assert.deepEqual(meta, { repos: [], references: [], connections: [], model: { model: "m", thinking: "medium" } });
 		assert.equal(problems.length, 3);
+	});
+
+	it("reads references and connections, and reports entries it can't use", () => {
+		const { meta, problems } = parsePlaceFile(
+			JSON.stringify({
+				references: [{ repo: "github.com/o/lib", reason: "its API" }, { repo: "nope" }],
+				connections: [
+					{ from: "github.com/o/app", to: "github.com/o/lib", kind: "depends-on" },
+					{ from: "github.com/o/app", to: "github.com/o/lib", kind: "likes" },
+				],
+			}),
+		);
+
+		assert.deepEqual(meta.references, [{ repo: "github.com/o/lib", reason: "its API" }]);
+
+		assert.deepEqual(meta.connections, [
+			{ from: "github.com/o/app", to: "github.com/o/lib", kind: "depends-on", note: "" },
+		]);
+
+		assert.equal(problems.length, 2);
 	});
 });
 

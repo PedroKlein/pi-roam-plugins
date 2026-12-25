@@ -123,6 +123,10 @@ export async function applyPlaceFile(
 		}
 	}
 
+	if ((await store.kindOf({ workspace }, ctx)) === "workstream") {
+		await store.setFollow({ workspace, own: wanted.items.some((item) => item.kind === "defaults") }, ctx);
+	}
+
 	for (const gone of made.values()) {
 		try {
 			await things.remove({ thing: gone.thing as ThingId }, ctx);
@@ -133,7 +137,58 @@ export async function applyPlaceFile(
 		}
 	}
 
+	try {
+		applied.push(...(await followModels(workspace, store, ctx)));
+	} catch (error) {
+		problems.push(`Models below: ${error instanceof Error ? error.message : String(error)}`);
+	}
+
 	return { at, applied, problems };
+}
+
+/**
+ * Gives every workstream at or below `root` whose model isn't its own the model above it, top down: its own Session
+ * defaults (made with it, for its first repo's folder) would otherwise keep the model it was made with. A model set
+ * by hand (neither the one given last nor the one above) is left as it is, as is one its `place.json` sets.
+ */
+export async function followModels(root: WorkspaceId, store: Store, ctx: Ctx<PiRoamPrincipal>): Promise<string[]> {
+	const rows = await store.all({}, ctx);
+	const lines: string[] = [];
+	const queue: string[] = [root];
+
+	for (let at = queue.shift(); at !== undefined; at = queue.shift()) {
+		queue.push(...rows.filter((r) => r.parent === at).map((r) => r.workspace));
+		const row = rows.find((r) => r.workspace === at);
+
+		if (row?.kind !== "workstream") {
+			continue;
+		}
+
+		const follow = await store.followOf({ workspace: at }, ctx);
+		const own = follow.own ? undefined : await thingAt(SessionDefaultsKind, at as WorkspaceId, ctx);
+		const edit = own === undefined ? undefined : withTicks(own, "edit");
+
+		if (edit === undefined) {
+			continue;
+		}
+
+		const now = JSON.stringify(edit.defaults.value.model);
+		const above = (await nearestDefaults(row.parent as WorkspaceId, ctx)).model;
+		const wanted = JSON.stringify(above);
+
+		if (now !== wanted && follow.last !== "" && now !== follow.last) {
+			continue;
+		}
+
+		if (now !== wanted && above !== null) {
+			await edit.setFields({ model: above }, ctx);
+			lines.push(`${row.name}: model ${above.model}, from above`);
+		}
+
+		await store.setFollow({ workspace: at, last: wanted }, ctx);
+	}
+
+	return lines;
 }
 
 async function makeItem(

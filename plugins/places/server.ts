@@ -7,6 +7,7 @@ import {
 	invalid,
 	type PiRoamPrincipal,
 	type Reference,
+	type Static,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
@@ -22,6 +23,8 @@ import {
 	IndexKind,
 	MemoryKind,
 	Profile,
+	type RepoConnection as RepoConnectionSchema,
+	type RepoReference as RepoReferenceSchema,
 	ReposKind,
 	TOOL_SWITCHES,
 	ToolsKind,
@@ -31,15 +34,17 @@ import { placesPlugin } from "./plugin.ts";
 import { applyPlaceFile } from "./src/apply.ts";
 import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
-import { cloneRepo, localRepos, readInstructions, readSkills, remoteRepos } from "./src/machine.ts";
+import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
+import { parsePlaceFile } from "./src/place-file.ts";
 import { livePlace } from "./src/roam.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
 
-// Version 2 added the import and export switches: a stored list of switches off stays as it was.
+// Version 2 added the import and export switches, version 3 reference, unreference, connect and disconnect: a stored
+// list of switches off stays as it was.
 const ToolSwitches = placesPlugin.thingValue(ToolsKind, "switches", {
 	...switchesValue(TOOL_SWITCHES),
-	version: 2,
+	version: 3,
 	migrate: (old) =>
 		Array.isArray(old)
 			? old.filter(
@@ -91,7 +96,12 @@ export default defineFacet((host) => {
 			const things: WorkspaceThing[] = [
 				...startThings(input),
 				{ kind: MemoryKind, name: "Memory", input: {}, fixed: true },
-				{ kind: ReposKind, name: "Repos", input: { repos }, fixed: true },
+				{
+					kind: ReposKind,
+					name: "Repos",
+					input: { repos, references: input.references ?? [], connections: input.connections ?? [] },
+					fixed: true,
+				},
 			];
 
 			if (defaults !== undefined) {
@@ -142,7 +152,7 @@ export default defineFacet((host) => {
 						things.release();
 					}
 				},
-				prompt: async () => {
+				prompt: async (ctx) => {
 					const folder = current.value?.folder ?? "";
 
 					if (folder === "") {
@@ -150,7 +160,15 @@ export default defineFacet((host) => {
 					}
 
 					try {
-						return { instructions: await readInstructions(folder), skills: await readSkills(folder) };
+						const own = { instructions: await readInstructions(folder), skills: await readSkills(folder) };
+						const workspace = current.value?.workspace ?? "";
+
+						// A workstream's references and connections are its Repos thing's (set from the file at import).
+						if ((await store.kindOf({ workspace }, ctx)) !== "profile") {
+							return own;
+						}
+
+						return { ...own, ...(await profileLinks(folder)) };
 					} catch (error) {
 						const why = error instanceof Error ? error.message : String(error);
 
@@ -178,12 +196,39 @@ export default defineFacet((host) => {
 
 	thingServer(host, ReposKind, {
 		making: async ({ thing, workspace, input }, ctx) => {
-			await withStore(ctx, async (store) => store.startRepos({ thing, workspace, repos: input.repos }, ctx));
+			await withStore(ctx, async (store) => {
+				await store.startRepos({ thing, workspace, repos: input.repos }, ctx);
+
+				await store.setLinks(
+					{ thing, workspace, references: input.references ?? [], connections: input.connections ?? [] },
+					ctx,
+				);
+			});
 		},
-		implement: ({ thing, self }) => {
+		implement: ({ thing, workspace, self }) => {
 			const store = self.get(PlacesStore, {});
 			const row = self.liveQuery(store.repoLists.one, { thing }, { first: 1 });
 			const repos = self.derive([row], ([{ rows }]) => rows[0]?.repos ?? []);
+			const linkRow = self.liveQuery(store.links.one, { thing }, { first: 1 });
+			const references = self.derive([linkRow], ([{ rows }]) => rows[0]?.references ?? []);
+			const connections = self.derive([linkRow], ([{ rows }]) => rows[0]?.connections ?? []);
+
+			const setLinks = async (
+				change: { references?: RepoReference[]; connections?: RepoConnection[] },
+				ctx: Ctx<PiRoamPrincipal>,
+			): Promise<null> =>
+				store.setLinks(
+					{
+						thing,
+						workspace,
+						references: change.references ?? [...references.value],
+						connections: change.connections ?? [...connections.value],
+					},
+					ctx,
+				);
+
+			const sameLink = (a: RepoConnection, b: Omit<RepoConnection, "note">) =>
+				a.from === b.from && a.to === b.to && a.kind === b.kind;
 
 			const change = async (fn: (all: readonly string[]) => string[], ctx: Ctx<PiRoamPrincipal>): Promise<null> =>
 				store.setRepos({ thing, repos: fn(repos.value) }, ctx);
@@ -193,6 +238,28 @@ export default defineFacet((host) => {
 
 			return {
 				repos: () => repos,
+				references: () => references,
+				connections: () => connections,
+				refer: async ({ repo: given, reason }, ctx) => {
+					const repo = identityOf(given);
+
+					if (repo === undefined) {
+						throw invalid("args", `Not a repo URL or host/owner/repo: ${given}`);
+					}
+
+					const path = await cloneRepo(repo);
+					const rest = references.value.filter((r) => r.repo !== repo);
+					await setLinks({ references: [...rest, { repo, reason }] }, ctx);
+
+					return path;
+				},
+				unrefer: async ({ repo }, ctx) =>
+					setLinks({ references: references.value.filter((r) => r.repo !== repo) }, ctx),
+				connect: async (link, ctx) =>
+					setLinks({ connections: [...connections.value.filter((c) => !sameLink(c, link)), link] }, ctx),
+				disconnect: async (link, ctx) =>
+					setLinks({ connections: connections.value.filter((c) => !sameLink(c, link)) }, ctx),
+				setLinks: async (links, ctx) => setLinks(links, ctx),
 				add: async ({ repo }, ctx) => change(withRepo(repo), ctx),
 				remove: async ({ repo }, ctx) => change((all) => all.filter((r) => r !== repo), ctx),
 				local: async ({ query }) => {
@@ -291,6 +358,10 @@ export default defineFacet((host) => {
 
 type StoreRef = Reference<typeof PlacesStore>;
 
+type RepoReference = Static<typeof RepoReferenceSchema>;
+
+type RepoConnection = Static<typeof RepoConnectionSchema>;
+
 /** Every place the caller is present at, with its live name and parent (renames and moves show at once). */
 async function visibleRows(store: StoreRef, ctx: Ctx<PiRoamPrincipal>) {
 	const rows = await store.all({}, ctx);
@@ -355,6 +426,26 @@ async function applyAt(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promi
 			things.release();
 		}
 	});
+}
+
+/** A profile's `place.json` references, each with its local folder (`""`: not here), and connections. */
+async function profileLinks(folder: string): Promise<{
+	references: { repo: string; reason: string; path: string }[];
+	connections: RepoConnection[];
+}> {
+	const text = await readPlaceJson(folder);
+
+	const { references, connections } = (text === undefined ? undefined : parsePlaceFile(text))?.meta ?? {
+		references: [],
+		connections: [],
+	};
+
+	const local = references.length === 0 ? [] : await localRepos().catch(() => []);
+
+	return {
+		references: references.map((r) => ({ ...r, path: local.find((l) => l.identity === r.repo)?.path ?? "" })),
+		connections: [...connections],
+	};
 }
 
 /** A place's own config: its config folder (the one source of its instructions), else an Instructions item. */

@@ -30,12 +30,42 @@ export interface WantedModel {
 	readonly provider?: string;
 }
 
-/** What `place.json` says about the place itself: its stable id, kind and name (for import), repos and model. */
+/** A repo kept for reading, and why. */
+export interface WantedReference {
+	readonly repo: string;
+	readonly reason: string;
+}
+
+/** How one repo relates to another: `from` `kind` `to`, with a note. */
+export interface WantedConnection {
+	readonly from: string;
+	readonly to: string;
+	readonly kind: (typeof CONNECTION_KINDS)[number];
+	readonly note: string;
+}
+
+/** How one repo relates to another, read "from <kind> to" (pi-repos' connection kinds, and plain `related`). */
+export const CONNECTION_KINDS = [
+	"depends-on",
+	"deploys-to",
+	"configures",
+	"shared-lib",
+	"imports",
+	"consumes",
+	"related",
+] as const;
+
+/**
+ * What `place.json` says about the place itself: its stable id, kind and name (for import), repos, references,
+ * connections and model.
+ */
 export interface PlaceMeta {
 	readonly id?: string;
 	readonly kind?: "profile" | "workstream";
 	readonly name?: string;
 	readonly repos: readonly string[];
+	readonly references: readonly WantedReference[];
+	readonly connections: readonly WantedConnection[];
 	readonly model?: WantedModel;
 }
 
@@ -46,7 +76,7 @@ export interface PlaceFile {
 	readonly problems: readonly string[];
 }
 
-const META_KEYS = ["$schema", "id", "kind", "name", "repos", "model"];
+const META_KEYS = ["$schema", "id", "kind", "name", "repos", "references", "connections", "model"];
 
 const IDENTITY = /^[^/\s]+\/[^/\s]+\/[^/\s]+$/;
 
@@ -101,11 +131,16 @@ export function parsePlaceFile(text: string): PlaceFile {
 	return { meta, items, problems };
 }
 
-const NO_META: PlaceMeta = { repos: [] };
+const NO_META: PlaceMeta = { repos: [], references: [], connections: [] };
 
 function metaOf(json: Record<string, unknown>, problems: string[]): PlaceMeta {
 	const { id, kind, name, repos, model } = json;
-	const meta: { -readonly [K in keyof PlaceMeta]: PlaceMeta[K] } = { repos: [] };
+
+	const meta: { -readonly [K in keyof PlaceMeta]: PlaceMeta[K] } = {
+		repos: [],
+		references: referencesOf(json["references"], problems),
+		connections: connectionsOf(json["connections"], problems),
+	};
 
 	if (typeof id === "string" && /^[\w.-]{1,100}$/.test(id)) {
 		meta.id = id;
@@ -142,6 +177,67 @@ function metaOf(json: Record<string, unknown>, problems: string[]): PlaceMeta {
 	}
 
 	return meta;
+}
+
+function referencesOf(value: unknown, problems: string[]): WantedReference[] {
+	if (value === undefined) {
+		return [];
+	}
+
+	const list = Array.isArray(value) ? (value as unknown[]) : [];
+
+	const out = list.flatMap((entry): WantedReference[] => {
+		if (isRecord(entry) && typeof entry["repo"] === "string" && IDENTITY.test(entry["repo"])) {
+			const reason = typeof entry["reason"] === "string" ? entry["reason"].slice(0, 500) : "";
+
+			return [{ repo: entry["repo"], reason }];
+		}
+
+		problems.push('place.json: each reference needs a "repo" (host/owner/repo) and an optional "reason"');
+
+		return [];
+	});
+
+	if (!Array.isArray(value)) {
+		problems.push("place.json: references must be a list");
+	}
+
+	return out;
+}
+
+function connectionsOf(value: unknown, problems: string[]): WantedConnection[] {
+	if (value === undefined) {
+		return [];
+	}
+
+	if (!Array.isArray(value)) {
+		problems.push("place.json: connections must be a list");
+
+		return [];
+	}
+
+	return (value as unknown[]).flatMap((entry): WantedConnection[] => {
+		const kind = isRecord(entry) ? CONNECTION_KINDS.find((k) => k === entry["kind"]) : undefined;
+
+		if (
+			isRecord(entry) &&
+			kind !== undefined &&
+			typeof entry["from"] === "string" &&
+			IDENTITY.test(entry["from"]) &&
+			typeof entry["to"] === "string" &&
+			IDENTITY.test(entry["to"])
+		) {
+			const note = typeof entry["note"] === "string" ? entry["note"].slice(0, 500) : "";
+
+			return [{ from: entry["from"], to: entry["to"], kind, note }];
+		}
+
+		problems.push(
+			`place.json: each connection needs "from" and "to" (host/owner/repo), a "kind" (${CONNECTION_KINDS.join(", ")}) and an optional "note"`,
+		);
+
+		return [];
+	});
 }
 
 function modelOf(value: unknown): WantedModel | undefined {

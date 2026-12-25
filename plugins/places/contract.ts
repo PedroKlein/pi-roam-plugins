@@ -10,6 +10,7 @@ import {
 	method,
 	nul,
 	obj,
+	oneOf,
 	opt,
 	participant,
 	str,
@@ -18,12 +19,26 @@ import {
 import { toolSwitches } from "@earendil-works/pi-roam/v1/harness";
 import { messages } from "./messages.ts";
 import { placesPlugin } from "./plugin.ts";
+import { CONNECTION_KINDS } from "./src/place-file.ts";
 
 /** A folder as typed (`~/` allowed), read on Pi's server machine. */
 export const FolderText = str({ max: 1000 });
 
 /** A repo's identity, `host/owner/repo` as `repos list` names it. */
 export const RepoIdentity = str({ min: 3, max: 300, pattern: "^[^/\\s]+/[^/\\s]+/[^/\\s]+$" });
+
+export { CONNECTION_KINDS };
+
+/** A repo kept locally for reading, not worked on, and why. */
+export const RepoReference = obj({ repo: RepoIdentity, reason: str({ max: 500 }) });
+
+/** A connection between two repos (`from` `kind` `to`), with an optional note. */
+export const RepoConnection = obj({
+	from: RepoIdentity,
+	to: RepoIdentity,
+	kind: oneOf(...CONNECTION_KINDS),
+	note: str({ max: 500 }),
+});
 
 /** A place's stable id in `place.json`: an import again updates the place instead of making another. */
 export const FileId = str({ min: 1, max: 100, pattern: "^[\\w.-]+$" });
@@ -43,6 +58,8 @@ export const Workstream = placesPlugin.workspace("workstream", {
 		configFolder: opt(FolderText),
 		instructions: opt(str()),
 		repos: opt(arr(RepoIdentity)),
+		references: opt(arr(RepoReference)),
+		connections: opt(arr(RepoConnection)),
 		fileId: opt(FileId),
 	}),
 });
@@ -50,10 +67,18 @@ export const Workstream = placesPlugin.workspace("workstream", {
 /** What the last apply of `place.json` did: when, the items it made or changed, and what it couldn't use. */
 export const ApplyReport = obj({ at: int(), applied: arr(str()), problems: arr(str()) });
 
-/** What a config folder gives the agents' prompt. */
+/** A reference with its local folder (`""`: not on this machine). */
+export const LocalReference = obj({ repo: str(), reason: str(), path: str() });
+
+/**
+ * What a config folder gives the agents' prompt: instructions, skills and, for a profile, its `place.json`'s references
+ * (with their local folders) and connections, which reach every session below it.
+ */
 export const FolderPrompt = obj({
+	references: opt(arr(LocalReference)),
+	connections: opt(arr(RepoConnection)),
 	instructions: str(),
-	skills: arr(obj({ name: str(), description: str(), path: str() })),
+	skills: arr(obj({ name: str(), description: str(), path: str(), manual: opt(bool()) })),
 });
 
 /**
@@ -97,14 +122,25 @@ export const LocalRepo = obj({ identity: str(), path: str() });
 /** A repo a GitHub host offers: its identity and description. */
 export const RemoteRepo = obj({ identity: str(), description: str() });
 
-/** A workstream's repos, by identity; `repos` finds or clones them. */
+/**
+ * A workstream's repos, by identity (`repos` finds or clones them), the repos it references for reading, and how they
+ * connect.
+ */
 export const ReposKind = placesPlugin.thing("repos", {
 	version: 1,
 	make: { atLeast: editor },
-	state: { repos: arr(str()) },
+	state: { repos: arr(str()), references: arr(RepoReference), connections: arr(RepoConnection) },
 	methods: {
 		add: method(obj({ repo: RepoIdentity }), nul()),
 		remove: method(obj({ repo: RepoIdentity }), nul()),
+		/** Adds or updates a reference, cloning its repo if it isn't local; answers its folder. */
+		refer: method(obj({ repo: str({ min: 3, max: 500 }), reason: str({ max: 500 }) }), str()),
+		unrefer: method(obj({ repo: RepoIdentity }), nul()),
+		/** Adds a connection, or updates the note of the same `from`, `kind` and `to`. */
+		connect: method(RepoConnection, nul()),
+		disconnect: method(obj({ from: RepoIdentity, to: RepoIdentity, kind: oneOf(...CONNECTION_KINDS) }), nul()),
+		/** Replaces the references and connections (an import). */
+		setLinks: method(obj({ references: arr(RepoReference), connections: arr(RepoConnection) }), nul()),
 		/** Local repos matching `query`. */
 		local: method(obj({ query: str({ max: 200 }) }), arr(LocalRepo)),
 		/** The repos not cloned yet matching `query`: the person's and their orgs', on every account `gh` is signed in to. */
@@ -113,14 +149,30 @@ export const ReposKind = placesPlugin.thing("repos", {
 		clone: method(obj({ repo: str({ min: 3, max: 500 }) }), str()),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["repos"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["repos", "references", "connections"], atLeast: viewer },
 		edit: {
 			label: messages.message("tickEdit"),
-			gives: ["read", "add", "remove", "local", "remote", "clone"],
+			gives: [
+				"read",
+				"add",
+				"remove",
+				"local",
+				"remote",
+				"clone",
+				"refer",
+				"unrefer",
+				"connect",
+				"disconnect",
+				"setLinks",
+			],
 			atLeast: participant,
 		},
 	},
-	input: obj({ repos: arr(RepoIdentity) }),
+	input: obj({
+		repos: arr(RepoIdentity),
+		references: opt(arr(RepoReference)),
+		connections: opt(arr(RepoConnection)),
+	}),
 });
 
 /** A workstream as the index answers it. */
@@ -173,7 +225,19 @@ export const IndexKind = placesPlugin.thing("index", {
 });
 
 /** The agents' tools, one switch each: the last part of each tool's name. */
-export const TOOL_SWITCHES = ["search", "read", "remember", "track", "untrack", "import", "export"] as const;
+export const TOOL_SWITCHES = [
+	"search",
+	"read",
+	"remember",
+	"track",
+	"untrack",
+	"reference",
+	"unreference",
+	"connect",
+	"disconnect",
+	"import",
+	"export",
+] as const;
 
 /** The agents' tools (`pedroklein__places__tools__<switch>`), switchable per place. */
 export const ToolsKind = placesPlugin.thing("tools", toolSwitches(TOOL_SWITCHES, "Profiles and Workstreams"));

@@ -21,27 +21,72 @@ export function configSection(things: readonly HeldThing<typeof ConfigKind>[]): 
 					continue;
 				}
 
-				const { instructions, skills } = await chord(async (ctx) => read.prompt(ctx), context);
+				const { instructions, skills, references, connections } = await chord(
+					async (ctx) => read.prompt(ctx),
+					context,
+				);
+
 				parts.push(`# From config folder ${read.folder.value}`);
 
 				if (instructions.trim() !== "") {
 					parts.push(instructions.trim());
 				}
 
-				if (skills.length > 0) {
+				const offered = skills.filter((s) => s.manual !== true);
+				const manual = skills.filter((s) => s.manual === true);
+
+				if (offered.length > 0) {
 					parts.push(
 						"",
 						"Skills (read a skill's file with the read tool when a task matches its description):",
-						...skills.map((s) => `- ${s.name}: ${s.description} (${s.path})`),
+						...offered.map((s) => `- ${s.name}: ${s.description} (${s.path})`),
 					);
 				}
 
-				parts.push("");
+				if (manual.length > 0) {
+					parts.push(
+						"",
+						"Skills only for when the person asks for one by name (never pick these yourself):",
+						...manual.map((s) => `- ${s.name} (${s.path})`),
+					);
+				}
+
+				parts.push(...linkLines(references ?? [], connections ?? []), "");
 			}
 
 			return parts.length === 0 ? undefined : parts.join("\n").trim();
 		},
 	};
+}
+
+/** Lines for references (with their folders) and connections; none when there are neither. */
+function linkLines(
+	references: readonly { repo: string; reason: string; path: string }[],
+	connections: readonly { from: string; to: string; kind: string; note: string }[],
+): string[] {
+	const lines: string[] = [];
+
+	if (references.length > 0) {
+		lines.push(
+			"",
+			"References (repos to read for context, not to change):",
+			...references.map(
+				(r) =>
+					`- ${r.repo}: ${r.path === "" ? "not on this machine (`repos clone` it)" : r.path}` +
+					(r.reason === "" ? "" : ` (${r.reason})`),
+			),
+		);
+	}
+
+	if (connections.length > 0) {
+		lines.push(
+			"",
+			"Connections:",
+			...connections.map((c) => `- ${c.from} ${c.kind} ${c.to}${c.note === "" ? "" : `: ${c.note}`}`),
+		);
+	}
+
+	return lines;
 }
 
 /** The nearest workstream's memory, and the workstreams it sits in. */
@@ -96,7 +141,9 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 			}
 
 			const repos = [...read.repos.value];
-			const key = repos.join("\n");
+			const references = [...read.references.value];
+			const connections = [...read.connections.value];
+			const key = JSON.stringify([repos, references, connections]);
 
 			if (cache?.key === key && Date.now() - cache.at < REPOS_TTL_MS) {
 				return cache.text;
@@ -109,20 +156,25 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 					? []
 					: await chord(async (ctx) => edit.local({ query: "" }, ctx), context).catch(() => []);
 
-			const lines = repos.map((repo) => {
-				const found = local.find((l) => l.identity === repo);
+			const pathOf = (repo: string): string => local.find((l) => l.identity === repo)?.path ?? "";
 
-				return found === undefined
-					? `- ${repo}: not on this machine (\`repos clone\` it)`
-					: `- ${repo}: ${found.path}`;
+			const lines = repos.map((repo) => {
+				const path = pathOf(repo);
+
+				return path === "" ? `- ${repo}: not on this machine (\`repos clone\` it)` : `- ${repo}: ${path}`;
 			});
 
 			const text = [
 				"# Workstream repos",
 				"The repos this workstream works on, with their local folders. Work in a repo's folder or a worktree " +
-					"(`repos wt`). Change the list with pedroklein__places__tools__track / __untrack.",
+					"(`repos wt`). Change the list with pedroklein__places__tools__track / __untrack; references (repos " +
+					"to read, not change) with __reference / __unreference; how repos relate with __connect / __disconnect.",
 				"",
 				...(lines.length === 0 ? ["(none yet)"] : lines),
+				...linkLines(
+					references.map((r) => ({ ...r, path: pathOf(r.repo) })),
+					connections,
+				),
 			].join("\n");
 
 			cache = { at: Date.now(), key, text };

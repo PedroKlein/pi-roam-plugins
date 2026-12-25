@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- References (repos to read, with a reason) and connections between repos: in `place.json` (a profile's reach
+  every session below), on a workstream's Repos page, and as the agent tools `reference`, `unreference`, `connect`
+  and `disconnect`.
+- A workstream's model follows the model above it unless its `place.json` sets one or it was changed by hand.
+- Skills with `disable-model-invocation: true` are listed apart, only for when the person asks for them.
 - `place.json` `tools`: agent tool switches by tools namespace (`pi__tools__coding`: `{ "bash": false }`;
   `enabled` for code mode and subagents), applied only by people at Editor and agents at Admin of the place.
 - Import answers the problems of applying each `place.json`, not only of reading it.

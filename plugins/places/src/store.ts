@@ -2,19 +2,21 @@
 // workstream's memory and repos, and the Roam items `place.json` made (so an apply changes only its own).
 import {
 	arr,
+	bool,
 	eq,
 	type FacetHost,
 	type JsonValue,
 	method,
 	nul,
 	obj,
+	opt,
 	type PiRoamPrincipal,
 	queries,
 	query,
 	type Static,
 	str,
 } from "@earendil-works/pi-roam/v1";
-import { ApplyReport } from "../contract.ts";
+import { ApplyReport, RepoConnection, RepoReference } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
 
 /** A place as the index reads it, with its workstream's memory and repos. */
@@ -32,6 +34,9 @@ export const PlaceRow = obj({
 /** The things a place was made with (`""`: none), and its kind and `place.json` id. */
 export const PlaceThings = obj({ kind: str(), fileId: str(), config: str(), memory: str(), repos: str() });
 
+/** A workstream's model: its own, or following the one above (the last one given, as JSON). */
+export const Follow = obj({ own: bool(), last: str() });
+
 /** An item `place.json` made: its key (place, kind, name), its thing and the fingerprint of what made it. */
 export const ManagedRow = obj({ key: str(), workspace: str(), thing: str(), fingerprint: str() });
 
@@ -46,6 +51,24 @@ export const PlacesStore = placesPlugin.local("store", {
 	members: {
 		memories: queries(obj({ text: str() }), { one: obj({ thing: str() }) }),
 		repoLists: queries(obj({ repos: arr(str()) }), { one: obj({ thing: str() }) }),
+		links: queries(obj({ references: arr(RepoReference), connections: arr(RepoConnection) }), {
+			one: obj({ thing: str() }),
+		}),
+		/** A workstream's references and connections (none: empty). */
+		linksAt: method(
+			obj({ workspace: str() }),
+			obj({ references: arr(RepoReference), connections: arr(RepoConnection) }),
+		),
+		/** Replaces a repos thing's references and connections. */
+		setLinks: method(
+			obj({
+				thing: str(),
+				workspace: str(),
+				references: arr(RepoReference),
+				connections: arr(RepoConnection),
+			}),
+			nul(),
+		),
 		configs: queries(obj({ workspace: str(), folder: str(), report: ApplyReport }), { one: obj({ thing: str() }) }),
 		putPlace: method(obj({ workspace: str(), kind: str(), parent: str(), name: str() }), nul()),
 		startMemory: method(obj({ thing: str(), workspace: str() }), nul()),
@@ -70,6 +93,12 @@ export const PlacesStore = placesPlugin.local("store", {
 		setFileId: method(obj({ workspace: str(), fileId: str() }), nul()),
 		/** The place with `place.json` id `fileId`: `""` when none. */
 		byFileId: method(obj({ fileId: str() }), str()),
+		/**
+		 * Whether a workstream's model is its own (`place.json` sets one), and the model the plugin last gave it from
+		 * above (JSON, `""`: none yet): a model other than both was set by hand, so it is its own too.
+		 */
+		followOf: method(obj({ workspace: str() }), Follow),
+		setFollow: method(obj({ workspace: str(), own: opt(bool()), last: opt(str()) }), nul()),
 	},
 });
 
@@ -103,6 +132,18 @@ const FileIds = placesPlugin.table("file-ids", {
 	key: ["workspace"],
 });
 
+const Links = placesPlugin.table("links", {
+	version: 1,
+	columns: { thing: str(), workspace: str(), references: str(), connections: str() },
+	key: ["thing"],
+});
+
+const Follows = placesPlugin.table("follows", {
+	version: 1,
+	columns: { workspace: str(), own: bool(), last: str() },
+	key: ["workspace"],
+});
+
 const Managed = placesPlugin.table("managed", {
 	version: 1,
 	columns: { key: str(), workspace: str(), thing: str(), fingerprint: str() },
@@ -118,6 +159,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		const configs = self.table(Configs);
 		const managed = self.table(Managed);
 		const fileIds = self.table(FileIds);
+		const follows = self.table(Follows);
+		const links = self.table(Links);
 
 		const write = async (ctx: Parameters<typeof self.tx>[1], fn: (tx: Tx) => void): Promise<null> =>
 			self.tx(async (tx) => {
@@ -147,6 +190,40 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				},
 				{ one: ({ thing }: { thing: string }) => query(Configs).where((row) => eq(row.thing, thing)) },
 			),
+			links: self.queries(
+				links,
+				{
+					map: ({ references, connections }) => ({
+						references: JSON.parse(references) as Static<typeof RepoReference>[],
+						connections: JSON.parse(connections) as Static<typeof RepoConnection>[],
+					}),
+					reads: ["references", "connections"],
+				},
+				{ one: ({ thing }: { thing: string }) => query(Links).where((row) => eq(row.thing, thing)) },
+			),
+			linksAt: async ({ workspace }, ctx) =>
+				self.tx(async (tx) => {
+					for await (const row of tx.rows(
+						links,
+						query(Links).where((r) => eq(r.workspace, workspace)),
+					)) {
+						return {
+							references: JSON.parse(row.references) as Static<typeof RepoReference>[],
+							connections: JSON.parse(row.connections) as Static<typeof RepoConnection>[],
+						};
+					}
+
+					return { references: [], connections: [] };
+				}, ctx),
+			setLinks: async ({ thing, workspace, references, connections }, ctx) =>
+				write(ctx, (tx) => {
+					tx.put(links, {
+						thing,
+						workspace,
+						references: JSON.stringify(references),
+						connections: JSON.stringify(connections),
+					});
+				}),
 			putPlace: async (row, ctx) =>
 				write(ctx, (tx) => {
 					tx.put(places, row);
@@ -223,7 +300,22 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.deleteWhere(configs, (row) => eq(row.workspace, workspace));
 					tx.deleteWhere(managed, (row) => eq(row.workspace, workspace));
 					tx.delete(fileIds, { workspace });
+					tx.delete(follows, { workspace });
+					tx.deleteWhere(links, (row) => eq(row.workspace, workspace));
 				}),
+			followOf: async ({ workspace }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(follows, { workspace });
+
+					return { own: row?.own ?? false, last: row?.last ?? "" };
+				}, ctx),
+			setFollow: async ({ workspace, own, last }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(follows, { workspace });
+					tx.put(follows, { workspace, own: own ?? row?.own ?? false, last: last ?? row?.last ?? "" });
+
+					return null;
+				}, ctx),
 			setFileId: async ({ workspace, fileId }, ctx) =>
 				write(ctx, (tx) => {
 					tx.deleteWhere(fileIds, (row) => eq(row.fileId, fileId));
