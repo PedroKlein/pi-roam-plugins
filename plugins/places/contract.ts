@@ -98,7 +98,7 @@ export const ReposKind = placesPlugin.thing("repos", {
 		remove: method(obj({ repo: RepoIdentity }), nul()),
 		/** Local repos matching `query`. */
 		local: method(obj({ query: str({ max: 200 }) }), arr(LocalRepo)),
-		/** The signed-in person's and their orgs' repos matching `query`, on every host `gh` is signed in to. */
+		/** The repos not cloned yet matching `query`: the person's and their orgs', on every account `gh` is signed in to. */
 		remote: method(obj({ query: str({ min: 2, max: 200 }) }), arr(RemoteRepo)),
 		/** Clones `repo` (a URL or identity) if it isn't local yet and adds it; answers its folder. */
 		clone: method(obj({ repo: str({ min: 3, max: 500 }) }), str()),

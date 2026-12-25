@@ -45,8 +45,9 @@ servers that need a sign-in get it in the app.
 - **Memory**: one Markdown text in the prompt of every session in the workstream. Agents rewrite it whole when they
   learn something a later session needs. A nested workstream shows only its own, and names the workstreams around it.
 - **Repos**: identities (`host/owner/repo`), resolved by the [`repos` CLI](https://github.com/PedroKlein/tools). The
-  Repos page searches local repos, your and your orgs' repos on every host `gh` is signed in to, and takes a pasted
-  URL; a repo that isn't local is cloned with `repos clone`. A new workstream's sessions start in its first local repo.
+  Repos page searches local repos and, with `repos search --remote`, your and your orgs' repos on every account `gh`
+  is signed in to, and takes a pasted URL; a repo that isn't local is cloned with `repos resolve --clone`. A new
+  workstream's sessions start in its first local repo's default-branch worktree.
 
 ## Agent tools
 
@@ -63,6 +64,6 @@ Agents can also make places: `pedroklein__places__profile__make`, `pedroklein__p
 
 ## Limits
 
-- `repos`, `gh` and the config folder are read on the Pi's own machine (This device).
+- `repos` (which uses `gh` for GitHub) and the config folder are read on the Pi's own machine (This device).
 - The index shows every workstream, Private ones too.
 - Roam's stdio MCP servers take no environment variables: wrap the command (`env VAR=… cmd`) when one needs them.

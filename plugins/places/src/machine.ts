@@ -1,10 +1,9 @@
-// What the plugin's server does on its own machine: `repos` and `gh` through the person's login shell (their PATH),
+// What the plugin's server does on its own machine: `repos` through the person's login shell (their PATH),
 // and the config folder's files. Server code only.
 import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { cloneUrlOf } from "./identity.ts";
 import { skillHeader } from "./skill-file.ts";
 
 /** A local repo: its identity and folder. */
@@ -21,58 +20,43 @@ export interface FolderSkill {
 }
 
 const SHELL = process.env["SHELL"] ?? "/bin/zsh";
-const OWNERS_TTL_MS = 10 * 60_000;
-const owners = new Map<string, { readonly at: number; readonly names: readonly string[] }>();
 
 /** `~/…` as a full path. */
 export function expandHome(folder: string): string {
 	return folder === "~" || folder.startsWith("~/") ? join(homedir(), folder.slice(1)) : folder;
 }
 
-/** Every local repo, from `repos list --json`. */
-export async function localRepos(): Promise<LocalRepo[]> {
-	const out = await shell("repos list --json");
-	const rows = JSON.parse(out.slice(out.indexOf("["))) as { path: string; fullPath: string }[];
-
-	return rows.map((row) => ({ identity: row.path, path: row.fullPath }));
+/** A repo as `repos` answers it in JSON: `worktree` is the folder to work in, empty when a bare repo lacks it. */
+interface ReposEntry {
+	readonly path: string;
+	readonly fullPath: string;
+	readonly worktree?: string;
 }
 
-/** Clones `identity` with `repos clone` when it isn't local yet; answers its folder. */
+/** Every local repo, from `repos list --json`, each with the folder to work in. */
+export async function localRepos(): Promise<LocalRepo[]> {
+	const rows = parseJson(await shell("repos list --json")) as ReposEntry[];
+
+	return rows.map((row) => ({ identity: row.path, path: workFolder(row) }));
+}
+
+/** Clones `identity` with `repos resolve --clone` when it isn't local yet; answers the folder to work in. */
 export async function cloneRepo(identity: string): Promise<string> {
-	const before = (await localRepos()).find((repo) => repo.identity === identity);
-
-	if (before !== undefined) {
-		return before.path;
-	}
-
-	await shell(`repos clone ${quote(cloneUrlOf(identity))} -q`, 300_000);
-	const after = (await localRepos()).find((repo) => repo.identity === identity);
-
-	if (after === undefined) {
-		throw new Error(`repos clone ran, but ${identity} isn't listed by repos list`);
-	}
-
-	return after.path;
+	return workFolder(parseJson(await shell(`repos resolve ${quote(identity)} --clone --json`, 300_000)) as ReposEntry);
 }
 
 /**
- * The signed-in person's and their orgs' repos matching `query`, on every host `gh` is signed in to (ten per host). A
- * host that fails answers none.
+ * The repos not cloned yet that match `query`, from `repos search --remote`: the signed-in person's and their orgs'
+ * repos on every account `gh` is signed in to. An account that fails answers none.
  */
 export async function remoteRepos(query: string): Promise<{ identity: string; description: string }[]> {
-	const hosts = JSON.parse(await shell("gh auth status --json hosts --jq '.hosts|keys'")) as string[];
+	const rows = parseJson(await shell(`repos search ${quote(query)} --remote --json`, 60_000)) as {
+		identity: string;
+		description: string;
+		local: boolean;
+	}[];
 
-	const perHost = await Promise.all(
-		hosts.map(async (host) => {
-			try {
-				return await searchHost(host, query);
-			} catch {
-				return [];
-			}
-		}),
-	);
-
-	return perHost.flat();
+	return rows.filter((row) => !row.local).map((row) => ({ identity: row.identity, description: row.description }));
 }
 
 /** A config folder's `instructions.md` (`""` when there is none). */
@@ -104,51 +88,6 @@ export async function readSkills(folder: string): Promise<FolderSkill[]> {
 	return skills;
 }
 
-async function searchHost(host: string, query: string): Promise<{ identity: string; description: string }[]> {
-	const [login, ...orgs] = await ownersOf(host);
-
-	if (login === undefined) {
-		return [];
-	}
-
-	const scope = [`user:${login}`, ...orgs.map((org) => `org:${org}`)].join(" ");
-	const q = encodeURIComponent(`${query} ${scope}`);
-
-	const out = await shell(
-		`gh api --hostname ${quote(host)} ${quote(`search/repositories?q=${q}&per_page=10`)} ` +
-			`--jq '.items[] | [.full_name, (.description // "")] | @tsv'`,
-	);
-
-	return out
-		.split("\n")
-		.filter((line) => line.trim() !== "")
-		.map((line) => {
-			const [full = "", description = ""] = line.split("\t");
-
-			return { identity: `${host}/${full}`, description };
-		});
-}
-
-async function ownersOf(host: string): Promise<readonly string[]> {
-	const cached = owners.get(host);
-
-	if (cached !== undefined && Date.now() - cached.at < OWNERS_TTL_MS) {
-		return cached.names;
-	}
-
-	const login = (await shell(`gh api --hostname ${quote(host)} user --jq .login`)).trim();
-
-	const orgs = (await shell(`gh api --hostname ${quote(host)} 'user/orgs?per_page=100' --jq '.[].login'`))
-		.split("\n")
-		.map((line) => line.trim())
-		.filter((line) => line !== "");
-
-	const names = [login, ...orgs].filter((name) => name !== "");
-	owners.set(host, { at: Date.now(), names });
-
-	return names;
-}
-
 async function readText(path: string): Promise<string | undefined> {
 	try {
 		return await readFile(path, "utf8");
@@ -169,6 +108,17 @@ async function shell(command: string, timeout = 20_000): Promise<string> {
 			reject(new Error(`${command}: ${stderr.trim() === "" ? error.message : stderr.trim()}`));
 		});
 	});
+}
+
+function workFolder(entry: ReposEntry): string {
+	return entry.worktree === undefined || entry.worktree === "" ? entry.fullPath : entry.worktree;
+}
+
+/** JSON from a command's output, skipping anything the login shell printed before it. */
+function parseJson(out: string): unknown {
+	const start = out.search(/[[{]/);
+
+	return JSON.parse(start < 0 ? out : out.slice(start));
 }
 
 function quote(text: string): string {

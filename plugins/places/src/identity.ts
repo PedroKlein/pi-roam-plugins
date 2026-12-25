@@ -22,10 +22,3 @@ export function identityOf(text: string): string | undefined {
 
 	return `${host ?? ""}/${owner ?? ""}/${repo ?? ""}`;
 }
-
-/** The SSH URL `repos clone` takes for an identity. */
-export function cloneUrlOf(identity: string): string {
-	const [host, owner, repo] = identity.split("/");
-
-	return `git@${host ?? ""}:${owner ?? ""}/${repo ?? ""}.git`;
-}
