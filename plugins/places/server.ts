@@ -36,7 +36,18 @@ import { livePlace } from "./src/roam.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
 
-const ToolSwitches = placesPlugin.thingValue(ToolsKind, "switches", switchesValue(TOOL_SWITCHES));
+// Version 2 added the import and export switches: a stored list of switches off stays as it was.
+const ToolSwitches = placesPlugin.thingValue(ToolsKind, "switches", {
+	...switchesValue(TOOL_SWITCHES),
+	version: 2,
+	migrate: (old) =>
+		Array.isArray(old)
+			? old.filter(
+					(s): s is (typeof TOOL_SWITCHES)[number] =>
+						typeof s === "string" && (TOOL_SWITCHES as readonly string[]).includes(s),
+				)
+			: [],
+});
 
 export default defineFacet((host) => {
 	serveStore(host);

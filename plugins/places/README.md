@@ -11,7 +11,9 @@ Profiles can hold profiles and workstreams; workstreams can hold workstreams; a 
 
 ## Config folder
 
-Make a place with a config folder (any folder; `~/` works) and it becomes the place's one source of truth:
+Make a place with a config folder and it becomes the place's one source of truth. A folder is a path (`~/` works) or
+`host/owner/repo/…`, a folder inside a repo, found in that repo's local worktree through `repos` (so the same place works
+on any machine that has the repo):
 
 ```text
 instructions.md            in the prompt of every session below the place
@@ -26,6 +28,11 @@ plain Instructions item instead.
 
 ```jsonc
 {
+	"id": "work",                                                      // for import: the same id updates the place
+	"kind": "profile",                                                 // or "workstream"
+	"name": "Work",
+	"repos": ["github.com/o/r"],                                       // a workstream's repos
+	"model": { "model": "claude-opus-5.5", "thinking": "medium" },     // Session defaults; optional "provider" name
 	"mcp": {
 		"jira": { "url": "https://mcp.example.com/jira" },              // sign in from the item, in the app
 		"playwright": { "command": "npx", "args": ["@playwright/mcp"] }
@@ -39,6 +46,22 @@ plain Instructions item instead.
 It is applied when the place is made and by **Apply place.json** on the Config folder's page. An apply makes what is
 new, remakes what changed and removes what went; items made by hand are never touched. No secrets in the file:
 servers that need a sign-in get it in the app.
+
+A `model` sets the place's Session defaults: a profile gets its own, a workstream's own (made with it) gets the model.
+
+## Place view, import and export
+
+Each profile and workstream opens on one view with tabs: **Overview** (path, kind, `place.json` id, config folder,
+and import and export), **Memory**, **Repos** and **Config**.
+
+- **Import** reads a folder holding a `place.json` and makes a place from it right below the place you import into,
+  and one inside it for every subfolder holding a `place.json`. Each place's config folder is its own folder. A place
+  imported before with the same `id` is updated instead (folder, `place.json` applied, repos set to the file's). A
+  `memory.md` becomes a workstream's memory when it has none yet.
+- **Export** writes a place and the places in it into `<folder>/<name>/`: `place.json` (id, kind, name, repos and its
+  config folder's settings), `instructions.md`, `skills/` and, if asked, `memory.md`. A place without an id gets one.
+
+Both need Editor at Global, and are also agent tools.
 
 ## Workstream memory and repos
 
@@ -59,11 +82,16 @@ One switchable set, under *Agent tools* in a place's Settings (`pedroklein__plac
 | `read` | Reads one workstream whole |
 | `remember` | Rewrites the session's workstream memory |
 | `track` / `untrack` | Adds (cloning if needed) or removes a repo of the session's workstream |
+| `import` / `export` | Makes or updates places from a folder of `place.json` files; writes a place as one |
 
 Agents can also make places: `pedroklein__places__profile__make`, `pedroklein__places__workstream__make`.
 
 ## Limits
 
 - `repos` (which uses `gh` for GitHub) and the config folder are read on the Pi's own machine (This device).
-- The index shows every workstream, Private ones too.
+- The index answers only places the caller may see, with their current names.
+- A workstream's Session defaults take the model above it when the workstream is made; a later change above doesn't
+  reach it (its own `place.json` `model` does).
+- MCP servers that need a token header (not a sign-in) can't be declared yet: `place.json` takes no secrets.
+- The agent tools can't be switched off from `place.json` yet: switch them in the place's Settings.
 - Roam's stdio MCP servers take no environment variables: wrap the command (`env VAR=… cmd`) when one needs them.
