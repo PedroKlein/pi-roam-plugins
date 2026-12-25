@@ -4,6 +4,7 @@
 import {
 	type Ctx,
 	defineFacet,
+	type Host,
 	invalid,
 	type PiRoamPrincipal,
 	type Reference,
@@ -13,7 +14,14 @@ import {
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { switchesValue } from "@earendil-works/pi-roam/v1/harness";
 import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
-import { OneThing, Things, thingServer, type WorkspaceThing, workspaceServer } from "@earendil-works/pi-roam/v1/server";
+import {
+	OneThing,
+	ServerRuntime,
+	Things,
+	thingServer,
+	type WorkspaceThing,
+	workspaceServer,
+} from "@earendil-works/pi-roam/v1/server";
 import { placedLocation } from "@earendil-works/pi-roam/v1/server/environments";
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
@@ -36,7 +44,7 @@ import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
 import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
 import { parsePlaceFile } from "./src/place-file.ts";
-import { livePlace } from "./src/roam.ts";
+import { livePlace, server } from "./src/roam.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
 
@@ -121,6 +129,7 @@ export default defineFacet((host) => {
 			await withStore(ctx, async (store) => store.startConfig({ thing, workspace, folder: input.folder }, ctx));
 		},
 		implement: ({ thing, self }) => {
+			keepRoot(self.registry(ServerRuntime));
 			const store = self.get(PlacesStore, {});
 			const row = self.liveQuery(store.configs.one, { thing }, { first: 1 });
 			const current = self.derive([row], ([{ rows }]) => rows[0] ?? null);
@@ -286,6 +295,7 @@ export default defineFacet((host) => {
 
 	thingServer(host, IndexKind, {
 		implement: ({ self }) => {
+			keepRoot(self.registry(ServerRuntime));
 			const store = self.get(PlacesStore, {});
 
 			return {
@@ -357,6 +367,11 @@ export default defineFacet((host) => {
 });
 
 type StoreRef = Reference<typeof PlacesStore>;
+
+/** Keeps the server's root (read at the call), for what only the server may read (`modelChoice`). */
+function keepRoot(runtime: { readonly value: { readonly host: Pick<Host<PiRoamPrincipal>, "root"> } }): void {
+	server.host = { root: async (fn, ctx) => runtime.value.host.root(fn, ctx) };
+}
 
 type RepoReference = Static<typeof RepoReferenceSchema>;
 

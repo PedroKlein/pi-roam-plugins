@@ -3,6 +3,7 @@
 import {
 	type AnyKind,
 	type Ctx,
+	type Host,
 	type PiRoamPrincipal,
 	type Reference,
 	type Source,
@@ -67,12 +68,26 @@ export async function instructionsAt(workspace: WorkspaceId, ctx: Ctx<PiRoamPrin
 	}
 }
 
-/** The model choice for `wanted`: the first model provider new sessions at `workspace` may use that offers it. */
+/** The server's host, kept by the server facet: what only the server may read (the model list) is read as it. */
+export const server: { host: Pick<Host<PiRoamPrincipal>, "root"> | undefined } = { host: undefined };
+
+/**
+ * The model choice for `wanted`: the first model provider new sessions at `workspace` may use that offers it. Read as the
+ * server: Roam gives the model list only to the server and a session's own worker, and an update runs as its caller.
+ */
 export async function modelChoice(
 	wanted: WantedModel,
 	workspace: WorkspaceId,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<ModelChoice> {
+	const { host } = server;
+
+	return host === undefined
+		? findModel(wanted, workspace, ctx)
+		: host.root(async (root) => findModel(wanted, workspace, root), ctx);
+}
+
+async function findModel(wanted: WantedModel, workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<ModelChoice> {
 	const list = await ctx.get(SessionModels, { workspace, agents: "new" });
 	await until(list.complete, (complete) => complete, ctx);
 	const lister = list.list;

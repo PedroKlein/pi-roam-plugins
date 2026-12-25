@@ -216,14 +216,19 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					return { references: [], connections: [] };
 				}, ctx),
 			setLinks: async ({ thing, workspace, references, connections }, ctx) =>
-				write(ctx, (tx) => {
+				self.tx(async (tx) => {
+					// The repos thing's own place, as its repo list keeps it.
+					const list = await tx.get(repoLists, { thing });
+
 					tx.put(links, {
 						thing,
-						workspace,
+						workspace: list?.workspace ?? workspace,
 						references: JSON.stringify(references),
 						connections: JSON.stringify(connections),
 					});
-				}),
+
+					return null;
+				}, ctx),
 			putPlace: async (row, ctx) =>
 				write(ctx, (tx) => {
 					tx.put(places, row);
