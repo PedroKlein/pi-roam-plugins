@@ -55,7 +55,7 @@ export const messages = placesPlugin.messages({
 		noLayers: "No config folders on the way here.",
 		thisPlace: "This place",
 		fromAbove: "From above",
-		instructionsTitle: "Instructions",
+		instructionsTitle: "System prompt (instructions.md, appended after the levels above)",
 		noInstructions: "No instructions.md.",
 		skillsTitle: (n: string) => `Skills (${n})`,
 		askOnly: "only when asked",

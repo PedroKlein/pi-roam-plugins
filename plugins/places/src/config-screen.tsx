@@ -160,12 +160,10 @@ function LayerCard({ layer }: { readonly layer: Layer }): JSX.Element {
 				</Stack>
 				<InlineCode>{layer.folder}</InlineCode>
 
-				<Collapsible.Root defaultOpen={layer.here}>
-					<Collapsible.Trigger>
-						<Strong>{t("instructionsTitle")}</Strong>
-					</Collapsible.Trigger>
-					<Collapsible.Panel>{instructions}</Collapsible.Panel>
-				</Collapsible.Root>
+				<Stack gap="small">
+					<Heading level={4}>{t("instructionsTitle")}</Heading>
+					{instructions}
+				</Stack>
 
 				{layer.skills.length > 0 && (
 					<Collapsible.Root defaultOpen={layer.here}>
