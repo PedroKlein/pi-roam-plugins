@@ -82,6 +82,24 @@ export const FolderPrompt = obj({
 });
 
 /**
+ * One level of what a session below a place gets, outermost first: the place (its id, name and kind, `here` for the
+ * place itself), its config folder and what the folder gives (instructions, skills, the references and connections
+ * that reach the sessions below), and its `place.json` text (`""`: none).
+ */
+export const ConfigLayer = obj({
+	workspace: str(),
+	name: str(),
+	kind: str(),
+	here: bool(),
+	folder: str(),
+	instructions: str(),
+	skills: arr(obj({ name: str(), description: str(), path: str(), manual: opt(bool()) })),
+	references: arr(LocalReference),
+	connections: arr(RepoConnection),
+	placeJson: str(),
+});
+
+/**
  * A place's config folder (made with the place, fixed): its `instructions.md` and `skills/` reach the prompt of every
  * session below; its `place.json` makes Roam's own items at the place (MCP servers, prompt switches).
  */
@@ -95,9 +113,11 @@ export const ConfigKind = placesPlugin.thing("config", {
 		apply: method(undefined, ApplyReport),
 		/** What the folder gives the agents' prompt: `instructions.md` and the skills in `skills/`. */
 		prompt: method(undefined, FolderPrompt),
+		/** Every level a session below the place gets, outermost first, this place last. */
+		layers: method(undefined, arr(ConfigLayer)),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["folder", "report", "prompt"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["folder", "report", "prompt", "layers"], atLeast: viewer },
 		edit: { label: messages.message("tickEdit"), gives: ["read", "setFolder", "apply"], atLeast: editor },
 	},
 	input: obj({ folder: FolderText }),

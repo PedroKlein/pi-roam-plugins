@@ -13,8 +13,9 @@ const FACETS = ["plugins/*/server.ts", "plugins/*/worker.ts", "plugins/*/web.tsx
 const PLUGIN_IMPORTS = {
 	patterns: [
 		{
-			regex: "^@earendil-works/(?!(pi-roam/v1(/.*)?|elanor-react|elanor-icons-react)$)",
-			message: "Plugins import Pi Roam only through @earendil-works/pi-roam/v1/* and its UI kit (elanor-react).",
+			regex: "^@earendil-works/(?!(pi-roam/v1(/.*)?|elanor-react|elanor-icons-react|elanor-markdown/react)$)",
+			message:
+				"Plugins import Pi Roam only through @earendil-works/pi-roam/v1/* and the host packages (elanor-react, elanor-icons-react, elanor-markdown/react).",
 		},
 		{ regex: "^\\.\\./\\.\\./", message: "A plugin doesn't import files outside its own folder." },
 	],

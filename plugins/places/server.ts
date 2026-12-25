@@ -161,6 +161,7 @@ export default defineFacet((host) => {
 						things.release();
 					}
 				},
+				layers: async (ctx) => configLayers(store, current.value?.workspace ?? "", ctx),
 				prompt: async (ctx) => {
 					const folder = current.value?.folder ?? "";
 
@@ -444,6 +445,52 @@ async function applyAt(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promi
 			things.release();
 		}
 	});
+}
+
+/** Every place with a config folder from the top down to `workspace`, each with what its folder gives. */
+async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamPrincipal>) {
+	const rows = await visibleRows(store, ctx);
+	const chain: (typeof rows)[number][] = [];
+
+	for (let at = rows.find((r) => r.workspace === workspace); at !== undefined && chain.length < 50; ) {
+		chain.unshift(at);
+		const parent = at.parent;
+		at = rows.find((r) => r.workspace === parent);
+	}
+
+	const local = await localRepos().catch(() => []);
+	const pathOf = (repo: string): string => local.find((l) => l.identity === repo)?.path ?? "";
+
+	return Promise.all(
+		chain
+			.filter((row) => row.configFolder !== "")
+			.map(async (row) => {
+				const folder = row.configFolder;
+				const read = async <T>(fn: () => Promise<T>, none: T): Promise<T> => fn().catch(() => none);
+				const placeJson = await read(async () => (await readPlaceJson(folder)) ?? "", "");
+
+				const links =
+					row.kind === "profile"
+						? (parsePlaceFile(placeJson === "" ? "{}" : placeJson).meta as {
+								references: readonly { repo: string; reason: string }[];
+								connections: readonly RepoConnection[];
+							})
+						: await store.linksAt({ workspace: row.workspace }, ctx);
+
+				return {
+					workspace: row.workspace,
+					name: row.name,
+					kind: row.kind,
+					here: row.workspace === workspace,
+					folder,
+					instructions: await read(async () => readInstructions(folder), ""),
+					skills: await read(async () => readSkills(folder), []),
+					references: links.references.map((r) => ({ ...r, path: pathOf(r.repo) })),
+					connections: [...links.connections],
+					placeJson,
+				};
+			}),
+	);
 }
 
 /** A profile's `place.json` references, each with its local folder (`""`: not here), and connections. */
