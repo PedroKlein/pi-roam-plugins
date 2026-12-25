@@ -12,7 +12,7 @@ interface Hit {
 const URL_START = /^(https?:\/\/|ssh:\/\/|git@)/;
 
 /** The repos, each with Remove; a search over local repos, the person's and their orgs' remote repos, or a URL. */
-export function ReposScreen({ held }: ThingViewProps<typeof ReposKind, ["repos"]>): JSX.Element {
+export function ReposScreen({ held }: Pick<ThingViewProps<typeof ReposKind, ["repos"]>, "held">): JSX.Element {
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const edit = held.can.edit;

@@ -5,7 +5,7 @@ import type { MemoryKind } from "../contract.ts";
 import { messages } from "../messages.ts";
 
 /** The memory's Markdown, saved on Save by those who may edit it. */
-export function MemoryScreen({ held }: ThingViewProps<typeof MemoryKind, ["text"]>): JSX.Element {
+export function MemoryScreen({ held }: Pick<ThingViewProps<typeof MemoryKind, ["text"]>, "held">): JSX.Element {
 	const { t } = useMessages(messages);
 	const [draft, setDraft] = useState<string | undefined>(undefined);
 	const action = useAction(held);

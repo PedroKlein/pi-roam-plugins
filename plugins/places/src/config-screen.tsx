@@ -10,7 +10,9 @@ interface Prompt {
 }
 
 /** The config folder: where it is, what it gives the agents, and Apply place.json with its last report. */
-export function ConfigScreen({ held }: ThingViewProps<typeof ConfigKind, ["folder", "report"]>): JSX.Element {
+export function ConfigScreen({
+	held,
+}: Pick<ThingViewProps<typeof ConfigKind, ["folder", "report"]>, "held">): JSX.Element {
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const { folder, report } = held.data;

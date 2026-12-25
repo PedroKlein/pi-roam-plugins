@@ -17,6 +17,7 @@ import {
 	ConfigView,
 	MemoryKind,
 	MemoryView,
+	PlaceView,
 	Profile,
 	ReposKind,
 	ReposView,
@@ -27,11 +28,14 @@ import {
 import { messages } from "./messages.ts";
 import { ConfigScreen } from "./src/config-screen.tsx";
 import { MemoryScreen } from "./src/memory-screen.tsx";
+import { PlaceScreen } from "./src/place-screen.tsx";
 import { ReposScreen } from "./src/repos-screen.tsx";
 
 export default defineFacet((_host, self) => {
-	workspacePage(self, Profile, { title: messages.message("profile"), icon: LayersIcon });
-	workspacePage(self, Workstream, { title: messages.message("workstream"), icon: FolderOpenIcon });
+	const placeViews = [{ id: PlaceView, title: messages.message("place"), component: PlaceScreen }] as const;
+
+	workspacePage(self, Profile, { title: messages.message("profile"), icon: LayersIcon, views: placeViews });
+	workspacePage(self, Workstream, { title: messages.message("workstream"), icon: FolderOpenIcon, views: placeViews });
 
 	thingPage(self, ConfigKind, {
 		title: messages.message("config"),
