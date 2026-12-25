@@ -1,9 +1,9 @@
-// The agents' tools (`pedroklein__places__tools__<switch>`), each while its switch is on: search and read any
+// The agents' tools (`pedroklein__places__tools__<switch>`: the full name is the tool's, its last part the switch), each while its switch is on: search and read any
 // workstream (the index), rewrite the nearest workstream's memory, add or remove its repos.
-import { arr, described, obj, str } from "@earendil-works/pi-roam/v1";
+import { agentTool, arr, described, obj, str } from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { answered, type CodeModeTool, defineTool, getThingWith } from "@earendil-works/pi-roam/v1/worker/harness";
-import { IndexKind, MemoryKind, RepoIdentity, ReposKind, WorkstreamSummary } from "../contract.ts";
+import { IndexKind, MemoryKind, RepoIdentity, ReposKind, ToolsKind, WorkstreamSummary } from "../contract.ts";
 import { held } from "./held.ts";
 
 /** The description of the tools' namespace. */
@@ -18,7 +18,7 @@ export function placesTools(): readonly CodeModeTool[] {
 
 function search(): CodeModeTool {
 	return defineTool({
-		name: "search",
+		name: agentTool(ToolsKind.name, "search"),
 		description:
 			"Searches every workstream: all words of `query` must appear in its name, path, repos, memory or config " +
 			"folder. Answers `{ workstreams }`, each with its id, name, path, repos, the start of its memory and its " +
@@ -35,7 +35,7 @@ function search(): CodeModeTool {
 
 function read(): CodeModeTool {
 	return defineTool({
-		name: "read",
+		name: agentTool(ToolsKind.name, "read"),
 		description: "Reads one workstream whole: its memory, repos, path and config folder (read its files with read).",
 		parameters: obj({ workstream: described(str(), "A workstream's id, from search or your prompt.") }),
 		structuredOutputSchema: WorkstreamSummary,
@@ -47,7 +47,7 @@ function read(): CodeModeTool {
 
 function remember(): CodeModeTool {
 	return defineTool({
-		name: "remember",
+		name: agentTool(ToolsKind.name, "remember"),
 		description:
 			"Rewrites your workstream's memory with `text` (Markdown), whole: keep what still holds, add what you " +
 			"learned, drop what is stale. Answers `{}`.",
@@ -66,7 +66,7 @@ function remember(): CodeModeTool {
 
 function track(): CodeModeTool {
 	return defineTool({
-		name: "track",
+		name: agentTool(ToolsKind.name, "track"),
 		description:
 			"Adds `repo` (a URL or host/owner/repo) to your workstream's repos, cloning it with `repos clone` if it " +
 			"isn't on this machine. Answers `{ path }`, its folder.",
@@ -84,7 +84,7 @@ function track(): CodeModeTool {
 
 function untrack(): CodeModeTool {
 	return defineTool({
-		name: "untrack",
+		name: agentTool(ToolsKind.name, "untrack"),
 		description: "Removes `repo` (host/owner/repo) from your workstream's repos; its folder stays. Answers `{}`.",
 		parameters: obj({ repo: RepoIdentity }),
 		structuredOutputSchema: obj({}),
