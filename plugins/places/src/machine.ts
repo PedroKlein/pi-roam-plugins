@@ -70,7 +70,7 @@ export async function folderPath(folder: string): Promise<string> {
 	return join(repo.path, rest);
 }
 
-/** `path` as a config folder keeps it: `host/owner/repo/…` when it lies in a local repo's worktree, else itself. */
+/** `path` as a config folder keeps it: `host/owner/repo/…` inside a local repo's worktree, else `~/…` or itself. */
 export async function portableFolder(path: string): Promise<string> {
 	const full = expandHome(path);
 
@@ -82,7 +82,9 @@ export async function portableFolder(path: string): Promise<string> {
 		}
 	}
 
-	return full;
+	const home = homedir();
+
+	return full === home || full.startsWith(`${home}${sep}`) ? `~${full.slice(home.length)}` : full;
 }
 
 /** The place in `folder` (its `place.json`) and, recursively, the places in its subfolders. */
