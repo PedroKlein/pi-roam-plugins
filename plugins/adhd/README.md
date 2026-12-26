@@ -1,7 +1,7 @@
 # ADHD
 
 Follow a stray thought without losing the session. Write it down with one shortcut, ask about it in a side chat, or keep
-it for later. What you keep is on one Desk, and the agent sees none of it.
+it for later. What you keep is on one Desk, and the agent sees none of it until you send it.
 
 ![Two questions in a side chat while the agent in the main chat runs its tests](images/side.webp)
 
@@ -28,13 +28,13 @@ it for later. What you keep is on one Desk, and the agent sees none of it.
 Your words are kept first, as you wrote them. Then the model of the session you are in finds their place, and a line says
 where they went, with **Change** and **Undo**.
 
-| You write                                       | It goes to                                   |
-| ----------------------------------------------- | -------------------------------------------- |
-| monday: ask Rui who owns the staging db         | Todo, and it comes back on Monday            |
-| renew the certificate                           | Todo                                         |
-| also check the login flow on staging            | Your next messages in this session, not sent |
+| You write                                        | It goes to                                   |
+| ------------------------------------------------ | -------------------------------------------- |
+| monday: ask Rui who owns the staging db          | Todo, and it comes back on Monday            |
+| renew the certificate                            | Todo                                         |
+| also check the login flow on staging             | Your next messages in this session, not sent |
 | the VPN needs the token first, then the password | Remember                                     |
-| hmm bananas?                                    | Not sorted, so the Desk asks you             |
+| hmm bananas?                                     | Not sorted, so the Desk asks you             |
 
 ![The line that says it was kept for Tuesday](images/told.webp)
 
@@ -47,7 +47,7 @@ Desk**, and **Write anything** there sorts the same way.
 
 - **Now** is the one thing you are doing, and it stays in sight in the sidebar. Pick it with **Make it Now** in a todo's
   ⋯, and there is only ever one.
-- **Small steps** break a todo up, one level deep. Now shows the first open one.
+- **Add steps** in a todo's ⋯ breaks it up into small ones. Now shows the first open step.
 - **Bring it back** in a todo's ⋯ puts it out of sight until a morning you choose.
 - **Remember** is for what has nothing to do in it.
 - **Waiting in sessions** counts the messages and notes you kept in each session and says what Pi does there.
@@ -62,6 +62,9 @@ Desk**, and **Write anything** there sorts the same way.
 
 Come back to a session after more than an hour in which something happened there, and a card above the message box says
 what you wanted, what happened since, and what waits for you. It goes when you close it or go on.
+
+**Go to the question** scrolls to the last answer. **Next** puts the first message you kept for later in the message box,
+without sending it.
 
 ![The card above the message box, after three hours away](images/where.webp)
 
@@ -124,24 +127,29 @@ side chats the line opens a list, where you can also remove one.
 
 ## What it can do
 
-It reads, lists and searches files where the session works. It has no other tools, so it changes nothing and runs no
-commands.
+A side chat reads, lists and searches files where the session works. It has no other tools, so it changes nothing and
+runs no commands.
 
 Side chats and what you keep are yours: other people in the session don't see them in their own list. For a side chat you
 need to be allowed to write in the session.
 
 ## Limits
 
-- The shortcut works inside Pi Roam only, not in other apps.
+**Writing down and the Desk**
+
+- The shortcut works inside Pi Roam only, not in other apps. On a phone, use the box on the Desk.
 - Finding a place takes a small model request with the end of the session's chat, about 3,000 characters. Outside a
   session no model can be asked, so your words wait on the Desk as not sorted.
-- Where was I? is one model request for each return. When you left is kept per browser.
-- When a session is deleted, what you kept in it stays on the Desk to sort.
 - A Desk holds 500 open things. They have no priorities, and don't sync with other apps.
-- Whether they are minimized is kept per browser.
-- It uses the main chat's model. Pi loads only the models a session's own conversations chose.
-- It knows the main chat from a digest: the newest 100,000 characters, with
-  long tool output cut. It can read the files itself.
+- When a session is deleted, what you kept in it stays on the Desk to sort.
+- Where was I? is one model request for each return. When you left is kept per browser, and so is whether the messages
+  for later are minimized.
+
+**Side chats**
+
+- A side chat uses the main chat's model. Pi loads only the models a session's own conversations chose.
+- It knows the main chat from a digest: the newest 100,000 characters, with long tool output cut. It can read the files
+  itself.
 - The digest is sent anew for each side chat, so the first question doesn't profit from the main chat's prompt cache.
 - A summary is a model request of its own over the whole side chat.
 - What side chats cost isn't in the session's figures: Pi counts only the main chat and its subagents there.
