@@ -1,0 +1,95 @@
+// Every text a person reads.
+import { formatTime } from "@earendil-works/pi-roam/v1";
+import { guardPlugin } from "./plugin.ts";
+import { RULE_NAMES } from "./src/rules.ts";
+
+const UNTIL = { weekday: "short", hour: "2-digit", minute: "2-digit" } as const;
+
+export const messages = guardPlugin.messages({
+	en: {
+		title: "Guard",
+		tickRead: "See the rules",
+		tickUse: "Commands wait for your OK",
+		tickEdit: "Change the rules",
+		hidden: "Off here: agents here and below run every command unasked.",
+		intro: "Pauses risky commands in every session here and below. It catches mistakes; it is not a sandbox.",
+
+		groupGit: "Git",
+		groupSystem: "Files and system",
+		groupNetwork: "Data and the network",
+		groupSecrets: "Secrets",
+		groupCustom: "Your own",
+
+		...RULE_NAMES,
+		forcePushHint: "git push --force, +branch",
+		gitRewriteHint: "rebase, reset --hard, clean -f, branch -D",
+		recursiveDeleteHint: "rm -rf, find -delete",
+		administratorHint: "sudo, doas, docker --privileged",
+		permissionsHint: "chmod 777, chown -R",
+		processesHint: "kill -9, shutdown, launchctl unload",
+		disksHint: "mkfs, dd of=/dev/…, fdisk",
+		sqlHint: "DROP TABLE, TRUNCATE, DELETE FROM",
+		publishHint: "npm publish, cargo publish",
+		webScriptHint: "curl … | sh",
+		secretFilesSetting: "Secret files, also for read and edit",
+		secretFilesHint: ".env, *.pem, *.key, auth.json",
+
+		runsIn: (folder: string) => `Runs in ${folder}`,
+		runsNowhere: "Runs in the session's folder",
+		runsAs: (agent: string, folder: string) => `Run by the subagent “${agent}” in ${folder}`,
+		typedInto: (terminal: string, folder: string) => `Typed into the terminal “${terminal}”, in ${folder}`,
+		typedBy: (agent: string, terminal: string, folder: string) =>
+			`Typed by the subagent “${agent}” into the terminal “${terminal}”, in ${folder}`,
+		reads: "The agent wants to read this file",
+		changes: "The agent wants to change this file",
+		sessionFolder: "the session's folder",
+
+		allowOnce: "Allow once",
+		allowSession: "Allow in this session",
+		deny: "Deny",
+		back: "Back",
+		allow: "Allow",
+		instead: "What should it do instead?",
+		insteadEmpty: "Optional: the agent reads this and goes on",
+		sessionNote: (rules: string) => `Every agent of this session may do this without asking: ${rules}.`,
+		ends: "Ends",
+		endHour: "In 1 hour",
+		endTakeBack: "When I take it back",
+		endMinutes: "In 15 minutes",
+		endHours: "In 4 hours",
+		endDay: "In 1 day",
+		endWeek: "In 1 week",
+		failed: "Your answer wasn't sent. Try again.",
+		allowedOnce: "Allowed once",
+		allowedSession: "Allowed in this session",
+		denied: "Denied",
+		deniedNote: (note: string) => `Denied: ${note}`,
+
+		passes: (rules: string) => `Allowed in this session: ${rules}`,
+		passesTitle: "Allowed in this session",
+		passUntil: (by: string, until: number) => `Given by ${by} until ${formatTime(until, UNTIL)}`,
+		passOpen: (by: string) => `Given by ${by} until taken back`,
+		takeBack: "Take back",
+		takeBackAll: "Take back all",
+
+		ask: "Ask",
+		block: "Block",
+		off: "Off",
+		actionOf: (rule: string) => `What Guard does: ${rule}`,
+		allowedAll: (count: number) => `You allowed all ${String(count)} this month. Consider Off.`,
+
+		tryCommand: "Try a command",
+		tryRuns: "Runs without asking",
+		tryAsks: "Asks you first:",
+		tryBlocks: "Blocked:",
+		addRule: "Add a rule",
+		ruleName: "Name",
+		ruleNameEmpty: "Terraform destroy",
+		rulePattern: "Commands that start with",
+		rulePatternEmpty: "terraform destroy",
+		rulePatternNote: "* stands for anything, as in kubectl * --context prod.",
+		add: "Add",
+		cancel: "Cancel",
+		remove: (rule: string) => `Remove ${rule}`,
+	},
+});

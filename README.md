@@ -9,6 +9,7 @@ as a folder source.
 | [`pedroklein.gateway`](plugins/gateway/README.md) | **Model gateway**: stable model names (`heavy-1`, `light-2`) that run on whichever of your model providers can answer, with failover, pinning and shared rests |
 | [`pedroklein.ask`](plugins/ask) | Agents ask with a form (options, notes, several questions at once) and keep working until you answer; explain any question or option in private first |
 | `pedroklein.browser` | **Browser**: a headless browser for agents through [agent-browser](https://github.com/vercel-labs/agent-browser), one per session: open, snapshot, click, fill, read, screenshot; a switch per tool |
+| [`pedroklein.guard`](plugins/guard/README.md) | **Guard**: risky agent commands (force push, recursive delete, sudo, SQL deletes, secret files) wait until you allow or deny them, in the session or the Inbox; rules per place |
 | `pedroklein.themes` | **Themes**: draws Pi in the colours of the [`themes` CLI](https://github.com/PedroKlein/tools/tree/main/cmd/themes)'s active theme and follows every switch |
 
 ## Install a plugin
