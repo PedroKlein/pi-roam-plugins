@@ -36,6 +36,12 @@ export default defineFacet((_host, self) => {
 			tab: { label: messages.message("toolTab") },
 			dialog: { label: messages.message("toolDialog") },
 			handoff: { label: messages.message("toolHandoff") },
+			hover: { label: messages.message("toolHover") },
+			select: { label: messages.message("toolSelect") },
+			scroll: { label: messages.message("toolScroll") },
+			upload: { label: messages.message("toolUpload") },
+			logs: { label: messages.message("toolLogs") },
+			requests: { label: messages.message("toolRequests") },
 			close: { label: messages.message("toolClose") },
 		},
 	});

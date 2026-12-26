@@ -18,6 +18,10 @@ now.
 | `open` | Opens a URL (starts the browser when needed). |
 | `snapshot` | The page's accessibility tree, with a ref (`@e1`) per element. |
 | `click`, `fill`, `press` | Act on a ref or a CSS selector; press a key. |
+| `hover`, `select`, `scroll` | Hover for menus and hints, choose from a `<select>`, scroll to an element or by pixels. |
+| `upload` | Puts files into a file input: only those in the session's folder or its uploads folder. |
+| `logs` | The page's uncaught errors and its console. |
+| `requests` | The page's network requests with their status, without headers or bodies. |
 | `wait` | Until a text shows, an element is there, or some milliseconds passed. |
 | `read` | The page's text as Markdown. |
 | `screenshot` | A PNG in the session's uploads folder, answered as an image the agent can look at. |

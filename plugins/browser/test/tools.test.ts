@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type SessionId } from "@earendil-works/pi-roam/v1";
@@ -18,6 +20,7 @@ import {
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 
 import { BrowserView } from "../contract.ts";
+import { site } from "./browsing.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -116,6 +119,77 @@ it("tells of a dialog in the way, and answers it", { skip: NO_AGENT_BROWSER }, a
 	assert.deepEqual(answer["after"], { open: false });
 	assert.match(String(answer["content"]), /Hi -Ann/);
 });
+
+it("tells the page's errors, console and failed requests, without headers", { skip: NO_AGENT_BROWSER }, async () => {
+	await using pages = await site({
+		"/": `<script>
+			console.warn("low stock");
+			fetch("/missing", { headers: { authorization: "SECRET" } });
+			setTimeout(() => cart.remove());
+		</script>`,
+	});
+
+	const answer = await script(`
+		const b = tools.pedroklein__browser__tools;
+		await b.open({ url: "${pages.url}/" });
+		await b.wait({ ms: 300 });
+		const { requests } = await b.requests({ failed: true, url: "missing" });
+		const logs = await b.logs({ clear: true });
+		return { requests, logs, after: await b.logs({}) };
+	`);
+
+	assert.deepEqual(answer["requests"], [{ method: "GET", url: `${pages.url}/missing`, type: "Fetch", status: 404 }]);
+	const logs = answer["logs"] as { errors: string[]; console: { type: string; text: string }[] };
+	assert.match(logs.errors.join("\n"), /cart is not defined/);
+	assert.ok(logs.console.some(({ type, text }) => type === "warning" && text === "low stock"));
+	assert.deepEqual(answer["after"], { errors: [], console: [] });
+	assert.doesNotMatch(JSON.stringify(answer), /SECRET/);
+});
+
+it(
+	"chooses from a list, hovers, scrolls and uploads only the session's own files",
+	{ skip: NO_AGENT_BROWSER },
+	async () => {
+		assert.ok(t);
+		await writeFile(join(t.home, "report.txt"), "report");
+
+		await using pages = await site({
+			"/": `<select><option value=n>Newest</option><option value=o>Oldest</option></select>
+			<b onmouseover="this.textContent='hint'">?</b><input type=file><div style="height:4000px"></div><i>end</i>`,
+		});
+
+		const answer = await script(`
+		const b = tools.pedroklein__browser__tools;
+		await b.open({ url: "${pages.url}/" });
+		await b.select({ target: "select", options: ["Oldest"] });
+		await b.hover({ target: "b" });
+		const { content } = await b.read({});
+		await b.scroll({ target: "i" });
+		await b.scroll({ by: -100 });
+		await b.upload({ target: "input", paths: [${JSON.stringify(join(t.home, "report.txt"))}] });
+		const refused = await b.upload({ target: "input", paths: ["/etc/hosts"] }).then(() => "sent", String);
+		return { content, refused };
+	`);
+
+		assert.match(String(answer["content"]), /hint/);
+		assert.match(String(answer["refused"]), /not in the session's folder/);
+		assert.ok(h);
+
+		const state = [
+			"--session",
+			`pi-${h.workspace}`,
+			"--json",
+			"eval",
+			"[scrollY > 1000, document.querySelector('input').files[0]?.name, document.querySelector('select').value]",
+		];
+
+		const { data } = JSON.parse(execFileSync("agent-browser", state, { encoding: "utf8" })) as {
+			data: { result: unknown };
+		};
+
+		assert.deepEqual(data.result, [true, "report.txt", "o"]);
+	},
+);
 
 it(
 	"waits while a person drives the browser, and goes on once they hand it back",
