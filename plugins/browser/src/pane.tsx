@@ -190,6 +190,7 @@ function Live({
 	const url = tabs.find(({ active }) => active)?.url;
 	const elsewhere = driver !== null && !driving;
 	const disabled = !driving || action.pending;
+	const takeLabel = elsewhere ? "takeOver" : "take";
 	let line = t(agentBusy ? "agentUses" : "agentIdle");
 	let who = agentBusy ? "agent" : "none";
 
@@ -244,13 +245,13 @@ function Live({
 				<Button
 					className={driving ? undefined : styles["plain"]}
 					density={narrow ? "default" : "compact"}
-					disabled={action.pending || elsewhere}
+					disabled={action.pending}
 					hierarchy={driving ? "primary" : "secondary"}
 					onClick={() => {
 						void (driving ? handOver() : action.run(async (ctx) => plain.take({}, ctx)));
 					}}
 				>
-					{driving ? t("handBack") : t("take")}
+					{t(driving ? "handBack" : takeLabel)}
 				</Button>
 			</div>
 			{driving && respond !== undefined ? (

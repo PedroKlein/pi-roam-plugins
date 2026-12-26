@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, sessionOf } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, type SessionId, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -40,6 +40,9 @@ export const TOOLS = "tools.pedroklein__browser__tools";
 export interface Browsing extends AsyncDisposable {
 	readonly page: OpenedPage;
 	readonly browser: OpenedPage["browser"];
+	/** The project the session is in. */
+	readonly home: WorkspaceId;
+	readonly session: SessionId;
 	/** The name of the main conversation's browser. */
 	readonly name: string;
 	/** Runs agent-browser itself in the session's browser. */
@@ -101,6 +104,8 @@ export async function browsing(
 	return {
 		page,
 		browser,
+		home,
+		session: sessionOf(made.workspace),
 		name,
 		look,
 		say: async (text, answer) => {
