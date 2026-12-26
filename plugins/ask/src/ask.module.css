@@ -1,0 +1,229 @@
+.answers {
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-x-large);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+.answered {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.answered svg,
+.stepLabel svg {
+	flex: none;
+	inline-size: 1rem;
+	block-size: 1rem;
+	color: var(--semantic-color-icon-positive);
+}
+
+.rows {
+	display: grid;
+	grid-template-columns: fit-content(30%) minmax(0, 1fr);
+	align-items: baseline;
+	gap: 4px 16px;
+	margin: 0;
+}
+
+.row {
+	display: contents;
+}
+
+.row dd {
+	margin: 0;
+}
+
+.quiet,
+.rowNote,
+.stepAnswer {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.rowNote {
+	display: block;
+}
+
+.words {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.steps {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+	gap: 8px;
+	border: 0;
+}
+
+.step {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	min-width: 0;
+	block-size: auto;
+	padding: 8px 0 0;
+	border-block-start: 3px solid var(--semantic-color-border-secondary);
+	text-align: start;
+}
+
+.step[data-answered="true"] {
+	border-block-start-color: var(--semantic-color-border-positive);
+}
+
+.step[aria-selected="true"] {
+	border-block-start-color: var(--semantic-color-border-information);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.stepLabel {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	overflow-wrap: anywhere;
+}
+
+.stepAnswer {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.question {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 16px 24px;
+}
+
+.fields {
+	flex: 999 1 20rem;
+	min-width: 0;
+}
+
+.questionHead,
+.optionHead,
+.explainHead {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.prompt {
+	overflow-wrap: anywhere;
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.option {
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+.option:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.option[data-picked="true"] {
+	border-color: var(--semantic-color-border-information);
+	background: var(--semantic-color-background-fill-secondary-information);
+}
+
+.optionLabel {
+	flex: 1;
+	min-width: 0;
+	padding: 12px 0 12px 12px;
+	cursor: pointer;
+}
+
+.optionTitle {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.optionTitle + .quiet {
+	display: block;
+}
+
+.explainOption {
+	flex: none;
+	margin: 8px 8px 0 0;
+}
+
+.explainOption[data-semantic="neutral"] svg {
+	color: var(--semantic-color-icon-secondary);
+}
+
+.optionNote {
+	padding: 0 12px 12px 40px;
+}
+
+.explain {
+	flex: 1 1 18rem;
+	box-sizing: border-box;
+	min-width: 0;
+	padding: 16px;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-secondary);
+}
+
+.explainTitle {
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+	overflow-wrap: anywhere;
+}
+
+.asked {
+	align-self: flex-end;
+	padding: 4px 10px;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-canvas);
+	overflow-wrap: anywhere;
+}
+
+.suggestions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.private {
+	display: flex;
+	gap: 6px;
+}
+
+.private svg {
+	flex: none;
+	inline-size: 1rem;
+	block-size: 1rem;
+	margin-block-start: 2px;
+	color: var(--semantic-color-icon-secondary);
+}
+
+.follow {
+	display: flex;
+	gap: 8px;
+}
+
+.follow > :first-child {
+	flex: 1;
+	min-width: 0;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px 12px;
+}
+
+.actions > :first-child {
+	margin-inline-end: auto;
+}
