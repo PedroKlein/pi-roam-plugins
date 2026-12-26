@@ -27,7 +27,7 @@ import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { BrowserView, TOOL_SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
 import { driverOf, setDriver, untilFree, watchDriver } from "./src/drivers.ts";
-import { CLOSE_AGAIN, type PageSocket, relay } from "./src/stream.ts";
+import { CLOSE_AGAIN, type PageSocket, relay, setViewport } from "./src/stream.ts";
 
 // Version 2 added the tab switch: a stored list of switches off keeps the ones still known.
 const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
@@ -105,6 +105,11 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					return Promise.resolve(null);
+				},
+				fit: async ({ width, height }) => {
+					await setViewport(session, width, height);
+
+					return null;
 				},
 				free: async (_args, ctx) => {
 					await untilFree(session, ctx.abortSignal);

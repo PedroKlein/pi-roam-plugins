@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The browser's window takes the Browser pane's shape (at least 640 wide), so the page fills the pane.
 - `tab`: list, open, switch and close tabs (a new switch; the stored switches go to version 2, the ones off
   stay off).
 

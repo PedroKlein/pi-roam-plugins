@@ -57,18 +57,19 @@ export class LiveView {
 
 	/**
 	 * A mouse event at (`clientX`, `clientY`) on `frame`, the drawn frame: mapped by the frame's own size, the page's
-	 * viewport (the frames' metadata may say a size the capture isn't).
+	 * viewport (the frames' metadata may say a size the capture isn't), drawn contained from its top left corner.
 	 */
 	mouse(eventType: string, at: { clientX: number; clientY: number }, frame: HTMLImageElement, extra: object): void {
 		const box = frame.getBoundingClientRect();
 		const width = frame.naturalWidth || this.#device.width;
 		const height = frame.naturalHeight || this.#device.height;
+		const scale = Math.min(box.width / width, box.height / height);
 
 		this.#send({
 			type: "input_mouse",
 			eventType,
-			x: Math.round(((at.clientX - box.left) * width) / box.width),
-			y: Math.round(((at.clientY - box.top) * height) / box.height),
+			x: Math.round((at.clientX - box.left) / scale),
+			y: Math.round((at.clientY - box.top) / scale),
 			...extra,
 		});
 	}

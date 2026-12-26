@@ -12,6 +12,9 @@ import { LiveView } from "./live-view.ts";
 import styles from "./pane.module.css";
 
 type Plain = PlainAccess<typeof BrowserView>;
+
+const MIN_WIDTH = 640;
+const FIT_AFTER_MS = 400;
 type Driver = Static<typeof DriverSchema> | null;
 
 /** The Browser pane of `session`. */
@@ -70,6 +73,41 @@ function Live({
 				{ onFrame: setFrame, onAddress: setAddress, onConnected: setConnected },
 			),
 	);
+
+	// The browser's window takes the view's shape, at least `MIN_WIDTH` wide so sites keep their desktop layout; asked
+	// again once the view stops changing size.
+	const view = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		const box = view.current;
+
+		if (box === null) {
+			return undefined;
+		}
+
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let asked = "";
+
+		const observer = new ResizeObserver(([entry]) => {
+			clearTimeout(timer);
+
+			timer = setTimeout(() => {
+				const size = fitOf(entry?.contentRect);
+
+				if (size !== undefined && `${String(size.width)}x${String(size.height)}` !== asked) {
+					asked = `${String(size.width)}x${String(size.height)}`;
+					void plain.fit(size, BACKGROUND_CONTEXT).catch(() => undefined);
+				}
+			}, FIT_AFTER_MS);
+		});
+
+		observer.observe(box);
+
+		return () => {
+			clearTimeout(timer);
+			observer.disconnect();
+		};
+	}, [plain]);
 
 	useEffect(() => {
 		live.start();
@@ -162,6 +200,7 @@ function Live({
 				}}
 				onMouseUp={mouse("mouseReleased")}
 				onWheel={wheel}
+				ref={view}
 				role="application"
 			>
 				{/* The keys go to a field, as the page sends keys outside one to the composer. */}
@@ -188,6 +227,17 @@ function Live({
 			</div>
 		</section>
 	);
+}
+
+/** The browser window's size for a view of `box`'s shape: at least `MIN_WIDTH` wide; none for a box with no size. */
+function fitOf(box: DOMRectReadOnly | undefined): { width: number; height: number } | undefined {
+	if (box === undefined || box.width < 50 || box.height < 50) {
+		return undefined;
+	}
+
+	const width = Math.min(2560, Math.max(MIN_WIDTH, Math.round(box.width)));
+
+	return { width, height: Math.min(2560, Math.max(240, Math.round((width * box.height) / box.width))) };
 }
 
 function frameOf(view: HTMLElement): HTMLImageElement | undefined {

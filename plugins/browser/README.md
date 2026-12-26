@@ -32,7 +32,8 @@ The session's browser is agent-browser's session `pi-<session id>`, so you can l
 A session's **Browser** pane (its "+" menu) shows the session's browser live, and opens by itself beside the chat
 when an agent opens a page. **Take control** (it needs Use on This device) lets your mouse, wheel and keys reach the
 page while the agents' browser calls wait; **Hand back**, or closing the pane, lets them go on. Anyone present in the
-session can watch.
+session can watch. The browser's window takes the pane's shape (at least 640 pixels wide, so sites keep their
+desktop layout); with several people watching, the last pane resized wins.
 
 The pane gets the picture from agent-browser's stream (`agent-browser stream status`), which only accepts local
 connections, so the plugin's server relays it over its own socket (`/x/pedroklein.browser/view/<session>`), signed in

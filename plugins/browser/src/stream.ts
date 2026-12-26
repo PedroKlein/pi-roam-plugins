@@ -68,29 +68,38 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 	});
 }
 
+/**
+ * Sizes session `session`'s browser window to `width` × `height` CSS pixels, at once and without relaunching it: the
+ * pane asks for its own shape, so the page fills it.
+ */
+export async function setViewport(session: string, width: number, height: number): Promise<void> {
+	await cli(session, ["set", "viewport", String(width), String(height)]);
+}
+
 async function streamPort(session: string): Promise<number> {
-	const { promise, resolve, reject } = Promise.withResolvers<number>();
+	const stdout = await cli(session, ["stream", "status"]);
+	const port = portOf(stdout);
+
+	if (port === undefined) {
+		throw new Error(`agent-browser stream status: ${stdout}`);
+	}
+
+	return port;
+}
+
+/** agent-browser in session `session`'s browser, through the person's login shell (their PATH): its stdout. */
+async function cli(session: string, args: readonly string[]): Promise<string> {
+	const { promise, resolve, reject } = Promise.withResolvers<string>();
 
 	execFile(
 		SHELL,
-		[
-			"-lc",
-			'exec agent-browser "$@"',
-			"agent-browser",
-			"--session",
-			browserSession(session),
-			"--json",
-			"stream",
-			"status",
-		],
+		["-lc", 'exec agent-browser "$@"', "agent-browser", "--session", browserSession(session), "--json", ...args],
 		{ timeout: 30_000 },
 		(error, stdout) => {
-			const port = portOf(stdout);
-
-			if (port === undefined) {
-				reject(error ?? new Error(`agent-browser stream status: ${stdout}`));
+			if (error === null) {
+				resolve(stdout);
 			} else {
-				resolve(port);
+				reject(error);
 			}
 		},
 	);

@@ -39,7 +39,7 @@
 	flex: 1;
 	min-block-size: 0;
 	outline: none;
-	overflow: auto;
+	overflow: hidden;
 }
 
 .view[data-driving] {
@@ -47,8 +47,11 @@
 }
 
 .frame {
+	block-size: 100%;
 	display: block;
 	inline-size: 100%;
+	object-fit: contain;
+	object-position: top left;
 	user-select: none;
 }
 
