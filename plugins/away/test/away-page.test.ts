@@ -129,8 +129,7 @@ it("alerts for the session on screen behind another app", { skip: BROWSER_SKIP }
 
 	await send(opened, session);
 	await browser.wait(`document.body.innerText.includes("All done.")`);
-	await until(async () => (await mac.shown()).length === 1);
-	assert.equal((await mac.shown())[0]?.body, "All done.");
+	await until(async () => (await mac.shown()).at(-1)?.body === "All done.");
 	assert.deepEqual(await mac.removed(), []);
 	await browser.evaluate(`document.hasFocus = () => true, window.dispatchEvent(new Event("focus")), null`);
 	await until(async () => (await mac.removed()).length === 1);

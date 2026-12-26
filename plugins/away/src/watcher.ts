@@ -275,7 +275,8 @@ class Watcher {
 	}
 
 	async #alert(): Promise<void> {
-		const ended = this.#finished.splice(0);
+		// A session that ended twice meanwhile alerts for the last time only.
+		const ended = [...new Map(this.#finished.splice(0).map((run) => [run.session, run])).values()];
 		const asked = this.#asked.splice(0);
 
 		if (this.#setting(PausedUntil) > Date.now()) {

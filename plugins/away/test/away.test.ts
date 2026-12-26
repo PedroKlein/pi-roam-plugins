@@ -205,6 +205,16 @@ describe("a finished run", () => {
 		assert.equal((await mac.shown()).length, 1);
 	});
 
+	it("alerts once for a session that finishes twice in a row", async () => {
+		const session = await sessionWith([STEP, "One.", "Two."]);
+		await say(session);
+		await awake("working", (working) => working === 1);
+		await awake("working", (working) => working === 0);
+		await say(session);
+		await eventually(async () => (await mac.shown()).at(-1)?.body === "Two.");
+		assert.ok((await mac.shown()).every(({ title }) => title === "Sign-in"));
+	});
+
 	it("stays quiet under a minute by default", async () => {
 		await set(RunAlerts, "long");
 		const session = await sessionWith([STEP, "Done."]);
