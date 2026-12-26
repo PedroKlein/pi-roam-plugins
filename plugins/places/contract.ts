@@ -83,20 +83,18 @@ export const FolderPrompt = obj({
 
 /**
  * One level of what a session below a place gets, outermost first: the place (its id, name and kind, `here` for the
- * place itself), its config folder and what the folder gives (instructions, skills, the references and connections
- * that reach the sessions below), and its `place.json` text (`""`: none).
+ * place itself) and what its config folder gives (instructions, skills, the references and connections that reach the
+ * sessions below).
  */
 export const ConfigLayer = obj({
 	workspace: str(),
 	name: str(),
 	kind: str(),
 	here: bool(),
-	folder: str(),
 	instructions: str(),
 	skills: arr(obj({ name: str(), description: str(), path: str() })),
-	references: arr(LocalReference),
+	references: arr(RepoReference),
 	connections: arr(RepoConnection),
-	placeJson: str(),
 });
 
 /**
@@ -113,11 +111,9 @@ export const ConfigKind = placesPlugin.thing("config", {
 		apply: method(undefined, ApplyReport),
 		/** What the folder gives the agents' prompt: `instructions.md` and the skills in `skills/`. */
 		prompt: method(undefined, FolderPrompt),
-		/** Every level a session below the place gets, outermost first, this place last. */
-		layers: method(undefined, arr(ConfigLayer)),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["folder", "report", "prompt", "layers"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["folder", "report", "prompt"], atLeast: viewer },
 		edit: { label: messages.message("tickEdit"), gives: ["read", "setFolder", "apply"], atLeast: editor },
 	},
 	input: obj({ folder: FolderText }),
@@ -234,11 +230,13 @@ export const IndexKind = placesPlugin.thing("index", {
 		search: method(obj({ query: str({ min: 1, max: 200 }) }), arr(WorkstreamSummary)),
 		detail: method(obj({ workstream: str() }), WorkstreamSummary),
 		place: method(obj({ workspace: str() }), PlaceDetail),
+		/** Every level a session below the place gets, outermost first, this place last if it has a config folder. */
+		layers: method(obj({ workspace: str() }), arr(ConfigLayer)),
 		importFolder: method(obj({ folder: FolderText, parent: str() }), ImportReport),
 		exportPlace: method(obj({ workspace: str(), folder: FolderText, memory: opt(bool()) }), ExportReport),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["search", "detail", "place"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["search", "detail", "place", "layers"], atLeast: viewer },
 		files: { label: messages.message("tickFiles"), gives: ["read", "importFolder", "exportPlace"], atLeast: editor },
 	},
 	seed: { name: "Workstreams index", input: {} },
@@ -263,9 +261,6 @@ export const TOOL_SWITCHES = [
 export const ToolsKind = placesPlugin.thing("tools", toolSwitches(TOOL_SWITCHES, "Profiles and Workstreams"));
 
 export const PlaceView = placesPlugin.view("place");
-export const MemoryView = placesPlugin.view("memory");
-export const ReposView = placesPlugin.view("repos");
-export const ConfigView = placesPlugin.view("config");
 
 export type ConfigId = IdOf<typeof ConfigKind>;
 export const ConfigId = str<ConfigId>();

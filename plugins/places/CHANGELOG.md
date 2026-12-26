@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+- A profile's and a workstream's page starts with Roam's message box. Memory, repos and what sessions get are on that
+  one page instead of tabs; import, export and apply are in its ⋯ menu. A profile lists its workstreams.
+- A map of a workstream's repos and their connections.
+- The Config folder, Memory and Repos no longer have rows of their own in the sidebar.
 - A config folder's `instructions.md` becomes the place's native Instructions item (kept in step with the file), so
   it shows in Settings and reaches the prompt as Roam's own instructions.
-- The Config view shows what sessions get, level by level: system prompt, skills, references, connections, place.json.
 - References (repos to read, with a reason) and connections between repos: in `place.json` (a profile's reach
-  every session below), on a workstream's Repos page, and as the agent tools `reference`, `unreference`, `connect`
+  every session below), on a workstream's page, and as the agent tools `reference`, `unreference`, `connect`
   and `disconnect`.
 - A workstream's model follows the model above it unless its `place.json` sets one or it was changed by hand.
 - A config folder's skills reach the prompt in Roam's own skills format (`<available_skills>`), read with `>` and `|`

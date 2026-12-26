@@ -1,4 +1,4 @@
-// The plugin on the page: the two workspace kinds' look, the Config folder, Memory and Repos views, the tool switches'
+// The plugin on the page: the two workspace kinds' look and view, their things' names and icons, the tool switches'
 // Settings, and its texts.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import {
@@ -14,22 +14,16 @@ import {
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
 import {
 	ConfigKind,
-	ConfigView,
 	MemoryKind,
-	MemoryView,
 	PlaceView,
 	Profile,
 	ReposKind,
-	ReposView,
 	TOOL_SWITCHES,
 	ToolsKind,
 	Workstream,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { ConfigScreen } from "./src/config-screen.tsx";
-import { MemoryScreen } from "./src/memory-screen.tsx";
 import { PlaceScreen } from "./src/place-screen.tsx";
-import { ReposScreen } from "./src/repos-screen.tsx";
 
 export default defineFacet((_host, self) => {
 	const placeViews = [{ id: PlaceView, title: messages.message("place"), component: PlaceScreen }] as const;
@@ -37,40 +31,23 @@ export default defineFacet((_host, self) => {
 	workspacePage(self, Profile, { title: messages.message("profile"), icon: LayersIcon, views: placeViews });
 	workspacePage(self, Workstream, { title: messages.message("workstream"), icon: FolderOpenIcon, views: placeViews });
 
+	// No views of their own: the sidebar would list each beside the place, whose page already shows them.
 	thingPage(self, ConfigKind, {
 		title: messages.message("config"),
 		icon: SettingsIcon,
-		views: [
-			{
-				id: ConfigView,
-				title: messages.message("config"),
-				area: "main",
-				component: ConfigScreen,
-				read: ["folder", "report"],
-			},
-		],
+		views: [],
 	});
 
 	thingPage(self, MemoryKind, {
 		title: messages.message("memory"),
 		icon: MemoryIcon,
-		views: [
-			{ id: MemoryView, title: messages.message("memory"), area: "main", component: MemoryScreen, read: ["text"] },
-		],
+		views: [],
 	});
 
 	thingPage(self, ReposKind, {
 		title: messages.message("repos"),
 		icon: LinkIcon,
-		views: [
-			{
-				id: ReposView,
-				title: messages.message("repos"),
-				area: "main",
-				component: ReposScreen,
-				read: ["repos", "references", "connections"],
-			},
-		],
+		views: [],
 	});
 
 	switchesPage(self, ToolsKind, {

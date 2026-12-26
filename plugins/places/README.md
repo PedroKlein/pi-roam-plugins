@@ -58,7 +58,7 @@ plain Instructions item instead.
 of a tool's name (`bash`), or `manage` for the item's own make, config and switch tools. Since they change what agents
 may do, only people at Editor and agents at Admin of the place apply them.
 
-It is applied when the place is made and by **Apply place.json** on the Config folder's page. An apply makes what is
+It is applied when the place is made and by **Apply place.json again** in the place's **⋯** menu. An apply makes what is
 new, remakes what changed and removes what went; items made by hand are never touched. No secrets in the file:
 servers that need a sign-in get it in the app.
 
@@ -73,8 +73,14 @@ changes. Edit the file, not the item in Settings: a hand edit is replaced at the
 
 ## Place view, import and export
 
-Each profile and workstream opens on one view with tabs: **Overview** (path, kind, `place.json` id, config folder,
-and import and export), **Memory**, **Repos** and **Config**.
+Each profile and workstream opens on one page: Roam's message box to start a session there, then what the place holds
+and **What sessions get** (instructions, skills and the model, each opening to the places it comes from, top down).
+
+- A workstream shows its **Memory**, edited in place, and its **Repos**, each opening to its connections. **Map** draws
+  the repos and how they connect; on a phone there is only the list.
+- A profile shows its **Workstreams**, with their repos and sessions counted.
+
+The **⋯** menu applies `place.json` again, imports and exports:
 
 - **Import** reads a folder holding a `place.json` and makes a place from it right below the place you import into,
   and one inside it for every subfolder holding a `place.json`. Each place's config folder is its own folder. A place
@@ -92,7 +98,7 @@ Both need Editor at Global, and are also agent tools.
 - **Memory**: one Markdown text in the prompt of every session in the workstream. Agents rewrite it whole when they
   learn something a later session needs. A nested workstream shows only its own, and names the workstreams around it.
 - **Repos**: identities (`host/owner/repo`), resolved by the [`repos` CLI](https://github.com/PedroKlein/tools). The
-  Repos page searches local repos and, with `repos search --remote`, your and your orgs' repos on every account `gh`
+  page's **Add** searches local repos and, with `repos search --remote`, your and your orgs' repos on every account `gh`
   is signed in to, and takes a pasted URL; a repo that isn't local is cloned with `repos resolve --clone`. A new
   workstream's sessions start in its first local repo's default-branch worktree.
 - **References**: repos the workstream reads but doesn't change (an API, a library, docs), each with a reason; listed
