@@ -32,10 +32,16 @@ Each profile and workstream opens on one page: Roam's message box to start a ses
 and **What sessions get** (instructions, skills and the model, each opening to the places it comes from, top down).
 
 - A workstream shows its **Memory**, edited in place, and its **Repos**, each opening to its connections. **Map** draws
-  the repos and how they connect; on a phone there is only the list.
-- A profile shows its **Workstreams**, with their repos and sessions counted.
+  the repos and how they connect, those of another workstream in a frame with its name.
+- **Connected workstreams** lists the ones it connects with and why, from either side.
+- A profile shows its **Workstreams**, with their repos and sessions counted. **Map** draws how all of those below it
+  connect.
 
-![The repos of a workstream and how they connect](images/map.webp)
+On a phone there are only the lists.
+
+![The repos of a workstream and how they connect, one of them in another workstream](images/map.webp)
+
+![The workstreams of a profile and how they connect](images/workstreams.webp)
 
 ![The instructions a session gets, and which place each comes from](images/instructions.webp)
 
@@ -61,10 +67,14 @@ and **What sessions get** (instructions, skills and the model, each opening to t
 - **Connections**: how two repos relate, `from` `kind` `to` (`depends-on`, `deploys-to`, `configures`, `shared-lib`,
   `imports`, `consumes`, `related`), with a note. A profile's `place.json` connections reach every session below it.
   Notes about a repo belong in the memory.
+- **Connected workstreams**: a connection between repos of two workstreams connects the workstreams, whichever of them
+  records it. **Connect** adds one by hand, with a reason, for what no repo connection says; it is the same reference as
+  `place.json` `workstreams`. Both workstreams show it, and only the one that made it can remove it.
 - **Workstreams around**: a session's prompt also lists, with their repos, the workstreams its own sits in (their
   references and connections too, so shared ones are written once, at the outer one), every workstream inside it, and
   the workstreams it references (`place.json` `workstreams`, or the `reference` tool with a `workstream`), each with
-  a reason. Their memory stays theirs: agents read it with `read`.
+  a reason. The other workstreams connected with it are listed with what connects them. Their memory stays theirs:
+  agents read it with `read`.
 
 ## Config folder
 

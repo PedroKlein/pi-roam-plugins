@@ -8,6 +8,7 @@ import {
 	type Held,
 	LanIcon,
 	useAction,
+	useLinks,
 	useMessages,
 	useSheet,
 	useThing,
@@ -17,12 +18,17 @@ import { type JSX, useState } from "react";
 import { ReposKind } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { AddRepoSheet } from "./add-repo.tsx";
-import { type Link, linksOf, type Reference, repoWords, shownRepos } from "./connections.ts";
+import { type Link, linksOf, type Reference, repoWords, shownRepos, VERBS } from "./connections.ts";
+import type { PlaceNode } from "./joins.ts";
+import { LinkMap } from "./link-map.tsx";
+import { layoutMap } from "./map-layout.ts";
 import styles from "./places.module.css";
-import { RepoMap } from "./repo-map.tsx";
 import { Section } from "./section.tsx";
 
-const READ = ["repos", "references", "connections"] as const;
+const READ = ["repos", "references", "connections", "workstreams"] as const;
+
+/** The workstream a repo of another one belongs to. */
+export type OwnerOf = (repo: string) => PlaceNode | undefined;
 
 export type ReposHeld = Held<(typeof ReposKind)["contract"], typeof READ>;
 
@@ -75,17 +81,32 @@ export function ReposSection({
 	);
 }
 
-/** The repos as a map, the picked one's connections beside it. */
-export function MapSection({ held, onList }: { readonly held: ReposHeld; readonly onList: () => void }): JSX.Element {
+/** The connected repos as a map, those of another workstream in its frame, the picked one's connections beside it. */
+export function MapSection({
+	held,
+	ownerOf,
+	onList,
+}: {
+	readonly held: ReposHeld;
+	readonly ownerOf: OwnerOf;
+	readonly onList: () => void;
+}): JSX.Element {
 	const { t } = useMessages(messages);
+	const links = useLinks();
 	const { repos, references, connections } = held.data;
-	const shown = shownRepos(repos, references, connections);
+	const all = shownRepos(repos, references, connections);
+	const shown = all.filter((repo) => linksOf(repo, connections).length > 0);
+	const alone = all.filter((repo) => !shown.includes(repo));
+	const frameOf = (repo: string): string | undefined => (repos.includes(repo) ? undefined : ownerOf(repo)?.workspace);
+	const nameOf = new Map(shown.map((repo) => [frameOf(repo), ownerOf(repo)?.name]));
 	const [picked, setPicked] = useState<string | undefined>(undefined);
 
 	const selected =
 		picked !== undefined && shown.includes(picked)
 			? picked
 			: shown.toSorted((a, b) => linksOf(b, connections).length - linksOf(a, connections).length)[0];
+
+	const owner = selected === undefined || repos.includes(selected) ? undefined : ownerOf(selected);
 
 	return (
 		<Section
@@ -100,12 +121,44 @@ export function MapSection({ held, onList }: { readonly held: ReposHeld; readonl
 				</>
 			}
 		>
+			{shown.length === 0 && <p className={styles["empty"]}>{t("noConnections")}</p>}
 			<div className={styles["mapped"]}>
-				<RepoMap repos={shown} connections={connections} selected={selected} onSelect={setPicked} />
+				<div>
+					{shown.length > 0 && (
+						<div className={styles["mapFrame"]}>
+							<LinkMap
+								layout={layoutMap(shown, connections, frameOf)}
+								node={(repo) => ({ title: repo, body: <strong>{repoWords(repo).name}</strong> })}
+								frame={(workspace) => (
+									<>
+										<strong>{nameOf.get(workspace)}</strong>{" "}
+										<span className={styles["quiet"]}>{t("anotherWorkstream")}</span>
+									</>
+								)}
+								selected={selected}
+								onSelect={setPicked}
+							/>
+						</div>
+					)}
+					{alone.length > 0 && (
+						<p className={styles["foot"]}>
+							{t("unconnected", alone.map((repo) => repoWords(repo).name).join(", "))}
+						</p>
+					)}
+				</div>
 				{selected !== undefined && (
 					<div aria-live="polite" className={styles["picked"]}>
 						<h3>{repoWords(selected).name}</h3>
+						{owner !== undefined && <p className={styles["quiet"]}>{t("repoOf", owner.name)}</p>}
 						<RepoDetail key={selected} held={held} repo={selected} />
+						{owner !== undefined && (
+							<a
+								className={styles["open"]}
+								href={links.href({ kind: "workspace", workspace: owner.workspace as WorkspaceId })}
+							>
+								{t("open", owner.name)}
+							</a>
+						)}
 					</div>
 				)}
 			</div>
@@ -234,16 +287,6 @@ function RepoDetail({ held, repo }: { readonly held: ReposHeld; readonly repo: s
 		</div>
 	);
 }
-
-const VERBS = {
-	"depends-on": ["dependsOn", "neededBy"],
-	"deploys-to": ["deploysTo", "deployedFrom"],
-	configures: ["configures", "configuredBy"],
-	"shared-lib": ["sharesLibrary", "sharesLibrary"],
-	imports: ["imports", "importedBy"],
-	consumes: ["consumes", "consumedBy"],
-	related: ["relatedTo", "relatedTo"],
-} as const;
 
 function LinkLine({
 	link,

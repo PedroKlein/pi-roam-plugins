@@ -26,12 +26,14 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 const API = "github.com/acme/api";
 const SITE = "github.com/acme/site";
+const INFRA = "github.com/acme/infra";
 
 let folder = "";
 let page: OpenedPage | undefined;
 let pi: WorkspaceId;
 let code: WorkspaceId;
 let shop: WorkspaceId;
+let hosting: WorkspaceId;
 
 beforeEach(async () => {
 	if (BROWSER_SKIP !== false) {
@@ -54,18 +56,31 @@ beforeEach(async () => {
 		"Ask before a release.",
 	);
 
+	await place(
+		"hosting",
+		{
+			id: "hosting",
+			kind: "workstream",
+			name: "Hosting",
+			repos: [INFRA],
+			connections: [{ from: INFRA, to: API, kind: "deploys-to", note: "Every merge." }],
+		},
+		"Ask before touching production.",
+	);
+
+	await place("docs", { id: "docs", kind: "workstream", name: "Docs", repos: ["github.com/acme/docs"] }, "Plain.");
+
 	const opened = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
 	page = opened;
 
-	[pi, code, shop] = await opened.server.host.root(async (ctx) => {
+	[pi, code, shop, hosting] = await opened.server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
 		const store = await ctx.get(PlacesStore, {});
 		const root = await things.pi({}, ctx);
 		const { workspace } = await importFolder({ folder, parent: root }, { things, store }, ctx);
-		const workstream = (await store.all({}, ctx)).find((row) => row.kind === "workstream");
-		assert.ok(workstream);
+		const idOf = async (fileId: string) => (await store.byFileId({ fileId }, ctx)) as WorkspaceId;
 
-		return [root, workspace as WorkspaceId, workstream.workspace as WorkspaceId];
+		return [root, workspace as WorkspaceId, await idOf("shop"), await idOf("hosting")];
 	}, context);
 
 	await testModelProvider(opened.server, { workspace: code, by: opened.as, script: ["The cart works."] }, context);
@@ -102,6 +117,45 @@ it("edits a workstream's memory and connections in place", { skip: BROWSER_SKIP 
 	await browser.screenshot(join(SHOTS, "places-map.png"));
 	await browser.click('button[aria-label^="Remove the connection"]');
 	await browser.wait(shows("No connections."));
+	noErrors();
+});
+
+it("lists the workstreams its repos connect with, whichever side recorded it", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await openShop();
+	await browser.wait(shows("infra deploys to api"));
+	await press("Hosting");
+	await browser.wait(shows("Every merge."));
+	await browser.wait(shows("Open Hosting"));
+	noErrors();
+});
+
+it("connects a workstream by hand and removes it again", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await open(targetPath([pi, code, hosting], { kind: "workspace", workspace: hosting }));
+	await press("Connect");
+	await browser.wait(`document.querySelector("[role=dialog] input") !== null`);
+	await browser.type("[role=dialog] input:not([aria-hidden])", "Its runbooks");
+	await press("Connect");
+	await browser.wait(shows("Its runbooks"));
+	await browser.wait(`document.querySelector("[role=dialog]") === null`);
+	await press("Docs");
+	await browser.wait(shows("Connected by hand"));
+	await browser.click('button[aria-label="Remove the connection with Docs"]');
+	await browser.wait(`!(${shows("Its runbooks")})`);
+	noErrors();
+});
+
+it("maps a profile's workstreams, and a workstream's repos with whose they are", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await open(targetPath([pi, code], { kind: "workspace", workspace: code }));
+	await press("Map");
+	await browser.wait(shows("Workstreams and how they connect"));
+	await browser.click('button[title="Hosting"]');
+	await browser.wait(shows("To Shop"));
+	await browser.wait(shows("Not connected here: Docs"));
+
+	await open(targetPath([pi, code, hosting], { kind: "workspace", workspace: hosting }));
+	await press("Map");
+	await browser.click(`button[title="${API}"]`);
+	await browser.wait(shows("One of the repos of Shop."));
 	noErrors();
 });
 

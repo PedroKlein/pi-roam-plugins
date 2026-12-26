@@ -18,7 +18,7 @@ import {
 import { makeThing, makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { TEST_MODEL_PROVIDER, type TestServer, testHarness, testServer } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { type IndexId, IndexKind, Profile, ReposKind, Workstream } from "../contract.ts";
+import { type IndexId, IndexKind, Profile, type ReposId, ReposKind, Workstream } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
 import { exportPlace, type Imported, importFolder } from "../src/files.ts";
 import { PlacesStore } from "../src/store.ts";
@@ -106,6 +106,22 @@ async function writeTree(): Promise<string> {
 		kind: "workstream",
 		name: "Infra",
 		repos: ["github.example.com/strat/cmk-infra"],
+		connections: [
+			{
+				from: "github.example.com/strat/cmk-infra",
+				kind: "deploys-to",
+				to: "github.example.com/strat/kms-lite",
+				note: "its charts",
+			},
+		],
+	});
+
+	await place(join(work, "docs"), {
+		id: "work.docs",
+		kind: "workstream",
+		name: "Docs",
+		repos: ["github.example.com/strat/handbook"],
+		workstreams: [{ id: "work.cmk", reason: "what it documents" }],
 	});
 
 	return work;
@@ -166,6 +182,39 @@ describe("a workstream's neighbours", () => {
 		assert.deepEqual(cmk.referenced, []);
 	});
 
+	it("are also those whose repos connect with its own, and those that reference it", async () => {
+		await importIt(await writeTree());
+
+		const infra = await around(await idOf("work.infra"));
+
+		assert.deepEqual(
+			infra.connected.map(({ name, reason, connections }) => ({ name, reason, connections })),
+			[
+				{
+					name: "KMS",
+					reason: "the infra it runs on",
+					connections: [
+						{
+							from: "github.example.com/strat/cmk-infra",
+							kind: "deploys-to",
+							to: "github.example.com/strat/kms-lite",
+							note: "its charts",
+						},
+					],
+				},
+			],
+		);
+
+		const cmk = await around(await idOf("work.cmk"));
+
+		assert.deepEqual(brief(cmk.connected), [
+			{ name: "Docs", repos: ["github.example.com/strat/handbook"], reason: "what it documents" },
+		]);
+
+		// Already told as the workstream it sits in and the one it references.
+		assert.deepEqual((await around(await idOf("work.cmk.kms"))).connected, []);
+	});
+
 	it("are written back by an export, by their place.json ids", async () => {
 		const report = await importIt(await writeTree());
 		const out = join(folder, "out");
@@ -184,6 +233,36 @@ describe("a workstream's neighbours", () => {
 });
 
 describe("an agent", () => {
+	it("reads in the prompt which workstreams connect with its own, and by what", async () => {
+		await importIt(await writeTree());
+		const h = await testHarness(t, { plugins: [ROOT] }, context);
+
+		try {
+			const infra = (await idOf("work.infra")) as WorkspaceId;
+
+			const repos = await withDeps(async ({ store, pi }, ctx) => {
+				const root = withTicks(await ctx.get(Workspace, { workspace: pi }), "move");
+				assert.ok(root);
+				await root.moveWorkspace({ workspace: h.workspace, to: infra }, ctx);
+
+				return (await store.thingsAt({ workspace: infra }, ctx)).repos;
+			});
+
+			await h.held(repos as ReposId, () => true, context);
+			h.respond([fauxAssistantMessage([fauxText("ok")])]);
+			assert.equal((await h.ask("Hi.", context)).status, "done");
+
+			const section = h.sections().get("pedroklein-places-repos") ?? "";
+			const [, connected = ""] = section.split("# Workstreams connected with this one");
+
+			assert.match(connected, /## KMS \(.+\): references this one, the infra it runs on/);
+			assert.match(connected, /- \S+\/cmk-infra deploys-to \S+\/kms-lite: its charts/);
+			assert.deepEqual(h.errors, []);
+		} finally {
+			await h.close(context);
+		}
+	});
+
 	it("references another workstream and then reads its repos in the prompt", async () => {
 		const h = await testHarness(t, { plugins: [ROOT] }, context);
 
