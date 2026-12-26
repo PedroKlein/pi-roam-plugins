@@ -64,8 +64,15 @@ function read(): CodeModeTool {
 		parameters: obj({ workstream: described(str(), "A workstream's id, from search or your prompt.") }),
 		structuredOutputSchema: WorkstreamSummary,
 		replay: "safe",
-		execute: async ({ workstream }, _api, context) =>
-			answered(await chord(async (ctx) => (await index(ctx)).detail({ workstream }, ctx), context)),
+		execute: async ({ workstream }, _api, context) => {
+			const summary = await chord(async (ctx) => (await index(ctx)).detail({ workstream }, ctx), context);
+
+			if (held.memory?.workstream === workstream) {
+				held.memory.shown = summary.memory;
+			}
+
+			return answered(summary);
+		},
 	});
 }
 
@@ -79,7 +86,11 @@ function remember(): CodeModeTool {
 		structuredOutputSchema: obj({}),
 		execute: async ({ text }, _api, context) => {
 			await chord(
-				async (ctx) => (await getThingWith(MemoryKind, need(held.memory), "edit", ctx)).set({ text }, ctx),
+				async (ctx) =>
+					(await getThingWith(MemoryKind, need(held.memory?.thing), "edit", ctx)).set(
+						{ text, base: held.memory?.shown ?? "" },
+						ctx,
+					),
 				context,
 			);
 
@@ -99,7 +110,7 @@ function track(): CodeModeTool {
 		execute: async ({ repo }, _api, context) =>
 			answered({
 				path: await chord(
-					async (ctx) => (await getThingWith(ReposKind, need(held.repos), "edit", ctx)).clone({ repo }, ctx),
+					async (ctx) => (await getThingWith(ReposKind, need(held.repos), "find", ctx)).clone({ repo }, ctx),
 					context,
 				),
 			}),
@@ -139,7 +150,7 @@ function reference(): CodeModeTool {
 			answered({
 				path: await chord(
 					async (ctx) =>
-						(await getThingWith(ReposKind, need(held.repos), "edit", ctx)).refer({ repo, reason }, ctx),
+						(await getThingWith(ReposKind, need(held.repos), "find", ctx)).refer({ repo, reason }, ctx),
 					context,
 				),
 			}),

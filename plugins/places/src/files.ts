@@ -3,9 +3,10 @@
 import { basename } from "node:path";
 import type { Ctx, PiRoamPrincipal, Reference, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { makeThing, makeWorkspace, type Things } from "@earendil-works/pi-roam/v1/server";
-import { ConfigKind, Profile, Workstream } from "../contract.ts";
+import { ConfigKind, type MemoryId, Profile, Workstream } from "../contract.ts";
 import { applyPlaceFile } from "./apply.ts";
 import { type PlaceExport, type PlaceTree, readInstructions, readPlaceJson, readTree, writeExport } from "./machine.ts";
+import { MemoryTexts } from "./memory-text.ts";
 import { instructionsAt, livePlace, makerOf } from "./roam.ts";
 import type { PlacesStore } from "./store.ts";
 
@@ -151,7 +152,9 @@ async function adoptMemory(workspace: WorkspaceId, text: string, store: Store, c
 	const now = (await store.all({}, ctx)).find((row) => row.workspace === workspace)?.memory ?? "";
 
 	if (at.memory !== "" && now.trim() === "") {
-		await store.setMemory({ thing: at.memory, text: text.trim() }, ctx);
+		await MemoryTexts.writing(at.memory as MemoryId, "", { kind: "server" }, ctx, async (memory) =>
+			memory.setText(text.trim(), ctx),
+		);
 	}
 }
 

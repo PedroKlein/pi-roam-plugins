@@ -119,15 +119,27 @@ export const ConfigKind = placesPlugin.thing("config", {
 	input: obj({ folder: FolderText }),
 });
 
+/** The longest memory, in characters. */
+export const MEMORY_MAX = 50_000;
+
+/** A memory's text as people type in it together (`live`, `liveOpen`, `liveEdit`, `liveSelect`, `liveCursors`). */
+export const MemoryText = placesPlugin.text("live");
+
 /** A workstream's memory: one Markdown text agents keep current (Claude Code style). */
+// Version 2 added the shared text and `base`: a page or worker still on version 1 waits until it reloads.
 export const MemoryKind = placesPlugin.thing("memory", {
-	version: 1,
+	version: 2,
 	make: { atLeast: editor },
-	state: { text: str() },
-	methods: { set: method(obj({ text: str({ max: 50_000 }) }), nul()) },
+	state: { text: str(), ...MemoryText.state },
+	methods: {
+		...MemoryText.methods,
+		/** Rewrites the memory. With `base`, the text `text` was made from, what others changed since stays. */
+		set: method(obj({ text: str({ max: MEMORY_MAX }), base: opt(str({ max: MEMORY_MAX })) }), nul()),
+	},
+	events: { ...MemoryText.events },
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["text"], atLeast: viewer },
-		edit: { label: messages.message("tickEdit"), gives: ["read", "set"], atLeast: participant },
+		read: { label: messages.message("tickRead"), gives: ["text", ...MemoryText.reads], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["read", "set", ...MemoryText.writes], atLeast: participant },
 	},
 	input: obj({}),
 });
@@ -142,8 +154,9 @@ export const RemoteRepo = obj({ identity: str(), description: str() });
  * A workstream's repos, by identity (`repos` finds or clones them), the repos it references for reading, and how they
  * connect.
  */
+// Version 2 moved what reaches this machine and the owner's GitHub accounts from `edit` to `find`.
 export const ReposKind = placesPlugin.thing("repos", {
-	version: 1,
+	version: 2,
 	make: { atLeast: editor },
 	state: { repos: arr(str()), references: arr(RepoReference), connections: arr(RepoConnection) },
 	methods: {
@@ -168,20 +181,13 @@ export const ReposKind = placesPlugin.thing("repos", {
 		read: { label: messages.message("tickRead"), gives: ["repos", "references", "connections"], atLeast: viewer },
 		edit: {
 			label: messages.message("tickEdit"),
-			gives: [
-				"read",
-				"add",
-				"remove",
-				"local",
-				"remote",
-				"clone",
-				"refer",
-				"unrefer",
-				"connect",
-				"disconnect",
-				"setLinks",
-			],
+			gives: ["read", "add", "remove", "unrefer", "connect", "disconnect", "setLinks"],
 			atLeast: participant,
+		},
+		find: {
+			label: messages.message("tickFind"),
+			gives: ["edit", "local", "remote", "clone", "refer"],
+			atLeast: { people: editor, agents: participant },
 		},
 	},
 	input: obj({

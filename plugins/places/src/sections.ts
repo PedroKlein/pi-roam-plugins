@@ -5,6 +5,7 @@ import { withTicks } from "@earendil-works/pi-roam/v1";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing } from "@earendil-works/pi-roam/v1/worker/harness";
 import type { ConfigKind, MemoryKind, ReposKind } from "../contract.ts";
+import { held } from "./held.ts";
 
 const REPOS_TTL_MS = 60_000;
 
@@ -142,6 +143,10 @@ export function memorySection(things: readonly HeldThing<typeof MemoryKind>[]): 
 			const text = read.text.value.trim();
 			const outer = things.slice(0, -1).map((t) => t.workspace);
 
+			if (held.memory !== undefined) {
+				held.memory.shown = text;
+			}
+
 			const lines = [
 				"# Workstream memory",
 				"What earlier sessions of this workstream learned. When you learn something a later session needs " +
@@ -187,12 +192,12 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 				return cache.text;
 			}
 
-			const edit = withTicks(nearest.ref, "edit");
+			const find = withTicks(nearest.ref, "find");
 
 			const local =
-				edit === undefined
+				find === undefined
 					? []
-					: await chord(async (ctx) => edit.local({ query: "" }, ctx), context).catch(() => []);
+					: await chord(async (ctx) => find.local({ query: "" }, ctx), context).catch(() => []);
 
 			const pathOf = (repo: string): string => local.find((l) => l.identity === repo)?.path ?? "";
 

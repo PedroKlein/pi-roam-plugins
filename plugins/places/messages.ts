@@ -12,6 +12,7 @@ export const messages = placesPlugin.messages({
 		tools: "Profiles and Workstreams",
 		tickRead: "Read",
 		tickEdit: "Edit",
+		tickFind: "Find and clone repos",
 		tickFiles: "Import and export",
 		toolsNote:
 			"Agents can search other workstreams, keep their workstream's memory, and change its repos, references and connections.",
@@ -34,8 +35,7 @@ export const messages = placesPlugin.messages({
 		none: "None",
 		add: "Add",
 		edit: "Edit",
-		save: "Save",
-		cancel: "Cancel",
+		done: "Done",
 		noMemory: "Nothing here yet.",
 		memoryNote: "Agents here read this at the start and keep it up to date.",
 		memoryField: "Memory, in Markdown",

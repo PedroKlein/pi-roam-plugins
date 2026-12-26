@@ -34,7 +34,10 @@ export default defineFacet((_host, self) => {
 	thingHarness(self, ConfigKind, (things) => ({ prompt: [skillsSection(things), configSection(things)] }));
 
 	thingHarness(self, MemoryKind, (things) => {
-		held.memory = things.at(-1)?.thing;
+		const nearest = things.at(-1);
+
+		held.memory =
+			nearest === undefined ? undefined : { thing: nearest.thing, workstream: nearest.workspace, shown: "" };
 
 		return { prompt: [memorySection(things)] };
 	});

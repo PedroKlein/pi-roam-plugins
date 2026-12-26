@@ -97,10 +97,14 @@ Both need Editor at Global, and are also agent tools.
 
 - **Memory**: one Markdown text in the prompt of every session in the workstream. Agents rewrite it whole when they
   learn something a later session needs. A nested workstream shows only its own, and names the workstreams around it.
+  **Edit** opens it to type in: several people can at once, each edit kept as it is made, and an agent's rewrite keeps
+  what others changed since it read the text.
 - **Repos**: identities (`host/owner/repo`), resolved by the [`repos` CLI](https://github.com/PedroKlein/tools). The
   page's **Add** searches local repos and, with `repos search --remote`, your and your orgs' repos on every account `gh`
   is signed in to, and takes a pasted URL; a repo that isn't local is cloned with `repos resolve --clone`. A new
-  workstream's sessions start in its first local repo's default-branch worktree.
+  workstream's sessions start in its first local repo's default-branch worktree. **Add** needs Editor, as it reaches this
+  machine and your GitHub accounts; Participants can remove repos and change connections. Agents can do both, so a
+  Participant can still ask one.
 - **References**: repos the workstream reads but doesn't change (an API, a library, docs), each with a reason; listed
   with their local folders, cloned when an agent adds one. A profile's `place.json` references reach every session
   below it.

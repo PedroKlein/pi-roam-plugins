@@ -90,8 +90,8 @@ it("edits a workstream's memory and connections in place", { skip: BROWSER_SKIP 
 	assert.equal(await browser.evaluate(`document.querySelectorAll("[role=tab]").length`), 0);
 
 	await press("Edit");
-	await browser.type('textarea[aria-label="Memory, in Markdown"]', "# Decisions");
-	await press("Save");
+	await typeMemory("# Decisions");
+	await press("Done");
 	await browser.wait(`[...document.querySelectorAll("h1")].some((h) => h.textContent === "Decisions")`);
 
 	await press("api");
@@ -172,6 +172,14 @@ async function press(label: string): Promise<void> {
 	const found = `[...document.querySelectorAll("button")].filter((b) => b.offsetParent !== null && !b.disabled && b.textContent.startsWith(${JSON.stringify(label)})).at(-1)`;
 	await page?.browser.wait(`${found} !== undefined`);
 	await page?.browser.evaluate(`${found}.click()`);
+}
+
+/** Types in the memory's shared editor, which lives in a shadow root. */
+async function typeMemory(text: string): Promise<void> {
+	const editor = `[...document.querySelectorAll("*")].map((e) => e.shadowRoot?.querySelector('[contenteditable="true"]')).find((e) => e)`;
+	await page?.browser.wait(editor);
+	await page?.browser.evaluate(`${editor}.focus()`);
+	await page?.browser.call("Input.insertText", { text });
 }
 
 function noErrors(): void {
