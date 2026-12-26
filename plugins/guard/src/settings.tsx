@@ -17,7 +17,7 @@ import {
 	useOverriddenStart,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ReactElement, type ReactNode, useId, useState } from "react";
-import { GuardKind, type GuardSettings, type Tally } from "../contract.ts";
+import { type Approvers, approversOf, GuardKind, type GuardSettings, type Tally } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { withAction, withoutRule, withRule } from "./changes.ts";
 import styles from "./guard.module.css";
@@ -36,6 +36,7 @@ const GROUP_TITLES = {
 
 interface Editing {
 	setAction(rule: string, action: Action): void;
+	setApprovers(approvers: Approvers): void;
 	addRule(name: string, pattern: string): void;
 	removeRule(rule: string): void;
 }
@@ -84,6 +85,34 @@ function Rules({ settings, tallies = [], editing }: RulesProps): ReactNode {
 		<div className={styles["settings"]} data-guard-settings="">
 			<RowNote>{t("intro")}</RowNote>
 			<TryCommand settings={settings} />
+			<section>
+				<RowHeading>{t("approvals")}</RowHeading>
+				<ul className={styles["rules"]}>
+					<li className={styles["rule"]} data-guard-approvers="">
+						<div className={styles["ruleText"]}>
+							<span>{t("approvers")}</span>
+							<span className={styles["hint"]}>{t("approversNote")}</span>
+						</div>
+						<SegmentedControl.Root<Approvers>
+							aria-label={t("approvers")}
+							density="compact"
+							disabled={editing === undefined}
+							onValueChange={([next]) => {
+								if (next !== undefined) {
+									editing?.setApprovers(next);
+								}
+							}}
+							value={[approversOf(settings)]}
+						>
+							{(["participant", "editor"] as const).map((value) => (
+								<SegmentedControl.Item data-guard-approver={value} key={value} value={value}>
+									{t(value)}
+								</SegmentedControl.Item>
+							))}
+						</SegmentedControl.Root>
+					</li>
+				</ul>
+			</section>
 			{Object.entries(GROUPS).map(([group, rules]) => (
 				<section key={group}>
 					<RowHeading>{t(GROUP_TITLES[group as keyof typeof GROUPS])}</RowHeading>
@@ -295,6 +324,9 @@ export function GuardSettingsPart({
 					setAction: (rule, next) => {
 						void action.run(async (ctx) => edit.setAction({ rule, action: next }, ctx));
 					},
+					setApprovers: (approvers) => {
+						void action.run(async (ctx) => edit.setApprovers({ approvers }, ctx));
+					},
 					addRule: (name, pattern) => {
 						void action.run(async (ctx) => edit.addRule({ name, pattern }, ctx));
 					},
@@ -345,6 +377,9 @@ function MakeForm({ blocked, onState, start }: GuardMakeProps & { readonly start
 	const editing: Editing = {
 		setAction: (rule, action) => {
 			setSettings(withAction(settings, rule, action));
+		},
+		setApprovers: (approvers) => {
+			setSettings({ ...settings, approvers });
 		},
 		addRule: (name, pattern) => {
 			setSettings(withRule(settings, uuidv7(), name, pattern));

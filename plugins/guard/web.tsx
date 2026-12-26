@@ -2,7 +2,7 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { requestForm, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { Approval, GuardKind } from "./contract.ts";
+import { Approvals, GuardKind } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { guardPlugin } from "./plugin.ts";
 import { GuardForm } from "./src/guard-form.tsx";
@@ -11,7 +11,10 @@ import { GuardMake, GuardSettingsPart, SETTINGS_READ } from "./src/settings.tsx"
 import { ShieldIcon } from "./src/shield-icon.tsx";
 
 export default defineFacet((_host, self) => {
-	requestForm(self, Approval, GuardForm, { icon: ShieldIcon });
+	for (const type of Object.values(Approvals)) {
+		requestForm(self, type, GuardForm, { icon: ShieldIcon });
+	}
+
 	composerPart(self, { slot: "below", part: guardPlugin.id("passes"), component: PassesChip });
 
 	thingPage(self, GuardKind, {

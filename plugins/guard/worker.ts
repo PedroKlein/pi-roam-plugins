@@ -31,7 +31,9 @@ import {
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import {
-	Approval,
+	Approvals,
+	type Approvers,
+	approversOf,
 	COMMAND_MAX,
 	type GuardAnswer,
 	type GuardInput,
@@ -43,6 +45,7 @@ import {
 import { guardPlugin } from "./plugin.ts";
 import { type Attempt, attemptOf, guards, Terminals } from "./src/attempt.ts";
 import { passesOf } from "./src/passes.ts";
+import { promptedBy } from "./src/prompted.ts";
 import { risksOf } from "./src/rules.ts";
 import { commandVerdict, type Finding, fileVerdict, nameOf, type Verdict } from "./src/verdict.ts";
 
@@ -52,6 +55,7 @@ type Asked = Readonly<{
 	rules: { readonly rule: string; readonly name: string }[];
 	attempt: Attempt;
 	args: string;
+	approvers?: Approvers;
 }>;
 
 const ASKED = guardPlugin.id("asked");
@@ -60,6 +64,7 @@ const ASKED = guardPlugin.id("asked");
 interface Held {
 	readonly settings: GuardSettings;
 	readonly passes: readonly Pass[];
+	readonly waiting: (request: RequestId, rules: string[], context: Context) => Promise<unknown>;
 	readonly settled: (asked: Asked, context: Context) => Promise<unknown>;
 }
 
@@ -102,6 +107,7 @@ export default defineFacet((host) => {
 			const held: Held = {
 				settings: use.settings.value,
 				passes: use.passes.value,
+				waiting: async (request, rules, context) => use.waiting({ request, rules }, context),
 				settled: async ({ request, rules }, context) => use.settled({ request, rules }, context),
 			};
 
@@ -148,9 +154,7 @@ function gate(session: Session, held: Held) {
 			const answer = asked === undefined ? undefined : await api.readSignal(RequestSettled, asked.request, context);
 
 			if (asked !== undefined && answer?.kind === "value") {
-				await held.settled(asked, context).catch((error: unknown) => {
-					reportError("guard: the answer wasn't recorded", error, context);
-				});
+				await noted(held.settled(asked, context), context);
 
 				const refusal = refusalOf(answer.value);
 
@@ -162,6 +166,7 @@ function gate(session: Session, held: Held) {
 			if (verdict.action !== "ask") {
 				if (asked !== undefined) {
 					await withdraw(session.id, asked.request, context);
+					await noted(held.settled(asked, context), context);
 				}
 
 				return verdict.action === "allow" ? undefined : refused(blockedBy(verdict.findings, held.settings));
@@ -173,6 +178,10 @@ function gate(session: Session, held: Held) {
 				);
 			}
 
+			// A question already asked keeps who may answer it.
+			const approvers = asked === undefined ? approversOf(held.settings) : (asked.approvers ?? "participant");
+			const prompted = await promptedBy(api, context);
+
 			const input = {
 				command: attempt.text,
 				kind: attempt.kind,
@@ -182,6 +191,7 @@ function gate(session: Session, held: Held) {
 					ranges: [...ranges],
 				})),
 				...placed(await session.where(api.conversationId, context), attempt),
+				...(prompted !== undefined && { prompted }),
 			} satisfies GuardInput;
 
 			const invocation = { conversationId: api.conversationId, callId: call.id, taskId: api.taskId };
@@ -189,7 +199,7 @@ function gate(session: Session, held: Held) {
 
 			try {
 				receipt = await raiseAsAgents(
-					Approval,
+					Approvals[approvers],
 					{ input, why: risksOf(input.rules.map(({ rule }) => rule)) },
 					withRequestInvocation(invocation, context),
 				);
@@ -204,7 +214,18 @@ function gate(session: Session, held: Held) {
 
 			if (asked === undefined) {
 				const rules = input.rules.map(({ rule, name }) => ({ rule, name }));
-				await api.memo<Asked>(ASKED, { request: receipt.request, rules, attempt, args }, context);
+				await api.memo<Asked>(ASKED, { request: receipt.request, rules, attempt, args, approvers }, context);
+
+				if (approvers === "editor") {
+					await noted(
+						held.waiting(
+							receipt.request,
+							rules.map(({ name }) => name),
+							context,
+						),
+						context,
+					);
+				}
 			}
 
 			// Closed with no wake to come: its session was archived while it waited.
@@ -214,6 +235,13 @@ function gate(session: Session, held: Held) {
 
 			return { sleep: { signals: [RequestSettled.key(receipt.request)] } };
 		},
+	});
+}
+
+/** Waits for a note to the Guard, which the call goes on without. */
+async function noted(note: Promise<unknown>, context: Context): Promise<void> {
+	await note.catch((error: unknown) => {
+		reportError("guard: a question's state wasn't recorded", error, context);
 	});
 }
 
