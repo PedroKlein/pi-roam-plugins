@@ -1,25 +1,33 @@
 // The plugin on the page: the Browser pane in a session's area, the tool switches' Settings and its texts.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { CheckRow, PublicIcon, plugin } from "@earendil-works/pi-roam/v1/web";
+import { CheckRow, PublicIcon, requestForm } from "@earendil-works/pi-roam/v1/web";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
-import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { TOOL_SWITCHES, ToolsKind } from "./contract.ts";
+import { entryRenderer, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
+import { HandedBackEntry, HandOff, SWITCHES, ToolsKind } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { HandedBackCard, HandOffForm, HandOffTitle } from "./src/hand-off.tsx";
 import { BrowserPane as BrowserPaneView } from "./src/pane.tsx";
-
-/** The Browser pane, a side entry of `SessionParts`: the session's browser, live (the worker's `open` shows it). */
-const BrowserPane = plugin("pedroklein.browser").sidePart<undefined>("pane");
+import { BrowserPane, paneRoute } from "./src/pane-part.ts";
 
 export default defineFacet((_host, self) => {
 	self.contribute(SessionParts, [
-		sidePart({ token: BrowserPane, title: messages.message("pane"), icon: PublicIcon, component: BrowserPaneView }),
+		sidePart({
+			token: BrowserPane,
+			title: messages.message("pane"),
+			icon: PublicIcon,
+			component: BrowserPaneView,
+			route: paneRoute,
+		}),
 	]);
+
+	requestForm(self, HandOff, HandOffForm, { icon: PublicIcon, description: HandOffTitle });
+	entryRenderer(self, HandedBackEntry, HandedBackCard);
 
 	switchesPage(self, ToolsKind, {
 		makeRow: CheckRow,
 		title: messages.message("tools"),
 		icon: PublicIcon,
-		switches: TOOL_SWITCHES,
+		switches: SWITCHES,
 		note: messages.message("toolsNote"),
 		hiddenLine: messages.message("toolsHidden"),
 		labels: {
@@ -32,7 +40,16 @@ export default defineFacet((_host, self) => {
 			read: { label: messages.message("toolRead") },
 			screenshot: { label: messages.message("toolScreenshot") },
 			tab: { label: messages.message("toolTab") },
+			dialog: { label: messages.message("toolDialog") },
+			handoff: { label: messages.message("toolHandoff") },
+			hover: { label: messages.message("toolHover") },
+			select: { label: messages.message("toolSelect") },
+			scroll: { label: messages.message("toolScroll") },
+			upload: { label: messages.message("toolUpload") },
+			logs: { label: messages.message("toolLogs") },
+			requests: { label: messages.message("toolRequests") },
 			close: { label: messages.message("toolClose") },
+			signout: { label: messages.message("signOut"), line: messages.message("signOutLine") },
 		},
 	});
 

@@ -2,7 +2,25 @@
 
 ## Unreleased
 
-- The browser's window takes the Browser pane's shape (at least 640 wide), so the page fills the pane.
+- Each subagent has a browser of its own, chosen from a menu in the pane. The pane opens by itself when a browser starts,
+  not at each page.
+- **Sign out when the browser closes** can be turned off to keep sign-ins for the next browser (a new switch, on; the
+  stored switches go to version 6).
+- More tools for agents: `logs` and `requests` to see why a page fails, and `hover`, `select`, `scroll` and `upload`
+  (new switches; the stored switches go to version 5).
+- Agents can ask a person to take over with `handoff` (a new switch; the stored switches go to version 4): a card in the
+  chat, and the person's note when they hand back.
+- The Browser pane has the browser's tabs, address, back, forward and reload, a list of the last steps with the page's
+  errors, and marks where an agent clicked. You can open a page yourself when no browser runs.
+- The browser's window has its own size (Desktop, Tablet or Phone) and no longer follows the pane's shape.
+- On a phone, two fingers zoom the page, and there are buttons for Tab, Esc, Enter and Paste.
+- A page's `confirm` or `prompt` no longer leaves everyone stuck: agents get a `dialog` tool (a new switch; the stored
+  switches go to version 3) and are told when one opens, and the pane shows it to answer.
+- Taking control: paste, hover, input methods and a phone's scrolling reach the page.
+- The pane says when there is no page yet, when the browser closed and when agent-browser isn't installed. Opening it
+  no longer starts a browser.
+- A pane closed while it was still connecting no longer leaves a connection to the browser open.
+- The view socket no longer carries the agents' commands, which held the text they type.
 - `tab`: list, open, switch and close tabs (a new switch; the stored switches go to version 2, the ones off
   stay off).
 

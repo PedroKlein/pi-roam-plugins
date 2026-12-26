@@ -1,0 +1,105 @@
+/* The browser's controls: a row of tabs, then a row of history buttons, the address and the window's size. */
+
+.tabs {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	min-inline-size: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.tab {
+	display: flex;
+	flex: 0 1 auto;
+	align-items: center;
+	min-inline-size: 64px;
+	block-size: 32px;
+	box-sizing: border-box;
+	padding-inline: 10px;
+	border-radius: 4px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.tab[data-active] {
+	flex-shrink: 0;
+	max-inline-size: 60%;
+	gap: 4px;
+	padding-inline-end: 4px;
+	background: var(--semantic-color-background-fill-secondary);
+	color: var(--semantic-color-text-primary);
+}
+
+.tabName {
+	min-inline-size: 0;
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 0.875rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tabName:enabled {
+	cursor: pointer;
+}
+
+.tabName:enabled:hover {
+	color: var(--semantic-color-text-primary);
+}
+
+.nav {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 2px;
+	min-inline-size: 0;
+}
+
+.address {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 8px;
+	inline-size: 100%;
+	min-inline-size: 0;
+}
+
+.nav .address {
+	margin-inline: 6px;
+}
+
+.address input {
+	flex: 1;
+	min-inline-size: 0;
+	block-size: 32px;
+	box-sizing: border-box;
+	padding: 0 10px;
+	background: var(--semantic-color-background-surface);
+	font-size: 0.875rem;
+}
+
+.address button {
+	block-size: 32px;
+	padding-inline: 12px;
+}
+
+.nav[data-driving] .address input {
+	border-color: var(--semantic-color-border-information);
+}
+
+.size {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font-size: 0.875rem;
+	white-space: nowrap;
+}
+
+.check {
+	display: inline-flex;
+	inline-size: 20px;
+}
