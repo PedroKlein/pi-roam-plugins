@@ -232,6 +232,7 @@ describe("the Mac", () => {
 		assert.deepEqual(await mac.calls("caffeinate"), []);
 		await say(session);
 		await awake("state", (state) => state === "awake");
+		await eventually(async () => (await mac.calls("caffeinate")).length === 1);
 		assert.deepEqual(await mac.calls("caffeinate"), [`start -i -w ${String(process.pid)}`]);
 	});
 
@@ -239,6 +240,7 @@ describe("the Mac", () => {
 		await set(AwakeWhile, "never");
 		await set(AwakeUntil, FOREVER);
 		await awake("state", (state) => state === "awake");
+		await eventually(async () => (await mac.calls("caffeinate")).length === 1);
 		await set(AwakeUntil, 0);
 		await awake("state", (state) => state === "may-sleep");
 		await eventually(async () => (await mac.calls("caffeinate")).at(-1) === "stop");

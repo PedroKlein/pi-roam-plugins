@@ -98,7 +98,7 @@ it("leads to its settings", { skip: BROWSER_SKIP }, async () => {
 
 	await browser.wait(`document.body.innerText.includes("Down to 20%")`);
 
-	assert.equal(await browser.evaluate<boolean>(`document.body.innerText.includes("Pause all alerts")`), false);
+	await browser.wait(`!document.body.innerText.includes("Pause all alerts")`);
 	await drawn();
 	await browser.screenshot(join(SHOTS, "away-settings.png"));
 	assert.deepEqual(browser.errors, []);
