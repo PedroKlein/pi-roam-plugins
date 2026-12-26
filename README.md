@@ -7,6 +7,7 @@ as a folder source.
 | --- | --- |
 | `pedroklein.places` (coming) | **Profiles** and **Workstreams**: places with no folder of their own, configured from a folder you can share (instructions, skills, MCP servers, model defaults), with a project memory and the repos a workstream works on |
 | [`pedroklein.gateway`](plugins/gateway/README.md) | **Model gateway**: stable model names (`heavy-1`, `light-2`) that run on whichever of your model providers can answer, with failover, pinning and shared rests |
+| `pedroklein.browser` | **Browser**: a headless browser for agents through [agent-browser](https://github.com/vercel-labs/agent-browser), one per session: open, snapshot, click, fill, read, screenshot; a switch per tool |
 
 ## Install a plugin
 
