@@ -35,6 +35,21 @@
 	overflow-wrap: anywhere;
 }
 
+.prompted,
+.waits {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+.waits {
+	margin: 0;
+	margin-inline-end: auto;
+}
+
 .ran {
 	overflow: hidden;
 	color: var(--semantic-color-text-secondary);
@@ -86,7 +101,7 @@
 }
 
 .popup {
-	inline-size: min(26rem, calc(100vw - 2rem));
+	inline-size: min(33rem, calc(100vw - 2rem));
 	padding: var(--semantic-dimension-space-padding-small);
 }
 

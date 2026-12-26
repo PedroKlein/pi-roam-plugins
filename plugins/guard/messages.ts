@@ -10,6 +10,7 @@ export const messages = guardPlugin.messages({
 		title: "Guard",
 		tickRead: "See the rules",
 		tickUse: "Commands wait for your OK",
+		tickTakeBack: "Take back what they allowed",
 		tickEdit: "Change the rules",
 		hidden: "Off here: agents here and below run every command unasked.",
 		intro: "Pauses risky commands in every session here and below. It catches mistakes; it is not a sandbox.",
@@ -42,6 +43,7 @@ export const messages = guardPlugin.messages({
 			`Typed by the subagent “${agent}” into the terminal “${terminal}”, in ${folder}`,
 		reads: "The agent wants to read this file",
 		changes: "The agent wants to change this file",
+		workingOn: (name: string, text: string) => `Working on ${name}'s message “${text}”`,
 		sessionFolder: "the session's folder",
 
 		allowOnce: "Allow once",
@@ -65,12 +67,21 @@ export const messages = guardPlugin.messages({
 		denied: "Denied",
 		deniedNote: (note: string) => `Denied: ${note}`,
 
+		waits: (rules: string) => `Waiting for an Editor to allow: ${rules}`,
 		passes: (rules: string) => `Allowed in this session: ${rules}`,
 		passesTitle: "Allowed in this session",
 		passUntil: (by: string, until: number) => `Given by ${by} until ${formatTime(until, UNTIL)}`,
 		passOpen: (by: string) => `Given by ${by} until taken back`,
+		yourself: "you",
+		othersPass: (by: string) => `${by} or an Editor can take it back`,
 		takeBack: "Take back",
 		takeBackAll: "Take back all",
+
+		approvals: "Approvals",
+		approvers: "Who may allow a command",
+		approversNote: "Editors may already use this machine themselves. Participants may only send messages.",
+		participant: "Participants",
+		editor: "Editors",
 
 		ask: "Ask",
 		block: "Block",

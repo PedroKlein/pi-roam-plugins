@@ -1,12 +1,13 @@
 // The question about a paused command, the same in the conversation, the Inbox and the full sheet.
 import { Button, Notice, TextArea } from "@earendil-works/elanor-react";
-import { PickRow, type RequestFormProps, RowList, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { PersonIcon, PickRow, type RequestFormProps, RowList, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useId, useState } from "react";
 import { type GuardAnswer, type GuardInput, listed } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { Command } from "./command.tsx";
 import { ENDS, type End, untilOf } from "./ends.ts";
 import styles from "./guard.module.css";
+import { useMyId } from "./me.ts";
 
 type Props = RequestFormProps<GuardInput, GuardAnswer>;
 
@@ -20,6 +21,7 @@ export function GuardForm(props: Props): ReactNode {
 				<>
 					<Command ranges={input.rules.flatMap(({ ranges }) => ranges)} text={input.command} />
 					<Place input={input} />
+					<Prompted input={input} />
 				</>
 			) : (
 				<p className={styles["ran"]}>{input.command}</p>
@@ -49,6 +51,23 @@ function Place({ input: { kind, folder, terminal, subagent } }: Pick<Props, "inp
 	};
 
 	return <p className={styles["place"]}>{line()}</p>;
+}
+
+/** Whose message led here, when it is someone else's. */
+function Prompted({ input: { prompted } }: Pick<Props, "input">): ReactNode {
+	const { t } = useMessages(messages);
+	const me = useMyId();
+
+	if (prompted === undefined || prompted.person === me) {
+		return null;
+	}
+
+	return (
+		<p className={styles["prompted"]} data-guard-prompted="">
+			<PersonIcon />
+			{t("workingOn", prompted.name, prompted.text)}
+		</p>
+	);
 }
 
 function Outcome({ mine }: Props): ReactNode {

@@ -1,4 +1,5 @@
 // A Pi Roam with Guard and a scripted model, for the tests.
+import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +14,7 @@ import {
 	Request,
 	type RequestId,
 	RequestInbox,
+	type Rung,
 	type SessionId,
 	sessionOf,
 	ThingsList,
@@ -29,6 +31,7 @@ import {
 	ids,
 	owner as machineOwner,
 	type PagePerson,
+	person,
 	TEST_MODEL_PROVIDER,
 	type TestServer,
 	testModelProvider,
@@ -99,9 +102,9 @@ export class World {
 		this.server = await this.server.restart(context);
 	}
 
-	/** Runs `run` as the owner. */
-	async as<T>(run: (ctx: RootCtx) => Promise<T>): Promise<T> {
-		return (await this.server.client(this.owner, context)).root(run, context);
+	/** Runs `run` as `who`, the owner if nobody is named. */
+	async as<T>(run: (ctx: RootCtx) => Promise<T>, who = this.owner): Promise<T> {
+		return (await this.server.client(who, context)).root(run, context);
 	}
 
 	async until(met: () => boolean): Promise<void> {
@@ -143,8 +146,8 @@ export class World {
 		return session;
 	}
 
-	/** The question waiting for the owner, once there is one other than `after`. */
-	async asked(after?: RequestId): Promise<Asked> {
+	/** The question waiting for `who`, once there is one other than `after`. */
+	async asked(after?: RequestId, who = this.owner): Promise<Asked> {
 		return this.as(async (ctx) => {
 			const inbox = await ctx.get(RequestInbox, {});
 			const watching = await inbox.revision.watch(ctx);
@@ -163,8 +166,9 @@ export class World {
 							request,
 							input: view?.input as GuardInput,
 							answer: async (answer) =>
-								this.as(async (as) => (await as.get(Request, { request })).answer?.({ answer }, as)),
-							decline: async () => this.as(async (as) => (await as.get(Request, { request })).decline?.({}, as)),
+								this.as(async (as) => (await as.get(Request, { request })).answer?.({ answer }, as), who),
+							decline: async () =>
+								this.as(async (as) => (await as.get(Request, { request })).decline?.({}, as), who),
 						};
 					}
 
@@ -173,12 +177,12 @@ export class World {
 			} finally {
 				await watching.stop();
 			}
-		});
+		}, who);
 	}
 
-	/** How many questions wait for the owner. */
-	async waiting(): Promise<number> {
-		return this.as(async (ctx) => (await ctx.get(RequestInbox, {})).count({}, ctx));
+	/** How many questions wait for `who`. */
+	async waiting(who = this.owner): Promise<number> {
+		return this.as(async (ctx) => (await ctx.get(RequestInbox, {})).count({}, ctx), who);
 	}
 
 	/** Gives the project a Guard of its own. */
@@ -190,6 +194,22 @@ export class World {
 		}, context);
 	}
 
+	/** Someone else who works in the project. */
+	async person(name: string, role: Rung): Promise<PagePerson> {
+		return person(this.server, { name, in: [this.home], role }, context);
+	}
+
+	/** Takes back what `session` was allowed under `rule`, as `who`. */
+	async takeBack(session: SessionId, rule: string, who: PagePerson): Promise<void> {
+		const thing = await this.as(guardId);
+
+		await this.as(async (ctx) => {
+			const own = withTicks(await ctx.get(GuardKind.contract, { workspace: this.home, thing }), "own");
+			assert.ok(own);
+			await own.takeBack({ session, rules: [rule] }, ctx);
+		}, who);
+	}
+
 	/** Runs `use` with the Guard that came with the plugin, as the owner holds it. */
 	async guard<T>(use: (guard: OwnGuard, ctx: RootCtx) => T | Promise<T>): Promise<T> {
 		return this.as(async (ctx) => use(await ownGuard(ctx), ctx));
@@ -198,7 +218,7 @@ export class World {
 
 type OwnGuard = Awaited<ReturnType<typeof ownGuard>>;
 
-async function ownGuard(ctx: RootCtx) {
+async function guardId(ctx: RootCtx) {
 	const { list } = await ctx.get(ThingsList, { workspace: PI_WORKSPACE, kind: GuardKind.name, from: "" });
 	const [row] = (await until(list, ({ rows }) => rows.length > 0, within("the Guard", ctx))).rows;
 	const thing = row === undefined ? undefined : idOf(GuardKind, row);
@@ -207,6 +227,11 @@ async function ownGuard(ctx: RootCtx) {
 		throw new Error("no Guard came with the plugin");
 	}
 
+	return thing;
+}
+
+async function ownGuard(ctx: RootCtx) {
+	const thing = await guardId(ctx);
 	const guard = await ctx.get(GuardKind.contract, { workspace: PI_WORKSPACE, thing });
 	const read = withTicks(guard, "read");
 	const edit = withTicks(guard, "edit");
@@ -228,13 +253,13 @@ export class GuardedSession {
 		this.id = id;
 	}
 
-	async send(text = "Go."): Promise<void> {
+	async send(text = "Go.", who = this.world.owner): Promise<void> {
 		this.sends += 1;
 
 		await this.world.as(async (ctx) => {
 			const feed = withTicks(await this.main(ctx), "send");
 			await feed?.submit({ parts: [text], whenBusy: "steer", requestId: uuidv7() }, ctx);
-		});
+		}, who);
 	}
 
 	/** Waits for the answer to the last message; the text of the last tool result by then. */

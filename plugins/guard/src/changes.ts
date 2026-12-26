@@ -2,22 +2,17 @@
 import type { GuardSettings } from "../contract.ts";
 import type { Action } from "./rules.ts";
 
-export const withAction = ({ actions, custom }: GuardSettings, rule: string, action: Action): GuardSettings =>
-	custom.some(({ id }) => id === rule)
-		? { actions, custom: custom.map((row) => (row.id === rule ? { ...row, action } : row)) }
-		: { actions: [...actions.filter((row) => row.rule !== rule), { rule, action }], custom };
+export const withAction = (settings: GuardSettings, rule: string, action: Action): GuardSettings =>
+	settings.custom.some(({ id }) => id === rule)
+		? { ...settings, custom: settings.custom.map((row) => (row.id === rule ? { ...row, action } : row)) }
+		: { ...settings, actions: [...settings.actions.filter((row) => row.rule !== rule), { rule, action }] };
 
-export const withRule = (
-	{ actions, custom }: GuardSettings,
-	id: string,
-	name: string,
-	pattern: string,
-): GuardSettings => ({
-	actions,
-	custom: [...custom, { id, name, pattern, action: "ask" }],
+export const withRule = (settings: GuardSettings, id: string, name: string, pattern: string): GuardSettings => ({
+	...settings,
+	custom: [...settings.custom, { id, name, pattern, action: "ask" }],
 });
 
-export const withoutRule = ({ actions, custom }: GuardSettings, rule: string): GuardSettings => ({
-	actions,
-	custom: custom.filter(({ id }) => id !== rule),
+export const withoutRule = (settings: GuardSettings, rule: string): GuardSettings => ({
+	...settings,
+	custom: settings.custom.filter(({ id }) => id !== rule),
 });

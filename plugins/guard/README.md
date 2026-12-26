@@ -27,6 +27,14 @@ with a field to try a command. You can add your own: `terraform destroy`, or `ku
 A place can have its own rules with **Override here**. The nearest Guard counts alone. Only people change the
 rules; an agent needs Admin at the place to move the Guard or switch it off.
 
+## With several people
+
+- Only Editors are asked, since others may not use the machine themselves. **Who may allow a command** in the Settings
+  also lets Participants. Everyone else sees under the message box that a command waits, and for what.
+- The card says whose message the agent is working on when it isn't yours. A subagent's command names the subagent
+  instead.
+- Whoever allowed something can take it back, and an Editor can take back anyone's.
+
 ## What it does not catch
 
 Guard catches mistakes. It is not a sandbox, and an agent set on getting around it can:
