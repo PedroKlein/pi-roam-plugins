@@ -73,6 +73,8 @@ export const PlacesStore = placesPlugin.local("store", {
 		workstreamLinks: queries(obj({ workstreams: arr(WorkstreamLink) }), { one: obj({ thing: str() }) }),
 		/** Every workstream's references to other workstreams, by workspace. */
 		allWorkstreamLinks: method(obj({}), arr(obj({ workspace: str(), workstreams: arr(WorkstreamLink) }))),
+		/** The workstream a repos thing belongs to: `""` when none. */
+		reposPlace: method(obj({ thing: str() }), str()),
 		/** Replaces a repos thing's references to other workstreams. */
 		setWorkstreamLinks: method(obj({ thing: str(), workspace: str(), workstreams: arr(WorkstreamLink) }), nul()),
 		configs: queries(obj({ workspace: str(), folder: str(), report: ApplyReport }), { one: obj({ thing: str() }) }),
@@ -232,6 +234,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 
 					return out;
 				}, ctx),
+			reposPlace: async ({ thing }, ctx) =>
+				self.tx(async (tx) => (await tx.get(repoLists, { thing }))?.workspace ?? "", ctx),
 			setWorkstreamLinks: async ({ thing, workspace, workstreams }, ctx) =>
 				self.tx(async (tx) => {
 					const list = await tx.get(repoLists, { thing });

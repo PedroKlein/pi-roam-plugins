@@ -122,12 +122,13 @@ async function idOf(fileId: string): Promise<string> {
 }
 
 async function around(workstream: string) {
-	return withDeps(async ({ pi }, ctx) => {
+	return withDeps(async ({ pi, store }, ctx) => {
+		const { repos } = await store.thingsAt({ workspace: workstream }, ctx);
 		const index = (await ctx.get(OneThing, { kind: IndexKind.name })).thing.value as IndexId;
 		const read = withTicks(await ctx.get(IndexKind.contract, { workspace: pi, thing: index }), "read");
 		assert.ok(read);
 
-		return read.around({ workstream }, ctx);
+		return read.around({ repos }, ctx);
 	});
 }
 
@@ -194,11 +195,11 @@ describe("an agent", () => {
 					.workspace;
 			});
 
-			const repos = await withDeps(async ({ things }, ctx) => {
+			// Above the session, as a workstream's Repos are: the session holds it from its own place.
+			const repos = await withDeps(async ({ things, pi }, ctx) => {
 				const input = { repos: ["github.example.com/o/cart"] };
 
-				return (await makeThing(things, ReposKind, { workspace: h.workspace, name: "Repos", input, by: BY }, ctx))
-					.thing;
+				return (await makeThing(things, ReposKind, { workspace: pi, name: "Repos", input, by: BY }, ctx)).thing;
 			});
 
 			await h.held(repos, () => true, context);

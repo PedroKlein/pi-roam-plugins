@@ -359,7 +359,7 @@ export default defineFacet((host) => {
 
 					return found;
 				},
-				around: async ({ workstream }, ctx) => around(store, workstream, ctx),
+				around: async ({ repos }, ctx) => around(store, await store.reposPlace({ thing: repos }, ctx), ctx),
 				place: async ({ workspace }, ctx) => {
 					const rows = await visibleRows(store, ctx);
 					const row = rows.find((r) => r.workspace === workspace);

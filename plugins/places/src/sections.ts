@@ -144,7 +144,7 @@ export function memorySection(things: readonly HeldThing<typeof MemoryKind>[]): 
 			}
 
 			const text = read.text.value.trim();
-			const outer = things.slice(0, -1).map((t) => t.workspace);
+			const nested = things.length > 1;
 
 			if (held.memory !== undefined) {
 				held.memory.shown = text;
@@ -159,11 +159,12 @@ export function memorySection(things: readonly HeldThing<typeof MemoryKind>[]): 
 				text === "" ? "(empty so far)" : text,
 			];
 
-			if (outer.length > 0) {
+			if (nested) {
 				lines.push(
 					"",
-					`This workstream sits inside workstreams ${outer.join(", ")} (outermost first). Their repos are listed ` +
-						"with yours; read their memory with pedroklein__places__tools__read({ workstream }) when you need it.",
+					"This workstream sits inside other workstreams, listed with your repos under " +
+						'"Workstreams around this one"; read their memory with pedroklein__places__tools__read({ workstream }) ' +
+						"when you need it.",
 				);
 			}
 
@@ -189,7 +190,7 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 			const repos = [...read.repos.value];
 			const references = [...read.references.value];
 			const connections = [...read.connections.value];
-			const nearby = await chord(async (ctx) => aroundOf(nearest.workspace, ctx), context);
+			const nearby = await chord(async (ctx) => aroundOf(nearest.thing, ctx), context);
 			const key = JSON.stringify([repos, references, connections, nearby]);
 
 			if (cache?.key === key && Date.now() - cache.at < REPOS_TTL_MS) {
@@ -238,14 +239,14 @@ type Neighbour = AroundValue["outer"][number];
 
 const NOBODY_AROUND: AroundValue = { outer: [], inner: [], referenced: [] };
 
-/** The workstreams around `workstream`, from the index; none while it can't be read. */
-async function aroundOf(workstream: string, ctx: Parameters<typeof getThingWith>[3]): Promise<AroundValue> {
+/** The workstreams around the one `repos` belongs to, from the index; none while it can't be read. */
+async function aroundOf(repos: string, ctx: Parameters<typeof getThingWith>[3]): Promise<AroundValue> {
 	if (held.index === undefined) {
 		return NOBODY_AROUND;
 	}
 
 	try {
-		return await (await getThingWith(IndexKind, held.index, "read", ctx)).around({ workstream }, ctx);
+		return await (await getThingWith(IndexKind, held.index, "read", ctx)).around({ repos }, ctx);
 	} catch {
 		return NOBODY_AROUND;
 	}

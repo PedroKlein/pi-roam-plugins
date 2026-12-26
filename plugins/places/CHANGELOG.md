@@ -5,7 +5,7 @@
 - A session's prompt lists the workstreams around its own, with their repos: those it sits in (with their references and
   connections), those inside it, and other workstreams it references with a reason (`place.json` `workstreams` by
   `place.json` id, or the `reference` tool with a `workstream`). The Repos kind goes to version 3, the index to
-  version 2.
+  version 3.
 - Agents can search and read workstreams again: they are present only in their session, so the index answers them
   every place outside a Private one, and the places their session sits in.
 

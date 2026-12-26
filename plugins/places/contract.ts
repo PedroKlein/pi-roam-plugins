@@ -272,15 +272,15 @@ export const ExportReport = obj({ folders: arr(str()) });
  * reads it. Import makes or updates places from a folder of `place.json` files; export writes a place and the places
  * in it as one (Editor at Global).
  */
-// Version 2 added `around`.
+// Version 2 added `around`; version 3 asks it by the workstream's Repos thing (a session holds it from its own place).
 export const IndexKind = placesPlugin.thing("index", {
-	version: 2,
+	version: 3,
 	state: {},
 	methods: {
 		search: method(obj({ query: str({ min: 1, max: 200 }) }), arr(WorkstreamSummary)),
 		detail: method(obj({ workstream: str() }), WorkstreamSummary),
-		/** The workstreams around `workstream`, those the caller may see. */
-		around: method(obj({ workstream: str() }), Around),
+		/** The workstreams around the one `repos` (its Repos thing) belongs to, those the caller may see. */
+		around: method(obj({ repos: str() }), Around),
 		place: method(obj({ workspace: str() }), PlaceDetail),
 		/** Every level a session below the place gets, outermost first, this place last if it has a config folder. */
 		layers: method(obj({ workspace: str() }), arr(ConfigLayer)),
