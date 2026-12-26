@@ -50,7 +50,8 @@ it("stays minimized, and says Not yet once", { skip: BROWSER_SKIP }, async () =>
 	const { browser, server } = await at(DESKTOP);
 	await later("Write ADRs for the session table.");
 	await browser.click('[aria-label="Minimize"]');
-	await reads("[data-later-line]", "1 message");
+	await reads("[data-later-line]", "Write ADRs for the session table.");
+	await browser.wait(`document.querySelector('[data-later-line] [aria-label="1 message"]')`);
 
 	await browser.type(MAIN_BOX, "Expire them too.");
 	await browser.click('button[aria-label="Send"]');

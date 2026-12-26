@@ -158,6 +158,7 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 
 	if (minimized) {
 		const first = next ?? mine[0];
+		const many = t("howMany", later.length, mine.length);
 
 		return (
 			<button
@@ -171,7 +172,7 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 				<HistoryIcon />
 				<b>{t(isUp ? "piIsDoneShort" : "later")}</b>
 				<span className={styles["cut"]}>{first === undefined ? "" : textOf(first.parts)}</span>
-				<span className={styles["counts"]} title={t("howMany", later.length, mine.length)}>
+				<span aria-label={many} className={styles["counts"]} role="img" title={many}>
 					<Count of="pi">{later.length}</Count>
 					<Count of="me">{mine.length}</Count>
 				</span>

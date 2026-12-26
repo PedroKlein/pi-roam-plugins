@@ -8,7 +8,7 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Eleven plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
+Twelve plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
 [Install a plugin](/install#install-a-plugin)
 
 ## Decide and steer

@@ -76,7 +76,7 @@ function Ways({ answer, here }: { readonly answer: AnswerFootProps["answer"]; re
 	};
 
 	return (
-		<span className={styles["ways"]}>
+		<>
 			<Button
 				className={styles["way"]}
 				data-side-use=""
@@ -117,6 +117,6 @@ function Ways({ answer, here }: { readonly answer: AnswerFootProps["answer"]; re
 				{t("startSession")}
 			</Button>
 			{sheet.isOpen("start") ? <StartSession first={writeBrief} onClose={close} session={here.session} /> : null}
-		</span>
+		</>
 	);
 }
