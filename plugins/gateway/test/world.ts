@@ -66,6 +66,8 @@ export interface World {
 	readonly gateway: GatewayId;
 	readonly first: Endpoint;
 	readonly second: Endpoint;
+	/** Makes another provider in the project. */
+	endpoint(name: string): Promise<Endpoint>;
 	asOwner<T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T>;
 	gatewayAs<T>(fn: (ref: Configurable, ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T>;
 	session(alias?: string): Promise<Asking>;
@@ -273,7 +275,7 @@ export async function world(t: TestContext, opened?: TestServer): Promise<World>
 			await must(withTicks(await ctx.get(Workspace, { workspace: home }), "move")).removeThing({ thing }, ctx);
 		});
 
-	return { server, owner, home, gateway, first, second, asOwner, gatewayAs, session, remove };
+	return { server, owner, home, gateway, first, second, endpoint, asOwner, gatewayAs, session, remove };
 }
 
 async function configurable(home: WorkspaceId, gateway: GatewayId, ctx: Ctx<PiRoamPrincipal>) {

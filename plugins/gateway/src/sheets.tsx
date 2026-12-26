@@ -1,4 +1,4 @@
-// The board's sheets: what can be done with a provider or an alias, adding a provider, and picking an alias's model.
+// The page's sheets: what can be done with a provider or an alias, adding a provider, and picking an alias's model.
 import { Search } from "@earendil-works/elanor-react";
 import type { ModelId, ProviderId, ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 import {
@@ -7,6 +7,7 @@ import {
 	ArrowUpwardIcon,
 	DeleteIcon,
 	ErrorLine,
+	InputRow,
 	LanIcon,
 	NeurologyIcon,
 	PickRow,
@@ -21,7 +22,8 @@ import {
 import { type ReactNode, useState } from "react";
 import type { Resets, Setup } from "../contract.ts";
 import { messages } from "../messages.ts";
-import type { Configure } from "./board.tsx";
+import type { Names } from "./list.tsx";
+import type { Configure } from "./page.tsx";
 
 const RESETS = {
 	"after-hour": "afterHour",
@@ -35,11 +37,85 @@ interface SheetProps {
 	readonly onClose: () => void;
 }
 
+/** The sheet that is open, and what it is about. */
+export type Open =
+	| { readonly kind: "add-alias" | "add-provider" }
+	| { readonly kind: "provider"; readonly provider: ProviderId }
+	| { readonly kind: "alias"; readonly alias: ModelId }
+	| { readonly kind: "model"; readonly alias: ModelId; readonly provider?: ProviderId };
+
+interface OpenSheetProps extends SheetProps {
+	readonly open: Open;
+	readonly setup: Setup;
+	readonly rows: readonly ProviderRows[];
+	readonly names: Names;
+}
+
+export function OpenSheet({ open, setup, rows, names, ...shared }: OpenSheetProps): ReactNode {
+	switch (open.kind) {
+		case "add-alias":
+			return <AddAliasSheet {...shared} />;
+		case "add-provider":
+			return (
+				<AddProviderSheet
+					left={rows.filter(({ provider }) => !setup.providers.some((row) => row.provider === provider))}
+					{...shared}
+				/>
+			);
+		case "provider":
+			return (
+				<ProviderSheet name={names.provider(open.provider)} provider={open.provider} setup={setup} {...shared} />
+			);
+		case "alias":
+			return <AliasSheet alias={open.alias} {...shared} />;
+		case "model":
+			return (
+				<ModelSheet alias={open.alias} names={names} rows={rows} setup={setup} start={open.provider} {...shared} />
+			);
+	}
+}
+
+function AddAliasSheet({ configure, onClose }: SheetProps): ReactNode {
+	const { t } = useMessages(messages);
+	const action = useAction(configure);
+	const [typed, setTyped] = useState("");
+
+	return (
+		<RowSheet Icon={NeurologyIcon} line={null} onClose={onClose} title={t("addAlias")}>
+			{({ close }) => {
+				const add = () => {
+					if (typed !== "") {
+						void action.run(async (ctx) => configure.addAlias({ alias: typed as ModelId }, ctx).then(close));
+					}
+				};
+
+				return (
+					<>
+						<RowList>
+							<RowNote>{t("aliasHint")}</RowNote>
+							<InputRow
+								data={{ "data-gateway-add-alias": "" }}
+								label={t("aliasName")}
+								onChange={setTyped}
+								onSubmit={add}
+								placeholder={t("aliasPlaceholder")}
+								value={typed}
+							/>
+							<ActionRow disabled={action.pending || typed === ""} label={t("addAlias")} onChoose={add} plain />
+						</RowList>
+						<ErrorLine text={action.error} />
+					</>
+				);
+			}}
+		</RowSheet>
+	);
+}
+
 interface AddProviderProps extends SheetProps {
 	readonly left: readonly ProviderRows[];
 }
 
-export function AddProviderSheet({ left, configure, onClose }: AddProviderProps): ReactNode {
+function AddProviderSheet({ left, configure, onClose }: AddProviderProps): ReactNode {
 	const { t } = useMessages(messages);
 	const action = useAction(configure);
 
@@ -73,7 +149,7 @@ interface ProviderSheetProps extends SheetProps {
 	readonly setup: Setup;
 }
 
-export function ProviderSheet({ provider, name, setup, configure, onClose }: ProviderSheetProps): ReactNode {
+function ProviderSheet({ provider, name, setup, configure, onClose }: ProviderSheetProps): ReactNode {
 	const { t } = useMessages(messages);
 	const action = useAction(configure);
 	const position = setup.providers.findIndex((row) => row.provider === provider);
@@ -155,7 +231,7 @@ interface AliasSheetProps extends SheetProps {
 	readonly alias: ModelId;
 }
 
-export function AliasSheet({ alias, configure, onClose }: AliasSheetProps): ReactNode {
+function AliasSheet({ alias, configure, onClose }: AliasSheetProps): ReactNode {
 	const { t } = useMessages(messages);
 	const action = useAction(configure);
 
@@ -183,64 +259,108 @@ export function AliasSheet({ alias, configure, onClose }: AliasSheetProps): Reac
 
 interface ModelSheetProps extends SheetProps {
 	readonly alias: ModelId;
-	readonly provider: ProviderId;
-	readonly name: string;
-	readonly chosen: ModelId | undefined;
-	readonly models: ProviderRows["models"];
+	readonly start: ProviderId | undefined;
+	readonly setup: Setup;
+	readonly rows: readonly ProviderRows[];
+	readonly names: Names;
 }
 
-export function ModelSheet({ alias, provider, name, chosen, models, configure, onClose }: ModelSheetProps): ReactNode {
+/** An alias's model at a provider. With no provider to start at, it is picked first. */
+function ModelSheet({ alias, start, setup, rows, names, configure, onClose }: ModelSheetProps): ReactNode {
+	const { t } = useMessages(messages);
+	const [provider, setProvider] = useState(start);
+	const chosen = setup.aliases.find((row) => row.alias === alias)?.models ?? [];
+	const title = provider === undefined ? alias : t("modelAt", alias, names.provider(provider));
+
+	return (
+		<RowSheet Icon={NeurologyIcon} line={null} onClose={onClose} title={title}>
+			{({ close }) =>
+				provider === undefined ? (
+					<RowList>
+						{setup.providers
+							.filter((row) => !chosen.some((cell) => cell.provider === row.provider))
+							.map((row) => (
+								<ActionRow
+									data={{ "data-gateway-choice": names.provider(row.provider) }}
+									key={row.provider}
+									label={names.provider(row.provider)}
+									onChoose={() => {
+										setProvider(row.provider);
+									}}
+									plain
+								/>
+							))}
+					</RowList>
+				) : (
+					<ModelRows
+						alias={alias}
+						chosen={chosen.find((cell) => cell.provider === provider)?.model}
+						close={close}
+						configure={configure}
+						models={rows.find((row) => row.provider === provider)?.models ?? []}
+						provider={provider}
+					/>
+				)
+			}
+		</RowSheet>
+	);
+}
+
+interface ModelRowsProps {
+	readonly alias: ModelId;
+	readonly provider: ProviderId;
+	readonly chosen: ModelId | undefined;
+	readonly models: ProviderRows["models"];
+	readonly configure: Configure;
+	readonly close: () => void;
+}
+
+function ModelRows({ alias, provider, chosen, models, configure, close }: ModelRowsProps): ReactNode {
 	const { t } = useMessages(messages);
 	const action = useAction(configure);
 	const [query, setQuery] = useState("");
 	const sought = query.trim().toLowerCase();
 	const found = models.filter((row) => `${row.name} ${row.model}`.toLowerCase().includes(sought));
 
-	return (
-		<RowSheet Icon={NeurologyIcon} line={null} onClose={onClose} title={t("modelAt", alias, name)}>
-			{({ close }) => {
-				const choose = (model: ModelId | null) => {
-					void action.run(async (ctx) => configure.setModel({ alias, provider, model }, ctx).then(close));
-				};
+	const choose = (model: ModelId | null) => {
+		void action.run(async (ctx) => configure.setModel({ alias, provider, model }, ctx).then(close));
+	};
 
-				return (
-					<>
-						<Search
-							aria-label={t("searchModels")}
-							autoComplete="off"
-							onChange={(event) => {
-								setQuery(event.currentTarget.value);
-							}}
-							placeholder={t("searchModels")}
-							value={query}
-						/>
-						<RowList>
-							{found.length === 0 ? <RowNote>{t("noMatch")}</RowNote> : null}
-							{found.map((row) => (
-								<ValueRow
-									data={{ "data-gateway-model": row.model }}
-									key={row.model}
-									label={row.name}
-									onChoose={() => {
-										choose(row.model);
-									}}
-									value={row.model === chosen ? t("chosen") : undefined}
-								/>
-							))}
-							{chosen === undefined ? null : (
-								<ActionRow
-									disabled={action.pending}
-									label={t("leaveOut")}
-									onChoose={() => {
-										choose(null);
-									}}
-								/>
-							)}
-						</RowList>
-						<ErrorLine text={action.error} />
-					</>
-				);
-			}}
-		</RowSheet>
+	return (
+		<>
+			<Search
+				aria-label={t("searchModels")}
+				autoComplete="off"
+				onChange={(event) => {
+					setQuery(event.currentTarget.value);
+				}}
+				placeholder={t("searchModels")}
+				value={query}
+			/>
+			<RowList>
+				{found.length === 0 ? <RowNote>{t("noMatch")}</RowNote> : null}
+				{found.map((row) => (
+					<ValueRow
+						data={{ "data-gateway-model": row.model }}
+						key={row.model}
+						label={row.name}
+						onChoose={() => {
+							choose(row.model);
+						}}
+						value={row.model === chosen ? t("chosen") : undefined}
+					/>
+				))}
+				{chosen === undefined ? null : (
+					<ActionRow
+						disabled={action.pending}
+						label={t("leaveOut")}
+						onChoose={() => {
+							choose(null);
+						}}
+					/>
+				)}
+			</RowList>
+			<ErrorLine text={action.error} />
+		</>
 	);
 }

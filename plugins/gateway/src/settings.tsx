@@ -1,4 +1,4 @@
-// A gateway's Settings part: the way to its board, then what any model provider shows.
+// A gateway's Settings part: the way to its page, then what any model provider shows.
 import {
 	ActionRow,
 	ErrorLine,
@@ -11,7 +11,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { ModelsRefreshedRow, PromptCacheSettings } from "@earendil-works/pi-roam/v1/web/providers";
 import type { ReactNode } from "react";
-import { BoardView, type GatewayKind } from "../contract.ts";
+import { type GatewayKind, GatewayView } from "../contract.ts";
 import { messages } from "../messages.ts";
 
 export const SETTINGS_READ = ["modelsRefreshedAt", "promptCache"] as const;
@@ -30,9 +30,9 @@ export function GatewaySettings({ workspace, thing, held, readOnly }: Props): Re
 		<div data-gateway-settings="">
 			<RowList>
 				<ActionRow
-					href={links.href({ kind: "thing", workspace, thing }, { kind: "view", view: BoardView })}
+					href={links.href({ kind: "thing", workspace, thing }, { kind: "view", view: GatewayView })}
 					Icon={LanIcon}
-					label={t("openBoard")}
+					label={t("openGateway")}
 				/>
 				<ModelsRefreshedRow
 					refreshedAt={modelsRefreshedAt}

@@ -99,7 +99,7 @@ export interface Candidate {
 }
 
 /** The providers in the configured order: the pinned one first, reserve ones only while pinned. */
-function inOrder({ providers, pinned }: Setup): ProviderId[] {
+export function inOrder({ providers, pinned }: Setup): ProviderId[] {
 	const others = providers.filter(({ provider, reserve }) => provider !== pinned && !reserve);
 
 	return [...providers.filter(({ provider }) => provider === pinned), ...others].map(({ provider }) => provider);

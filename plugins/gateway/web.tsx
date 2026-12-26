@@ -1,9 +1,9 @@
-// The gateway on the page: its look, its board, its Settings part and its texts.
+// The gateway on the page: its look, its own page, its Settings part and its texts.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { LanIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
-import { BoardView, GatewayKind } from "./contract.ts";
+import { GatewayKind, GatewayView } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { BOARD_READ, GatewayBoard } from "./src/board.tsx";
+import { GatewayPage, PAGE_READ } from "./src/page.tsx";
 import { GatewaySettings, SETTINGS_READ } from "./src/settings.tsx";
 
 export default defineFacet((_host, self) => {
@@ -11,7 +11,13 @@ export default defineFacet((_host, self) => {
 		title: messages.message("gateway"),
 		icon: LanIcon,
 		views: [
-			{ id: BoardView, title: messages.message("board"), area: "main", component: GatewayBoard, read: BOARD_READ },
+			{
+				id: GatewayView,
+				title: messages.message("overview"),
+				area: "main",
+				component: GatewayPage,
+				read: PAGE_READ,
+			},
 		],
 		configuration: true,
 		settings: { component: GatewaySettings, read: SETTINGS_READ },
