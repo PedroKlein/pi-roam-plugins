@@ -13,15 +13,18 @@ import {
 	opt,
 	PluginError,
 	type SessionId,
+	SessionRequestReceipt,
 	type Static,
 	str,
 } from "@earendil-works/pi-roam/v1";
+import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord, type ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
 import { answered, type CodeModeTool, defineTool, Shows } from "@earendil-works/pi-roam/v1/worker/harness";
 import { BrowserView, type StepInput, TabRow, ToolsKind } from "../contract.ts";
 import { browserPlugin } from "../plugin.ts";
 import { type Answer, agentBrowser, asText, dialogArgs, tabsOf } from "./agent-browser.ts";
 import { type SizeName, sizeArgs } from "./sizes.ts";
+import { type Asked, raise, Waiting } from "./waiting.ts";
 
 /** What the tools need besides their arguments: the session, and its uploads folder where it works. */
 export interface BrowserSource {
@@ -248,6 +251,47 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 				const open = now["hasDialog"] === true;
 
 				return answered({ open, ...(open ? { message: asText(now["message"]) } : {}) });
+			},
+		}),
+		defineTool({
+			name: name("handoff"),
+			description:
+				"Asks a person to do in the browser what you can't or shouldn't: sign in, solve a captcha, pay, confirm what " +
+				"can't be undone. Shows them a card with `reason` and returns a receipt at once. They take control, and when " +
+				"they hand back, a message with their note comes to this conversation: end your turn, or go on with work that " +
+				"doesn't need the browser. Never ask them for a password in the chat. No longer need it? " +
+				"pi__things__workspace__withdraw({ request }).",
+			parameters: obj({
+				reason: described(
+					str({ min: 1, max: 1000 }),
+					"What they should do and what you do after it, said to them: `Sign in to Northwind, then hand back. I'll " +
+						"continue on the orders page.`",
+				),
+			}),
+			structuredOutputSchema: SessionRequestReceipt,
+			execute: async ({ reason }, api, context) => {
+				const { conversationId, callId } = api;
+
+				const asked: Asked = {
+					input: { reason, conversation: conversationKey(conversationId) },
+					session: source.session as SessionId,
+					callId,
+				};
+
+				const taskId = await api.commit(
+					async (tx) =>
+						tx.createTask(Waiting, asked, {
+							ownership: { kind: "conversation" },
+							conversationId,
+							background: true,
+						}),
+					context,
+				);
+
+				const receipt = await raise(asked, { taskId, conversationId }, context);
+				await showPane(context);
+
+				return answered(receipt);
 			},
 		}),
 		defineTool({

@@ -20,21 +20,28 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { switchesValue } from "@earendil-works/pi-roam/v1/harness";
-import { callerOfPrincipal, givesTo, Http, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import {
+	callerOfPrincipal,
+	givesTo,
+	Http,
+	OneThing,
+	serveRequestTypes,
+	Things,
+} from "@earendil-works/pi-roam/v1/server";
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { BrowserView, TOOL_SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
+import { BrowserView, HandOff, TOOL_SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
 import { actIn, resize } from "./src/acting.ts";
 import { addStep, browserClosed, browserState, changeBrowser, untilFree, watchBrowser } from "./src/browsers.ts";
 import { answerDialog, isRunning } from "./src/local-browser.ts";
 import { CLOSE_GONE, type PageSocket, relay } from "./src/stream.ts";
 
-// Version 2 added the tab switch, version 3 the dialog switch: a stored list of switches off keeps the ones still known.
+// Version 2 added the tab switch, version 3 the dialog switch, version 4 the hand-off switch: a stored list of switches off keeps the ones still known.
 const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
 	...switchesValue(TOOL_SWITCHES),
-	version: 3,
+	version: 4,
 	migrate: (old) =>
 		Array.isArray(old)
 			? old.filter(
@@ -44,8 +51,9 @@ const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
 			: [],
 });
 
-export default defineFacet((host) => {
+export default defineFacet((host, self) => {
 	serveToolSwitches(host, ToolsKind, TOOL_SWITCHES, ToolSwitches);
+	serveRequestTypes(self, [HandOff]);
 	serveView(host);
 	serveViewSocket(host);
 });
@@ -83,6 +91,7 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 				steps: self.derive([browser], ([{ steps }]) => steps),
 				dialog: self.derive([browser], ([{ dialog }]) => dialog),
 				closed: self.derive([browser], ([{ closed }]) => closed),
+				asked: self.derive([browser], ([{ asked }]) => asked),
 				watch: async (_args, ctx) => {
 					const signedIn = ctx.principal;
 
@@ -92,7 +101,7 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 
 					return signIns.urlToken({ signIn: signedIn.signIn, path: viewPath(session) }, ctx);
 				},
-				take: async (_args, ctx) => {
+				take: async ({ asked }, ctx) => {
 					const person = ctx.principal;
 
 					if (person?.kind !== "person") {
@@ -100,7 +109,11 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					await checkUse(things, device, session, caller, ctx);
-					changeBrowser(session, { driver: { person: person.person, name: person.name } });
+
+					changeBrowser(session, {
+						driver: { person: person.person, name: person.name },
+						...(asked === undefined ? {} : { asked }),
+					});
 
 					return null;
 				},
@@ -154,6 +167,15 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 					if (step.kind === "close") {
 						browserClosed(session, true);
 					}
+
+					return Promise.resolve(null);
+				},
+				asks: async ({ request }, ctx) => {
+					if (ctx.principal?.kind !== "worker") {
+						throw forbidden("browser: only an agent asks for a person");
+					}
+
+					changeBrowser(session, { asked: request });
 
 					return Promise.resolve(null);
 				},

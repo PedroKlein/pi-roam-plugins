@@ -10,12 +10,15 @@ import {
 	obj,
 	oneOf,
 	opt,
+	participant,
 	Server,
 	SessionId,
+	type Static,
 	str,
 	union,
 } from "@earendil-works/pi-roam/v1";
-import { toolSwitches } from "@earendil-works/pi-roam/v1/harness";
+import { ConversationKey, toolSwitches } from "@earendil-works/pi-roam/v1/harness";
+import { messages } from "./messages.ts";
 import { browserPlugin } from "./plugin.ts";
 import { SIZE_NAMES } from "./src/sizes.ts";
 
@@ -31,6 +34,7 @@ export const TOOL_SWITCHES = [
 	"screenshot",
 	"tab",
 	"dialog",
+	"handoff",
 	"close",
 ] as const;
 
@@ -72,17 +76,51 @@ export const Act = obj({
 	tab: opt(str({ min: 1, max: 100 })),
 });
 
+/** The id of an open `HandOff` request (`RequestId`, which Pi Roam exports as a type only). */
+const Asked = str({ max: 200 });
+
+const HandOffInput = obj({ reason: str({ max: 1000 }), conversation: ConversationKey });
+const HandOffAnswer = obj({ note: str({ max: 4000 }) });
+
+/** What an agent asks a person to do in the browser, and in which conversation. */
+export type HandOffInput = Static<typeof HandOffInput>;
+
+/** What the person who did it tells the agent. */
+export type HandOffAnswer = Static<typeof HandOffAnswer>;
+
+/** An agent needs a person in the browser: they take control, and handing back with a note answers it. */
+export const HandOff = browserPlugin.request("hand-off", {
+	version: 1,
+	input: HandOffInput,
+	answer: HandOffAnswer,
+	answeredBy: { atLeast: participant },
+	raisedBy: "agents",
+	workerRaise: true,
+	// Pi Roam's own notice carries no answer: the plugin's waiting task delivers the note instead.
+	notice: false,
+	title: messages.message("pane"),
+	describe: ({ reason }) => reason,
+});
+
+export const HandedBack = obj({ status: oneOf("resolved", "declined", "expired"), note: str() });
+
+/** How a hand-off ended, as its entry in the conversation draws it. */
+export type HandedBack = Static<typeof HandedBack>;
+
+export const HandedBackEntry = browserPlugin.entry<HandedBack>("handed-back");
+
 /**
  * A session's browser, for the people and agents present in the session. Its state: who drives it by hand (`driver`),
- * its `tabs`, its window's `size`, the last `steps` taken in it, the `dialog` its page waits on and, once it closed,
- * how (`closed`). `watch` answers the view socket's address, signed in once for the calling sign-in. A person with Use
+ * its `tabs`, its window's `size`, the last `steps` taken in it, the `dialog` its page waits on, the open `HandOff`
+ * (`asked`) and, once it closed, how (`closed`). `watch` answers the view socket's address, signed in once for the calling sign-in. A person with Use
  * on This device takes control and hands it back, moves the browser while they drive it (`act`; anyone may open a page
  * when none runs), sizes its window and answers its dialogs. The agents wait until no one drives it (`free`, which
- * tells the window's size too) and tell what they did (`did`).
+ * tells the window's size too), tell what they did (`did`) and which `HandOff` is open (`asks`).
  */
-// Version 2 added `fit`, version 3 `dialog`; version 4 has the tabs, the steps and a size of the window's own, not `fit`.
+// Version 2 added `fit`, version 3 `dialog`; version 4 has the tabs, the steps and a size of the window's own, not `fit`; version
+// 5 `asked`.
 export const BrowserView = browserPlugin.remote("view", {
-	version: 4,
+	version: 5,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -93,16 +131,18 @@ export const BrowserView = browserPlugin.remote("view", {
 		steps: arr(Step),
 		dialog: union([nul(), PageDialog]),
 		closed: union([nul(), ClosedBrowser]),
+		asked: union([nul(), Asked]),
 	},
 	methods: {
 		watch: method(obj({}), obj({ url: str() })),
-		take: method(obj({}), nul()),
+		take: method(obj({ asked: opt(Asked) }), nul()),
 		handBack: method(obj({}), nul()),
 		act: method(Act, nul()),
 		resize: method(obj({ size: oneOf(...SIZE_NAMES) }), nul()),
 		answerDialog: method(obj({ accept: bool(), text: opt(str({ max: 10_000 })) }), nul()),
 		free: method(obj({}), obj({ size: oneOf(...SIZE_NAMES) })),
 		did: method(StepInput, nul()),
+		asks: method(obj({ request: union([nul(), Asked]) }), nul()),
 	},
 });
 

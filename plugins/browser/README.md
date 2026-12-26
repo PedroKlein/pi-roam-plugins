@@ -23,6 +23,7 @@ now.
 | `screenshot` | A PNG in the session's uploads folder, answered as an image the agent can look at. |
 | `tab` | List tabs, open a new one, switch to one, close one; the other tools and the pane follow the active tab. |
 | `dialog` | Reads or answers the dialog that blocks a page (`confirm`, `prompt`). |
+| `handoff` | Asks a person to do something in the browser (sign in, confirm), without waiting for them. |
 | `close` | Closes the session's browser. It also closes itself after an hour without use. |
 
 The session's browser is agent-browser's session `pi-<session id>`, so you can look at it yourself:
@@ -39,6 +40,10 @@ errors. Anyone present in the session can watch.
 address and its buttons work, while the agents' browser calls wait; **Hand back**, or closing the pane, lets them go
 on. When no browser runs you can open a page without it. A dialog that blocks the page shows over it, to answer without
 taking control (it needs Use too).
+
+When an agent needs a person, a card in the chat says what for. **Take control** there opens the pane; when you hand
+back, your **Note for the agent** comes to the conversation as a message and the agent goes on. **Can't do this now**
+tells it so. The request also shows in the Inbox and survives a restart.
 
 The window has a size of its own, whatever the pane's shape: Desktop (1280 × 800), Tablet (820 × 1180) or Phone
 (390 × 844), from the menu beside the address. Only the size changes: the browser doesn't say that it is a phone.
@@ -60,5 +65,5 @@ any place below.
 `test/tools.test.ts` runs the tools through an agent on a fake model against the real `agent-browser` (and checks that
 they wait while a person has control); `test/pane-page.test.ts` has such an agent open a page and a tab in a real
 session and checks that the watching page's Browser pane opens by itself, live, and is skipped when it isn't installed.
-`test/driving.test.ts` drives a page by hand, and `test/controls.test.ts` uses the browser's own controls. Try the pane
-in a lab Pi (`scripts/lab.sh`).
+`test/driving.test.ts` drives a page by hand, and `test/controls.test.ts` uses the browser's own controls, and
+`test/hand-off.test.ts` hands it to a person and back. Try the pane in a lab Pi (`scripts/lab.sh`).

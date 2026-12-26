@@ -1,5 +1,5 @@
 // What the server knows of each session's browser: who drives it by hand, its tabs, its window's size, what was done in
-// it lately, the dialog its page waits on and how it closed. Told to each watcher, and waited for by the agents' calls.
+// it lately, the dialog its page waits on, the person's help an agent asked for and how it closed. Told to each watcher, and waited for by the agents' calls.
 // Kept in memory: a reload or restart lets go of every browser.
 import type { Static } from "@earendil-works/pi-roam/v1";
 import type { ClosedBrowser, PageDialog, Step, StepInput, TabRow } from "../contract.ts";
@@ -19,13 +19,24 @@ export interface BrowserState {
 	readonly steps: Static<typeof Step>[];
 	readonly dialog: Static<typeof PageDialog> | null;
 	readonly closed: Static<typeof ClosedBrowser> | null;
+	readonly asked: string | null;
 }
 
 type Tabs = Static<typeof TabRow>[];
 type Listener = (state: BrowserState) => void;
 
 const STEPS_KEPT = 50;
-const START: BrowserState = { driver: null, tabs: [], size: "desktop", steps: [], dialog: null, closed: null };
+
+const START: BrowserState = {
+	driver: null,
+	tabs: [],
+	size: "desktop",
+	steps: [],
+	dialog: null,
+	closed: null,
+	asked: null,
+};
+
 const states = new Map<string, BrowserState>();
 const listeners = new Map<string, Set<Listener>>();
 

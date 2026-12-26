@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Agents can ask a person to take over with `handoff` (a new switch; the stored switches go to version 4): a card in the
+  chat, and the person's note when they hand back.
 - The Browser pane has the browser's tabs, address, back, forward and reload, a list of the last steps with the page's
   errors, and marks where an agent clicked. You can open a page yourself when no browser runs.
 - The browser's window has its own size (Desktop, Tablet or Phone) and no longer follows the pane's shape.
