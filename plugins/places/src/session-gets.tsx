@@ -147,7 +147,9 @@ export function SessionGets({
 											{l.name}
 										</a>
 									}
-									note={l.reason}
+									note={[...(l.repo === undefined ? [] : [repoWords(l.repo).name]), l.reason]
+										.filter((words) => words !== "")
+										.join(": ")}
 								/>
 							))}
 							{layer.connections.map((c) => (

@@ -210,6 +210,10 @@
 	text-decoration: none;
 }
 
+.detail .pageLink > a {
+	padding-inline-start: 0;
+}
+
 .pageLink > a > svg,
 .pageLink > button {
 	color: var(--semantic-color-text-secondary);

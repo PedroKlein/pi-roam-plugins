@@ -60,7 +60,9 @@ export const messages = placesPlugin.messages({
 		noLinks: "No links yet.",
 		addLink: "Add a link",
 		addLinkLead:
-			"For the few pages this whole workstream needs. Agents see the name, address and reason, and open it when a task needs it.",
+			"For the few pages the work here keeps needing. Agents see the name, address and reason, and open it when a task needs it.",
+		linkAbout: "What it is about",
+		wholeWorkstream: "The whole workstream",
 		address: "Address",
 		addressWrong: "Give an address that starts with https:// or http://.",
 		removeLink: (name: string) => `Remove the link ${name}`,

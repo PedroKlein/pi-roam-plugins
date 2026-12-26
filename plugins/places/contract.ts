@@ -35,8 +35,13 @@ export const RepoReference = obj({ repo: RepoIdentity, reason: str({ max: 500 })
 /** A page's address. */
 export const PageUrl = str({ min: 8, max: 2000, pattern: WEB_ADDRESS.source });
 
-/** A page the work needs (a ticket project, a wiki page, a dashboard), and why. */
-export const LinkReference = obj({ url: PageUrl, name: str({ min: 1, max: 100 }), reason: str({ max: 500 }) });
+/** A page the work needs (a ticket project, a wiki page, a dashboard), why, and the repo it is about, if only one. */
+export const LinkReference = obj({
+	url: PageUrl,
+	name: str({ min: 1, max: 100 }),
+	reason: str({ max: 500 }),
+	repo: opt(RepoIdentity),
+});
 
 /** A connection between two repos (`from` `kind` `to`), with an optional note. */
 export const RepoConnection = obj({

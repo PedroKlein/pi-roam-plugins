@@ -1,4 +1,4 @@
-import { Button, ControlAndLabel, IconButton, Input, Stack } from "@earendil-works/elanor-react";
+import { Button, ControlAndLabel, Dropdown, IconButton, Input, Stack } from "@earendil-works/elanor-react";
 import {
 	AddIcon,
 	CloseIcon,
@@ -11,6 +11,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { type JSX, useState } from "react";
 import { messages } from "../messages.ts";
+import { repoWords, shownRepos } from "./connections.ts";
 import { WEB_ADDRESS } from "./place-file.ts";
 import styles from "./places.module.css";
 import type { ReposHeld } from "./repos-section.tsx";
@@ -20,7 +21,6 @@ import { Section } from "./section.tsx";
 export function LinksSection({ held }: { readonly held: ReposHeld }): JSX.Element {
 	const { t } = useMessages(messages);
 	const sheet = useSheet();
-	const action = useAction(held);
 	const edit = held.can.edit;
 	const { links } = held.data;
 
@@ -46,29 +46,11 @@ export function LinksSection({ held }: { readonly held: ReposHeld }): JSX.Elemen
 				<p className={styles["empty"]}>{t("noLinks")}</p>
 			) : (
 				<ul className={styles["list"]}>
-					{links.map(({ url, name, reason }) => (
-						<li key={url} className={styles["pageLink"]}>
-							<a className={styles["row"]} href={url} rel="noreferrer" target="_blank" title={url}>
-								<span className={styles["grow"]}>
-									<strong>{name}</strong> <span className={styles["quiet"]}>{URL.parse(url)?.host}</span>
-									{reason !== "" && <span className={styles["hitDetail"]}>{reason}</span>}
-								</span>
-								<OpenInNewIcon />
-							</a>
-							{edit !== undefined && (
-								<IconButton
-									aria-label={t("removeLink", name)}
-									hierarchy="tertiary"
-									onClick={() => void action.run(async (ctx) => edit.unreferLink({ url }, ctx))}
-								>
-									<CloseIcon />
-								</IconButton>
-							)}
-						</li>
+					{links.map((link) => (
+						<LinkRow key={link.url} held={held} link={link} />
 					))}
 				</ul>
 			)}
-			{action.error !== undefined && <ErrorLine text={action.error} />}
 			{sheet.isOpen("link") && edit !== undefined && (
 				<AddLinkSheet
 					held={held}
@@ -79,6 +61,45 @@ export function LinksSection({ held }: { readonly held: ReposHeld }): JSX.Elemen
 				/>
 			)}
 		</Section>
+	);
+}
+
+/** One page, opening in a new tab, with the repo it is about unless it stands under that repo. */
+export function LinkRow({
+	held,
+	link: { url, name, reason, repo },
+	underRepo = false,
+}: {
+	readonly held: ReposHeld;
+	readonly link: ReposHeld["data"]["links"][number];
+	readonly underRepo?: boolean;
+}): JSX.Element {
+	const { t } = useMessages(messages);
+	const action = useAction(held);
+	const edit = held.can.edit;
+	const about = repo === undefined || underRepo ? [] : [repoWords(repo).name];
+
+	return (
+		<li className={styles["pageLink"]}>
+			<a className={styles["row"]} href={url} rel="noreferrer" target="_blank" title={url}>
+				<span className={styles["grow"]}>
+					<strong>{name}</strong>{" "}
+					<span className={styles["quiet"]}>{[...about, URL.parse(url)?.host].join(", ")}</span>
+					{reason !== "" && <span className={styles["hitDetail"]}>{reason}</span>}
+					{action.error !== undefined && <ErrorLine text={action.error} />}
+				</span>
+				<OpenInNewIcon />
+			</a>
+			{edit !== undefined && (
+				<IconButton
+					aria-label={t("removeLink", name)}
+					hierarchy="tertiary"
+					onClick={() => void action.run(async (ctx) => edit.unreferLink({ url }, ctx))}
+				>
+					<CloseIcon />
+				</IconButton>
+			)}
+		</li>
 	);
 }
 
@@ -96,11 +117,20 @@ function AddLinkSheet({
 	const [url, setUrl] = useState("");
 	const [name, setName] = useState("");
 	const [reason, setReason] = useState("");
+	const [repo, setRepo] = useState("");
+	const { repos, references, connections } = held.data;
+	const shown = shownRepos(repos, references, connections);
+
+	const choices = [
+		{ value: "", label: t("wholeWorkstream") },
+		...shown.map((value) => ({ value, label: repoWords(value).name })),
+	];
+
 	const address = url.trim();
 	const wrong = address !== "" && !WEB_ADDRESS.test(address);
 
 	const add = async (): Promise<void> => {
-		const link = { url: address, name: name.trim(), reason: reason.trim() };
+		const link = { url: address, name: name.trim(), reason: reason.trim(), ...(repo !== "" && { repo }) };
 		const result = await action.run(async (ctx) => edit.referLink(link, ctx));
 
 		if (result.kind === "done") {
@@ -127,6 +157,36 @@ function AddLinkSheet({
 					<ControlAndLabel label={t("connectReason")}>
 						<Input value={reason} onValueChange={setReason} />
 					</ControlAndLabel>
+					{shown.length > 0 && (
+						<ControlAndLabel label={t("linkAbout")}>
+							<Dropdown.Root<string>
+								items={choices}
+								value={repo}
+								onValueChange={(value) => {
+									setRepo(value ?? "");
+								}}
+							>
+								<Dropdown.Trigger aria-label={t("linkAbout")}>
+									<Dropdown.Value />
+									<Dropdown.Icon />
+								</Dropdown.Trigger>
+								<Dropdown.Portal>
+									<Dropdown.Positioner>
+										<Dropdown.Popup>
+											<Dropdown.List>
+												{choices.map(({ value, label }) => (
+													<Dropdown.Item key={value} value={value}>
+														<Dropdown.ItemText>{label}</Dropdown.ItemText>
+														<Dropdown.ItemIndicator />
+													</Dropdown.Item>
+												))}
+											</Dropdown.List>
+										</Dropdown.Popup>
+									</Dropdown.Positioner>
+								</Dropdown.Portal>
+							</Dropdown.Root>
+						</ControlAndLabel>
+					)}
 					<Button
 						className={styles["ownWidth"]}
 						disabled={address === "" || wrong || name.trim() === ""}

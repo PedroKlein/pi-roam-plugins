@@ -3,7 +3,8 @@
 ## Unreleased
 
 - References can be pages: a `url` with a `name` and a reason, in `place.json`, under **Links** on a workstream's page, or
-  with the `reference` tool. Prompts name them with their address. The Repos kind goes to version 4, the index to
+  with the `reference` tool. Prompts name them with their address. A page about one repo names it with `repo`, and shows
+  with that repo too. The Repos kind goes to version 4, the index to
   version 5.
 - Workstreams connect with one another through their repos' connections, seen from both sides: listed on a workstream's
   page and in its sessions' prompt, and drawn as a map on a profile's page. **Connect** adds one by hand. The index goes

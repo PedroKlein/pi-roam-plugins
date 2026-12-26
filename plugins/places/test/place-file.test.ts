@@ -153,6 +153,16 @@ describe("parsePlaceFile's place fields", () => {
 		assert.equal(problems.length, 2);
 	});
 
+	it("reads which repo a page is about, and reports one that isn't a repo", () => {
+		const board = { url: "https://dash.example.com", name: "Dashboard", reason: "", repo: "github.com/o/app" };
+
+		const { meta, problems } = parsePlaceFile(JSON.stringify({ references: [board, { ...board, repo: "the app" }] }));
+
+		assert.deepEqual(meta.links, [board]);
+		assert.deepEqual(meta.references, []);
+		assert.equal(problems.length, 1);
+	});
+
 	it("reads pages among the references, and reports those without a web address or a name", () => {
 		const board = { url: "https://tickets.example.com/projects/SHOP", name: "SHOP", reason: "its tickets" };
 

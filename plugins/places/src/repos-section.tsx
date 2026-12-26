@@ -21,6 +21,7 @@ import { AddRepoSheet } from "./add-repo.tsx";
 import { type Link, linksOf, type Reference, repoWords, shownRepos, VERBS } from "./connections.ts";
 import type { PlaceNode } from "./joins.ts";
 import { LinkMap } from "./link-map.tsx";
+import { LinkRow } from "./links-section.tsx";
 import { layoutMap } from "./map-layout.ts";
 import styles from "./places.module.css";
 import { Section } from "./section.tsx";
@@ -239,6 +240,7 @@ function RepoDetail({ held, repo }: { readonly held: ReposHeld; readonly repo: s
 	const edit = held.can.edit;
 	const { repos, references, connections } = held.data;
 	const links = linksOf(repo, connections);
+	const pages = held.data.links.filter((link) => link.repo === repo);
 	const reference: Reference | undefined = references.find((r) => r.repo === repo);
 	const listed = repos.includes(repo);
 
@@ -272,6 +274,13 @@ function RepoDetail({ held, repo }: { readonly held: ReposHeld; readonly repo: s
 					}
 				/>
 			))}
+			{pages.length > 0 && (
+				<ul aria-label={t("links")} className={styles["list"]}>
+					{pages.map((link) => (
+						<LinkRow key={link.url} underRepo held={held} link={link} />
+					))}
+				</ul>
+			)}
 			{edit !== undefined && (listed || reference !== undefined) && (
 				<Button
 					className={styles["flush"]}

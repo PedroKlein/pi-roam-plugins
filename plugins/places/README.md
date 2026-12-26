@@ -67,7 +67,8 @@ On a phone there are only the lists.
   below it.
 - **Links**: pages the workstream reads (a ticket project, a wiki page, a dashboard), each with a name and a reason;
   written among `place.json`'s `references`, with a `url` instead of a `repo`. Prompts get the name, address and reason,
-  not the page, and sessions inside the workstream get them too, so keep to the few pages all of its work needs. A link
+  not the page, and sessions inside the workstream get them too, so keep to the few pages its work keeps needing. A link
+  about one repo says so with `repo`, and also shows with that repo's connections, in the list and beside the map. A link
   gives no access: agents open it with the tools or skills they have there, which the reason can name.
 - **Connections**: how two repos relate, `from` `kind` `to` (`depends-on`, `deploys-to`, `configures`, `shared-lib`,
   `imports`, `consumes`, `related`), with a note. A profile's `place.json` connections reach every session below it.

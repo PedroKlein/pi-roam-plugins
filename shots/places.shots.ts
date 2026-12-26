@@ -54,6 +54,7 @@ const WORKSTREAMS = {
 					url: "https://dash.northwind.example/checkout",
 					name: "Checkout dashboard",
 					reason: "Failed payments, before and after a release",
+					repo: repo("orders-api"),
 				},
 			],
 			connections: [

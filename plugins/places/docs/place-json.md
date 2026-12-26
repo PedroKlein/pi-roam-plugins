@@ -12,7 +12,8 @@ The settings file of a [profile's or workstream's](../README.md) config folder.
 	"repos": ["github.com/o/r"],                                       // a workstream's repos
 	"references": [
 		{ "repo": "github.com/o/lib", "reason": "its API" },              // a repo to read, not change
-		{ "url": "https://tickets.example.com/SHOP", "name": "Tickets", "reason": "what is planned" } // a page to read
+		{ "url": "https://tickets.example.com/SHOP", "name": "Tickets", "reason": "what is planned" }, // a page to read
+		{ "url": "https://dash.example.com/r", "name": "Dashboard", "repo": "github.com/o/r" } // a page about one repo
 	],
 	"connections": [{ "from": "github.com/o/r", "kind": "depends-on", "to": "github.com/o/lib", "note": "" }],
 	"workstreams": [{ "id": "work.infra", "reason": "where it runs" }], // a workstream's: others to read, by place.json id

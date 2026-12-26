@@ -47,11 +47,12 @@ export interface WantedReference {
 	readonly reason: string;
 }
 
-/** A page to read, and why. */
+/** A page to read, why, and the repo it is about, if only one. */
 export interface WantedLink {
 	readonly url: string;
 	readonly name: string;
 	readonly reason: string;
+	readonly repo?: string;
 }
 
 /** Another workstream to read, by its `place.json` id, and why. */
@@ -223,14 +224,21 @@ function referencesOf(value: unknown, problems: string[]): Pick<PlaceMeta, "refe
 		const { repo, url, name, reason } = isRecord(entry) ? entry : {};
 		const why = typeof reason === "string" ? reason.slice(0, 500) : "";
 
-		if (typeof repo === "string" && IDENTITY.test(repo)) {
-			references.push({ repo, reason: why });
-		} else if (isAddress(url) && typeof name === "string" && name.trim() !== "") {
-			links.push({ url, name: name.trim().slice(0, 100), reason: why });
+		const known = typeof repo === "string" && IDENTITY.test(repo) ? { repo } : undefined;
+
+		if (url === undefined && known !== undefined) {
+			references.push({ ...known, reason: why });
+		} else if (
+			isAddress(url) &&
+			typeof name === "string" &&
+			name.trim() !== "" &&
+			(repo === undefined || known !== undefined)
+		) {
+			links.push({ url, name: name.trim().slice(0, 100), reason: why, ...known });
 		} else {
 			problems.push(
-				'place.json: each reference needs a "repo" (host/owner/repo), or a "url" (https://…) and its "name", and ' +
-					'an optional "reason"',
+				'place.json: each reference needs a "repo" (host/owner/repo), or a "url" (https://…) and its "name" (with the ' +
+					'"repo" it is about, if only one), and an optional "reason"',
 			);
 		}
 	}

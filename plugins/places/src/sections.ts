@@ -136,7 +136,11 @@ function linkLines(
 		lines.push(
 			"",
 			"Links (pages to open when a task needs them):",
-			...links.map((l) => `- ${l.name}: ${l.url}${l.reason === "" ? "" : ` (${l.reason})`}`),
+			...links.map(
+				(l) =>
+					`- ${l.name}${l.repo === undefined ? "" : `, about ${l.repo}`}: ${l.url}` +
+					(l.reason === "" ? "" : ` (${l.reason})`),
+			),
 		);
 	}
 

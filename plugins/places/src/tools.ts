@@ -17,6 +17,7 @@ import {
 	WorkstreamSummary,
 } from "../contract.ts";
 import { held } from "./held.ts";
+import { identityOf } from "./identity.ts";
 
 /** The description of the tools' namespace. */
 export const TOOLS_DESCRIPTION =
@@ -144,7 +145,8 @@ function reference(): CodeModeTool {
 			"here; adding it again updates the reason. Answers `{ path }`, its folder. Give `workstream` (another " +
 			"workstream's id, from search or your prompt) instead of `repo` to reference that workstream: its repos " +
 			"then show in your prompt. Give `url` and `name` instead to reference a page (a ticket project, a wiki page, " +
-			"a dashboard) that every session here needs; one a single task needs belongs in the memory. Answers " +
+			"a dashboard) that every session here needs; one a single task needs belongs in the memory. " +
+			"Add `repo` when the page is about that repo only; the same `url` again replaces what it said. Answers " +
 			'`{ path: "" }` for both.',
 		parameters: obj({
 			repo: opt(described(str({ min: 3, max: 500 }), "A repo URL or host/owner/repo.")),
@@ -158,10 +160,15 @@ function reference(): CodeModeTool {
 		}),
 		structuredOutputSchema: obj({ path: str() }),
 		execute: async ({ repo, workstream, url, name, reason }, _api, context) => {
-			const target = oneTarget({ repo, workstream, url });
+			const target = oneTarget({ repo: url === undefined ? repo : undefined, workstream, url });
+			const about = repo === undefined ? undefined : identityOf(repo);
 
 			if (target.kind === "url" && name === undefined) {
 				throw new Error("Give the page's `name` with `url`.");
+			}
+
+			if (target.kind === "url" && repo !== undefined && about === undefined) {
+				throw new Error(`Not a repo URL or host/owner/repo: ${repo}`);
 			}
 
 			return answered({
@@ -175,7 +182,10 @@ function reference(): CodeModeTool {
 					}
 
 					if (target.kind === "url") {
-						await repos.referLink({ url: target.id, name: name ?? "", reason }, ctx);
+						await repos.referLink(
+							{ url: target.id, name: name ?? "", reason, ...(about !== undefined && { repo: about }) },
+							ctx,
+						);
 
 						return "";
 					}
