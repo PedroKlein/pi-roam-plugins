@@ -1,0 +1,8 @@
+# Changelog
+
+## [0.1.0]
+
+- Mac notifications for open requests (short choices answered from the alert) and for finished or failed runs, quiet
+  for what is already on screen, muted or paused.
+- The Mac stays awake while agents work, for an hour or until stopped, down to a battery charge.
+- One button in the title bar for both, and settings in the person's preferences.
