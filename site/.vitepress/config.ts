@@ -60,7 +60,7 @@ const groups = [
 
 export default defineConfig({
 	title: "Pi Roam plugins",
-	description: "Eleven plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
+	description: "Twelve plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
 	base: "/pi-roam-plugins/",
 	srcDir: "..",
 	srcExclude: ["AGENTS.md", "**/CHANGELOG.md", "**/node_modules/**"],

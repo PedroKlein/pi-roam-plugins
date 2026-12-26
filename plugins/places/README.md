@@ -64,7 +64,7 @@ On a phone there are only the lists.
   Participant can still ask one.
 - **References**: repos the workstream reads but doesn't change (an API, a library, docs), each with a reason; listed
   with their local folders, cloned when an agent adds one. A profile's `place.json` references reach every session
-  below it.
+  below it. For code that a repo depends on, whoever works on it, use the [Repos](../repos/README.md) plugin.
 - **Links**: pages the workstream reads (a ticket project, a wiki page, a dashboard), each with a name and a reason;
   written among `place.json`'s `references`, with a `url` instead of a `repo`. Prompts get the name, address and reason,
   not the page, and sessions inside the workstream get them too, so keep to the few pages its work keeps needing. A link
