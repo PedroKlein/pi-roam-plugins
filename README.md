@@ -35,15 +35,17 @@ saves a screenshot to `/tmp/pi-roam-shots/`, and a failed wait saves one there t
 ### Try it in a lab Pi
 
 A lab Pi is a second, throwaway Pi with these plugins, apart from the one you work in. Use it to click through a
-change, or let an agent drive it with a browser (Playwright) and take screenshots:
+change, or let an agent drive it with a headless browser (`agent-browser`) and take screenshots:
 
 ```sh
-scripts/lab.sh up      # start it in /tmp/pi-lab on port 8800, install plugins/*, print an owner sign-in link
+scripts/lab.sh up      # start it in /tmp/pi-lab on a free port, install plugins/* and fake models, print a sign-in link
 scripts/lab.sh apply   # load your changes into it
 scripts/lab.sh link    # a new sign-in link
 scripts/lab.sh down    # stop it and delete its folder
 ```
 
-`PI_LAB_DIR` and `PI_LAB_PORT` change where it lives and listens. It has no model provider, so its agents don't run.
+`PI_LAB=<name>` gives each agent its own lab Pi (`/tmp/pi-<name>`); `PI_LAB_PORT` picks the port. Its sessions run on
+**Fake models** (Pi Roam's test model provider, renamed): add it from the model picker ("Add a model provider", then
+`lab.faux-model.faux`), pick `faux-1`, and every message gets the answer "ok". No keys, no network.
 
 See [AGENTS.md](AGENTS.md) for the conventions.
