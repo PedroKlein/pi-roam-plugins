@@ -7,7 +7,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 /** A plugin's facet files: Pi Roam loads each one's default export (`defineFacet`). */
-const FACETS = ["plugins/*/server.ts", "plugins/*/worker.ts", "plugins/*/web.tsx"];
+const FACETS = ["{plugins,testing}/*/server.ts", "{plugins,testing}/*/worker.ts", "plugins/*/web.tsx"];
 
 /** What a plugin may import: Pi Roam's public API, its UI kit, React, and its own files. */
 const PLUGIN_IMPORTS = {
