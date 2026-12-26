@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.repos",
+	"version": "0.1.0",
+	"title": "Repos",
+	"description": "The code your repos depend on, kept on this machine to read. Every session in a repo knows what it reads, at which version and why, and agents search it and keep notes on it.",
+	"requires": ["pi.transcript"]
+}
