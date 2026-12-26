@@ -27,6 +27,7 @@ import { messages } from "../messages.ts";
 import { ConnectedSection } from "./connected-section.tsx";
 import { useGraph } from "./graph.ts";
 import { joinsOf } from "./joins.ts";
+import { LinksSection } from "./links-section.tsx";
 import { MemorySection } from "./memory-section.tsx";
 import { useOverlap } from "./overlap.ts";
 import { PlaceMenu, Report } from "./place-menu.tsx";
@@ -181,6 +182,7 @@ function Place({
 								}}
 							/>
 						)}
+						{repos !== undefined && <LinksSection held={repos} />}
 						{!(profile && mapsPlaces) && gets}
 					</div>
 				</div>

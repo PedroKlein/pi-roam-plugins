@@ -7,7 +7,14 @@ import { withTicks } from "@earendil-works/pi-roam/v1";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing } from "@earendil-works/pi-roam/v1/worker/harness";
 import { getThingWith } from "@earendil-works/pi-roam/v1/worker/harness";
-import { type Around, type ConfigKind, IndexKind, type MemoryKind, type ReposKind } from "../contract.ts";
+import {
+	type Around,
+	type ConfigKind,
+	IndexKind,
+	type LinkReference,
+	type MemoryKind,
+	type ReposKind,
+} from "../contract.ts";
 import { held } from "./held.ts";
 
 const REPOS_TTL_MS = 60_000;
@@ -73,7 +80,7 @@ function escapeXml(text: string): string {
 		.replaceAll("'", "&apos;");
 }
 
-/** Each config folder above, outermost first: its references and connections. */
+/** Each config folder above, outermost first: its references, links and connections. */
 export function configSection(things: readonly HeldThing<typeof ConfigKind>[]): PromptSection {
 	return {
 		key: "pedroklein-places-config",
@@ -87,13 +94,17 @@ export function configSection(things: readonly HeldThing<typeof ConfigKind>[]): 
 					continue;
 				}
 
-				const { references = [], connections = [] } = await chord(async (ctx) => read.prompt(ctx), context);
+				const {
+					references = [],
+					links = [],
+					connections = [],
+				} = await chord(async (ctx) => read.prompt(ctx), context);
 
-				if (references.length === 0 && connections.length === 0) {
+				if (references.length + links.length + connections.length === 0) {
 					continue;
 				}
 
-				parts.push(`# From config folder ${read.folder.value}`, ...linkLines(references, connections), "");
+				parts.push(`# From config folder ${read.folder.value}`, ...linkLines(references, links, connections), "");
 			}
 
 			return parts.length === 0 ? undefined : parts.join("\n").trim();
@@ -101,9 +112,10 @@ export function configSection(things: readonly HeldThing<typeof ConfigKind>[]): 
 	};
 }
 
-/** Lines for references (with their folders) and connections; none when there are neither. */
+/** Lines for references (repos with their folders, then pages) and connections; none when there are none. */
 function linkLines(
 	references: readonly { repo: string; reason: string; path: string }[],
+	links: readonly PageLink[],
 	connections: readonly { from: string; to: string; kind: string; note: string }[],
 ): string[] {
 	const lines: string[] = [];
@@ -116,6 +128,18 @@ function linkLines(
 				(r) =>
 					`- ${r.repo}: ${r.path === "" ? "`repos` doesn't find it on this machine" : r.path}` +
 					(r.reason === "" ? "" : ` (${r.reason})`),
+			),
+		);
+	}
+
+	if (links.length > 0) {
+		lines.push(
+			"",
+			"Links (pages to open when a task needs them):",
+			...links.map(
+				(l) =>
+					`- ${l.name}${l.repo === undefined ? "" : `, about ${l.repo}`}: ${l.url}` +
+					(l.reason === "" ? "" : ` (${l.reason})`),
 			),
 		);
 	}
@@ -189,9 +213,10 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 
 			const repos = [...read.repos.value];
 			const references = [...read.references.value];
+			const links = [...read.links.value];
 			const connections = [...read.connections.value];
 			const nearby = await chord(async (ctx) => aroundOf(nearest.thing, ctx), context);
-			const key = JSON.stringify([repos, references, connections, nearby]);
+			const key = JSON.stringify([repos, references, links, connections, nearby]);
 
 			if (cache?.key === key && Date.now() - cache.at < REPOS_TTL_MS) {
 				return cache.text;
@@ -216,11 +241,12 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 				"# Workstream repos",
 				"The repos this workstream works on, with their local folders. Work in a repo's folder or a worktree " +
 					"(`repos wt`). Change the list with pedroklein__places__tools__track / __untrack; references (repos " +
-					"to read, not change) with __reference / __unreference; how repos relate with __connect / __disconnect.",
+					"and pages to read, not change) with __reference / __unreference; how repos relate with __connect / __disconnect.",
 				"",
 				...(lines.length === 0 ? ["(none yet)"] : lines),
 				...linkLines(
 					references.map((r) => ({ ...r, path: pathOf(r.repo) })),
+					links,
 					connections,
 				),
 				...aroundLines(nearby, pathOf),
@@ -233,9 +259,13 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 	};
 }
 
+type PageLink = Static<typeof LinkReference>;
+
 type AroundValue = Static<typeof Around>;
 
 type Neighbour = AroundValue["outer"][number];
+
+const NO_LINKS = { links: [], connections: [] };
 
 const NOBODY_AROUND: AroundValue = { outer: [], inner: [], referenced: [], connected: [] };
 
@@ -254,20 +284,21 @@ async function aroundOf(repos: string, ctx: Parameters<typeof getThingWith>[3]):
 
 /** Each workstream around this one: how it relates, its repos with their folders, its references. */
 function aroundLines(around: AroundValue, pathOf: (repo: string) => string): string[] {
-	const block = (n: Neighbour, role: string, connections: readonly Neighbour["connections"][number][]) => [
+	const block = (n: Neighbour, role: string, { links, connections }: Pick<Neighbour, "links" | "connections">) => [
 		"",
 		`## ${n.name} (${n.workstream}): ${n.reason === "" ? role : `${role}, ${n.reason}`}`,
 		...n.repos.map((r) => `- ${r}: ${pathOf(r) === "" ? "`repos` doesn't find it on this machine" : pathOf(r)}`),
 		...linkLines(
 			n.references.map((r) => ({ ...r, path: pathOf(r.repo) })),
+			links,
 			connections,
 		),
 	];
 
 	const blocks = [
-		...around.outer.map((n) => block(n, "holds this one", n.connections)),
-		...around.inner.map((n) => block(n, "inside this one", [])),
-		...around.referenced.map((n) => block(n, "referenced", [])),
+		...around.outer.map((n) => block(n, "holds this one", n)),
+		...around.inner.map((n) => block(n, "inside this one", NO_LINKS)),
+		...around.referenced.map((n) => block(n, "referenced", NO_LINKS)),
 	];
 
 	const lines =
@@ -297,7 +328,7 @@ function connectedLines(connected: readonly Neighbour[]): string[] {
 				...connected.flatMap((n) => [
 					"",
 					`## ${n.name} (${n.workstream})${n.reason === "" ? "" : `: references this one, ${n.reason}`}`,
-					...linkLines([], n.connections),
+					...linkLines([], [], n.connections),
 				]),
 			];
 }

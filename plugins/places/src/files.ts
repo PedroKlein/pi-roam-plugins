@@ -120,6 +120,7 @@ async function importPlace(
 									...input,
 									repos: [...meta.repos],
 									references: [...meta.references],
+									links: [...meta.links],
 									connections: [...meta.connections],
 								},
 								by,
@@ -186,13 +187,15 @@ async function updatePlace(workspace: WorkspaceId, tree: PlaceTree, deps: Deps, 
 	}
 
 	if (at.repos !== "") {
-		const { repos, references, connections } = tree.file.meta;
+		const { repos, references, links, connections } = tree.file.meta;
 		await deps.store.setRepos({ thing: at.repos, repos: [...repos] }, ctx);
 
 		await deps.store.setLinks(
 			{ thing: at.repos, workspace, references: [...references], connections: [...connections] },
 			ctx,
 		);
+
+		await deps.store.setPageLinks({ thing: at.repos, workspace, links: [...links] }, ctx);
 	}
 }
 
@@ -247,8 +250,10 @@ export async function exportPlace(
 			delete placeJson["references"];
 			delete placeJson["connections"];
 
-			if (links.references.length > 0) {
-				placeJson["references"] = links.references;
+			const references = [...links.references, ...(await store.pageLinksAt({ workspace: row.workspace }, ctx))];
+
+			if (references.length > 0) {
+				placeJson["references"] = references;
 			}
 
 			if (links.connections.length > 0) {

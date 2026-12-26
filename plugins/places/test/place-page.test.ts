@@ -42,7 +42,16 @@ beforeEach(async () => {
 
 	folder = await mkdtemp(join(tmpdir(), "places-page-"));
 
-	await place("", { id: "code", kind: "profile", name: "Code" }, "Small changes.");
+	await place(
+		"",
+		{
+			id: "code",
+			kind: "profile",
+			name: "Code",
+			references: [{ url: "https://status.example.com", name: "Status page", reason: "What is down." }],
+		},
+		"Small changes.",
+	);
 
 	await place(
 		"shop",
@@ -132,7 +141,7 @@ it("lists the workstreams its repos connect with, whichever side recorded it", {
 it("connects a workstream by hand and removes it again", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await open(targetPath([pi, code, hosting], { kind: "workspace", workspace: hosting }));
 	await press("Connect");
-	await browser.wait(`document.querySelector("[role=dialog] input") !== null`);
+	await browser.wait(`document.querySelector("[role=dialog] input:not([aria-hidden])") !== null`);
 	await browser.type("[role=dialog] input:not([aria-hidden])", "Its runbooks");
 	await press("Connect");
 	await browser.wait(shows("Its runbooks"));
@@ -141,6 +150,71 @@ it("connects a workstream by hand and removes it again", { skip: BROWSER_SKIP },
 	await browser.wait(shows("Connected by hand"));
 	await browser.click('button[aria-label="Remove the connection with Docs"]');
 	await browser.wait(`!(${shows("Its runbooks")})`);
+	noErrors();
+});
+
+it("adds a link, opens it in a new tab and removes it again", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await openShop();
+	await openLinkSheet();
+	await browser.type('[data-field="0"]', "javascript:alert(1)");
+	await browser.type('[data-field="1"]', "SHOP tickets");
+	await browser.wait(shows("Give an address that starts with"));
+	assert.equal(await browser.evaluate(`document.querySelector("[role=dialog] [type=submit]").disabled`), true);
+	await browser.click('[role=dialog] button[aria-label="Close"]');
+	await browser.wait(`document.querySelector("[role=dialog]") === null`);
+
+	await openLinkSheet();
+	await browser.type('[data-field="0"]', "https://tickets.example.com/projects/SHOP");
+	await browser.type('[data-field="1"]', "SHOP tickets");
+	await browser.type('[data-field="2"]', "What is planned.");
+	await browser.click("[role=dialog] [type=submit]");
+	await browser.wait(`document.querySelector("[role=dialog]") === null`);
+	await browser.wait(shows("What is planned."));
+
+	const link = `document.querySelector('a[href="https://tickets.example.com/projects/SHOP"]')`;
+	assert.equal(await browser.evaluate(`${link}.target`), "_blank");
+	assert.equal(await browser.evaluate(`${link}.innerText.includes("tickets.example.com")`), true);
+
+	await browser.click('button[aria-label="Remove the link SHOP tickets"]');
+	await browser.wait(shows("No links yet."));
+	noErrors();
+});
+
+it("shows a link about one repo with that repo, in the list and beside the map", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await openShop();
+	const site = `[...document.querySelectorAll("[role=option]")].find((o) => o.textContent === "site")`;
+	const shown = `[...document.querySelectorAll('ul[aria-label="Links"] a')].some((a) => a.offsetParent !== null && a.href === "https://dash.example.com/site")`;
+
+	await openLinkSheet();
+	await browser.type('[data-field="0"]', "https://dash.example.com/site");
+	await browser.type('[data-field="1"]', "Site errors");
+	await browser.click('[role=dialog] button[aria-label="What it is about"]');
+	await browser.wait(`${site} !== undefined`);
+	await browser.evaluate(`${site}.click()`);
+	await browser.click("[role=dialog] [type=submit]");
+	await browser.wait(`document.querySelector("[role=dialog]") === null`);
+	await browser.wait(shows("site, dash.example.com"));
+	assert.equal(await browser.evaluate(shown), false);
+
+	await press("api");
+	await browser.wait(shows("Reads the catalog."));
+	assert.equal(await browser.evaluate(shown), false);
+	await press("site");
+	await browser.wait(shown);
+
+	await press("Map");
+	await browser.click(`button[title="${API}"]`);
+	await browser.wait(`!(${shown})`);
+	await browser.click(`button[title="${SITE}"]`);
+	await browser.wait(shown);
+	noErrors();
+});
+
+it("lists a profile's links in what the sessions below it get", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await openShop();
+	await press("References");
+	await browser.wait(`document.querySelector('[role=dialog] a[href="https://status.example.com"]') !== null`);
+	await browser.wait(shows("What is down."));
 	noErrors();
 });
 
@@ -226,6 +300,16 @@ async function press(label: string): Promise<void> {
 	const found = `[...document.querySelectorAll("button")].filter((b) => b.offsetParent !== null && !b.disabled && b.textContent.startsWith(${JSON.stringify(label)})).at(-1)`;
 	await page?.browser.wait(`${found} !== undefined`);
 	await page?.browser.evaluate(`${found}.click()`);
+}
+
+/** Opens the sheet that adds a link, its address, name and reason marked `data-field` 0, 1 and 2. */
+async function openLinkSheet(): Promise<void> {
+	await page?.browser.click('button[aria-label="Add a link"]');
+	await page?.browser.wait(`document.querySelectorAll("[role=dialog] input:not([aria-hidden])").length === 3`);
+
+	await page?.browser.evaluate(
+		`document.querySelectorAll("[role=dialog] input:not([aria-hidden])").forEach((e, i) => { e.dataset.field = String(i); })`,
+	);
 }
 
 /** Types in the memory's shared editor, which lives in a shadow root. */

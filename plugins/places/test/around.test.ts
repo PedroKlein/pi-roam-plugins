@@ -26,6 +26,15 @@ import { PlacesStore } from "../src/store.ts";
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BY = { kind: "plugin", plugin: placesPlugin.name } as const;
 
+const TICKETS = { url: "https://tickets.example.com/projects/CMK", name: "CMK tickets", reason: "what is planned" };
+
+const DASHBOARD = {
+	url: "https://dash.example.com/kms",
+	name: "Key dashboard",
+	reason: "",
+	repo: "github.example.com/strat/kms-lite",
+};
+
 let t: TestServer;
 let folder: string;
 
@@ -80,7 +89,7 @@ async function writeTree(): Promise<string> {
 		kind: "workstream",
 		name: "CMK",
 		repos: ["github.example.com/strat/kms-workflows"],
-		references: [{ repo: "github.example.com/cmk/docs", reason: "the docs" }],
+		references: [{ repo: "github.example.com/cmk/docs", reason: "the docs" }, TICKETS, DASHBOARD],
 		connections: [
 			{
 				from: "github.example.com/strat/kms-workflows",
@@ -229,6 +238,14 @@ describe("a workstream's neighbours", () => {
 		>;
 
 		assert.deepEqual(kms["workstreams"], [{ id: "work.infra", reason: "the infra it runs on" }]);
+
+		const cmk = JSON.parse(await readFile(join(out, "work", "cmk", "place.json"), "utf8")) as Record<string, unknown>;
+
+		assert.deepEqual(cmk["references"], [
+			{ repo: "github.example.com/cmk/docs", reason: "the docs" },
+			TICKETS,
+			DASHBOARD,
+		]);
 	});
 });
 
@@ -257,6 +274,72 @@ describe("an agent", () => {
 
 			assert.match(connected, /## KMS \(.+\): references this one, the infra it runs on/);
 			assert.match(connected, /- \S+\/cmk-infra deploys-to \S+\/kms-lite: its charts/);
+			assert.deepEqual(h.errors, []);
+		} finally {
+			await h.close(context);
+		}
+	});
+
+	it("reads in the prompt the pages of the workstream its own sits in, and one it references itself", async () => {
+		await importIt(await writeTree());
+		const h = await testHarness(t, { plugins: [ROOT] }, context);
+
+		try {
+			const kms = (await idOf("work.cmk.kms")) as WorkspaceId;
+
+			const repos = await withDeps(async ({ store, pi }, ctx) => {
+				const root = withTicks(await ctx.get(Workspace, { workspace: pi }), "move");
+				assert.ok(root);
+				await root.moveWorkspace({ workspace: h.workspace, to: kms }, ctx);
+
+				return (await store.thingsAt({ workspace: kms }, ctx)).repos;
+			});
+
+			await h.held(repos as ReposId, () => true, context);
+
+			const call = (code: string) =>
+				fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" });
+
+			h.respond([
+				call(
+					`return await tools.pedroklein__places__tools__reference({ url: "https://wiki.example.com/keys", name: "Key rotation", reason: "the steps" });`,
+				),
+				fauxAssistantMessage([fauxText("Referenced.")]),
+				fauxAssistantMessage([fauxText("ok")]),
+				call(
+					`return await tools.pedroklein__places__tools__reference({ url: "https://wiki.example.com/keys", name: "Rotating keys", reason: "", repo: "https://github.example.com/strat/kms-lite.git" });`,
+				),
+				fauxAssistantMessage([fauxText("Updated.")]),
+				fauxAssistantMessage([fauxText("ok")]),
+				call(
+					`return await tools.pedroklein__places__tools__unreference({ url: "https://wiki.example.com/keys" });`,
+				),
+				fauxAssistantMessage([fauxText("Removed.")]),
+				fauxAssistantMessage([fauxText("ok")]),
+			]);
+
+			assert.equal((await h.ask("Reference the wiki page.", context)).status, "done");
+			assert.equal(h.results()[0]?.isError, false, h.results()[0]?.text);
+			assert.equal((await h.ask("Hi.", context)).status, "done");
+
+			const section = h.sections().get("pedroklein-places-repos") ?? "";
+			const [own = "", above = ""] = section.split("# Workstreams around this one");
+
+			assert.ok(own.includes("- Key rotation: https://wiki.example.com/keys (the steps)"), section);
+			assert.ok(above.includes(`- ${TICKETS.name}: ${TICKETS.url} (${TICKETS.reason})`), section);
+			assert.ok(above.includes(`- ${DASHBOARD.name}, about ${DASHBOARD.repo}: ${DASHBOARD.url}\n`), section);
+
+			assert.equal((await h.ask("It is about kms-lite.", context)).status, "done");
+			assert.equal((await h.ask("Hi.", context)).status, "done");
+
+			const updated = h.sections().get("pedroklein-places-repos") ?? "";
+			const line = "- Rotating keys, about github.example.com/strat/kms-lite: https://wiki.example.com/keys\n";
+			assert.ok(updated.includes(line), updated);
+			assert.doesNotMatch(updated, /Key rotation/);
+
+			assert.equal((await h.ask("Remove it.", context)).status, "done");
+			assert.equal((await h.ask("Hi.", context)).status, "done");
+			assert.doesNotMatch(h.sections().get("pedroklein-places-repos") ?? "", /Rotating keys/);
 			assert.deepEqual(h.errors, []);
 		} finally {
 			await h.close(context);
