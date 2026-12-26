@@ -2,12 +2,45 @@
 	display: contents;
 }
 
+.foot {
+	align-self: center;
+}
+
+.bar {
+	display: flex;
+	flex-direction: row;
+	inline-size: max-content;
+	gap: 2px;
+	padding: 4px;
+}
+
 .editor {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
 	width: min(360px, calc(100vw - 24px));
 	padding: 12px;
+}
+
+.kinds {
+	inline-size: 100%;
+}
+
+.kinds > * {
+	flex: 1;
+	min-inline-size: 0;
+	padding-inline: 4px;
+}
+
+.quote b {
+	color: var(--semantic-color-text-primary);
+	font-weight: 600;
+}
+
+.keeps {
+	align-self: center;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
 }
 
 .quote {
@@ -82,12 +115,52 @@
 	overflow-wrap: anywhere;
 }
 
-.ask b {
+.tag {
+	flex: none;
+	padding: 1px 6px;
+	border-radius: 4px;
 	font-weight: 600;
 }
 
-::highlight(pedroklein-annotate) {
-	background-color: rgb(255 200 0 / 30%);
+.tag[data-kind="comment"],
+.kinds [data-annotate-kind="comment"][aria-pressed="true"] {
+	background: color-mix(in oklab, var(--semantic-color-border-warning) 18%, transparent);
+	color: var(--semantic-color-text-on-secondary-fill-warning);
+}
+
+.tag[data-kind="replace"],
+.kinds [data-annotate-kind="replace"][aria-pressed="true"] {
+	background: color-mix(in oklab, var(--semantic-color-border-positive) 18%, transparent);
+	color: var(--semantic-color-text-on-secondary-fill-positive);
+}
+
+.tag[data-kind="remove"],
+.kinds [data-annotate-kind="remove"][aria-pressed="true"] {
+	background: color-mix(in oklab, var(--semantic-color-border-negative) 18%, transparent);
+	color: var(--semantic-color-text-on-secondary-fill-negative);
+}
+
+.tag[data-kind="question"],
+.kinds [data-annotate-kind="question"][aria-pressed="true"] {
+	background: color-mix(in oklab, var(--semantic-color-border-information) 18%, transparent);
+	color: var(--semantic-color-text-on-secondary-fill-information);
+}
+
+::highlight(pedroklein-annotate-comment) {
+	background-color: color-mix(in oklab, var(--semantic-color-border-warning) 32%, transparent);
+}
+
+::highlight(pedroklein-annotate-replace) {
+	background-color: color-mix(in oklab, var(--semantic-color-border-positive) 32%, transparent);
+}
+
+::highlight(pedroklein-annotate-remove) {
+	background-color: color-mix(in oklab, var(--semantic-color-border-negative) 32%, transparent);
+	text-decoration: line-through;
+}
+
+::highlight(pedroklein-annotate-question) {
+	background-color: color-mix(in oklab, var(--semantic-color-border-information) 32%, transparent);
 }
 
 ::highlight(pedroklein-annotate-picked) {
@@ -129,18 +202,9 @@
 	cursor: pointer;
 }
 
-.chipOpen b {
-	font-weight: 600;
-}
-
-.chipText,
-.chipQuote {
+.chipText {
 	overflow: hidden;
-	max-inline-size: 140px;
+	max-inline-size: 200px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.chipQuote {
-	color: var(--semantic-color-text-secondary);
 }

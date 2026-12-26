@@ -31,6 +31,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const ANSWER = [
 	"Roll out to **50 teams** first, then count daily sign-ins.",
 	"- Week one: 10 teams\n- Week two: everyone",
+	"Never start with more than 10 teams.",
 	"```sh\nrollout --teams 10\n```",
 ].join("\n\n");
 
@@ -106,21 +107,19 @@ it(
 		);
 
 		await select('[data-transcript-answer="final"] [data-transcript-markdown]', "50 teams");
-		await browser.wait(`document.querySelector("[data-annotate-editor]")`);
-		await browser.click('[data-annotate-kind="replace"]');
+		await browser.click('[data-annotate-ask="replace"]');
 		await browser.type("[data-annotate-editor] textarea", "10 teams");
 		await browser.screenshot(join(SHOTS, "annotate-editor.png"));
 		await browser.click("[data-annotate-save]");
 		await browser.wait(`!document.querySelector("[data-annotate-editor]")`);
 
 		await select('[data-transcript-user="own"]', "on Friday");
-		await browser.wait(`document.querySelector("[data-annotate-editor]")`);
-		await browser.click('[data-annotate-kind="question"]');
+		await browser.click('[data-annotate-ask="question"]');
 		await browser.type("[data-annotate-editor] textarea", "Why Friday?");
 		await browser.click("[data-annotate-save]");
 		await browser.wait(`document.querySelector('[data-annotate-notes="2"]')`);
 
-		assert.equal(await browser.evaluate<number>(`CSS.highlights.get("pedroklein-annotate")?.size ?? 0`), 2);
+		assert.deepEqual(await painted(), ["pedroklein-annotate-replace", "pedroklein-annotate-question"]);
 
 		await browser.wait(`document.querySelectorAll("[data-annotate-chip]").length === 2`);
 
@@ -128,7 +127,7 @@ it(
 			await browser.evaluate<string[]>(
 				`[...document.querySelectorAll("[data-annotate-chip] button:first-child")].map((c) => c.innerText.replace(/\\s+/g, " "))`,
 			),
-			["Replace 10 teams 50 teams", "Question Why Friday? on Friday"],
+			["Replace 10 teams", "Question Why Friday?"],
 		);
 
 		assert.equal(
@@ -182,10 +181,10 @@ it(
 			`[...document.querySelectorAll('[data-transcript-user="own"]')].at(-1).innerText`,
 		);
 
-		assert.match(sent, /50 teams[\s\S]*Replace with:\*\* 10 teams/);
-		assert.match(sent, /on Friday[\s\S]*— me[\s\S]*Question:\*\* Why Friday\?/);
+		assert.match(sent, /50 teams[\s\S]*Replace with: 10 teams/);
+		assert.match(sent, /on Friday[\s\S]*— me[\s\S]*Question: Why Friday\?/);
 		await browser.wait(`document.querySelector('[data-annotate-notes="0"]')`);
-		assert.equal(await browser.evaluate<number>(`CSS.highlights.get("pedroklein-annotate")?.size ?? 0`), 0);
+		assert.deepEqual(await painted(), []);
 
 		assert.deepEqual(browser.errors, []);
 		assert.deepEqual(page?.server.errors, []);
@@ -260,8 +259,79 @@ it(
 		);
 
 		assert.match(sent, /Week two: everyone[\s\S]*Remove this\./);
-		assert.match(sent, /Week one: 10 teams[\s\S]*Comment:\*\* Too few\./);
-		assert.match(sent, /rollout --teams 10[\s\S]*Question:\*\* Why 10\?/);
+		assert.match(sent, /Week one: 10 teams[\s\S]*Comment: Too few\./);
+		assert.match(sent, /rollout --teams 10[\s\S]*Question: Why 10\?/);
+
+		assert.deepEqual(browser.errors, []);
+		assert.deepEqual(page?.server.errors, []);
+	},
+);
+
+it(
+	"leaves a selection to copy, keeps a note typed when I click away, and says which of the repeated words it is on",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		const browser = await openSession(DESKTOP);
+		await browser.wait(`document.querySelector("[data-annotate-notes]")`);
+		await browser.type('[contenteditable="true"]', "Plan the rollout.");
+		await browser.click('button[aria-label="Send"]');
+		await browser.wait(`document.querySelector("[data-transcript-answer-foot]")`);
+		await still();
+
+		await drag("daily", "sign-ins");
+		await browser.wait(`document.querySelector("[data-annotate-bar]")`);
+		await browser.screenshot(join(SHOTS, "annotate-bar.png"));
+
+		assert.equal(
+			await browser.evaluate<string>(`(() => {
+				let copied = "";
+				document.addEventListener("copy", () => { copied = getSelection().toString(); }, { once: true });
+				document.execCommand("copy");
+				return copied;
+			})()`),
+			"daily sign-ins",
+		);
+
+		await drag("Week one", "two");
+		await browser.click('[data-annotate-ask="comment"]');
+		await browser.type("[data-annotate-editor] textarea", "Merge these.");
+		await browser.screenshot(join(SHOTS, "annotate-editor-keep.png"));
+
+		assert.equal(
+			await browser.evaluate<boolean>(`(() => {
+				const kinds = [...document.querySelectorAll("[data-annotate-kind]")];
+				const field = document.querySelector("[data-annotate-editor] textarea").getBoundingClientRect();
+				return kinds.every((kind) => kind.getBoundingClientRect().right <= field.right + 1);
+			})()`),
+			true,
+			"the kinds fit in the editor",
+		);
+
+		await drag("everyone", "everyone");
+		await browser.wait(`document.querySelector('[data-annotate-chip="comment"]')`);
+		await browser.wait(`document.querySelector("[data-annotate-bar]")`);
+		await browser.click('[data-annotate-ask="question"]');
+		await browser.type("[data-annotate-editor] textarea", "Dropped by Escape");
+		await browser.escape();
+		await browser.wait(`!document.querySelector("[data-annotate-editor]")`);
+
+		await drag("10", "teams", "li");
+		await browser.click('[data-annotate-ask="replace"]');
+		await browser.type("[data-annotate-editor] textarea", "5 teams");
+		await browser.click("[data-annotate-save]");
+		await browser.wait(`document.querySelector('[data-annotate-notes="2"]')`);
+		await browser.screenshot(join(SHOTS, "annotate-kept.png"));
+
+		await browser.click('button[aria-label="Send"]');
+		await browser.wait(`document.querySelectorAll('[data-transcript-user="own"]').length === 2`);
+
+		const sent = await browser.evaluate<string>(
+			`[...document.querySelectorAll('[data-transcript-user="own"]')].at(-1).innerText`,
+		);
+
+		assert.match(sent, /Week one: 10 teams\s+Week two[\s\S]*Comment: Merge these\./);
+		assert.match(sent, /Week one: \[10 teams\][\s\S]*Replace \[10 teams\] with: 5 teams/);
+		assert.doesNotMatch(sent, /Dropped by Escape/);
 
 		assert.deepEqual(browser.errors, []);
 		assert.deepEqual(page?.server.errors, []);
@@ -291,11 +361,60 @@ it("notes a block with a tap in Pinpoint on a phone", { skip: BROWSER_SKIP }, as
 		`[...document.querySelectorAll('[data-transcript-user="own"]')].at(-1).innerText`,
 	);
 
-	assert.match(sent, /Week one: 10 teams[\s\S]*Comment:\*\* Start with 5\./);
+	assert.match(sent, /Week one: 10 teams[\s\S]*Comment: Start with 5\./);
 
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(page?.server.errors, []);
 });
+
+/** Waits until the answer stands still: its words fade in, and the transcript scrolls once more as its foot arrives. */
+async function still(): Promise<void> {
+	assert.ok(page);
+
+	await page.browser.evaluate(`new Promise((done) => {
+		let last;
+		let since = performance.now();
+		const look = () => {
+			const answer = document.querySelector('[data-transcript-answer="final"]');
+			const now = answer.getBoundingClientRect().top + answer.innerHTML;
+			if (now !== last) { last = now; since = performance.now(); }
+			if (performance.now() - since > 500) done(true); else requestAnimationFrame(look);
+		};
+		look();
+	})`);
+}
+
+/** Drags with the mouse from the start of `from` to the end of `to`, each first found in the answer's `within`. */
+async function drag(from: string, to: string, within = "[data-transcript-markdown]"): Promise<void> {
+	assert.ok(page);
+	const { browser } = page;
+
+	const at = await browser.evaluate<{ x1: number; y1: number; x2: number; y2: number }>(`(() => {
+		const answer = document.querySelector(${JSON.stringify(`[data-transcript-answer="final"] ${within}`)});
+		const box = (words) => {
+			const walker = document.createTreeWalker(answer, NodeFilter.SHOW_TEXT);
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				const at = node.data.indexOf(words);
+				if (at < 0) continue;
+				const range = document.createRange();
+				range.setStart(node, at);
+				range.setEnd(node, at + words.length);
+				return range.getBoundingClientRect();
+			}
+		};
+		const a = box(${JSON.stringify(from)}), b = box(${JSON.stringify(to)});
+		return { x1: a.left, y1: a.top + a.height / 2, x2: b.right, y2: b.top + b.height / 2 };
+	})()`);
+
+	const mouse = async (type: string, x: number, y: number, buttons: number) => {
+		await browser.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
+	};
+
+	await mouse("mousePressed", at.x1, at.y1, 1);
+	await mouse("mouseMoved", (at.x1 + at.x2) / 2, at.y2, 1);
+	await mouse("mouseMoved", at.x2, at.y2, 1);
+	await mouse("mouseReleased", at.x2, at.y2, 0);
+}
 
 /** Presses `name` on the page, as a key press with the focus outside any field. */
 async function key(name: string): Promise<void> {
@@ -303,6 +422,15 @@ async function key(name: string): Promise<void> {
 
 	await page.browser.evaluate(
 		`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(name)}, bubbles: true, cancelable: true }))`,
+	);
+}
+
+/** The names of the highlights the notes are painted with now. */
+async function painted(): Promise<string[]> {
+	assert.ok(page);
+
+	return await page.browser.evaluate<string[]>(
+		`[...CSS.highlights.keys()].filter((name) => name.startsWith("pedroklein-annotate"))`,
 	);
 }
 

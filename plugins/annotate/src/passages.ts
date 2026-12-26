@@ -6,6 +6,7 @@ const ANSWER = "[data-transcript-answer] [data-transcript-markdown]";
 const MESSAGE = "[data-transcript-user]";
 const BODY = `${ANSWER}, ${MESSAGE}`;
 const ROW = "[data-row-key]";
+const BLOCK = "p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, pre";
 // NodeFilter.SHOW_TEXT, a constant of the DOM spec.
 const NODE_FILTER_SHOW_TEXT = 4;
 
@@ -84,7 +85,12 @@ function pickedIn(scope: HTMLElement): Picked | undefined {
 		return undefined;
 	}
 
-	return pickRange(scope, selection.getRangeAt(0));
+	const picked = pickRange(scope, selection.getRangeAt(0));
+	const words = selection.toString().trim();
+
+	return picked === undefined || words === "" || words === picked.passage.quote
+		? picked
+		: { ...picked, passage: { ...picked.passage, words } };
 }
 
 /** The passage `range` covers, when it lies inside one message of the transcript in `scope` and holds words. */
@@ -106,10 +112,79 @@ export function pickRange(scope: HTMLElement, range: Range, code = false): Picke
 	before.selectNodeContents(body);
 	before.setEnd(range.startContainer, range.startOffset);
 	const start = before.toString().length;
+	const around = code || !repeats(body.textContent, quote) ? undefined : sentenceAround(range);
 
 	return {
-		passage: { row, start, end: start + quote.length, quote, author: authorOf(body), ...(code ? { code } : {}) },
+		passage: {
+			row,
+			start,
+			end: start + quote.length,
+			quote,
+			author: authorOf(body),
+			...(around === undefined ? {} : { around }),
+			...(code ? { code } : {}),
+		},
 		range: range.cloneRange(),
+	};
+}
+
+function repeats(text: string, words: string): boolean {
+	return text.includes(words, text.indexOf(words) + 1);
+}
+
+/** What stands before and after `range` in its sentence, or in its row for a table cell; nothing where it is all. */
+function sentenceAround(range: Range): Passage["around"] {
+	const block = elementOf(range.commonAncestorContainer)?.closest(BLOCK) ?? undefined;
+	if (block === undefined || block.matches("pre")) {
+		return undefined;
+	}
+
+	const rest = block.ownerDocument.createRange();
+	rest.selectNodeContents(block);
+	rest.setEnd(range.startContainer, range.startOffset);
+	const head = rest.toString();
+	rest.selectNodeContents(block);
+	const nested = block.querySelector(":scope > ul, :scope > ol");
+	if (nested !== null) {
+		rest.setEndBefore(nested);
+	}
+
+	rest.setStart(range.endContainer, range.endOffset);
+	const tail = rest.toString();
+
+	const row = block.matches("td, th") ? block.parentElement : null;
+	const around = row === null ? sentence(head, range.toString(), tail) : rowAround(row, block, head, tail);
+
+	return around.before === "" && around.after === "" ? undefined : around;
+}
+
+function sentence(head: string, words: string, tail: string): { before: string; after: string } {
+	const end = head.length + words.length;
+	let before = "";
+	let after = "";
+	for (const { segment, index } of new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(
+		head + words + tail,
+	)) {
+		if (index <= head.length) {
+			before = head.slice(index);
+		}
+
+		if (index < end) {
+			after = tail.slice(0, Math.max(0, index + segment.length - end));
+		}
+	}
+
+	return { before: before.trimStart(), after: after.trimEnd() };
+}
+
+function rowAround(row: Element, cell: Element, head: string, tail: string): { before: string; after: string } {
+	const cells = [...row.children];
+	const at = cells.indexOf(cell);
+	const text = (each: Element) => each.textContent.trim();
+
+	return {
+		before: [...cells.slice(0, at).map(text), head].join(" | "),
+		after: [tail, ...cells.slice(at + 1).map(text)].join(" | "),
 	};
 }
 

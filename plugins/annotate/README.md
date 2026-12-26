@@ -6,11 +6,12 @@ out with my next message.
 
 ## Use it
 
-1. Select words in a message. The note editor opens under them.
+1. Select words in a message. A small bar opens above them; the selection stays, so Cmd/Ctrl+C still copies.
 2. Pick what the note asks for: **Comment**, **Replace**, **Remove** or **Question**, and write it. Remove needs no
-   text. **Cmd/Ctrl+Enter** saves, **Escape** cancels.
-3. The passage stays highlighted and the note waits in the message box as a chip that says what it asks. Click the
-   highlight or the chip, or open the **Notes** button under the message box, to edit a note; the chip's × deletes it.
+   text. **Cmd/Ctrl+Enter** or a click away keeps the note, **Escape** or Cancel drops what I typed.
+3. The passage stays highlighted in its kind's colour (Remove is struck through) and the note waits in the message box
+   as a chip. Click the highlight or the chip, or open the **Notes** button under the message box, to edit a note; the
+   chip's × deletes it.
 4. Send. Whatever I typed goes with the notes.
 
 ## Pinpoint: notes on whole blocks
@@ -30,20 +31,21 @@ Notes live in the conversation's draft: they survive a reload on this device and
 ## What the agent gets
 
 Each note is a quote of the passage and one labelled line. A passage that isn't the agent's own says who wrote it.
+Words the message says more than once come with their sentence (a table cell with its row), the noted ones in brackets.
 
 ```markdown
-> 50 teams
+> Week two: everyone else, in batches of [50 teams]
 
-**Replace with:** 10 teams
+Replace [50 teams] with: 10 teams
 
 > daily sign-ins
 
-**Remove this.**
+Remove this.
 
 > Keep the old API for now.
 > — Anna
 
-**Question:** for how long?
+Question: for how long?
 ```
 
 No ids or offsets are sent.
