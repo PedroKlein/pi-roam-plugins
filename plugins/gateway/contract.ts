@@ -144,8 +144,8 @@ export const GatewayKind = gatewayPlugin.thing("gateway", {
 	input: obj({}),
 });
 
-/** The gateway's board: every alias at every provider, and who answers now. */
-export const BoardView = gatewayPlugin.view("board");
+/** The gateway's page: its aliases with who answers each now, and its providers. */
+export const GatewayView = gatewayPlugin.view("overview");
 
 /** A gateway's id. */
 export type GatewayId = IdOf<typeof GatewayKind>;
