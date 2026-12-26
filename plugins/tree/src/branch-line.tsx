@@ -3,12 +3,10 @@
 import { Button, IconButton } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { CloseIcon, ErrorLine, Sentence, slot, useAction, useCommand } from "@earendil-works/pi-roam/v1/web";
-import { type ComposerButtonProps, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
+import { CloseIcon, ErrorLine, Sentence, slot, useAction } from "@earendil-works/pi-roam/v1/web";
+import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ReactNode, useEffect, useState } from "react";
-import { TreePane } from "../contract.web.ts";
 import { type ChatTree, leftFor, type Move, takeWords, useChatTree } from "./chat-tree.ts";
-import { OpenTree } from "./commands.ts";
 import { BranchIcon } from "./icons.tsx";
 import styles from "./tree.module.css";
 import { treeOf } from "./tree.ts";
@@ -27,16 +25,6 @@ interface LineProps extends Pick<ComposerButtonProps, "insert" | "focus"> {
 
 function SessionLine({ session, conversation, ...box }: LineProps): ReactNode {
 	const chat = useChatTree(session);
-	const side = useSessionSide();
-
-	useCommand(
-		OpenTree,
-		side === undefined
-			? undefined
-			: () => {
-					side.open(TreePane);
-				},
-	);
 
 	return chat?.move !== undefined && chat.tree.isNew && chat.main === conversation ? (
 		<NewBranch {...box} chat={chat} key={conversation} move={chat.move} />

@@ -18,7 +18,10 @@ in the pi CLI.
 
 ## See the tree
 
-Open it with **+** and **Tree** beside the chat, or with **Open the conversation tree** in the command menu. Each row is
+Open it with the branch button in the message box, beside Send, or type `/tree` there and press Enter. **+** beside the
+chat and **Open the conversation tree** in the command menu open it too.
+
+ Each row is
 a message of yours. The filled line is the way to where the chat stands. A branch the chat left goes on working and says
 **Still working** until it is done.
 

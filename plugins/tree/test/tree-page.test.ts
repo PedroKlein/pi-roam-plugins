@@ -1,6 +1,7 @@
 // The tree as a person meets it in a full page: a branch from under an answer and back, a message sent again from the
 // tree on a phone, and what someone sees who may only read.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { afterEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, sessionOf, uuidv7, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
@@ -16,6 +17,7 @@ import {
 	PHONE,
 	Place,
 	person,
+	SHOTS,
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 	type TestServer,
@@ -32,6 +34,24 @@ let page: OpenedPage | undefined;
 afterEach(async () => {
 	await page?.close(context);
 	page = undefined;
+});
+
+it("opens from the button beside Send, and from /tree without sending it", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await chat();
+	await browser.click("[data-tree-open]");
+	await reads(browser, "[data-tree]", "2 messages, 1 branch");
+	await browser.click('button[aria-label="Close Tree"]');
+	await browser.wait(`!document.querySelector("[data-tree]")`);
+
+	await browser.type('[contenteditable="true"]', "/tr");
+	await reads(browser, '[role="option"]', "Open the conversation tree");
+	await browser.screenshot(join(SHOTS, "tree-slash.png"));
+	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", windowsVirtualKeyCode: 13 });
+	await reads(browser, "[data-tree]", "2 messages, 1 branch");
+	await browser.wait(`document.querySelector('[contenteditable="true"]').innerText.trim() === ""`);
+	await browser.screenshot(join(SHOTS, "tree-opened.png"));
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
 });
 
 it("branches under an answer, and the arrows lead back", { skip: BROWSER_SKIP }, async () => {

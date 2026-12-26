@@ -1,5 +1,5 @@
-// The plugin on the page: the tree beside the chat, the ways that part under an answer, the line of a new branch, and
-// the cards of what the plugin adds to a chat.
+// The plugin on the page: the tree beside the chat, the ways that part under an answer, the line of a new branch, the
+// ways to open it from the message box, and the cards of what the plugin adds to a chat.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { Components, command, componentOf } from "@earendil-works/pi-roam/v1/web";
 import {
@@ -18,6 +18,7 @@ import { BranchLine } from "./src/branch-line.tsx";
 import { OpenTree } from "./src/commands.ts";
 import { BranchIcon } from "./src/icons.tsx";
 import { NoteCard } from "./src/note-card.tsx";
+import { TreeButton, TreeSource } from "./src/open-tree.tsx";
 import { TreePaneView } from "./src/tree-pane.tsx";
 
 export default defineFacet((_host, self) => {
@@ -29,6 +30,15 @@ export default defineFacet((_host, self) => {
 		componentOf(AnswerFoot, BranchFoot, { replaces: true }),
 		componentOf(TreeAnswerFoot, BranchFoot),
 	]);
+
+	composerPart(self, { slot: "controls", part: treePlugin.id("button"), component: TreeButton });
+
+	composerPart(self, {
+		slot: "suggestions",
+		part: treePlugin.id("slash"),
+		trigger: { character: "/", position: "start" },
+		completes: { kind: "text", title: messages.message("tree"), source: TreeSource },
+	});
 
 	composerPart(self, { slot: "below", part: treePlugin.id("line"), component: BranchLine });
 	entryRenderer(self, NoteEntry, NoteCard);
