@@ -1,0 +1,158 @@
+import { it } from "node:test";
+import { BACKGROUND_CONTEXT as context, participant } from "@earendil-works/pi-roam/v1";
+import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { person, targetPath } from "@earendil-works/pi-roam/v1/testing";
+import { type NewStep, PlanKind } from "../plugins/plan/contract.ts";
+import { homeWith, PHONE, type Stage, script, stage, WINDOW } from "./stage.ts";
+
+const TALL = { ...WINDOW, height: 880 };
+
+const STEPS: readonly NewStep[] = [
+	{ id: "read", title: "Read how the shop keeps accounts" },
+	{ id: "table", title: "Add the sessions table", doneWhen: "The migration runs both ways", after: ["read"] },
+	{
+		id: "page",
+		title: "Build the sign-in page",
+		doneWhen: "Signing in, a wrong password and a locked account each have a test",
+		after: ["table"],
+	},
+	{
+		id: "key",
+		title: "Create the key for the mail service",
+		detail: "In its console, under API keys. Save it as MAIL_KEY in the project’s secrets.",
+		yours: true,
+	},
+	{ id: "mail", title: "Send the reset mail", after: ["page", "key"] },
+	{ id: "open", title: "Open the pull request", after: ["mail"] },
+];
+
+const MADE = script(
+	call("make", { title: "Add a sign-in page", steps: STEPS }),
+	call("step", { step: "read", status: "done", note: "One accounts table, no sessions yet" }),
+	call("step", { step: "table", status: "doing" }),
+	call("step", { step: "table", status: "done", note: "Runs both ways" }),
+	call("step", { step: "page", status: "doing", note: "The form works, errors are next" }),
+);
+
+const WAITS = "The table is in and the form works. I need the mail key before I can send the reset mail.";
+
+async function planned(at: Stage, more: readonly string[] = []): Promise<void> {
+	const { session, open } = await homeWith(at, "Storefront", [MADE, WAITS, ...more]);
+	await open(await session("Sign-in page"));
+	await at.say("Add a sign-in page to the shop, with a password reset by mail.", WAITS);
+	await at.press("[data-plan-line] button");
+	await at.reads("2 of 6 done", "[data-plan]");
+}
+
+it("a plan beside the chat, a note, a step in the Inbox and the end", async (t) => {
+	const at = await stage(t, "plan", { viewport: TALL });
+	const { shot, press, type, reads, say } = at;
+
+	await planned(at, [
+		"Good, I keep the old form around.",
+		script(
+			call("change", {
+				why: "The shop already sends mail through a queue.",
+				add: [{ id: "queue", title: "Put the reset mail on the queue", after: ["page"] }],
+			}),
+			...["page", "queue", "mail", "open"].map((step) => call("step", { step, status: "done", note: NOTES[step] })),
+		),
+		"The sign-in page is up for review.",
+	]);
+
+	await shot("plan");
+	await press('[data-plan-step="page"] [aria-expanded]');
+	await type('[data-plan-step="page"] [data-plan-note]', "Keep the old form behind a flag until Monday");
+	await shot("note");
+	await press('[data-plan-step="page"] [data-plan-note-add]');
+	await press('[data-plan-step="page"] [aria-expanded]');
+	await press('[data-plan-step="key"] [data-plan-done]');
+	await reads("You did", "[data-plan-answered=true]");
+	await reads("3 of 6 done", "[data-plan]");
+	await reads("Good, I keep the old form around.");
+	await say("Finish it.", "The sign-in page is up for review.");
+	await reads("Finished", "[data-plan-card]");
+	await shot("finished");
+});
+
+it("my step in the Inbox", async (t) => {
+	const at = await stage(t, "plan");
+	const { browser, shot, type } = at;
+	await planned(at);
+
+	await browser.evaluate(
+		`[...document.querySelectorAll("a, button")].find((e) => /^inbox/i.test(e.ariaLabel ?? "")).click()`,
+	);
+
+	const row = `[...document.querySelectorAll("a, button")].find((e) => e.textContent.includes("Create the key"))`;
+	await browser.wait(`document.body.innerText.includes("Waiting for me") && ${row}`);
+	await browser.evaluate(`${row}.click()`);
+	await type("[data-plan-said]", "Saved as MAIL_KEY, for staging too");
+	await shot("inbox");
+});
+
+it("a plan on a phone", async (t) => {
+	const at = await stage(t, "plan");
+	await planned(at);
+	await at.size(PHONE);
+	await at.browser.colorScheme("dark");
+	await at.shot("phone");
+});
+
+it("a plan that several sessions share", async (t) => {
+	const at = await stage(t, "plan", { viewport: { ...WINDOW, height: 640 } });
+	const { page, pi, press, reads, shot } = at;
+	const plan = `const plan = (await tools.pi__things__workspace__things({ kind: "pedroklein__plan__plan" })).at(-1).thing;`;
+
+	const { home } = await homeWith(at, "Storefront", [
+		script(
+			`${plan} await tools.pedroklein__plan__plan__step({ plan, step: "checkout", status: "doing" });`,
+			call("make", {
+				title: "Move checkout",
+				steps: ["Move the cart", "Move the payment form", "Compare both on staging"].map((title, nth) => ({
+					id: String(nth),
+					title,
+				})),
+			}),
+			call("step", { step: "0", status: "done" }),
+			call("step", { step: "1", status: "doing" }),
+		),
+		"The cart has moved.",
+	]);
+
+	const ben = await person(page.server, { name: "Ben", in: [home], role: participant }, context);
+
+	const steps: NewStep[] = [
+		{ id: "checkout", title: "Move checkout to the new shop" },
+		{ id: "search", title: "Move search" },
+		{ id: "mails", title: "Rewrite the order mails" },
+		{ id: "date", title: "Pick the launch date", who: ben.person },
+		{ id: "launch", title: "Send all customers to the new shop", after: ["checkout", "search", "mails", "date"] },
+	];
+
+	const shared = await page.server.host.root(async (ctx) => {
+		const by = { kind: "person", person: page.as.person } as const;
+		const made = { workspace: home, name: "Launch the new shop", input: { steps }, by };
+
+		return (await makeThing(await ctx.get(Things, {}), PlanKind, made, ctx)).thing;
+	}, context);
+
+	const path = targetPath([pi, home], { kind: "thing", workspace: home, thing: shared });
+	await page.open(path);
+	await press('[data-plan-start="checkout"]');
+	await reads("The cart has moved.");
+	await page.open(path);
+	await reads("1 of 3", '[data-plan-step="checkout"]');
+	await shot("shared");
+});
+
+const NOTES: Readonly<Record<string, string>> = {
+	page: "All three cases have a test",
+	queue: "Retries twice, then gives up",
+	mail: "Arrived on staging",
+	open: "Ready for review",
+};
+
+function call(tool: string, args: object): string {
+	return `await tools.pedroklein__plan__plan__${tool}(${JSON.stringify(args)});`;
+}

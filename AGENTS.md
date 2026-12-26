@@ -10,6 +10,9 @@ and `pi:recipes`); the runtime's own plugins (`node_modules/@earendil-works/pi-r
 plugins/<name>/    one plugin: plugin.json, plugin.ts (its name maker), contract.ts (kinds, shared by every facet),
                    server.ts / worker.ts / web.tsx (facets, each `export default defineFacet(...)`), messages.ts,
                    test/, README.md, CHANGELOG.md, tsconfig.json, biome.json
+                   images/ (the README's pictures, taken by shots/), docs/<topic>.md
+shots/             <plugin>.shots.ts: takes the pictures with demo data (`npm run shots`)
+site/              the docs site, built from the READMEs (VitePress, its own package.json)
 scripts/           runtime.sh, link-runtime.sh, env.sh: the dev setup against the Pi desktop app's runtime
 ```
 
@@ -53,5 +56,6 @@ it working: test output, a command transcript, or what an agent in a session rep
 ## Docs and git
 
 - Each plugin's README says what it does and how to use it; `docs/<topic>.md` for more (Pi shows them to agents).
+- A change people can see needs new pictures: update `shots/<plugin>.shots.ts` and run it. Demo data only.
 - Write plainly: short sentences, no marketing words.
 - Conventional commits (`feat(places): …`, `fix(places): …`, `chore: …`). One logical change per commit.

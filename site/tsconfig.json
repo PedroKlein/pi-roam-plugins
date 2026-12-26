@@ -1,0 +1,11 @@
+{
+	"extends": "../tsconfig.strict.json",
+	"compilerOptions": {
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"target": "ESNext",
+		"types": ["vitepress/client"],
+		"noEmit": true
+	},
+	"include": [".vitepress/*.ts", ".vitepress/theme/*.ts"]
+}

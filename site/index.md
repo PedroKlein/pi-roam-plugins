@@ -1,0 +1,38 @@
+---
+layout: page
+title: Pi Roam plugins
+titleTemplate: false
+---
+
+<div class="vp-doc home">
+
+# Pi Roam plugins
+
+Nine plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
+[Install a plugin](/install#install-a-plugin)
+
+## Decide and steer
+
+<div class="plugins">
+<a href="./ask"><img src="../plugins/ask/images/form.webp" alt=""><strong>Ask</strong><span>Agents ask with a form and keep working until you answer.</span></a>
+<a href="./plan"><img src="../plugins/plan/images/plan.webp" alt=""><strong>Plan</strong><span>A plan the agent keeps, which you can watch, change and take part in.</span></a>
+<a href="./annotate"><img src="../plugins/annotate/images/notes.webp" alt=""><strong>Annotate</strong><span>Mark up an agent's answer and send all your notes at once.</span></a>
+</div>
+
+## Let agents work, safely
+
+<div class="plugins">
+<a href="./guard"><img src="../plugins/guard/images/card.webp" alt=""><strong>Guard</strong><span>Risky commands wait until you allow or deny them.</span></a>
+<a href="./browser"><img src="../plugins/browser/images/pane.webp" alt=""><strong>Browser</strong><span>A browser for agents, which you can watch and take over.</span></a>
+<a href="./away"><img src="../plugins/away/images/menu.webp" alt=""><strong>Away</strong><span>Mac notifications when an agent needs you, and a Mac that stays awake.</span></a>
+</div>
+
+## Set up Pi your way
+
+<div class="plugins">
+<a href="./places"><img src="../plugins/places/images/workstream.webp" alt=""><strong>Places</strong><span>Places for work that spans repos, with a memory and shared settings.</span></a>
+<a href="./gateway"><img src="../plugins/gateway/images/aliases.webp" alt=""><strong>Gateway</strong><span>Model names that run on whichever provider can answer.</span></a>
+<a href="./themes"><img src="../plugins/themes/images/tokyo-night.webp" alt=""><strong>Themes</strong><span>Pi in the colours of your terminal's theme.</span></a>
+</div>
+
+</div>

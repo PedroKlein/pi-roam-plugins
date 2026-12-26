@@ -1,8 +1,27 @@
 # Model gateway
 
-Stable model names, such as `heavy-1` or `light-2`, that run on whichever of your model providers can answer. A gateway
-is a model provider like any other (`pedroklein.gateway.gateway`), so its aliases show up wherever Roam lets you choose
-a model: a session, a subagent, Session defaults.
+Stable model names, such as `heavy-1` or `light-2`, that run on whichever of your model providers can answer. When one
+hits its limit, the same message goes on to the next.
+
+![The alias heavy-1: the first provider rests until its limit resets, the second answers](images/aliases.webp)
+
+## When it helps
+
+- **A budget that runs out mid-afternoon.** The work subscription hits its limit and the session goes on with the next
+  provider, inside the same message.
+- **An outage.** A provider that fails rests for a minute and the others answer.
+- **New models.** Sessions, subagents and defaults say `heavy-1`. When a better model comes out you change it in one
+  place.
+- **Choosing who pays.** Pin the work account during the day, and keep your own key in reserve.
+
+A gateway is a model provider like any other (`pedroklein.gateway.gateway`), so its aliases show up wherever Roam lets
+you choose a model: a session, a subagent, Session defaults.
+
+![A session that runs on heavy-1](images/session.webp)
+
+## Install
+
+[Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/gateway`. It needs Pi Roam 1.12 or later.
 
 ## Set one up
 
@@ -36,11 +55,17 @@ line to see those providers in order, with the model each runs and how it is. Fr
 - Press a provider's line to choose another model, or to leave that provider out.
 - **Add another provider** offers the ones the alias doesn't use yet.
 
+![The providers in the order they are tried, one resting because its budget is used up](images/providers.webp)
+
 **Providers** has them in the order they are tried, with why one rests and until when.
 
 - Drag a provider by its handle to change the order, or focus the handle and use the arrow keys. On a phone, press the
   provider's name and choose **Try it earlier** or **Try it later**.
 - Rest or pin a provider on its line. Press its name for its other settings.
+
+![The settings of one provider](images/provider.webp)
+
+<img src="./images/phone.webp" alt="The aliases on a phone" width="300">
 
 ## Settings
 

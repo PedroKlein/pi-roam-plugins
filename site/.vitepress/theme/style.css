@@ -1,0 +1,60 @@
+.vp-doc img {
+	border: 1px solid var(--vp-c-divider);
+	border-radius: 8px;
+}
+
+.plugins {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+	gap: 24px;
+	margin: 16px 0 40px;
+}
+
+.vp-doc .plugins a {
+	display: block;
+	border: 1px solid var(--vp-c-divider);
+	border-radius: 8px;
+	overflow: hidden;
+	color: inherit;
+	font-weight: inherit;
+	text-decoration: none;
+}
+
+.vp-doc .plugins a:hover,
+.vp-doc .plugins a:focus-visible {
+	border-color: var(--vp-c-brand-1);
+}
+
+.vp-doc .plugins img {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 10;
+	object-fit: cover;
+	object-position: top;
+	border: 0;
+	border-bottom: 1px solid var(--vp-c-divider);
+	border-radius: 0;
+}
+
+.plugins strong,
+.plugins span {
+	display: block;
+	padding: 0 16px;
+}
+
+.plugins strong {
+	padding-top: 12px;
+}
+
+.plugins span {
+	padding-bottom: 14px;
+	color: var(--vp-c-text-2);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.home {
+	max-width: 1152px;
+	margin: 0 auto;
+	padding: 48px 24px 64px;
+}

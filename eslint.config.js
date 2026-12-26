@@ -22,7 +22,8 @@ const PLUGIN_IMPORTS = {
 };
 
 export default tseslint.config(
-	{ ignores: ["**/node_modules/", "scripts/"] },
+	// site/ has its own node_modules, so its types do not resolve from here.
+	{ ignores: ["**/node_modules/", "scripts/", "site/"] },
 	js.configs.recommended,
 	tseslint.configs.strictTypeChecked,
 	tseslint.configs.stylisticTypeChecked,
@@ -119,7 +120,7 @@ export default tseslint.config(
 	},
 	{
 		// node:test's describe and it return promises the runner awaits.
-		files: ["plugins/*/test/**/*"],
+		files: ["plugins/*/test/**/*", "shots/**/*"],
 		rules: {
 			"@typescript-eslint/no-floating-promises": [
 				"error",
