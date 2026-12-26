@@ -37,4 +37,4 @@ name, Preferences.
   Notifications, Pi Alerts.
 - Keeping awake is macOS's own `caffeinate -i`, tied to Pi's process, so it ends with Pi even after a crash. It lets go
   one to one and a half minutes after the last agent stopped.
-- Only the Pi's owner gets alerts and sees the button.
+- Only the Pi's owner gets alerts and sees the button and these settings.
