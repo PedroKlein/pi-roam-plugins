@@ -338,12 +338,30 @@ it(
 	},
 );
 
-it("notes a block with a tap in Pinpoint on a phone", { skip: BROWSER_SKIP }, async () => {
+it("fits the selection bar on a phone, and notes a block with a tap in Pinpoint", { skip: BROWSER_SKIP }, async () => {
 	const browser = await openSession(PHONE);
 	await browser.wait(`document.querySelector("[data-annotate-notes]")`);
 	await browser.type('[contenteditable="true"]', "Plan the rollout.");
 	await browser.click('button[aria-label="Send"]');
 	await browser.wait(`document.querySelector("[data-transcript-answer-foot]")`);
+
+	await still();
+	await drag("daily", "daily");
+	await browser.wait(`document.querySelector("[data-annotate-bar]")`);
+
+	assert.equal(
+		await browser.evaluate<boolean>(`(() => {
+			const bar = document.querySelector("[data-annotate-bar]").getBoundingClientRect();
+			return [...document.querySelectorAll("[data-annotate-ask]")].every(
+				(ask) => ask.getBoundingClientRect().right <= bar.right && bar.right <= innerWidth,
+			);
+		})()`),
+		true,
+		"the bar fits on the screen",
+	);
+
+	await browser.escape();
+	await browser.wait(`!document.querySelector("[data-annotate-bar]")`);
 
 	await browser.click('[data-annotate-pinpoint="off"]');
 	await browser.click('[data-transcript-answer="final"] li:nth-child(1)');

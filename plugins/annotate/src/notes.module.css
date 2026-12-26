@@ -2,22 +2,78 @@
 	display: contents;
 }
 
+.kind[data-kind="comment"] {
+	--kind: var(--semantic-color-border-warning);
+	--kind-text: var(--semantic-color-text-on-secondary-fill-warning);
+}
+
+.kind[data-kind="replace"] {
+	--kind: var(--semantic-color-border-positive);
+	--kind-text: var(--semantic-color-text-on-secondary-fill-positive);
+}
+
+.kind[data-kind="remove"] {
+	--kind: var(--semantic-color-border-negative);
+	--kind-text: var(--semantic-color-text-on-secondary-fill-negative);
+}
+
+.kind[data-kind="question"] {
+	--kind: var(--semantic-color-border-information);
+	--kind-text: var(--semantic-color-text-on-secondary-fill-information);
+}
+
+::highlight(pedroklein-annotate-comment) {
+	background-color: oklch(from var(--semantic-color-border-warning) 0.8 c h / 38%);
+}
+
+::highlight(pedroklein-annotate-replace) {
+	background-color: oklch(from var(--semantic-color-border-positive) 0.8 c h / 38%);
+}
+
+::highlight(pedroklein-annotate-remove) {
+	background-color: oklch(from var(--semantic-color-border-negative) 0.8 c h / 38%);
+	text-decoration: line-through;
+}
+
+::highlight(pedroklein-annotate-question) {
+	background-color: oklch(from var(--semantic-color-border-information) 0.8 c h / 38%);
+}
+
 .foot {
 	align-self: center;
+	color: var(--semantic-color-text-primary);
+}
+
+.on {
+	background: var(--semantic-color-background-fill-ghost-information-active);
+	color: var(--semantic-color-text-information);
 }
 
 .bar {
 	display: flex;
 	flex-direction: row;
-	inline-size: max-content;
 	gap: 2px;
+	inline-size: max-content;
 	padding: 4px;
+}
+
+.choice {
+	padding-inline: 6px;
+	color: var(--semantic-color-text-primary);
+}
+
+.dot {
+	flex: none;
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: 50%;
+	background: var(--kind);
 }
 
 .editor {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 10px;
 	width: min(360px, calc(100vw - 24px));
 	padding: 12px;
 }
@@ -32,15 +88,16 @@
 	padding-inline: 4px;
 }
 
-.quote b {
-	color: var(--semantic-color-text-primary);
-	font-weight: 600;
+.kinds > [aria-pressed="true"] {
+	background: oklch(from var(--kind) 0.8 c h / 25%);
+	color: var(--kind-text);
 }
 
-.keeps {
-	align-self: center;
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
+.field {
+	min-block-size: 72px;
+	max-block-size: 200px;
+	field-sizing: content;
+	resize: none;
 }
 
 .quote {
@@ -48,35 +105,68 @@
 	overflow: hidden;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
+	quotes: none;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
-	border-inline-start: 2px solid var(--semantic-color-border-secondary);
+	overflow-wrap: anywhere;
+}
+
+.quote b {
+	font-weight: inherit;
+}
+
+.quote:has(b:not(:only-child)) b,
+.editor .quote b {
+	color: var(--semantic-color-text-primary);
+}
+
+.editor .quote {
+	flex: none;
+	border-inline-start: 2px solid var(--semantic-color-border-primary);
 	padding-inline-start: 8px;
 }
 
 .actions {
 	display: flex;
+	align-items: center;
 	justify-content: flex-end;
 	gap: 8px;
+}
+
+.actions > button {
+	padding-inline: 10px;
 }
 
 .actions > :first-child:not(:last-child):not(:nth-last-child(2)) {
 	margin-inline-end: auto;
 }
 
+.keeps {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
 .review {
 	display: flex;
 	flex-direction: column;
-	gap: 4px;
+	gap: 2px;
 	width: min(400px, calc(100vw - 24px));
 	max-height: min(480px, 60vh);
 	overflow: auto;
-	padding: 8px;
+	padding: 6px;
+}
+
+.title {
+	margin: 0;
+	padding: 6px 8px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
 }
 
 .empty {
-	padding: 8px;
-	color: var(--semantic-color-text-secondary);
+	margin: 0;
+	padding: 0 8px 8px;
+	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
 }
 
@@ -84,17 +174,28 @@
 	display: flex;
 	align-items: flex-start;
 	gap: 4px;
+	padding-inline-end: 6px;
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.row > :last-child {
+	margin-block-start: 6px;
+}
+
+.row:hover {
+	background: var(--semantic-color-background-fill-ghost-hover);
 }
 
 .open {
 	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
+	display: grid;
+	grid-template-columns: 80px minmax(0, 1fr);
+	align-items: baseline;
+	gap: 8px;
+	min-inline-size: 0;
 	padding: 6px 8px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: inherit;
 	background: none;
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-primary);
@@ -102,69 +203,34 @@
 	cursor: pointer;
 }
 
-.open:hover,
-.open:focus-visible {
-	background: var(--semantic-color-background-fill-ghost-hover, rgb(127 127 127 / 12%));
+.open:focus-visible,
+.chipOpen:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
 }
 
-.open .quote {
+.tag {
+	justify-self: start;
+	padding: 1px 6px;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: oklch(from var(--kind) 0.8 c h / 22%);
+	color: var(--kind-text);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.said {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-inline-size: 0;
+}
+
+.said .quote {
 	-webkit-line-clamp: 1;
 }
 
 .ask {
 	overflow-wrap: anywhere;
-}
-
-.tag {
-	flex: none;
-	padding: 1px 6px;
-	border-radius: 4px;
-	font-weight: 600;
-}
-
-.tag[data-kind="comment"],
-.kinds [data-annotate-kind="comment"][aria-pressed="true"] {
-	background: color-mix(in oklab, var(--semantic-color-border-warning) 18%, transparent);
-	color: var(--semantic-color-text-on-secondary-fill-warning);
-}
-
-.tag[data-kind="replace"],
-.kinds [data-annotate-kind="replace"][aria-pressed="true"] {
-	background: color-mix(in oklab, var(--semantic-color-border-positive) 18%, transparent);
-	color: var(--semantic-color-text-on-secondary-fill-positive);
-}
-
-.tag[data-kind="remove"],
-.kinds [data-annotate-kind="remove"][aria-pressed="true"] {
-	background: color-mix(in oklab, var(--semantic-color-border-negative) 18%, transparent);
-	color: var(--semantic-color-text-on-secondary-fill-negative);
-}
-
-.tag[data-kind="question"],
-.kinds [data-annotate-kind="question"][aria-pressed="true"] {
-	background: color-mix(in oklab, var(--semantic-color-border-information) 18%, transparent);
-	color: var(--semantic-color-text-on-secondary-fill-information);
-}
-
-::highlight(pedroklein-annotate-comment) {
-	background-color: color-mix(in oklab, var(--semantic-color-border-warning) 32%, transparent);
-}
-
-::highlight(pedroklein-annotate-replace) {
-	background-color: color-mix(in oklab, var(--semantic-color-border-positive) 32%, transparent);
-}
-
-::highlight(pedroklein-annotate-remove) {
-	background-color: color-mix(in oklab, var(--semantic-color-border-negative) 32%, transparent);
-	text-decoration: line-through;
-}
-
-::highlight(pedroklein-annotate-question) {
-	background-color: color-mix(in oklab, var(--semantic-color-border-information) 32%, transparent);
-}
-
-::highlight(pedroklein-annotate-picked) {
-	background-color: rgb(80 140 255 / 35%);
 }
 
 .outline {
@@ -173,38 +239,32 @@
 	left: 0;
 	z-index: 10;
 	pointer-events: none;
-	border: 2px solid rgb(80 140 255 / 70%);
-	border-radius: 6px;
-	background: rgb(80 140 255 / 6%);
-}
-
-.on {
-	background: rgb(80 140 255 / 16%);
-	color: rgb(40 100 220);
+	border: 2px solid var(--semantic-color-focus-ring);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-ghost-information-hover);
 }
 
 .chip {
-	max-inline-size: min(320px, 100%);
-	margin: 2px;
-	vertical-align: middle;
+	--chip-fill: oklch(from var(--kind) 0.8 c h / 22%);
+	--chip-edge: oklch(from var(--kind) l c h / 45%);
+	max-inline-size: min(280px, 100%);
+	margin-inline-end: 4px;
 }
 
 .chipOpen {
 	display: inline-flex;
-	align-items: baseline;
+	align-items: center;
 	gap: 6px;
 	min-inline-size: 0;
 	padding: 0;
 	border: 0;
+	border-radius: inherit;
 	background: none;
 	color: inherit;
 	font: inherit;
 	cursor: pointer;
 }
 
-.chipText {
-	overflow: hidden;
-	max-inline-size: 200px;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+.chipOpen > .chipKind {
+	color: var(--kind-text);
 }
