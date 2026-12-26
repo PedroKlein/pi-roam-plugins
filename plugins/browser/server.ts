@@ -26,13 +26,14 @@ import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { BrowserView, TOOL_SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
-import { driverOf, setDriver, untilFree, watchDriver } from "./src/drivers.ts";
-import { CLOSE_AGAIN, type PageSocket, relay, setViewport } from "./src/stream.ts";
+import { browserState, changeBrowser, untilFree, watchBrowser } from "./src/browsers.ts";
+import { answerDialog, localBrowser } from "./src/local-browser.ts";
+import { CLOSE_GONE, type PageSocket, relay } from "./src/stream.ts";
 
-// Version 2 added the tab switch: a stored list of switches off keeps the ones still known.
+// Version 2 added the tab switch, version 3 the dialog switch: a stored list of switches off keeps the ones still known.
 const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
 	...switchesValue(TOOL_SWITCHES),
-	version: 2,
+	version: 3,
 	migrate: (old) =>
 		Array.isArray(old)
 			? old.filter(
@@ -56,13 +57,13 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 			const things = self.get(Things, {});
 			const device = self.get(OneThing, { kind: ThisDevice.name });
 			const signIns = self.get(SignIns, {});
-			const driver = self.writable(driverOf(session));
+			const browser = self.writable(browserState(session));
 
 			self.open(
 				async () =>
 					Promise.resolve(
-						watchDriver(session, (now) => {
-							driver.set(now);
+						watchBrowser(session, (now) => {
+							browser.set(now);
 						}),
 					),
 				(stop) => {
@@ -71,11 +72,12 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 			);
 
 			return {
-				driver: self.derive([driver], ([now]) =>
-					now === null
+				driver: self.derive([browser], ([{ driver }]) =>
+					driver === null
 						? null
-						: { name: now.name, you: principal.kind === "person" && now.person === principal.person },
+						: { name: driver.name, you: principal.kind === "person" && driver.person === principal.person },
 				),
+				dialog: self.derive([browser], ([{ dialog }]) => dialog),
 				watch: async (_args, ctx) => {
 					const signedIn = ctx.principal;
 
@@ -93,21 +95,27 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					await checkUse(things, device, session, caller, ctx);
-					setDriver(session, { person: person.person, name: person.name });
+					changeBrowser(session, { driver: { person: person.person, name: person.name } });
 
 					return null;
 				},
 				handBack: async (_args, ctx) => {
 					const person = ctx.principal;
 
-					if (person?.kind === "person" && driverOf(session)?.person === person.person) {
-						setDriver(session, null);
+					if (person?.kind === "person" && browserState(session).driver?.person === person.person) {
+						changeBrowser(session, { driver: null });
 					}
 
 					return Promise.resolve(null);
 				},
 				fit: async ({ width, height }) => {
-					await setViewport(session, width, height);
+					await localBrowser(session, ["set", "viewport", String(width), String(height)]);
+
+					return null;
+				},
+				answerDialog: async ({ accept, text }, ctx) => {
+					await checkUse(things, device, session, caller, ctx);
+					await answerDialog(session, accept, text);
 
 					return null;
 				},
@@ -133,14 +141,14 @@ function serveViewSocket(host: FacetHost<PiRoamPrincipal>): void {
 					const person = ctx.principal as PiRoamPrincipal | undefined;
 
 					if (checkValue(SessionId, session) !== undefined || person?.kind !== "person") {
-						page.close(CLOSE_AGAIN + 1, "gone");
+						page.close(CLOSE_GONE, "gone");
 
 						return;
 					}
 
 					const id: string = person.person;
 
-					await relay(page, session, () => driverOf(session)?.person === id);
+					await relay(page, session, () => browserState(session).driver?.person === id);
 				},
 			},
 		});

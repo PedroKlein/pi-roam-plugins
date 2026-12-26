@@ -25,6 +25,9 @@ const PAGE =
 	"data:text/html,<title>Form</title><h1>Sign up</h1>" +
 	"<input placeholder=Name oninput=\"document.querySelector('p').textContent='Hi '+this.value\"><p></p>";
 
+const ASKS =
+	"data:text/html,<button onclick=\"document.querySelector('p').textContent='Hi '+prompt('Your name?')\">Ask</button><p></p>";
+
 const NO_AGENT_BROWSER = installed() ? false : "agent-browser isn't installed";
 
 let t: TestServer | undefined;
@@ -95,6 +98,23 @@ it("answers agent-browser's error when a ref doesn't exist", { skip: NO_AGENT_BR
 	`);
 
 	assert.match(String(answer["error"]), /Unknown ref: e99/);
+});
+
+it("tells of a dialog in the way, and answers it", { skip: NO_AGENT_BROWSER }, async () => {
+	const answer = await script(`
+		const b = tools.pedroklein__browser__tools;
+		await b.open({ url: ${JSON.stringify(ASKS)} });
+		const { warning } = await b.click({ target: "button" });
+		const asked = await b.dialog({});
+		const after = await b.dialog({ accept: true, text: "-Ann" });
+		const { content } = await b.read({});
+		return { warning, asked, after, content };
+	`);
+
+	assert.match(String(answer["warning"]), /Your name\?/);
+	assert.deepEqual(answer["asked"], { open: true, message: "Your name?" });
+	assert.deepEqual(answer["after"], { open: false });
+	assert.match(String(answer["content"]), /Hi -Ann/);
 });
 
 it(

@@ -1,0 +1,130 @@
+// What a person does in the Browser pane: driving the page, answering its dialogs, and what the pane says when there is
+// no browser to show.
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { it } from "node:test";
+import { BROWSER_SKIP, PHONE, SHOTS } from "@earendil-works/pi-roam/v1/testing";
+import { browsing, PAGE_SKIP, site, TOOLS } from "./browsing.ts";
+
+const FORM = `<title>Sign in</title><input id=name style="font-size:30px"><p id=heard></p><div style="height:4000px"></div>
+<script>addEventListener("mousemove", () => { document.querySelector("#heard").textContent = "moved"; });</script>`;
+
+const DELETE = `<title>Orders</title><button id=delete onclick="document.querySelector('p').textContent=confirm('Delete order 1042?')?'deleted':'kept'">Delete</button><p></p>`;
+
+it("sends hover, clicks, keys and a paste to the page while a person drives", { skip: PAGE_SKIP }, async () => {
+	await using pages = await site({ "/": FORM });
+	await using at = await browsing([[`return await ${TOOLS}.open({ url: "${pages.url}/" })`, "It is open."]]);
+	const { browser, look, press, say, spot } = at;
+	await say("Open it.", "It is open.");
+	await browser.wait(`document.querySelector("[data-browser-pane] img")?.naturalWidth > 0`);
+	await press("Take control");
+	await browser.wait(`document.querySelector("[data-browser-pane] textarea:enabled")`);
+
+	const { x, y } = await spot("#name");
+
+	const mouse = async (type: string) =>
+		browser.call("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+
+	await browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+	await until(() => look("get", "text", "#heard")["text"] === "moved");
+	await mouse("mousePressed");
+	await mouse("mouseReleased");
+	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", text: "a" });
+	await browser.call("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
+	await until(() => look("get", "value", "#name")["value"] === "a");
+
+	const pasteReachesTheField = await browser.evaluate<boolean>(`document.activeElement.dispatchEvent(
+		new KeyboardEvent("keydown", { key: "v", code: "KeyV", ctrlKey: true, bubbles: true, cancelable: true }))`);
+
+	assert.equal(pasteReachesTheField, true);
+	await browser.call("Input.insertText", { text: "nn, pasted é" });
+	await until(() => look("get", "value", "#name")["value"] === "ann, pasted é");
+	assert.deepEqual(browser.errors, []);
+});
+
+it("scrolls the page with a finger on a phone", { skip: PAGE_SKIP }, async () => {
+	await using pages = await site({ "/": FORM });
+	await using at = await browsing([[`return await ${TOOLS}.open({ url: "${pages.url}/" })`, "It is open."]], PHONE);
+	const { browser, look, press, say } = at;
+	await say("Open it.", "It is open.");
+
+	await browser.evaluate(
+		`[...document.querySelectorAll("button, [role=tab]")].find((e) => (e.getAttribute("aria-label") ?? e.textContent).startsWith("Browser")).click()`,
+	);
+
+	await browser.wait(`document.querySelector("[data-browser-pane] img")?.naturalWidth > 0`);
+	await press("Take control");
+	await browser.wait(`document.querySelector("[data-browser-pane] textarea:enabled")`);
+	const box = await browser.box("[data-browser-pane] img");
+	const x = box.x + box.width / 2;
+	await browser.swipe(x, box.y + box.height * 0.7, x, box.y + box.height * 0.3);
+	await until(() => Number(look("eval", "scrollY")["result"]) > 0);
+});
+
+it("shows the dialog that blocks the page and answers it without taking control", { skip: PAGE_SKIP }, async () => {
+	await using pages = await site({ "/": DELETE });
+	await using at = await browsing([
+		[
+			`await ${TOOLS}.open({ url: "${pages.url}/" }); return await ${TOOLS}.click({ target: "#delete" })`,
+			"The page asks first.",
+		],
+	]);
+	const { browser, look, press, say } = at;
+	await say("Delete it.", "The page asks first.");
+	await browser.wait(`document.querySelector("[data-browser-dialog]")?.innerText.includes("Delete order 1042?")`);
+	await browser.screenshot(join(SHOTS, "browser-dialog.png"));
+	await press("Cancel");
+	await browser.wait(`document.querySelector("[data-browser-dialog]") === null`);
+	assert.equal(look("get", "text", "p")["text"], "kept");
+});
+
+it("starts no browser by itself, and says when the browser closed", { skip: PAGE_SKIP }, async () => {
+	await using pages = await site({ "/": DELETE });
+	await using at = await browsing([
+		[`return await ${TOOLS}.open({ url: "${pages.url}/" })`, "It is open."],
+		[`return await ${TOOLS}.close({})`, "It is closed."],
+	]);
+	const { browser, look, openPane, say } = at;
+	await openPane();
+	await browser.wait(`document.querySelector("[data-browser-empty=none]")?.innerText.includes("No page yet")`);
+	await new Promise((resolve) => setTimeout(resolve, 1000));
+	assert.equal(look("stream", "status")["connected"], false);
+	await say("Open it.", "It is open.");
+	await browser.wait(`document.querySelector("[data-browser-pane] img")?.naturalWidth > 0`);
+	await say("Close it.", "It is closed.");
+	await browser.wait(`document.querySelector("[data-browser-empty=closed]")?.innerText.includes("127.0.0.1")`);
+});
+
+it("says how to install agent-browser when it is missing", { skip: BROWSER_SKIP }, async () => {
+	const folder = await mkdtemp(join(tmpdir(), "no-agent-browser-"));
+	const shell = join(folder, "shell");
+	const before = process.env["SHELL"];
+	await writeFile(shell, "#!/bin/sh\nexit 127\n", { mode: 0o755 });
+	process.env["SHELL"] = shell;
+
+	try {
+		await using at = await browsing([]);
+		await at.openPane();
+
+		await at.browser.wait(
+			`document.querySelector("[data-browser-empty=missing]")?.innerText.includes("npm i -g agent-browser")`,
+		);
+	} finally {
+		process.env["SHELL"] = before;
+		await rm(folder, { recursive: true, force: true });
+	}
+});
+
+async function until(holds: () => boolean): Promise<void> {
+	for (let tries = 0; tries < 50; tries += 1) {
+		if (holds()) {
+			return;
+		}
+
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	}
+
+	assert.fail(`never held: ${holds.toString()}`);
+}
