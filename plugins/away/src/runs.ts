@@ -1,6 +1,6 @@
 // Which sessions' runs ended, told from what the sessions' list says before and after.
 import type { EpochMs, SelectionRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { ReadAt, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import { Muted } from "../contract.ts";
 
 /** A run that ended: `ms` is how long it took, as far as this Pi saw it. */
@@ -10,7 +10,7 @@ export interface Ended {
 	readonly name: string;
 	readonly failed: string | undefined;
 	readonly ms: number;
-	readonly answeredAt: EpochMs;
+	readonly endedAt: number;
 }
 
 export class Runs {
@@ -56,7 +56,7 @@ export class Runs {
 					name: row.name,
 					failed,
 					ms: now - started,
-					answeredAt: summary.answeredAt,
+					endedAt: now,
 				});
 			}
 		}
@@ -71,13 +71,6 @@ export function workingIn(rows: readonly SelectionRow[]): readonly WorkspaceId[]
 
 export function isMuted(row: SelectionRow | undefined): boolean {
 	return row?.marks[Muted.name] === true;
-}
-
-/** Whether the person has seen the answer written at `answeredAt`. */
-export function hasRead(row: SelectionRow | undefined, answeredAt: EpochMs): boolean {
-	const read = row?.marks[ReadAt.name];
-
-	return typeof read === "number" && read >= answeredAt;
 }
 
 function summaryOf(row: SelectionRow): SessionSummary | null {

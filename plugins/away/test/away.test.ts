@@ -26,7 +26,7 @@ import {
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { makeWorkspace, raiseAsServer, Things } from "@earendil-works/pi-roam/v1/server";
-import { ReadAt, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	callAnswer,
 	ids,
@@ -162,7 +162,7 @@ describe("a finished run", () => {
 		await set(RunAlerts, "all");
 	});
 
-	it("alerts with its answer's first line, until I have read it", async () => {
+	it("alerts with its answer's first line, until I look at it", async () => {
 		const session = await sessionWith([STEP, "## Done.\n\nThe installer links my-pi first."]);
 		await say(session);
 		const alert = await alertNumber(1);
@@ -172,8 +172,21 @@ describe("a finished run", () => {
 			{ id: "", title: "Sign-in", subtitle: "Home", body: "Done.", sound: false, buttons: [] },
 		);
 
-		await as(async (ctx) => (await ctx.get(MyMarks, {})).set(markOn(session, ReadAt.name, Date.now()), ctx));
-		await eventually(async () => (await mac.removed()).includes(alert.id));
+		await lookingAt(session, async () => eventually(async () => (await mac.removed()).includes(alert.id)));
+	});
+
+	it("stays quiet when I saw it end and left", async () => {
+		const session = await sessionWith([STEP, "Done."]);
+
+		await lookingAt(session, async () => {
+			await say(session);
+			await awake("working", (working) => working === 1);
+			await awake("working", (working) => working === 0);
+			await sleep(500);
+		});
+
+		await sleep(QUIET_MS);
+		assert.deepEqual(await mac.shown(), []);
 	});
 
 	it("alerts with the reason when it fails", async () => {

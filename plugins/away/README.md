@@ -23,8 +23,8 @@ crossed out while no alert can come. It opens:
 - **A run that finished**, with the first line of its answer, or **one that failed**, with the reason. By default only
   runs over a minute. Several within a few seconds come as one alert, which opens the first I haven't read.
 
-Nothing alerts for what I'm looking at in a focused window. An alert goes away by itself once I read the answer or the
-request is settled, wherever I did it. It works with no page open.
+Nothing alerts for what I'm looking at in a focused window. A session left on screen behind another app does alert. An
+alert goes away by itself once I look at the session or the request is settled, wherever I did it. It works with no page open.
 
 Which of these come, whether they show any text, and the battery charge at which the Mac may sleep again are under my
 name, Preferences.
@@ -36,5 +36,5 @@ name, Preferences.
   (`xcode-select --install`). macOS asks once whether to allow it. If that was missed, turn it on in System Settings,
   Notifications, Pi Alerts.
 - Keeping awake is macOS's own `caffeinate -i`, tied to Pi's process, so it ends with Pi even after a crash. It lets go
-  one minute after the last agent stopped.
+  one to one and a half minutes after the last agent stopped.
 - Only the Pi's owner gets alerts and sees the button.
