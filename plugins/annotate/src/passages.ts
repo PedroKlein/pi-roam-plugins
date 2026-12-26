@@ -84,7 +84,12 @@ function pickedIn(scope: HTMLElement): Picked | undefined {
 		return undefined;
 	}
 
-	const range = selection.getRangeAt(0);
+	return pickRange(scope, selection.getRangeAt(0));
+}
+
+/** The passage `range` covers, when it lies inside one message of the transcript in `scope` and holds words. */
+export function pickRange(scope: HTMLElement, range: Range, code = false): Picked | undefined {
+	const document = scope.ownerDocument;
 	const body = elementOf(range.commonAncestorContainer)?.closest(BODY) ?? undefined;
 	const rowKeys = body?.closest<HTMLElement>(ROW)?.dataset;
 	const row = rowKeys?.["scrollAnchor"] ?? rowKeys?.["rowKey"];
@@ -103,12 +108,13 @@ function pickedIn(scope: HTMLElement): Picked | undefined {
 	const start = before.toString().length;
 
 	return {
-		passage: { row, start, end: start + quote.length, quote, author: authorOf(body) },
+		passage: { row, start, end: start + quote.length, quote, author: authorOf(body), ...(code ? { code } : {}) },
 		range: range.cloneRange(),
 	};
 }
 
-function elementOf(node: Node | null): Element | undefined {
+/** The element `node` is, or the one it lies in. */
+export function elementOf(node: Node | null): Element | undefined {
 	if (node === null) {
 		return undefined;
 	}

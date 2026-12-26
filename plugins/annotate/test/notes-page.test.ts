@@ -25,7 +25,11 @@ import {
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
-const ANSWER = "Roll out to **50 teams** first, then count daily sign-ins.";
+const ANSWER = [
+	"Roll out to **50 teams** first, then count daily sign-ins.",
+	"- Week one: 10 teams\n- Week two: everyone",
+	"```sh\nrollout --teams 10\n```",
+].join("\n\n");
 
 let page: OpenedPage | undefined;
 let folder: FolderPath | undefined;
@@ -142,6 +146,92 @@ it(
 		assert.deepEqual(page.server.errors, []);
 	},
 );
+
+it(
+	"notes whole blocks in Pinpoint: by click, by j/k and Enter, and while Cmd+Shift is held",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		assert.ok(page);
+		const { browser } = page;
+		await browser.wait(`document.querySelector("[data-annotate-notes]")`);
+		await browser.type('[contenteditable="true"]', "Plan the rollout.");
+		await browser.click('button[aria-label="Send"]');
+
+		await browser.wait(
+			`document.querySelector('[data-transcript-answer="final"]')?.textContent.includes("rollout --teams")`,
+		);
+
+		await browser.wait(`document.querySelector("[data-transcript-answer-foot]")`);
+
+		await browser.click('[data-annotate-pinpoint="off"]');
+		await browser.wait(`document.querySelector('[data-annotate-pinpoint="on"]')`);
+		await browser.click('[data-transcript-answer="final"] li:nth-child(2)');
+		await browser.wait(`document.querySelector("[data-annotate-editor]")`);
+		assert.equal(await browser.text("[data-annotate-editor] q"), "Week two: everyone");
+		await browser.click('[data-annotate-kind="remove"]');
+		await browser.click("[data-annotate-save]");
+		await browser.wait(`!document.querySelector("[data-annotate-editor]")`);
+
+		await browser.wait(`document.querySelector("[data-annotate-target]")`);
+		await browser.screenshot(join(SHOTS, "annotate-pinpoint.png"));
+		await key("k");
+		await key("Enter");
+		await browser.wait(`document.querySelector("[data-annotate-editor]")`);
+		assert.equal(await browser.text("[data-annotate-editor] q"), "Week one: 10 teams");
+		await browser.type("[data-annotate-editor] textarea", "Too few.");
+		await browser.click("[data-annotate-save]");
+		await browser.wait(`!document.querySelector("[data-annotate-editor]")`);
+		await key("Escape");
+
+		await browser.wait(
+			`document.querySelector('[data-annotate-pinpoint="off"]') && !document.querySelector("[data-annotate-target]")`,
+		);
+
+		await browser.evaluate(`(() => {
+		const code = document.querySelector('[data-transcript-answer="final"] pre span');
+		code.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
+		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Meta", metaKey: true }));
+		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", metaKey: true, shiftKey: true }));
+	})()`);
+
+		await browser.wait(`document.querySelector("[data-annotate-target]")`);
+
+		await browser.evaluate(
+			`document.querySelector('[data-transcript-answer="final"] pre span').dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))`,
+		);
+
+		await browser.wait(`document.querySelector("[data-annotate-editor]")`);
+		await browser.evaluate(`window.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", metaKey: true }))`);
+		await browser.wait(`!document.querySelector("[data-annotate-target]")`);
+		await browser.click('[data-annotate-kind="question"]');
+		await browser.type("[data-annotate-editor] textarea", "Why 10?");
+		await browser.click("[data-annotate-save]");
+		await browser.wait(`document.querySelector('[data-annotate-notes="3"]')`);
+
+		await browser.click('button[aria-label="Send"]');
+		await browser.wait(`document.querySelectorAll('[data-transcript-user="own"]').length === 2`);
+
+		const sent = await browser.evaluate<string>(
+			`[...document.querySelectorAll('[data-transcript-user="own"]')].at(-1).innerText`,
+		);
+
+		assert.match(sent, /Week two: everyone[\s\S]*Remove this\./);
+		assert.match(sent, /Week one: 10 teams[\s\S]*Comment:\*\* Too few\./);
+		assert.match(sent, /rollout --teams 10[\s\S]*Question:\*\* Why 10\?/);
+
+		assert.deepEqual(browser.errors, []);
+		assert.deepEqual(page.server.errors, []);
+	},
+);
+
+/** Presses `name` on the page, as a key press with the focus outside any field. */
+async function key(name: string): Promise<void> {
+	assert.ok(page);
+
+	await page.browser.evaluate(
+		`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(name)}, bubbles: true, cancelable: true }))`,
+	);
+}
 
 /** Selects `text` in the first element `selector` names, with the pointer, as a person's drag ends a selection. */
 async function select(selector: string, text: string): Promise<void> {

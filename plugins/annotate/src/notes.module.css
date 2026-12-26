@@ -93,3 +93,19 @@
 ::highlight(pedroklein-annotate-picked) {
 	background-color: rgb(80 140 255 / 35%);
 }
+
+.outline {
+	position: fixed;
+	top: 0;
+	left: 0;
+	z-index: 10;
+	pointer-events: none;
+	border: 2px solid rgb(80 140 255 / 70%);
+	border-radius: 6px;
+	background: rgb(80 140 255 / 6%);
+}
+
+.on {
+	background: rgb(80 140 255 / 16%);
+	color: rgb(40 100 220);
+}

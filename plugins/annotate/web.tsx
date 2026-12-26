@@ -17,14 +17,18 @@ import {
 	useMe,
 	useMessages,
 	usePopup,
+	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type KeyboardEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { messages } from "./messages.ts";
 import { annotatePlugin } from "./plugin.ts";
-import { dropNote, NOTE_KINDS, type Note, type NoteKind, notesIn, saveNote } from "./src/note.ts";
+import { watchHold } from "./src/hold.ts";
+import { dropNote, NOTE_KINDS, type Note, type NoteKind, notesIn, type Passage, saveNote } from "./src/note.ts";
 import styles from "./src/notes.module.css";
 import { paintPassages, rangesOf, watchPassages } from "./src/passages.ts";
+import { pinpoint } from "./src/pinpoint.ts";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
@@ -74,17 +78,15 @@ function Notes() {
 		setEditing(undefined);
 	}, [editor]);
 
-	const onPick = useEffectEvent((passage: Note, range: Range) => {
+	const onPick = useEffectEvent((passage: Passage, range: Range, anchor: Anchor) => {
 		const saved = notes.find(
 			(note) => note.row === passage.row && note.start === passage.start && note.end === passage.end,
 		);
 
-		const rect = range.getBoundingClientRect();
-
 		edit({
-			note: saved ?? passage,
+			note: saved ?? { ...passage, id: crypto.randomUUID(), kind: "comment", text: "" },
 			saved: saved !== undefined,
-			anchor: { getBoundingClientRect: () => rect },
+			anchor,
 			ranges: [range],
 		});
 	});
@@ -94,10 +96,61 @@ function Notes() {
 			scope === null
 				? undefined
 				: watchPassages(scope, ({ passage, range }) => {
-						onPick({ ...passage, id: crypto.randomUUID(), kind: "comment", text: "" }, range);
+						const rect = range.getBoundingClientRect();
+						onPick(passage, range, { getBoundingClientRect: () => rect });
 					}),
 		[scope],
 	);
+
+	const [sticky, setSticky] = useState(false);
+	const [held, setHeld] = useState(false);
+	const [target, setTarget] = useState<Element>();
+	const pointer = useRef<Node | null>(null);
+	const steering = sticky && editing === undefined;
+	const pinning = (sticky || held) && scope !== null;
+
+	useEffect(() => watchHold(window, setHeld), []);
+
+	useEffect(() => {
+		if (scope === null) {
+			return undefined;
+		}
+
+		const track = (event: PointerEvent) => {
+			pointer.current = event.target as Node | null;
+		};
+
+		scope.addEventListener("pointermove", track, true);
+
+		return () => {
+			scope.removeEventListener("pointermove", track, true);
+		};
+	}, [scope]);
+
+	useEffect(() => {
+		if (!pinning) {
+			return undefined;
+		}
+
+		const stop = pinpoint(
+			scope,
+			{ keys: steering, ...(pointer.current === null ? {} : { at: pointer.current }) },
+			{
+				target: setTarget,
+				pick: ({ passage, range }, block) => {
+					onPick(passage, range, block);
+				},
+				exit: () => {
+					setSticky(false);
+				},
+			},
+		);
+
+		return () => {
+			stop();
+			setTarget(undefined);
+		};
+	}, [pinning, steering, scope]);
 
 	useEffect(() => (scope === null ? undefined : paintPassages(scope, "pedroklein-annotate", notes)), [scope, notes]);
 
@@ -126,6 +179,23 @@ function Notes() {
 	return (
 		<>
 			<span className={styles["contents"]} ref={setHost}>
+				<IconButton
+					aria-label={t("pinpoint")}
+					aria-pressed={sticky}
+					className={sticky ? styles["on"] : undefined}
+					data-annotate-pinpoint={sticky ? "on" : "off"}
+					density="compact"
+					hierarchy="tertiary"
+					onClick={() => {
+						setSticky(!sticky);
+						if (!sticky) {
+							actions.blur();
+						}
+					}}
+					title={t("pinpointHint")}
+				>
+					<ViewAgendaIcon />
+				</IconButton>
 				<Review
 					drop={(note) => {
 						dropNote(actions, note.id);
@@ -135,6 +205,7 @@ function Notes() {
 					popup={review}
 				/>
 			</span>
+			{pinning && target !== undefined ? <Outline block={target} /> : null}
 			{editing === undefined ? null : (
 				<Editor
 					editing={editing}
@@ -317,6 +388,38 @@ function Review(props: {
 				</Popover.Positioner>
 			</Popover.Portal>
 		</Popover.Root>
+	);
+}
+
+/** A frame around the Pinpoint target, kept on it while the transcript scrolls. */
+function Outline({ block }: { readonly block: Element }) {
+	const frame = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		let next = 0;
+
+		const place = () => {
+			const box = block.getBoundingClientRect();
+			const style = frame.current?.style;
+			if (style !== undefined) {
+				style.transform = `translate(${String(box.left - 4)}px, ${String(box.top - 2)}px)`;
+				style.width = `${String(box.width + 8)}px`;
+				style.height = `${String(box.height + 4)}px`;
+			}
+
+			next = requestAnimationFrame(place);
+		};
+
+		place();
+
+		return () => {
+			cancelAnimationFrame(next);
+		};
+	}, [block]);
+
+	return createPortal(
+		<div aria-hidden className={styles["outline"]} data-annotate-target="" ref={frame} />,
+		document.body,
 	);
 }
 

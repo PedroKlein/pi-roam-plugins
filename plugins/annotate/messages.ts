@@ -12,6 +12,9 @@ export const messages = annotatePlugin.messages({
 		removeHint: "Why remove it? (optional)",
 		questionHint: "What do you want to know?",
 		kind: "What the note asks for",
+		pinpoint: "Pinpoint",
+		pinpointHint:
+			"Pinpoint: click a block to note it; j/k move, Enter notes, Esc ends. Hold ⌘⇧ for Pinpoint while held.",
 		note: "Note",
 		save: "Save note",
 		cancel: "Cancel",

@@ -1,7 +1,7 @@
 // A note on a passage of the transcript, kept as a paste chip in the composer: the chip's text is what the agent gets,
 // its id carries the note itself, so the draft keeps notes across reloads and sends them with the message.
 import { Composer, type ComposerActions, type ComposerChip, type ComposerValue } from "@earendil-works/elanor-react";
-import { checkValue, int, lit, obj, type Static, str, union } from "@earendil-works/pi-roam/v1";
+import { bool, checkValue, int, lit, obj, opt, type Static, str, union } from "@earendil-works/pi-roam/v1";
 
 /** What a note asks for. */
 export const NOTE_KINDS = ["comment", "replace", "remove", "question"] as const;
@@ -21,6 +21,7 @@ const NoteSchema = obj({
 	start: int({ min: 0 }),
 	end: int({ min: 0 }),
 	quote: str(),
+	code: opt(bool()),
 	author: AuthorSchema,
 	kind: union(NOTE_KINDS.map((kind) => lit(kind))),
 	text: str(),
@@ -29,8 +30,8 @@ const NoteSchema = obj({
 /** Who wrote a passage: the agent, the reader, or someone else by name. */
 export type Author = Static<typeof AuthorSchema>;
 
-/** A passage of the transcript: its row, its place in the row's text, its words and who wrote them. */
-export type Passage = Pick<Note, "row" | "start" | "end" | "quote" | "author">;
+/** A passage of the transcript: its row, its place in the row's text, its words (code or not) and who wrote them. */
+export type Passage = Pick<Note, "row" | "start" | "end" | "quote" | "code" | "author">;
 
 /** A note on a passage. */
 export type Note = Static<typeof NoteSchema>;
@@ -105,7 +106,8 @@ function placeOf(value: ComposerValue, id: string): { start: number; end: number
 }
 
 function noteText(note: Note): string {
-	const quote = note.quote.replace(/^/gm, "> ");
+	const words = note.code === true ? `\`\`\`\n${note.quote}\n\`\`\`` : note.quote;
+	const quote = words.replace(/^/gm, "> ");
 	const by = byline(note.author);
 
 	return `${quote}${by === undefined ? "" : `\n> — ${by}`}\n\n${ask(note)}`;
