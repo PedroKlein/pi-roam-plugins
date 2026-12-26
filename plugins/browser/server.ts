@@ -1,5 +1,5 @@
 // The plugin on the server: the tool switches' stored value, `BrowserView` for the people and agents present in a
-// session, and the view socket (`/x/pedroklein.browser/view/<session>`) that relays the session's live browser to a
+// session, and the view socket (`/x/pedroklein.browser/view/<session>/<conversation>`) that relays the session's live browser to a
 // page. Taking control needs Use on This device, the machine the browser runs on; watching needs only presence.
 import {
 	type Admission,
@@ -19,31 +19,44 @@ import {
 	type Watchable,
 } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
-import { switchesValue } from "@earendil-works/pi-roam/v1/harness";
-import { callerOfPrincipal, givesTo, Http, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { ConversationKey, switchesValue } from "@earendil-works/pi-roam/v1/harness";
+import {
+	callerOfPrincipal,
+	givesTo,
+	Http,
+	OneThing,
+	serveRequestTypes,
+	Things,
+} from "@earendil-works/pi-roam/v1/server";
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { BrowserView, TOOL_SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
+import { BrowserView, HandOff, SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
-import { driverOf, setDriver, untilFree, watchDriver } from "./src/drivers.ts";
-import { CLOSE_AGAIN, type PageSocket, relay, setViewport } from "./src/stream.ts";
+import { actIn, resize } from "./src/acting.ts";
+import { type BrowserOwner, browserName } from "./src/agent-browser.ts";
+import { addStep, browserClosed, browserState, changeBrowser, untilFree, watchBrowser } from "./src/browsers.ts";
+import { answerDialog, isRunning } from "./src/local-browser.ts";
+import { signInsOf } from "./src/sign-ins.ts";
+import { CLOSE_GONE, type PageSocket, relay } from "./src/stream.ts";
 
-// Version 2 added the tab switch: a stored list of switches off keeps the ones still known.
+// Version 2 added the tab switch, version 3 the dialog switch, version 4 the hand-off switch, version 5 the
+// switches to inspect and to use more of a page, version 6 `signout`: a stored list of switches off keeps the ones still known.
 const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
-	...switchesValue(TOOL_SWITCHES),
-	version: 2,
+	...switchesValue(SWITCHES),
+	version: 6,
 	migrate: (old) =>
 		Array.isArray(old)
 			? old.filter(
-					(s): s is (typeof TOOL_SWITCHES)[number] =>
-						typeof s === "string" && (TOOL_SWITCHES as readonly string[]).includes(s),
+					(s): s is (typeof SWITCHES)[number] =>
+						typeof s === "string" && (SWITCHES as readonly string[]).includes(s),
 				)
 			: [],
 });
 
-export default defineFacet((host) => {
-	serveToolSwitches(host, ToolsKind, TOOL_SWITCHES, ToolSwitches);
+export default defineFacet((host, self) => {
+	serveToolSwitches(host, ToolsKind, SWITCHES, ToolSwitches);
+	serveRequestTypes(self, [HandOff]);
 	serveView(host);
 	serveViewSocket(host);
 });
@@ -51,18 +64,19 @@ export default defineFacet((host) => {
 function serveView(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(
 		BrowserView,
-		({ session }, principal, _admitted, self) => {
+		({ session, conversation }, principal, _admitted, self) => {
+			const name = browserName({ session, conversation });
 			const caller = callerOfPrincipal(principal);
 			const things = self.get(Things, {});
 			const device = self.get(OneThing, { kind: ThisDevice.name });
 			const signIns = self.get(SignIns, {});
-			const driver = self.writable(driverOf(session));
+			const browser = self.writable(browserState(name));
 
 			self.open(
 				async () =>
 					Promise.resolve(
-						watchDriver(session, (now) => {
-							driver.set(now);
+						watchBrowser(name, (now) => {
+							browser.set(now);
 						}),
 					),
 				(stop) => {
@@ -71,11 +85,17 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 			);
 
 			return {
-				driver: self.derive([driver], ([now]) =>
-					now === null
+				driver: self.derive([browser], ([{ driver }]) =>
+					driver === null
 						? null
-						: { name: now.name, you: principal.kind === "person" && now.person === principal.person },
+						: { name: driver.name, you: principal.kind === "person" && driver.person === principal.person },
 				),
+				tabs: self.derive([browser], ([{ tabs }]) => tabs),
+				size: self.derive([browser], ([{ size }]) => size),
+				steps: self.derive([browser], ([{ steps }]) => steps),
+				dialog: self.derive([browser], ([{ dialog }]) => dialog),
+				closed: self.derive([browser], ([{ closed }]) => closed),
+				asked: self.derive([browser], ([{ asked }]) => asked),
 				watch: async (_args, ctx) => {
 					const signedIn = ctx.principal;
 
@@ -83,9 +103,9 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 						throw forbidden("browser: watching needs a sign-in");
 					}
 
-					return signIns.urlToken({ signIn: signedIn.signIn, path: viewPath(session) }, ctx);
+					return signIns.urlToken({ signIn: signedIn.signIn, path: viewPath({ session, conversation }) }, ctx);
 				},
-				take: async (_args, ctx) => {
+				take: async ({ asked }, ctx) => {
 					const person = ctx.principal;
 
 					if (person?.kind !== "person") {
@@ -93,28 +113,75 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					await checkUse(things, device, session, caller, ctx);
-					setDriver(session, { person: person.person, name: person.name });
+
+					changeBrowser(name, {
+						driver: { person: person.person, name: person.name },
+						...(asked === undefined ? {} : { asked }),
+					});
 
 					return null;
 				},
 				handBack: async (_args, ctx) => {
-					const person = ctx.principal;
-
-					if (person?.kind === "person" && driverOf(session)?.person === person.person) {
-						setDriver(session, null);
+					if (drives(name, ctx.principal)) {
+						changeBrowser(name, { driver: null });
 					}
 
 					return Promise.resolve(null);
 				},
-				fit: async ({ width, height }) => {
-					await setViewport(session, width, height);
+				act: async (act, ctx) => {
+					await checkUse(things, device, session, caller, ctx);
+
+					if (!drives(name, ctx.principal) && !(act.action === "open" && (await isFree(name)))) {
+						throw forbidden("browser: take control first");
+					}
+
+					await actIn(name, act, await signInsOf(session, ctx));
+
+					return null;
+				},
+				resize: async ({ size }, ctx) => {
+					await checkUse(things, device, session, caller, ctx);
+
+					if (browserState(name).driver !== null && !drives(name, ctx.principal)) {
+						throw forbidden("browser: someone else has control");
+					}
+
+					await resize(name, size);
+
+					return null;
+				},
+				answerDialog: async ({ accept, text }, ctx) => {
+					await checkUse(things, device, session, caller, ctx);
+					await answerDialog(name, accept, text);
 
 					return null;
 				},
 				free: async (_args, ctx) => {
-					await untilFree(session, ctx.abortSignal);
+					await untilFree(name, ctx.abortSignal);
 
-					return null;
+					return { size: browserState(name).size, signIns: await signInsOf(session, ctx) };
+				},
+				did: async (step, ctx) => {
+					if (ctx.principal?.kind !== "worker") {
+						throw forbidden("browser: only an agent tells its steps");
+					}
+
+					addStep(name, step);
+
+					if (step.kind === "close") {
+						browserClosed(name, true);
+					}
+
+					return Promise.resolve(null);
+				},
+				asks: async ({ request }, ctx) => {
+					if (ctx.principal?.kind !== "worker") {
+						throw forbidden("browser: only an agent asks for a person");
+					}
+
+					changeBrowser(name, { asked: request });
+
+					return Promise.resolve(null);
 				},
 			};
 		},
@@ -126,29 +193,44 @@ function serveViewSocket(host: FacetHost<PiRoamPrincipal>): void {
 	contribute(host, browserPlugin.id("view-socket"), (self) => {
 		self.contribute(Http, {
 			sockets: {
-				[`${VIEW_PATH}/:session`]: async (socket, request, ctx) => {
+				[`${VIEW_PATH}/:session/:conversation`]: async (socket, request, ctx) => {
 					const page = socket as unknown as PageSocket;
-					const session = request.params["session"] ?? "";
+					const { params: owner } = request;
 					// The socket's context carries the sign-in its single-use address was issued for.
 					const person = ctx.principal as PiRoamPrincipal | undefined;
 
-					if (checkValue(SessionId, session) !== undefined || person?.kind !== "person") {
-						page.close(CLOSE_AGAIN + 1, "gone");
+					if (!isOwner(owner) || person?.kind !== "person") {
+						page.close(CLOSE_GONE, "gone");
 
 						return;
 					}
 
-					const id: string = person.person;
-
-					await relay(page, session, () => driverOf(session)?.person === id);
+					const name = browserName(owner);
+					await relay(page, name, () => drives(name, person));
 				},
 			},
 		});
 	});
 }
 
-function viewPath(session: SessionId): string {
-	return `${VIEW_PATH}/${encodeURIComponent(session)}`;
+function viewPath({ session, conversation }: BrowserOwner): string {
+	return `${VIEW_PATH}/${encodeURIComponent(session)}/${conversation}`;
+}
+
+function drives(browser: string, principal: PiRoamPrincipal | undefined): boolean {
+	return principal?.kind === "person" && browserState(browser).driver?.person === principal.person;
+}
+
+/** Whether a page may be opened without control: no one drives the browser and none runs, so no agent uses it. */
+async function isFree(browser: string): Promise<boolean> {
+	return browserState(browser).driver === null && !(await isRunning(browser));
+}
+
+function isOwner(owner: { readonly session?: string; readonly conversation?: string }): owner is BrowserOwner {
+	return (
+		checkValue(SessionId, owner.session) === undefined &&
+		checkValue(ConversationKey, owner.conversation) === undefined
+	);
 }
 
 /** Refuses `caller` unless the machine rule lets them use This device in `session`. */

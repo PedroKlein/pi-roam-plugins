@@ -1,64 +1,97 @@
-// The Browser pane: the session's browser live (`LiveView` over the view socket), with who has control. A person with
-// Use on the machine takes control: then their mouse, wheel and keys reach the page, and the agents' calls wait until
-// they hand it back (or close the pane).
-import { Button, Text } from "@earendil-works/elanor-react";
-import { BACKGROUND_CONTEXT, type SessionId, type Static } from "@earendil-works/pi-roam/v1";
-import { type Action, type PlainAccess, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+// The Browser pane: the session's browser live (`LiveView` over the view socket) with its controls, who has control and
+// the last steps. A person with Use on the machine takes control: then their input reaches the page (`screen.tsx`) and
+// the browser's controls work, and the agents' calls wait until they hand it back (or close the pane).
+import { Button, Input, Text } from "@earendil-works/elanor-react";
+import { BACKGROUND_CONTEXT, Request, type RequestId, type SessionId, type Static } from "@earendil-works/pi-roam/v1";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import {
+	type Action,
+	type PlainAccess,
+	useAction,
+	useHeld,
+	useMessages,
+	useNarrowViewport,
+} from "@earendil-works/pi-roam/v1/web";
+import { ConversationPicker } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type JSX, type KeyboardEvent, type MouseEvent, useEffect, useRef, useState, type WheelEvent } from "react";
-import { BrowserView, type Driver as DriverSchema } from "../contract.ts";
+import { type JSX, useEffect, useId, useRef, useState } from "react";
+import {
+	type Act,
+	BrowserView,
+	type ClosedBrowser,
+	type Driver,
+	type PageDialog,
+	type Step,
+	type TabRow,
+} from "../contract.ts";
 import { messages } from "../messages.ts";
-import { LiveView } from "./live-view.ts";
+import type { BrowserOwner } from "./agent-browser.ts";
+import { DialogSheet } from "./dialog-sheet.tsx";
+import { Closed, NoPage, NotInstalled } from "./empty.tsx";
+import { type LiveState, LiveView } from "./live-view.ts";
 import styles from "./pane.module.css";
+import { useRecent } from "./recent.ts";
+import { Screen } from "./screen.tsx";
+import { SIZES, type SizeName } from "./sizes.ts";
+import { Steps } from "./steps.tsx";
+import { NavRow, SizeMenu, TabStrip } from "./toolbar.tsx";
 
 type Plain = PlainAccess<typeof BrowserView>;
 
-const MIN_WIDTH = 640;
-const FIT_AFTER_MS = 400;
-type Driver = Static<typeof DriverSchema> | null;
+const FIELDS = ["driver", "tabs", "size", "steps", "dialog", "closed", "asked"] as const;
+const AGENT_BUSY_MS = 60_000;
 
-/** The Browser pane of `session`. */
-export function BrowserPane({ session }: SidePartProps<undefined>): JSX.Element {
+/** The Browser pane of `session`, at the browser of the conversation chosen, else of the one the area shows. */
+export function BrowserPane({
+	session,
+	conversation: own,
+	route,
+}: SidePartProps<ConversationKey | undefined>): JSX.Element {
+	const conversation = route.value ?? own;
+
+	return (
+		<div className={styles["whole"]}>
+			<ConversationPicker onPick={route.go} session={session} value={conversation} />
+			<BrowserOf conversation={conversation} key={`${session}/${conversation}`} session={session} />
+		</div>
+	);
+}
+
+function BrowserOf({ session, conversation }: BrowserOwner): JSX.Element {
 	const { t } = useMessages(messages);
-	const hold = useHeld(BrowserView, { session }, ["driver"]);
+	const hold = useHeld(BrowserView, { session, conversation }, FIELDS);
 	const action = useAction(hold.kind === "ready" ? hold.held : undefined);
 
 	switch (hold.kind) {
 		case "loading":
-			return <Text className={styles["faded"]}>{t("loading")}</Text>;
+			return <Text className={styles["quiet"]}>{t("loading")}</Text>;
 		case "unavailable":
 			return <Text role="alert">{hold.why ?? ""}</Text>;
 		case "failed":
 			return <Text role="alert">{hold.error}</Text>;
 		case "ready":
-			return (
-				<Live
-					action={action}
-					driver={hold.held.data.driver}
-					key={session}
-					plain={hold.held.plain}
-					session={session}
-				/>
-			);
+			return <Live action={action} browser={hold.held.data} plain={hold.held.plain} session={session} />;
 	}
 }
 
 function Live({
 	session,
-	driver,
+	browser: { driver, tabs, size, steps, dialog, closed, asked },
 	plain,
 	action,
 }: {
 	readonly session: SessionId;
-	readonly driver: Driver;
+	readonly browser: BrowserNow;
 	readonly plain: Plain;
 	readonly action: Action;
 }): JSX.Element {
 	const { t } = useMessages(messages);
+	const narrow = useNarrowViewport();
 	const driving = driver?.you === true;
+	const lastStep = steps.at(-1);
+	const agentBusy = useRecent(lastStep?.at, AGENT_BUSY_MS);
 	const [frame, setFrame] = useState<string>();
-	const [address, setAddress] = useState("");
-	const [connected, setConnected] = useState(false);
+	const [state, setState] = useState<LiveState>("connecting");
 
 	const [live] = useState(
 		() =>
@@ -70,44 +103,18 @@ function Live({
 						return undefined;
 					}
 				},
-				{ onFrame: setFrame, onAddress: setAddress, onConnected: setConnected },
+				{
+					onFrame: setFrame,
+					onState: (now) => {
+						setState(now);
+
+						if (now !== "on") {
+							setFrame(undefined);
+						}
+					},
+				},
 			),
 	);
-
-	// The browser's window takes the view's shape, at least `MIN_WIDTH` wide so sites keep their desktop layout; asked
-	// again once the view stops changing size.
-	const view = useRef<HTMLDivElement>(null);
-
-	useEffect(() => {
-		const box = view.current;
-
-		if (box === null) {
-			return undefined;
-		}
-
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		let asked = "";
-
-		const observer = new ResizeObserver(([entry]) => {
-			clearTimeout(timer);
-
-			timer = setTimeout(() => {
-				const size = fitOf(entry?.contentRect);
-
-				if (size !== undefined && `${String(size.width)}x${String(size.height)}` !== asked) {
-					asked = `${String(size.width)}x${String(size.height)}`;
-					void plain.fit(size, BACKGROUND_CONTEXT).catch(() => undefined);
-				}
-			}, FIT_AFTER_MS);
-		});
-
-		observer.observe(box);
-
-		return () => {
-			clearTimeout(timer);
-			observer.disconnect();
-		};
-	}, [plain]);
 
 	useEffect(() => {
 		live.start();
@@ -117,9 +124,22 @@ function Live({
 		};
 	}, [live]);
 
+	const request = useHeld(Request, asked === null ? undefined : { request: asked as RequestId }, []);
+	const respond = request.kind === "ready" ? request.held.can.respond : undefined;
+	const [note, setNote] = useState("");
+	const noteField = useId();
+
+	const handOver = async () => {
+		await action.run(async (ctx) => {
+			await plain.handBack({}, ctx);
+			await respond?.answer({ answer: { note: note.trim() } }, ctx);
+		});
+
+		setNote("");
+	};
+
 	// Closing the pane while driving hands the browser back: the agents' calls would wait for no one.
 	const handBack = useRef<(() => void) | undefined>(undefined);
-	const keys = useRef<HTMLTextAreaElement>(null);
 
 	useEffect(() => {
 		handBack.current = driving
@@ -136,121 +156,129 @@ function Live({
 		[],
 	);
 
-	const mouse = (eventType: string) => (event: MouseEvent<HTMLDivElement>) => {
-		const box = frameOf(event.currentTarget);
+	if (state === "missing") {
+		return (
+			<NotInstalled
+				onCheck={() => {
+					setState("connecting");
+					live.start();
+				}}
+			/>
+		);
+	}
 
-		if (driving && eventType === "mousePressed") {
-			event.preventDefault();
-			keys.current?.focus();
-		}
-
-		if (driving && box !== undefined) {
-			live.mouse(eventType, event, box, { button: buttonOf(event.button), clickCount: Math.max(1, event.detail) });
-		}
+	const act = (what: Static<typeof Act>) => {
+		void action.run(async (ctx) => plain.act(what, ctx));
 	};
 
-	const wheel = (event: WheelEvent<HTMLDivElement>) => {
-		const box = frameOf(event.currentTarget);
+	if (state === "off") {
+		const opening = {
+			pending: action.pending,
+			error: action.error,
+			onOpen: (url: string) => {
+				act({ action: "open", url });
+			},
+		};
 
-		if (driving && box !== undefined) {
-			live.mouse("mouseWheel", event, box, { deltaX: event.deltaX, deltaY: event.deltaY });
-		}
-	};
+		return closed === null || closed.url === "" || closed.url === "about:blank" ? (
+			<NoPage {...opening} />
+		) : (
+			<Closed {...opening} closed={closed} />
+		);
+	}
 
-	const key = (eventType: "keyDown" | "keyUp") => (event: KeyboardEvent<HTMLTextAreaElement>) => {
-		if (driving) {
-			event.preventDefault();
-			live.key(eventType, event);
-		}
-	};
-
-	let line = t("agentDrives");
+	const url = tabs.find(({ active }) => active)?.url;
+	const elsewhere = driver !== null && !driving;
+	const disabled = !driving || action.pending;
+	let line = t(agentBusy ? "agentUses" : "agentIdle");
+	let who = agentBusy ? "agent" : "none";
 
 	if (driver !== null) {
 		line = driver.you ? t("youDrive") : t("otherDrives", driver.name);
+		who = "person";
+	} else if (dialog !== null) {
+		line = t("pageWaits");
+		who = "page";
+	} else if (asked !== null) {
+		line = t("needsYou");
+		who = "page";
 	}
 
 	return (
-		<section className={styles["pane"]} data-browser-pane={session}>
-			<div className={styles["bar"]}>
-				<Text className={styles["address"]} title={address}>
-					{address}
-				</Text>
+		<section className={styles["pane"]} data-browser-pane={session} data-narrow={narrow ? "" : undefined}>
+			{narrow && tabs.length < 2 ? null : <TabStrip disabled={disabled} onAct={act} tabs={tabs} />}
+			<NavRow disabled={disabled} onAct={act} url={url ?? ""}>
+				{narrow ? null : (
+					<SizeMenu
+						disabled={elsewhere || action.pending}
+						onSize={(next) => {
+							void action.run(async (ctx) => plain.resize({ size: next }, ctx));
+						}}
+						size={size}
+					/>
+				)}
+			</NavRow>
+			<Screen
+				driving={driving}
+				frame={frame}
+				lastStep={driving || dialog !== null ? undefined : lastStep}
+				live={live}
+				narrow={narrow}
+				size={SIZES[size]}
+			>
+				{dialog === null ? null : (
+					<DialogSheet
+						dialog={dialog}
+						key={dialog.message}
+						onAnswer={(answer) => {
+							void action.run(async (ctx) => plain.answerDialog(answer, ctx));
+						}}
+						pending={action.pending || elsewhere}
+						url={url}
+					/>
+				)}
+			</Screen>
+			<div className={styles["status"]} data-narrow={narrow ? "" : undefined}>
+				<span aria-hidden="true" className={styles["dot"]} data-who={who} />
+				<output className={styles["statusText"]}>{action.error ?? line}</output>
 				<Button
-					density="compact"
-					disabled={action.pending || (driver !== null && !driving)}
-					hierarchy={driving ? "primary" : "tertiary"}
+					className={driving ? undefined : styles["plain"]}
+					density={narrow ? "default" : "compact"}
+					disabled={action.pending || elsewhere}
+					hierarchy={driving ? "primary" : "secondary"}
 					onClick={() => {
-						void action.run(async (ctx) => (driving ? plain.handBack({}, ctx) : plain.take({}, ctx)));
+						void (driving ? handOver() : action.run(async (ctx) => plain.take({}, ctx)));
 					}}
 				>
 					{driving ? t("handBack") : t("take")}
 				</Button>
 			</div>
-			<Text className={styles["faded"]}>{action.error ?? line}</Text>
-			<div
-				aria-label={t("pane")}
-				className={styles["view"]}
-				data-driving={driving ? "" : undefined}
-				onMouseDown={mouse("mousePressed")}
-				onMouseMove={(event) => {
-					if (event.buttons !== 0) {
-						mouse("mouseMoved")(event);
-					}
-				}}
-				onMouseUp={mouse("mouseReleased")}
-				onWheel={wheel}
-				ref={view}
-				role="application"
-			>
-				{/* The keys go to a field, as the page sends keys outside one to the composer. */}
-				<textarea
-					aria-label={t("keys")}
-					className={styles["keys"]}
-					disabled={!driving}
-					onInput={(event) => {
-						if (driving) {
-							live.text(event.currentTarget.value);
-						}
-
-						event.currentTarget.value = "";
-					}}
-					onKeyDown={key("keyDown")}
-					onKeyUp={key("keyUp")}
-					ref={keys}
-				/>
-				{frame === undefined ? (
-					<Text className={styles["faded"]}>{connected ? t("noPage") : t("connecting")}</Text>
-				) : (
-					<img alt="" className={styles["frame"]} draggable={false} src={frame} />
-				)}
-			</div>
+			{driving && respond !== undefined ? (
+				<div className={styles["note"]}>
+					<label className={styles["noteLabel"]} htmlFor={noteField}>
+						{t("noteForAgent")}
+					</label>
+					<Input
+						id={noteField}
+						maxLength={4000}
+						onValueChange={setNote}
+						placeholder={t("notePlaceholder")}
+						value={note}
+					/>
+				</div>
+			) : null}
+			{driving ? null : <Steps steps={steps} />}
 		</section>
 	);
 }
 
-/** The browser window's size for a view of `box`'s shape: at least `MIN_WIDTH` wide; none for a box with no size. */
-function fitOf(box: DOMRectReadOnly | undefined): { width: number; height: number } | undefined {
-	if (box === undefined || box.width < 50 || box.height < 50) {
-		return undefined;
-	}
-
-	const width = Math.min(2560, Math.max(MIN_WIDTH, Math.round(box.width)));
-
-	return { width, height: Math.min(2560, Math.max(240, Math.round((width * box.height) / box.width))) };
-}
-
-function frameOf(view: HTMLElement): HTMLImageElement | undefined {
-	return view.querySelector("img") ?? undefined;
-}
-
-function buttonOf(button: number): string {
-	switch (button) {
-		case 1:
-			return "middle";
-		case 2:
-			return "right";
-		default:
-			return "left";
-	}
+/** The state of a session's browser, as `BrowserView` tells it. */
+interface BrowserNow {
+	readonly driver: Static<typeof Driver> | null;
+	readonly tabs: Static<typeof TabRow>[];
+	readonly size: SizeName;
+	readonly steps: Static<typeof Step>[];
+	readonly dialog: Static<typeof PageDialog> | null;
+	readonly closed: Static<typeof ClosedBrowser> | null;
+	readonly asked: string | null;
 }

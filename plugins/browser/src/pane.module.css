@@ -1,25 +1,241 @@
 /*
- * The Browser pane: a bar with the page's address, who has control and the control button, over the live view
- * filling the rest. The view keeps the page's aspect; it scrolls when the pane is narrower than the page is tall.
+ * The Browser pane, from the top: the browser's controls (`toolbar.module.css`), its picture as large as its window's
+ * shape allows, who has control, and the last steps in the room left.
  */
+
+.whole {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8px;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
 
 .pane {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-xx-small);
+	gap: 8px;
 	min-block-size: 0;
 	min-inline-size: 0;
 }
 
-.bar {
-	align-items: center;
-	display: flex;
-	gap: var(--semantic-dimension-space-gap-x-small);
-	min-inline-size: 0;
+.pane[data-narrow] {
+	padding: 10px 12px;
 }
 
-.address {
+.stage {
+	display: flex;
+	flex: 0 1 auto;
+	justify-content: center;
+	inline-size: 100%;
+	min-block-size: 160px;
+}
+
+.stage[data-narrow] {
+	aspect-ratio: auto;
+	flex: 0 1 400px;
+}
+
+.view {
+	position: relative;
+	overflow: hidden;
+	border-radius: 4px;
+	background: var(--semantic-color-background-surface);
+	outline: 1px solid var(--semantic-color-border-secondary);
+}
+
+.view[data-driving] {
+	outline-color: var(--semantic-color-border-information);
+}
+
+.view[data-driving],
+.view[data-narrow] {
+	touch-action: none;
+}
+
+.keys {
+	position: absolute;
+	block-size: 1px;
+	inline-size: 1px;
+	opacity: 0;
+}
+
+.picture {
+	position: absolute;
+}
+
+.frame {
+	display: block;
+	block-size: 100%;
+	inline-size: 100%;
+	user-select: none;
+}
+
+.waiting {
+	display: block;
+	padding: 12px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.mark {
+	position: absolute;
+	box-sizing: content-box;
+	margin: -4px;
+	padding: 2px;
+	border: 2px solid var(--semantic-color-border-information);
+	border-radius: 5px;
+	pointer-events: none;
+}
+
+.markText {
+	position: absolute;
+	inset-block-start: calc(100% + 2px);
+	inset-inline-end: -2px;
+	padding: 3px 8px;
+	border-radius: 3px;
+	background: var(--semantic-color-background-fill-primary-information);
+	color: var(--semantic-color-text-on-primary-fill);
+	font-size: 0.8125rem;
+	white-space: nowrap;
+}
+
+.mark[data-near-start] .markText {
+	inset-inline: 2px auto;
+}
+
+.status {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 10px;
+	min-block-size: 36px;
+}
+
+.status[data-narrow] {
+	order: 1;
+	margin-block-start: auto;
+}
+
+.statusText {
+	flex: 1;
+	min-inline-size: 0;
+	font-size: 0.9375rem;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.dot {
+	flex: none;
+	inline-size: 9px;
+	block-size: 9px;
+	border-radius: 50%;
+	background: var(--semantic-color-border-primary);
+}
+
+.dot[data-who="agent"] {
+	background: var(--semantic-color-icon-positive);
+}
+
+.dot[data-who="page"] {
+	background: var(--semantic-color-border-warning);
+}
+
+.dot[data-who="person"] {
+	background: var(--semantic-color-background-fill-primary-information);
+}
+
+.status > button,
+.answers > button {
+	min-block-size: 32px;
+	padding-inline: 12px;
+}
+
+.status[data-narrow] > button {
+	min-block-size: 44px;
+}
+
+.pane button.plain {
+	box-shadow: inset 0 0 0 1px var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-primary);
+}
+
+.note {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	padding-block-start: 12px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.pane[data-narrow] .note {
+	order: 1;
+}
+
+.noteLabel {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font-size: 0.875rem;
+}
+
+.note input {
+	flex: 1;
+	min-inline-size: 0;
+	block-size: 32px;
+	box-sizing: border-box;
+	padding: 0 10px;
+	background: var(--semantic-color-background-surface);
+	font-size: 0.9375rem;
+}
+
+.steps {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-block-size: 108px;
+	margin-block-start: 8px;
+}
+
+.stepsTitle {
+	flex: none;
+	padding-block: 6px;
+	color: var(--semantic-color-text-secondary);
+	font-size: 0.875rem;
+}
+
+.stepList {
+	flex: 0 1 auto;
+	min-block-size: 0;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.step {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	block-size: 36px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	font-size: 0.9375rem;
+}
+
+.step[data-kind="error"] {
+	color: var(--semantic-color-text-negative);
+}
+
+.stepIcon {
+	display: inline-flex;
+	flex: none;
+	inline-size: 16px;
+	font-size: 16px;
+}
+
+.stepText {
 	flex: 1;
 	min-inline-size: 0;
 	overflow: hidden;
@@ -27,34 +243,99 @@
 	white-space: nowrap;
 }
 
-.keys {
-	block-size: 1px;
-	inline-size: 1px;
-	opacity: 0;
-	position: absolute;
+.stepTime {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font-size: 0.8125rem;
 }
 
-.view {
-	position: relative;
+.hint {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font-size: 0.875rem;
+	line-height: 1.45;
+}
+
+.keyRow {
+	display: flex;
+	flex: none;
+	gap: 6px;
+}
+
+.keyRow > button {
 	flex: 1;
-	min-block-size: 0;
-	outline: none;
-	overflow: hidden;
+	min-block-size: 44px;
 }
 
-.view[data-driving] {
-	box-shadow: inset 0 0 0 2px var(--semantic-color-border-focus, currentcolor);
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
 }
 
-.frame {
-	block-size: 100%;
-	display: block;
+/* The page behind its dialog can't be used until it is answered, so the veil takes the pointer. */
+.veil {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--semantic-dimension-space-padding-medium);
+	background: rgb(20 24 28 / 35%);
+}
+
+.sheet {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	inline-size: min(340px, 100%);
+	max-block-size: 100%;
+	padding: var(--semantic-dimension-space-padding-large);
+	overflow-y: auto;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-canvas);
+}
+
+.question {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.answers {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.empty {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 12px;
+	min-inline-size: 0;
+	padding: 24px;
+}
+
+.empty > form {
+	flex: none;
 	inline-size: 100%;
-	object-fit: contain;
-	object-position: top left;
-	user-select: none;
 }
 
-.faded {
-	opacity: 0.7;
+.emptyTitle {
+	font-size: 1.125rem;
+}
+
+.command {
+	box-sizing: border-box;
+	inline-size: 100%;
+	margin: 0;
+	padding: 12px;
+	overflow-x: auto;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-secondary);
+	font:
+		0.8125rem / 1.6 ui-monospace,
+		Menlo,
+		monospace;
 }
