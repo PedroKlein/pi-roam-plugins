@@ -122,9 +122,13 @@
 .whole {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	flex-wrap: wrap;
 	gap: 8px;
 	padding-block-end: 8px;
+}
+
+.whole > :first-child {
+	inline-size: 100%;
 }
 
 .actions {

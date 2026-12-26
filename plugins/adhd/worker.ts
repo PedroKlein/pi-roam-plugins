@@ -1,9 +1,10 @@
-// The plugin on a session's worker: the side chats, their tools, and what they are told of the main chat.
+// The plugin on a session's worker: the side chats, their tools, what they are told of the main chat, and the notes.
 import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
 import { defineExtension } from "@earendil-works/pi-roam/v1/worker";
 import { HarnessPlugins } from "@earendil-works/pi-roam/v1/worker/harness";
 import { adhdPlugin } from "./plugin.ts";
 import { Answered, noteAnswers, Owner, serveSideChats } from "./src/chats.ts";
+import { serveNotes } from "./src/notes.ts";
 import { Hidden, Reading } from "./src/reading.ts";
 import { Write } from "./src/writing.ts";
 
@@ -21,4 +22,5 @@ export default defineFacet((host) => {
 	});
 
 	serveSideChats(host);
+	serveNotes(host);
 });

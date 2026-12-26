@@ -29,6 +29,7 @@ import { messages } from "../messages.ts";
 import { SideChatContext } from "./answer-foot.tsx";
 import { type ChatsHere, isAnswered, isNew, useChatsHere } from "./chats-here.ts";
 import { toChat, toSide } from "./mailbox.ts";
+import { useNotesHere } from "./notes-here.ts";
 import type { Spot } from "./pane-spot.ts";
 import styles from "./side.module.css";
 
@@ -235,10 +236,11 @@ function WholeChat(props: {
 	const { session, conversation, send } = props;
 	const { t } = useMessages(messages);
 	const writing = useAction();
+	const notes = useNotesHere(session);
 	const links = useLinks();
 	const narrow = useNarrowViewport();
 
-	const summarize = async () => {
+	const summarize = async (to: "chat" | "note") => {
 		const done = await writing.run(async (context) => {
 			const summary = await send.summary({ conversation }, context);
 
@@ -246,10 +248,14 @@ function WholeChat(props: {
 				throw new Error(summary.error);
 			}
 
+			if (to === "note") {
+				await notes?.send.keep({ whom: "me", parts: [summary.text] }, context);
+			}
+
 			return summary.text;
 		});
 
-		if (done.kind === "done") {
+		if (done.kind === "done" && to === "chat") {
 			toChat.give(session, { id: uuidv7(), markdown: done.value });
 			if (narrow) {
 				links.open({ kind: "workspace", workspace: session });
@@ -266,10 +272,20 @@ function WholeChat(props: {
 					data-side-summary=""
 					density="compact"
 					hierarchy="secondary"
-					onClick={() => void summarize()}
+					onClick={() => void summarize("chat")}
 					pending={writing.pending}
 				>
 					{t("summaryInChat")}
+				</Button>
+				<Button
+					data-side-summary-note=""
+					density="compact"
+					disabled={notes === undefined}
+					hierarchy="secondary"
+					onClick={() => void summarize("note")}
+					pending={writing.pending}
+				>
+					{t("summaryAsNote")}
 				</Button>
 			</div>
 		</>

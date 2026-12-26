@@ -1,0 +1,332 @@
+.top:empty {
+	display: none;
+}
+
+.top {
+	min-inline-size: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.strip {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.head::before {
+	flex: 1;
+	margin-inline-end: 8px;
+	border-block-start: 1px dashed var(--semantic-color-border-primary);
+	content: "";
+}
+
+.kept {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 24px;
+}
+
+.next {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 8px;
+	min-inline-size: 0;
+}
+
+.ghost {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	box-sizing: border-box;
+	max-inline-size: min(28rem, 100%);
+	margin: 0;
+	padding: 8px 13px;
+	border: 1px dashed var(--semantic-color-border-primary);
+	border-radius: var(--semantic-dimension-radius-small);
+	color: var(--semantic-color-text-secondary);
+}
+
+.ghost[data-first] {
+	border-color: var(--semantic-color-text-information);
+	color: var(--semantic-color-text-primary);
+}
+
+.ghost[data-first="up"] {
+	border-style: solid;
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.ghost b {
+	color: var(--semantic-color-text-information);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.ghost p,
+p.ghost {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+
+p.ghost {
+	-webkit-line-clamp: 1;
+	padding-block: 8px;
+}
+
+.acts {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-inline-start: -4px;
+}
+
+.sticky {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	box-sizing: border-box;
+	inline-size: 11.5rem;
+	padding: 10px 6px 4px 12px;
+	border: 1px solid color-mix(in srgb, var(--semantic-color-border-warning) 40%, transparent);
+	border-radius: 2px 2px 14px;
+	background: var(--semantic-color-background-fill-secondary-warning);
+	box-shadow: 0 3px 8px rgb(0 0 0 / 12%);
+	rotate: -1.5deg;
+}
+
+.sticky:nth-child(even) {
+	rotate: 1deg;
+}
+
+.sticky p {
+	max-block-size: 12rem;
+	margin: 0;
+	padding-inline-end: 6px;
+	overflow-y: auto;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+
+.sticky[data-small] {
+	flex: none;
+	margin: 4px 0 4px 6px;
+}
+
+.sticky[data-small] p {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.stickyFoot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-block-start: auto;
+	color: var(--semantic-color-text-on-secondary-fill-warning);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.line {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	inline-size: 100%;
+	min-block-size: 36px;
+	padding: 4px;
+	border: 0;
+	border-block-start: 1px dashed var(--semantic-color-border-primary);
+	background: none;
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.line > svg {
+	flex: none;
+	inline-size: 18px;
+	block-size: 18px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.line b {
+	flex: none;
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.line[data-later-line="up"] {
+	border-block-start: 1px solid var(--semantic-color-text-information);
+}
+
+.line[data-later-line="up"] b,
+.line[data-later-line="up"] > svg:first-child {
+	color: var(--semantic-color-text-information);
+}
+
+.line:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.line:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+
+.cut {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.count {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+}
+
+.later {
+	color: var(--semantic-color-text-information);
+}
+
+.pane {
+	display: flex;
+	flex-direction: column;
+	min-block-size: 100%;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.lists {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 12px;
+	padding: 18px;
+}
+
+.lists h2 {
+	margin: 0;
+	font: inherit;
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.lists h2:not(:first-child) {
+	margin-block-start: 12px;
+}
+
+.lists h2 span,
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.lists p {
+	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+
+.path {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: next;
+}
+
+.path li {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 1px 0 14px 38px;
+	counter-increment: next;
+}
+
+.path li::before {
+	position: absolute;
+	inset: 0 auto auto 0;
+	display: grid;
+	box-sizing: border-box;
+	inline-size: 24px;
+	block-size: 24px;
+	place-items: center;
+	border: 1px dashed var(--semantic-color-border-primary);
+	border-radius: 50%;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	content: counter(next);
+}
+
+.path li:first-child::before {
+	border: 1px solid var(--semantic-color-text-information);
+	color: var(--semantic-color-text-information);
+}
+
+.path li:not(:last-child)::after {
+	position: absolute;
+	inset: 28px auto 4px 12px;
+	border-inline-start: 1px dashed var(--semantic-color-border-primary);
+	content: "";
+}
+
+.wall {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	padding: 4px;
+}
+
+.write {
+	position: sticky;
+	inset-block-end: 0;
+	background: var(--semantic-color-background-canvas);
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px 18px 18px;
+}
+
+.write > button {
+	align-self: flex-end;
+}
+
+/* A phone's keyboard leaves little room: only the box while writing. */
+@media (pointer: coarse) and (not (any-pointer: fine)) {
+	.top:has(~ * [data-composer-field]:focus-within) {
+		display: none;
+	}
+}
+
+@container (inline-size <= 42rem) {
+	.kept {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 8px;
+	}
+
+	.sticky[data-small] {
+		align-self: flex-start;
+	}
+}

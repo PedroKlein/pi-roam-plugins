@@ -9,6 +9,9 @@ export type Spot = ConversationKey | "new";
 /** The side chat's tab. */
 export const SidePane = plugin(adhdPlugin.name).sidePart<Spot>("pane");
 
+/** The Notes tab. */
+export const NotesPane = plugin(adhdPlugin.name).sidePart<undefined>("notes");
+
 /** The tab's piece of the address. */
 export const spotRoute: RouteShape<Spot> = {
 	parse: ([key, ...inner]) => {

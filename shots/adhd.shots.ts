@@ -13,7 +13,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
 import { callAnswer, within } from "@earendil-works/pi-roam/v1/testing";
-import { type Ask, SideChats } from "../plugins/adhd/contract.ts";
+import { type Ask, Notes, SideChats } from "../plugins/adhd/contract.ts";
 import { folderNamed, homeWith, modelIn, PHONE, type Stage, stage } from "./stage.ts";
 
 const VIEW = { width: 1360, height: 840, phone: false } as const;
@@ -39,16 +39,25 @@ Login sessions move from memory to the Postgres table \`sessions\`. Expired rows
 
 Add an index on \`sessions.expires_at\` in a migration of its own, and show with EXPLAIN that the delete uses it.`;
 
+const KEPT = [
+	["pi", "Write ADRs for the session table and the expiry."],
+	["pi", "Check the login flow on staging with an expired cookie."],
+	["pi", "Compare the new table with what Rui proposed in March."],
+	["pi", "Update the deploy notes."],
+	["me", "400 requests a second is fine. Index the expiry column first."],
+	["me", "Ask Rui who owns the staging database"],
+] as const;
+
 interface Shop {
 	readonly home: WorkspaceId;
 	readonly session: SessionId;
 }
 
 /** A shop's session whose agent runs its tests for as long as the pictures take. Side chats there give ANSWERS. */
-async function shop(t: TestContext, at: Stage): Promise<Shop> {
+async function shop(t: TestContext, at: Stage, test = "sleep 90\n"): Promise<Shop> {
 	const folder = await folderNamed(t, "webshop");
 	await writeFile(join(folder, "session.ts"), "export const sessions = new Map<string, Session>();\n");
-	await writeFile(join(folder, "test.sh"), "sleep 90\n");
+	await writeFile(join(folder, "test.sh"), test);
 
 	const run = callAnswer("bash", { command: "sh test.sh sessions" });
 	const { home, session: make, open } = await homeWith(at, "Shop", [PLANNED, run, "All pass."], folder);
@@ -167,6 +176,31 @@ it("a new side chat, from selected text", async (t) => {
 	await at.press("[data-side-ask]");
 	await at.reads("> a table with an expiry", "[data-side-chat]");
 	await at.shot("new");
+});
+
+it("messages for later and notes", async (t) => {
+	const at = await stage(t, "adhd", { viewport: VIEW });
+	const { session } = await shop(t, at, "sleep 14\n");
+
+	await (await at.page.server.client(at.page.as, context)).root(async (ctx) => {
+		const notes = must(withTicks(await ctx.get(Notes, { session }), "send"));
+
+		for (const [whom, text] of KEPT) {
+			await notes.keep({ whom, parts: [text] }, ctx);
+		}
+	}, context);
+
+	await at.reads("Write ADRs", "[data-later-strip]");
+	await at.shot("later");
+	await at.press("[data-later-all]");
+	await at.reads("Update the deploy notes.", "[data-notes]");
+	await at.shot("notes");
+	await at.press('[aria-label^="Close"]');
+	await at.reads("Pi is done.", "[data-later-strip]");
+	await at.shot("done");
+	await at.press('[aria-label="Minimize"]');
+	await at.reads("Pi is done", "[data-later-line]");
+	await at.shot("line");
 });
 
 it("several side chats", async (t) => {

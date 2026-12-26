@@ -1,7 +1,7 @@
 # ADHD
 
-Follow a stray thought without losing the session. Ask about it in a side chat, a tab beside the chat, while the agent
-works. The agent never sees the question or the answer.
+Follow a stray thought without losing the session. Ask about it in a side chat beside the chat, or keep it for later.
+The agent sees neither.
 
 ![Two questions in a side chat while the agent in the main chat runs its tests](images/side.webp)
 
@@ -10,11 +10,30 @@ works. The agent never sees the question or the answer.
 - **Understanding without interrupting.** "Why Postgres and not Redis?" is a question for you, not a new task for the
   agent.
 - **Checking on long work.** Ask what the agent is doing and what to check before it finishes.
+- **Knowing the next step too early.** Write it down as your next message while the agent still works on this one.
 - **A small question in between.** Start with nothing and ask something that has little to do with the session.
 
 ## Install
 
 [Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/adhd`.
+
+## Keep it for later
+
+- **Later**, beside Send, keeps what you wrote as a message for later. It waits above the message box, and the agent
+  doesn't see it.
+- **When the agent is done**, the first one comes up with **Send** and **Not yet**. Nothing is sent by itself.
+- **The arrow** at the right makes them one line, which stays so in this session until you open it.
+
+![Two messages for later and a sticky note above the message box](images/later.webp)
+
+![The agent is done and the first message is offered](images/done.webp)
+
+![The same, minimized to one line](images/line.webp)
+
+**All** opens the Notes tab with every message in order, and the notes only for you. From ⋯ you start a session with
+one, turn a message into a note for yourself or back, or remove it.
+
+![The Notes tab beside the chat](images/notes.webp)
 
 ## Ask on the side
 
@@ -36,6 +55,7 @@ that moment. A line says up to when it knows.
 
 - **Use in chat** puts the answer in the main chat's message box as a quote. Nothing is sent until you send it.
 - **Summary in chat** does the same with a short summary of the whole side chat, without what the agent already knows.
+- **Keep** and **Summary as note** keep an answer, or the summary, as a note for you.
 - **Start a session** writes a brief from the side chat for a new session in the same place. Change it, then start.
 
 ![An answer quoted in the main chat's message](images/use.webp)
@@ -58,11 +78,13 @@ side chats the line opens a list, where you can also remove one.
 It reads, lists and searches files where the session works. It has no other tools, so it changes nothing and runs no
 commands.
 
-Side chats are yours: other people in the session don't see them in their own list. You need to be allowed to write in
-the session.
+Side chats and notes are yours: other people in the session don't see them in their own list. You need to be allowed to
+write in the session.
 
 ## Limits
 
+- Notes belong to their session and are deleted with it.
+- Whether they are minimized is kept per browser.
 - It uses the main chat's model. Pi loads only the models a session's own conversations chose.
 - It knows the main chat from a digest: the newest 100,000 characters, with
   long tool output cut. It can read the files itself.

@@ -3,32 +3,17 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
-import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, sessionOf } from "@earendil-works/pi-roam/v1";
-import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import {
 	BROWSER_SKIP,
 	DESKTOP,
-	ids,
 	type OpenedPage,
-	openPage,
-	owner,
 	PHONE,
-	Place,
 	SHOTS,
-	TEST_MODEL_PROVIDER,
-	TEST_PLACES,
-	targetPath,
-	testModelProvider,
 	type Viewport,
 } from "@earendil-works/pi-roam/v1/testing";
+import { ANSWER, chatting as chattingAt, MAIN_BOX, SECOND } from "./chatting.ts";
 
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
-
-const ANSWER = "They go to Postgres, in a table with an expiry.";
-const SECOND = "Index the expiry column first.";
-const MAIN_BOX = '[contenteditable="true"]:not([data-side-chat] *)';
 const SIDE_BOX = '[data-side-chat] [contenteditable="true"]';
 
 let page: OpenedPage | undefined;
@@ -163,43 +148,10 @@ it(
 	},
 );
 
-/** A session whose agent has said ANSWER, as every conversation there does first; SECOND comes next. */
 async function chatting(viewport: Viewport): Promise<OpenedPage> {
-	const opened = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport }, context);
-	page = opened;
-	const { browser, server } = opened;
-	const by = { kind: "person", person: opened.as.person } as const;
+	page = await chattingAt(viewport);
 
-	const [pi, home] = await server.host.root(async (ctx) => {
-		const things = await ctx.get(Things, {});
-		const root = await things.pi({}, ctx);
-		const made = await makeWorkspace(things, Place, { workspace: root, name: "Shop", input: {}, by }, ctx);
-
-		return [root, made.workspace] as const;
-	}, context);
-
-	const provider = await testModelProvider(
-		server,
-		{ workspace: home, by: opened.as, script: [ANSWER, SECOND], name: "Demo" },
-		context,
-	);
-
-	const session = await server.host.root(async (ctx) => {
-		const things = await ctx.get(Things, {});
-		const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
-		const defaults = { model, location: null, shared: true, opensWith: null };
-		await makeThing(things, SessionDefaultsKind, { workspace: home, name: "Defaults", input: { defaults }, by }, ctx);
-		const at = { workspace: home, name: "Login sessions", input: {}, by };
-
-		return sessionOf((await makeWorkspace(things, SessionWorkspace, at, ctx)).workspace);
-	}, context);
-
-	await opened.open(targetPath([pi, home, session], { kind: "workspace", workspace: session }));
-	await browser.type(MAIN_BOX, "Where do login sessions go?");
-	await browser.click('button[aria-label="Send"]');
-	await reads("[data-transcript-answer]", ANSWER);
-
-	return opened;
+	return page;
 }
 
 function theBrowser(): OpenedPage["browser"] {

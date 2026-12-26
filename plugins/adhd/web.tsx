@@ -1,7 +1,7 @@
-// The plugin on the page: the side chat's tab, its line in the main chat's message box, its commands, and the row under
-// its answers.
+// The plugin on the page: the side chat's tab, its line in the main chat's message box, its commands, the row under its
+// answers, and the notes above the message box and in their tab.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { ChatBubbleIcon, Components, componentOf } from "@earendil-works/pi-roam/v1/web";
+import { ChatBubbleIcon, Components, componentOf, KeepIcon } from "@earendil-works/pi-roam/v1/web";
 import {
 	composerPart,
 	entryRenderer,
@@ -14,8 +14,10 @@ import { messages } from "./messages.ts";
 import { adhdPlugin } from "./plugin.ts";
 import { AnswerFoot } from "./src/answer-foot.tsx";
 import { SideCommands, sideCommands } from "./src/commands.tsx";
+import { LaterButton, LaterStrip } from "./src/later.tsx";
 import { NewsLine } from "./src/news.tsx";
-import { SidePane, spotRoute } from "./src/pane-spot.ts";
+import { NotesTab } from "./src/notes-pane.tsx";
+import { NotesPane, SidePane, spotRoute } from "./src/pane-spot.ts";
 import { SideLine } from "./src/side-line.tsx";
 import { SideChatPane } from "./src/side-pane.tsx";
 
@@ -29,8 +31,16 @@ export default defineFacet((_host, self) => {
 			commands: SideCommands,
 			route: spotRoute,
 		}),
+		sidePart({
+			token: NotesPane,
+			title: messages.message("notes"),
+			icon: KeepIcon,
+			component: NotesTab,
+		}),
 	]);
 
+	composerPart(self, { slot: "controls", part: adhdPlugin.id("later"), component: LaterButton });
+	composerPart(self, { slot: "below", part: adhdPlugin.id("strip"), component: LaterStrip });
 	composerPart(self, { slot: "below", part: adhdPlugin.id("line"), component: SideLine });
 	self.contribute(Components, [componentOf(TranscriptAnswerFoot, AnswerFoot, { replaces: true })]);
 	entryRenderer(self, News, NewsLine);
