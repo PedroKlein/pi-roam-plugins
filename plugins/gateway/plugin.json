@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.gateway",
+	"version": "0.1.0",
+	"title": "Model gateway",
+	"description": "Stable model names (heavy-1, light-2) that run on whichever of your model providers can answer, moving to the next one when a limit or an outage hits.",
+	"requires": ["pi.providers"]
+}

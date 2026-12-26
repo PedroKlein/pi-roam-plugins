@@ -6,6 +6,7 @@ as a folder source.
 | Plugin | What it does |
 | --- | --- |
 | `pedroklein.places` (coming) | **Profiles** and **Workstreams**: places with no folder of their own, configured from a folder you can share (instructions, skills, MCP servers, model defaults), with a project memory and the repos a workstream works on |
+| [`pedroklein.gateway`](plugins/gateway/README.md) | **Model gateway**: stable model names (`heavy-1`, `light-2`) that run on whichever of your model providers can answer, with failover, pinning and shared rests |
 
 ## Install a plugin
 

@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.test-backend",
+	"version": "0.1.0",
+	"title": "Test backend",
+	"description": "A model provider for the gateway's tests: an OpenAI-style endpoint at an address each test gives.",
+	"requires": ["pi.providers"]
+}
