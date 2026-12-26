@@ -129,6 +129,20 @@ export function attempts(setup: Setup, resting: readonly Rest[], alias: ModelId,
 	return queue(setup, resting, now).flatMap((provider) => models.filter((cell) => cell.provider === provider));
 }
 
+/**
+ * The period a limit's own words name (`Daily spending limit reached`: the day's), which resets at the next UTC day or
+ * month; `undefined` when they name none.
+ */
+export function resetsNamedIn(reason: string): Resets | undefined {
+	const period = /\b(daily|monthly)\b[^.]*\blimit\b/i.exec(reason)?.[1]?.toLowerCase();
+
+	if (period === undefined) {
+		return undefined;
+	}
+
+	return period === "daily" ? "utc-day" : "utc-month";
+}
+
 /** When a limit hit at `now` resets. */
 export function resetAt(resets: Resets, now: number): EpochMs {
 	const at = new Date(now);

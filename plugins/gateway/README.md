@@ -74,7 +74,7 @@ line to see those providers in order, with the model each runs and how it is. Fr
 | Order | Which provider is tried first |
 | Pin | Tries one provider before all others, for every session, until you unpin it |
 | Reserve | Keeps a provider out of the order: it is used only while pinned |
-| Limit resets | When a provider that hit a limit is tried again: an hour later, or at the next UTC hour, day or month |
+| Limit resets | When a provider that hit a limit is tried again: an hour later, or at the next UTC hour, day or month. A limit that names its period (`Daily spending limit reached`, `monthly limit`) rests until the next UTC day or month instead |
 | Rest, Use it again now | Rests a provider by hand, or ends its rest |
 
 Only an Admin of the gateway can change it. An agent with Admin on it has the same actions as tools

@@ -26,6 +26,7 @@ import { GatewayModels, SetupValue, serveGatewayModels } from "./src/offered.ts"
 import {
 	attempts,
 	resetAt,
+	resetsNamedIn,
 	restingAt,
 	withAlias,
 	withModel,
@@ -67,7 +68,7 @@ export default defineFacet((host, self) => {
 				if (failure.kind === "limit") {
 					const resets = setup.value.value.providers.find((row) => row.provider === provider)?.resets;
 
-					return resetAt(resets ?? "after-hour", now);
+					return resetAt(resetsNamedIn(failure.reason) ?? resets ?? "after-hour", now);
 				}
 
 				const wait = Math.min(failure.retryAfterMs ?? TRANSIENT_REST_MS, RETRY_AFTER_MAX_MS);

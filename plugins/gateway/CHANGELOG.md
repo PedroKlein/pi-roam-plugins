@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A limit whose error names its period (a daily or monthly spending limit) rests its provider until the next UTC day
+  or month, whatever the provider's Limit resets setting says.
+
 ## [0.1.0]
 
 - Model gateway: aliases that run on the first of several model providers able to answer, with failover inside the

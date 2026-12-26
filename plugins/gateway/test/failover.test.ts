@@ -27,6 +27,26 @@ it("moves a request that hits a limit to the next provider, and rests the first 
 	assert.equal(w.second.asked.length, 2);
 });
 
+it("rests a provider until the period its limit names resets, over its setting", async (t) => {
+	const w = await world(t);
+
+	w.first.answer = fails(
+		402,
+		"Daily spending limit reached (€50.00 of €50.00). You can send new requests after the limit resets at 00:00 UTC.",
+	);
+
+	w.second.answer = fails(402, "Monthly spending limit reached (€500.00 of €500.00).");
+	await (await w.session()).ask("Hi");
+	const rests = await restsOf(w);
+	const now = new Date();
+	const [year, month, day] = [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()];
+
+	assert.deepEqual(
+		[rests.get(w.first.provider), rests.get(w.second.provider)],
+		[Date.UTC(year, month, day + 1), Date.UTC(year, month + 1)],
+	);
+});
+
 it("rests a provider as long as its answer asks, and only a minute when it doesn't say", async (t) => {
 	const w = await world(t);
 	w.first.answer = fails(429, "Slow down", { "retry-after": "600" });
