@@ -16,7 +16,7 @@ Make a place with a config folder and it becomes the place's one source of truth
 on any machine that has the repo):
 
 ```text
-instructions.md            kept as the place's native Instructions item (named instructions.md): appended to
+instructions.md            kept as the place's native Instructions item (named after the place): appended to
                            the prompt of every session below, after the levels above
 skills/<name>/SKILL.md     listed for those sessions (name, description, where to read it); one with
                            `disable-model-invocation: true` is listed apart, for when the person asks for it

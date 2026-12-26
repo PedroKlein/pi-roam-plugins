@@ -12,14 +12,14 @@ export type WantedItem =
 	| { readonly kind: "tools"; readonly name: string; readonly input: WantedTools }
 	| { readonly kind: "instructions"; readonly name: string; readonly input: { readonly text: string } };
 
-/** The name of the Instructions item a config folder's `instructions.md` becomes. */
-export const INSTRUCTIONS_NAME = "instructions.md";
-
-/** The Instructions item for a config folder's `instructions.md` text; none for an empty one. */
-export function instructionsItem(text: string): WantedItem | undefined {
+/**
+ * The Instructions item for a config folder's `instructions.md` text, named after its place (`place`, as the prompt and
+ * Settings show it); none for an empty one.
+ */
+export function instructionsItem(text: string, place: string): WantedItem | undefined {
 	const trimmed = text.trim();
 
-	return trimmed === "" ? undefined : { kind: "instructions", name: INSTRUCTIONS_NAME, input: { text: trimmed } };
+	return trimmed === "" ? undefined : { kind: "instructions", name: place, input: { text: trimmed } };
 }
 
 /**

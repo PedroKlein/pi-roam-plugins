@@ -43,7 +43,7 @@ import { applyPlaceFile } from "./src/apply.ts";
 import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
 import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
-import { fingerprintOf, INSTRUCTIONS_NAME, instructionsItem, parsePlaceFile } from "./src/place-file.ts";
+import { fingerprintOf, instructionsItem, parsePlaceFile } from "./src/place-file.ts";
 import { livePlace, server } from "./src/roam.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
@@ -458,9 +458,11 @@ async function keepInstructions(
 	text: string,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<void> {
-	const item = instructionsItem(text);
-	const key = `${workspace}:instructions:${INSTRUCTIONS_NAME}`;
-	const kept = (await store.managedOf({ workspace }, ctx)).find((row) => row.key === key);
+	const item = instructionsItem(text, (await livePlace(workspace, ctx))?.name ?? "instructions.md");
+
+	const kept = (await store.managedOf({ workspace }, ctx)).find((row) =>
+		row.key.startsWith(`${workspace}:instructions:`),
+	);
 
 	if ((item === undefined ? undefined : fingerprintOf(item)) === kept?.fingerprint || server.host === undefined) {
 		return;

@@ -80,7 +80,11 @@ export async function applyPlaceFile(
 	const at = Date.now();
 	const text = await readPlaceJson(folder);
 	const parsed = text === undefined ? { items: [], problems: [] } : parsePlaceFile(text);
-	const instructions = instructionsItem(await readInstructions(folder).catch(() => ""));
+
+	const instructions = instructionsItem(
+		await readInstructions(folder).catch(() => ""),
+		(await livePlace(workspace, ctx))?.name ?? "instructions.md",
+	);
 
 	const wanted = {
 		items: instructions === undefined ? parsed.items : [instructions, ...parsed.items],
