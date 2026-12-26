@@ -33,6 +33,7 @@ Twelve plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works
 
 <div class="plugins">
 <a href="./places"><img src="../plugins/places/images/workstream.webp" alt=""><strong>Places</strong><span>Places for work that spans repos, with a memory and shared settings.</span></a>
+<a href="./repos"><img src="../plugins/repos/images/page.webp" alt=""><strong>Repos</strong><span>The code your repos depend on, for agents to read and take notes on.</span></a>
 <a href="./gateway"><img src="../plugins/gateway/images/aliases.webp" alt=""><strong>Gateway</strong><span>Model names that run on whichever provider can answer.</span></a>
 <a href="./titles"><img src="../plugins/titles/images/title.webp" alt=""><strong>Titles</strong><span>Short written session titles, always in sight.</span></a>
 <a href="./themes"><img src="../plugins/themes/images/tokyo-night.webp" alt=""><strong>Themes</strong><span>Pi in the colours of your terminal's theme.</span></a>
