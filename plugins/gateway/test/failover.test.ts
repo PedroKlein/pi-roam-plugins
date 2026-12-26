@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import type { Rest } from "../contract.ts";
 import { breaksAfter, fails, HEAVY, type World, world } from "./world.ts";
 
 it("runs an alias on its first provider's model", async (t) => {
@@ -17,7 +18,9 @@ it("moves a request that hits a limit to the next provider, and rests the first 
 
 	assert.deepEqual([answer.text, answer.model, answer.error], ["second here", "second-large", undefined]);
 
-	assert.deepEqual([...(await restsOf(w)).keys()], [w.first.provider]);
+	assert.deepEqual(await w.gatewayAs(async (ref) => Promise.resolve(ref.resting.value.map(whyOf))), [
+		[w.first.provider, "limit", "You have used all your credits"],
+	]);
 
 	await (await w.session()).ask("Hi again");
 	assert.equal(w.first.asked.length, 1);
@@ -109,6 +112,8 @@ it("goes on with the next provider once one is deleted", async (t) => {
 
 	assert.equal((await (await w.session()).ask("Hi")).text, "second here");
 });
+
+const whyOf = ({ provider, cause, reason }: Rest) => [provider, cause, reason];
 
 async function restsOf(w: World): Promise<Map<string, number>> {
 	return w.gatewayAs(async (ref) =>

@@ -47,8 +47,13 @@ export const Setup = obj({
 });
 export type Setup = Static<typeof Setup>;
 
-/** A provider left alone until `until`, and why. */
-export const Rest = obj({ provider: ProviderId, until: EpochMs, reason: str() });
+/** A provider left alone until `until`: it hit a limit, it was failing, or a person rested it; `reason` in its own words. */
+export const Rest = obj({
+	provider: ProviderId,
+	until: EpochMs,
+	cause: oneOf("limit", "transient", "hand"),
+	reason: str(),
+});
 export type Rest = Static<typeof Rest>;
 
 /** What a failed request says of its provider: it hit a limit, or it is failing for now. */
@@ -128,6 +133,9 @@ export const GatewayKind = gatewayPlugin.thing("gateway", {
 	},
 	input: obj({}),
 });
+
+/** The gateway's board: every alias at every provider, and who answers now. */
+export const BoardView = gatewayPlugin.view("board");
 
 /** A gateway's id. */
 export type GatewayId = IdOf<typeof GatewayKind>;

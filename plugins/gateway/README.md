@@ -8,7 +8,7 @@ a model: a session, a subagent, Session defaults.
 
 1. Sign in to your model providers in Roam as usual.
 2. Add a **Model gateway** next to them, in Global or in one project. Everything below that place can use it.
-3. On its Settings page, add the providers in the order you want them tried, then add aliases and pick the model each
+3. Open the gateway to see its board. Add the providers in the order you want them tried, then add aliases and pick the model each
    provider runs them on. A provider with no model for an alias is skipped for that alias.
 
 ## What a message does
@@ -27,6 +27,16 @@ message goes on to the next one, and the failed provider rests:
 - An answer that breaks off halfway stays as it is, and the provider rests. Roam's own retry then makes a new request.
 - When no provider can answer, the message ends with the last provider's own error. Keys are taken out of it.
 - The conversation shows the provider and model that really answered.
+
+## The board
+
+A column for each provider, in the order they are tried, and a row for each alias. The marked cell is the one answering
+that alias now. A resting provider says until when, and why.
+
+- Drag a provider by its handle to change the order, or focus the handle and use the arrow keys. On a phone, press the
+  provider's name and choose **Try it earlier** or **Try it later**.
+- Press a cell to choose the model an alias runs on there, or to leave that provider out.
+- Press a provider's name for its other settings, and an alias's name to remove it.
 
 ## Settings
 

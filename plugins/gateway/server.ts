@@ -78,6 +78,7 @@ export default defineFacet((host, self) => {
 			const putToRest = async (
 				provider: ProviderId,
 				failure: Failure,
+				cause: Rest["cause"],
 				ctx: Parameters<typeof resting.update>[1],
 			) => {
 				if (!setup.value.value.providers.some((row) => row.provider === provider)) {
@@ -91,7 +92,7 @@ export default defineFacet((host, self) => {
 					const others = restingAt(rests, now).filter((rest) => rest.provider !== provider);
 					const longer = rests.find((rest) => rest.provider === provider && rest.until > until);
 
-					return [...others, longer ?? { provider, until, reason: failure.reason }];
+					return [...others, longer ?? { provider, until, cause, reason: failure.reason }];
 				}, ctx);
 			};
 
@@ -153,7 +154,7 @@ export default defineFacet((host, self) => {
 					return { kind: "none", reasons };
 				},
 				report: async ({ provider, failure }, ctx) => {
-					await putToRest(provider, failure, ctx);
+					await putToRest(provider, failure, failure.kind, ctx);
 
 					return null;
 				},
@@ -189,7 +190,7 @@ export default defineFacet((host, self) => {
 						return { ...now, pinned: provider };
 					}, ctx),
 				rest: async ({ provider }, ctx) => {
-					await putToRest(provider, { kind: "limit", reason: "Rested by hand" }, ctx);
+					await putToRest(provider, { kind: "limit", reason: "Rested by hand" }, "hand", ctx);
 
 					return null;
 				},

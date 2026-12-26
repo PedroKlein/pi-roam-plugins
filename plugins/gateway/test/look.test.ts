@@ -1,60 +1,118 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { it } from "node:test";
+import { it, type TestContext } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { Things } from "@earendil-works/pi-roam/v1/server";
-import { BROWSER_SKIP, DESKTOP, openPage, owner, SHOTS } from "@earendil-works/pi-roam/v1/testing";
-import { PLUGINS, world } from "./world.ts";
+import {
+	BROWSER_SKIP,
+	DESKTOP,
+	type OpenPageOptions,
+	openPage,
+	owner,
+	PHONE,
+	SHOTS,
+} from "@earendil-works/pi-roam/v1/testing";
+import { fails, PLUGINS, world } from "./world.ts";
 
-it("shows and changes a gateway on its Settings page", { skip: BROWSER_SKIP }, async (t) => {
-	const page = await openPage({ plugins: PLUGINS, as: owner, viewport: DESKTOP }, context);
+async function board(t: TestContext, look: Pick<OpenPageOptions, "viewport" | "colorScheme">) {
+	const page = await openPage({ plugins: PLUGINS, as: owner, ...look }, context);
 	t.after(async () => page.close(context));
-	const { browser } = page;
 	const w = await world(t, page.server);
 	const pi = await page.server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
+	const at = `/w/${pi}/${w.home}/t/${w.gateway}`;
+	const { browser } = page;
 
-	await w.gatewayAs(async (ref, ctx) => {
-		await ref.rest({ provider: w.second.provider }, ctx);
-	});
+	const says = async (selector: string, text: string) =>
+		browser.wait(`document.querySelector(${JSON.stringify(selector)})?.innerText.includes(${JSON.stringify(text)})`);
 
-	await page.open(`/w/${pi}/${w.home}/t/${w.gateway}/settings`);
+	const cell = (alias: string, provider: string) => `[data-gateway-row="${alias}"] [data-gateway-cell="${provider}"]`;
 
-	await browser.wait(
-		`document.querySelector('[data-gateway-alias="heavy-1"]')?.innerText.includes("Model first-large → Model second-large")`,
-	);
+	const sheetClosed = async () => browser.wait(`document.querySelector('[role="dialog"]') === null`);
 
-	await browser.wait(
-		`document.querySelector('[data-gateway-provider="second"]')?.innerText.includes("Rested by hand")`,
-	);
+	const shot = async (name: string) => browser.screenshot(join(SHOTS, `gateway-${name}.png`));
 
-	await browser.screenshot(join(SHOTS, "gateway.png"));
+	return { page, browser, w, at, says, cell, sheetClosed, shot };
+}
 
-	await browser.click('button[data-gateway-provider="second"]');
-	await browser.settled('[role="dialog"]');
-	await browser.screenshot(join(SHOTS, "gateway-provider.png"));
-	await browser.escape();
-	await browser.wait(`document.querySelector('[role="dialog"]') === null`);
+it("shows who answers each alias, and why a provider rests", { skip: BROWSER_SKIP }, async (t) => {
+	const { page, browser, w, at, says, cell, shot } = await board(t, { viewport: DESKTOP });
+	w.first.answer = fails(402, "Monthly budget used up");
+
+	await page.open(at);
+	await says(cell("heavy-1", "first"), "Answering");
+	await says(cell("heavy-1", "second"), "Next");
+
+	assert.equal((await (await w.session()).ask("Hi")).model, "second-large");
+
+	await says(cell("heavy-1", "second"), "Answering");
+	await says(cell("heavy-1", "first"), "Resting");
+	await says('[data-gateway-provider="first"]', "Hit its limit: Monthly budget used up");
+	await shot("board");
+
+	await browser.click('[data-gateway-rest="first"]');
+	await says(cell("heavy-1", "first"), "Answering");
+	assert.deepEqual(browser.errors, []);
+});
+
+it("changes the gateway from its board", { skip: BROWSER_SKIP }, async (t) => {
+	const { page, browser, w, at, says, cell, sheetClosed, shot } = await board(t, { viewport: DESKTOP });
+	await page.open(at);
+	await says(cell("heavy-1", "first"), "Answering");
+
+	const { x, y, width, height } = await browser.box('[data-gateway-provider="first"]');
+	await browser.drag('[data-gateway-grip="second"]', x + width / 2, y + height / 2);
+	await says('[data-gateway-provider="second"]', "1. second");
+	await says(cell("heavy-1", "second"), "Answering");
+
+	await browser.evaluate(`document.querySelector('[data-gateway-grip="second"]').focus()`);
+	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight" });
+	await says('[data-gateway-provider="first"]', "1. first");
+
+	await browser.click('[data-gateway-pin="second"]');
+	await says('[data-gateway-provider="second"]', "Pinned, goes first");
+	await says(cell("heavy-1", "second"), "Answering");
 
 	await browser.type("input[data-gateway-add-alias]", "light-1");
 	await browser.enter();
+	await says(cell("light-1", "first"), "Choose a model");
+	await browser.click(cell("light-1", "first"));
 	await browser.settled('[role="dialog"]');
-	await browser.screenshot(join(SHOTS, "gateway-alias.png"));
-
-	await browser.click('[role="dialog"] button[data-gateway-model="first"]');
-
-	await browser.wait(
-		`[...document.querySelectorAll('[role^="menuitem"]')].some((item) => item.innerText === "Model first-small")`,
-	);
-
-	await browser.evaluate(
-		`[...document.querySelectorAll('[role^="menuitem"]')].find((item) => item.innerText === "Model first-small").click()`,
-	);
-
-	await browser.wait(
-		`document.querySelector('[data-gateway-alias="light-1"]').innerText.includes("Model first-small")`,
-	);
-
+	await browser.type('[role="dialog"] input', "small");
+	await browser.wait(`document.querySelectorAll('[role="dialog"] [data-gateway-model]').length === 1`);
+	await shot("models");
+	await browser.click(`[role="dialog"] [data-gateway-model="${w.first.small}"]`);
+	await sheetClosed();
+	await says(cell("light-1", "first"), "Answering");
 	assert.equal((await (await w.session("light-1")).ask("Hi")).model, "first-small");
+
+	await browser.click('[data-gateway-provider="second"] button:not([data-gateway-grip])');
+	await browser.settled('[role="dialog"]');
+	await shot("provider");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(page.server.errors, []);
+});
+
+it("stands each alias's providers under it on a phone", { skip: BROWSER_SKIP }, async (t) => {
+	const { page, browser, w, at, says, cell, shot } = await board(t, { viewport: PHONE, colorScheme: "dark" });
+
+	await w.gatewayAs(async (ref, ctx) => {
+		await ref.rest({ provider: w.first.provider }, ctx);
+	});
+
+	await page.open(at);
+	await says(cell("heavy-1", "second"), "Answering");
+	await says('[data-gateway-provider="first"]', "Rested by hand");
+	assert.equal(await browser.evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+	await shot("phone");
+	assert.deepEqual(browser.errors, []);
+});
+
+it("leads from its Settings page to the board", { skip: BROWSER_SKIP }, async (t) => {
+	const { page, browser, at, says, cell, shot } = await board(t, { viewport: DESKTOP });
+	await page.open(`${at}/settings`);
+	await browser.settled("[data-gateway-settings] a");
+	await shot("settings");
+	await browser.click("[data-gateway-settings] a");
+	await says(cell("heavy-1", "first"), "Answering");
+	assert.deepEqual(browser.errors, []);
 });

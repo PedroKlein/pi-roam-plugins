@@ -98,23 +98,35 @@ export interface Candidate {
 	readonly model: ModelId;
 }
 
-/** The providers `alias` runs on, in the configured order: the pinned one first, reserve ones only while pinned. */
+/** The providers in the configured order: the pinned one first, reserve ones only while pinned. */
+function inOrder({ providers, pinned }: Setup): ProviderId[] {
+	const others = providers.filter(({ provider, reserve }) => provider !== pinned && !reserve);
+
+	return [...providers.filter(({ provider }) => provider === pinned), ...others].map(({ provider }) => provider);
+}
+
+/** The providers `alias` runs on, in the configured order, with its model at each. */
 export function candidates(setup: Setup, alias: ModelId): Candidate[] {
 	const models = setup.aliases.find((row) => row.alias === alias)?.models ?? [];
-	const pinned = setup.providers.filter(({ provider }) => provider === setup.pinned);
-	const others = setup.providers.filter(({ provider, reserve }) => provider !== setup.pinned && !reserve);
 
-	return [...pinned, ...others].flatMap(({ provider }) => models.filter((cell) => cell.provider === provider));
+	return inOrder(setup).flatMap((provider) => models.filter((cell) => cell.provider === provider));
 }
 
 /**
- * The order a request of `alias` tries its providers in at `now`: those awake, then the resting ones, the soonest back
- * first. A rest is a guess, so a resting provider is still better than no answer.
+ * The providers in the order they are tried at `now`: those awake, then the resting ones, the soonest back first. A rest
+ * is a guess, so a resting provider is still better than no answer.
  */
-export function attempts(setup: Setup, resting: readonly Rest[], alias: ModelId, now: number): Candidate[] {
+export function queue(setup: Setup, resting: readonly Rest[], now: number): ProviderId[] {
 	const until = new Map(restingAt(resting, now).map((rest) => [rest.provider, rest.until]));
 
-	return candidates(setup, alias).toSorted((a, b) => (until.get(a.provider) ?? 0) - (until.get(b.provider) ?? 0));
+	return inOrder(setup).toSorted((a, b) => (until.get(a) ?? 0) - (until.get(b) ?? 0));
+}
+
+/** Where a request of `alias` goes at `now`, first to last. */
+export function attempts(setup: Setup, resting: readonly Rest[], alias: ModelId, now: number): Candidate[] {
+	const models = candidates(setup, alias);
+
+	return queue(setup, resting, now).flatMap((provider) => models.filter((cell) => cell.provider === provider));
 }
 
 /** When a limit hit at `now` resets. */

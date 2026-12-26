@@ -1,4 +1,4 @@
-// The agents' tools of a gateway: the same changes its Settings part makes.
+// The agents' tools of a gateway: the same changes its board makes.
 import {
 	agentTool,
 	arr,
@@ -92,7 +92,7 @@ export function gatewayTools(): CodeModeTool[] {
 
 type Configured = WithTicks<(typeof GatewayKind)["contract"], ["configure"]>;
 
-/** A tool that changes a gateway as its Settings part does, and answers the gateway after it. */
+/** A tool that changes a gateway as its board does, and answers the gateway after it. */
 function changing<A extends { readonly gateway: GatewayId }>(
 	name: string,
 	description: string,

@@ -16,7 +16,7 @@ const REASON_MAX = 300;
 /** What `error` (and the HTTP `answer` before it, if any) says of its provider; `undefined`: nothing, the request is at fault. */
 export function failureOf(error: AssistantMessage, answer: Answer | undefined): Failure | undefined {
 	const text = error.errorMessage ?? "";
-	const reason = text.slice(0, REASON_MAX);
+	const reason = saidIn(text).slice(0, REASON_MAX);
 	const status = answer !== undefined && answer.status >= 400 ? answer.status : undefined;
 
 	if (status === 402 || ((status === undefined || status === 403 || status === 429) && LIMIT.test(text))) {
@@ -35,6 +35,17 @@ export function failureOf(error: AssistantMessage, answer: Answer | undefined): 
 	}
 
 	return undefined;
+}
+
+/** The sentence of an error that carries its provider's JSON answer (`402: {"message":"…"}`); any other text as it is. */
+function saidIn(text: string): string {
+	const said = /"message"\s*:\s*("(?:[^"\\]|\\.)+")/.exec(text)?.[1];
+
+	try {
+		return said === undefined ? text : (JSON.parse(said) as string);
+	} catch {
+		return text;
+	}
 }
 
 /** The wait an answer's `retry-after` asks for, in seconds or as a date. */

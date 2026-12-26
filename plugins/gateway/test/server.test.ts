@@ -70,7 +70,7 @@ it("rests a provider by hand until its limit resets, and wakes it", async (t) =>
 		await ref.rest({ provider }, ctx);
 		const [rest] = await until(ref.resting, (rests) => rests.length > 0, within("the rest", ctx));
 		const now = new Date();
-		assert.equal(rest?.until, Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1));
+		assert.deepEqual([rest?.until, rest?.cause], [Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1), "hand"]);
 
 		await ref.wake({ provider }, ctx);
 		await until(ref.resting, (rests) => rests.length === 0, within("the wake", ctx));
