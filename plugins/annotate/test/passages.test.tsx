@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { type Picked, rangesOf, watchPassages } from "../src/passages.ts";
 
 const TRANSCRIPT = `
@@ -20,7 +21,8 @@ let scope: HTMLElement;
 let picked: Picked[];
 let stop: () => void;
 
-beforeEach(() => {
+beforeEach(async () => {
+	await componentPage();
 	document.body.innerHTML = TRANSCRIPT;
 	scope = find("[data-attach-drop]") as HTMLElement;
 	picked = [];
@@ -29,7 +31,6 @@ beforeEach(() => {
 
 afterEach(() => {
 	stop();
-	document.body.innerHTML = "";
 });
 
 /** The element `selector` names on the page; fails the case without one. */

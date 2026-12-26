@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { beforeEach, describe, it } from "node:test";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { blockAt, blocksIn, pickBlock } from "../src/blocks.ts";
 
 // An answer as the transcript draws it (trimmed): a heading, a paragraph, a list with a nested one, a quote, a code
@@ -18,13 +19,10 @@ const TRANSCRIPT = `
 
 let scope: HTMLElement;
 
-beforeEach(() => {
+beforeEach(async () => {
+	await componentPage();
 	document.body.innerHTML = TRANSCRIPT;
 	scope = find("[data-attach-drop]") as HTMLElement;
-});
-
-afterEach(() => {
-	document.body.innerHTML = "";
 });
 
 function find(selector: string): Element {

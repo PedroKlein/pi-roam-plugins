@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { watchHold } from "../src/hold.ts";
 import type { Picked } from "../src/passages.ts";
 import { pinpoint } from "../src/pinpoint.ts";
@@ -19,18 +20,17 @@ let picks: Picked[];
 let exits: number;
 let stop: (() => void) | undefined;
 
-beforeEach(() => {
+beforeEach(async () => {
+	await componentPage();
 	document.body.innerHTML = TRANSCRIPT;
 	scope = find("[data-attach-drop]") as HTMLElement;
 	targets = [];
 	picks = [];
 	exits = 0;
-	Object.defineProperty(Element.prototype, "scrollIntoView", { value: () => undefined, configurable: true });
 });
 
 afterEach(() => {
 	stop?.();
-	document.body.innerHTML = "";
 });
 
 function find(selector: string): Element {

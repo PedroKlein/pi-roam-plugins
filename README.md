@@ -36,6 +36,9 @@ owner) when `CHROMIUM_BIN` is set; `scripts/env.sh` sets it to Playwright's head
 saves a screenshot to `/tmp/pi-roam-shots/`, and a failed wait saves one there too. Agent tests run on a fake model
 (`testHarness`, `testModelProvider`): no keys, no network. See `plugins/places/test/look.test.ts` and `tools.test.ts`.
 
+`npm run test:page` runs the `*.test.tsx` files inside a page of the same Chromium (`componentPage`). It needs Pi Roam
+1.12.0 or later.
+
 ### Try it in a lab Pi
 
 A lab Pi is a second, throwaway Pi with these plugins, apart from the one you work in. Use it to click through a
