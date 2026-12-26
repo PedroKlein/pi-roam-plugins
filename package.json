@@ -13,7 +13,7 @@
 		"lint": "biome lint --error-on-warnings . && eslint . --max-warnings 0",
 		"typecheck": "tsc -p .",
 		"check:plugins": "for d in plugins/*/; do pi-roam plugin check \"$d\" || exit 1; done",
-		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"plugins/*/test/**/*.test.ts\"",
+		"test": "PI_ROAM_BROWSER_TESTS=1 node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"plugins/*/test/**/*.test.ts\"",
 		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-force-exit \"plugins/*/test/**/*.test.tsx\"",
 		"verify": "npm run format:check && npm run lint && npm run typecheck && npm run check:plugins && npm test && npm run test:page"
 	},

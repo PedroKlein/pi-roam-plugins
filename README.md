@@ -24,6 +24,14 @@ npm run verify         # format check, lint (Biome + ESLint), typecheck, plugin 
 
 Load a change into a running Pi: Apply on the Plugins page, or `pi-roam apply`.
 
+### Browser tests
+
+`npm test` also runs the browser tests (`openPage`: a fresh test server and a headless Chromium signed in as its
+owner) when `CHROMIUM_BIN` is set; `scripts/env.sh` sets it to Playwright's headless shell when that's installed
+(`npx playwright install --only-shell chromium`). Without it they're skipped. `browser.screenshot(join(SHOTS, …))`
+saves a screenshot to `/tmp/pi-roam-shots/`, and a failed wait saves one there too. Agent tests run on a fake model
+(`testHarness`, `testModelProvider`): no keys, no network. See `plugins/places/test/look.test.ts` and `tools.test.ts`.
+
 ### Try it in a lab Pi
 
 A lab Pi is a second, throwaway Pi with these plugins, apart from the one you work in. Use it to click through a
