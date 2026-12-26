@@ -271,7 +271,7 @@ function WholeChat(props: {
 				<Button
 					data-side-summary=""
 					density="compact"
-					hierarchy="secondary"
+					hierarchy="tertiary"
 					onClick={() => void summarize("chat")}
 					pending={writing.pending}
 				>
@@ -281,7 +281,7 @@ function WholeChat(props: {
 					data-side-summary-note=""
 					density="compact"
 					disabled={notes === undefined}
-					hierarchy="secondary"
+					hierarchy="tertiary"
 					onClick={() => void summarize("note")}
 					pending={writing.pending}
 				>

@@ -13,7 +13,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
 import { callAnswer, within } from "@earendil-works/pi-roam/v1/testing";
-import { type Ask, Notes, SideChats } from "../plugins/adhd/contract.ts";
+import { type Ask, Notes, SideChats, Todos } from "../plugins/adhd/contract.ts";
 import { folderNamed, homeWith, modelIn, PHONE, type Stage, stage } from "./stage.ts";
 
 const VIEW = { width: 1360, height: 840, phone: false } as const;
@@ -201,6 +201,39 @@ it("messages for later and notes", async (t) => {
 	await at.press('[aria-label="Minimize"]');
 	await at.reads("Pi is done", "[data-later-line]");
 	await at.shot("line");
+});
+
+const TODOS = [
+	["Read how others split long agent sessions", false],
+	["Renew the certificate of the home server", false],
+	["Try the checkout with a saved card on Safari", true],
+	["Update the deploy notes with the new migration step", true],
+	["Ask Rui who owns the staging database", true],
+	["Answer the review of the search page", false],
+	["Move the backups to the new disk", false],
+] as const;
+
+it("the todo list", async (t) => {
+	const at = await stage(t, "adhd", { viewport: VIEW });
+	const { session } = await shop(t, at);
+
+	await (await at.page.server.client(at.page.as, context)).root(async (ctx) => {
+		const todos = await ctx.get(Todos, {});
+
+		for (const [text, here] of TODOS) {
+			await todos.add({ id: text, text, from: here ? { session, name: "Login sessions" } : null }, ctx);
+		}
+
+		await todos.focus({ id: TODOS[4][0] }, ctx);
+		await todos.finish({ id: TODOS[5][0], done: true }, ctx);
+		await todos.finish({ id: TODOS[6][0], done: true }, ctx);
+	}, context);
+
+	await at.reads("5", "[data-todo-row]");
+	await at.press("[data-todo-row]");
+	await at.reads("Ask Rui", "[data-todo-now]");
+	await setTimeout(500);
+	await at.shot("todo");
 });
 
 it("several side chats", async (t) => {

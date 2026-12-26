@@ -8,4 +8,5 @@
 - Sum a whole side chat up into the main chat's message or a note.
 - Keep a message for later instead of sending it. It shows above the message box and is offered once the agent is done.
 - Keep notes for yourself in a session, also from a side chat's answer, and see them all in a tab.
+- Keep a todo list across sessions, with one todo as Now. A note can move there.
 - A line under the message box tells of new answers and lists several side chats.

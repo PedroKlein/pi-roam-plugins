@@ -1,5 +1,5 @@
 // The plugin on the page: the side chat's tab, its line in the main chat's message box, its commands, the row under its
-// answers, and the notes above the message box and in their tab.
+// answers, the notes above the message box and in their tab, and the todo list.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { ChatBubbleIcon, Components, componentOf, KeepIcon } from "@earendil-works/pi-roam/v1/web";
 import {
@@ -20,6 +20,7 @@ import { NotesTab } from "./src/notes-pane.tsx";
 import { NotesPane, SidePane, spotRoute } from "./src/pane-spot.ts";
 import { SideLine } from "./src/side-line.tsx";
 import { SideChatPane } from "./src/side-pane.tsx";
+import { todoList } from "./src/todo-row.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(SessionParts, [
@@ -45,5 +46,6 @@ export default defineFacet((_host, self) => {
 	self.contribute(Components, [componentOf(TranscriptAnswerFoot, AnswerFoot, { replaces: true })]);
 	entryRenderer(self, News, NewsLine);
 	sideCommands(self);
+	todoList(self);
 	self.contribute(Translations, messages.translations);
 });

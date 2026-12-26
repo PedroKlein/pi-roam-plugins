@@ -1,6 +1,6 @@
 // The sheet that starts a session beside this one from a first message, which the person can change before it goes.
 import { Button, Stack, TextArea } from "@earendil-works/elanor-react";
-import { type Context, type SessionId, sessionOf, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
+import { type Context, PI_WORKSPACE, type SessionId, sessionOf, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
 import { AgentConversation, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ErrorLine,
@@ -19,9 +19,9 @@ import styles from "./side.module.css";
 const INFO = ["info"] as const;
 const NOTHING = [] as const;
 
-/** Starts a session in the place of `session`. Its first message is `first`: a text, or what writes one. */
+/** Starts a session in the place of `session`, or on top of everything without one. Its first message is `first`: a text, or what writes one. */
 export function StartSession(props: {
-	readonly session: SessionId;
+	readonly session: SessionId | undefined;
 	readonly first: string | ((context: Context) => Promise<Written>);
 	readonly onClose: () => void;
 	readonly onStarted?: () => void;
@@ -36,7 +36,8 @@ export function StartSession(props: {
 	const host = useHost();
 	const links = useLinks();
 	const own = useWorkspace(session, INFO);
-	const parent = own.kind === "ready" ? own.held.data.info.parent : undefined;
+	const inPlace = own.kind === "ready" ? own.held.data.info.parent : undefined;
+	const parent = session === undefined ? PI_WORKSPACE : inPlace;
 	const place = useWorkspace(parent ?? undefined, NOTHING);
 	const make = place.kind === "ready" ? place.held.can.make : undefined;
 

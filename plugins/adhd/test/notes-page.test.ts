@@ -98,6 +98,46 @@ it("shows all of them in a tab, with notes for the person alone", { skip: BROWSE
 	assert.deepEqual(server.errors, []);
 });
 
+it("moves a note to the todo list, where it becomes the one now and gets done", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await at(DESKTOP);
+	await later("Update the deploy notes.");
+	await browser.click('[aria-label="More for Update the deploy notes."]');
+	await press("Move to Todo", "body", "[role=menuitem]");
+	await browser.wait(`document.querySelector("[data-later-strip]") === null`);
+	await reads("[data-todo-row]", "1");
+
+	await browser.click("[data-todo-row]");
+	await reads("[data-todo]", "From Login sessions");
+	await browser.type("[data-add-todo]", "Renew the certificate");
+	await browser.click('[data-todo-page] [aria-label="Add"]');
+	await reads("[data-todo]", "Renew the certificate");
+
+	await browser.click('[aria-label="More for Update the deploy notes."]');
+	await press("Make it Now", "body", "[role=menuitem]");
+	await reads("[data-todo-now]", "Update the deploy notes.");
+	await browser.screenshot(join(SHOTS, "todo.png"));
+	await browser.click('[data-todo-now] [aria-label="Done: Update the deploy notes."]');
+	await browser.wait(`document.querySelector("[data-todo-now]") === null`);
+	await browser.click("[data-todo-page] summary");
+	await reads("[data-todo-done]", "Update the deploy notes.");
+	await reads("[data-todo-row]", "1");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("starts a session with a todo that came from none", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await at(DESKTOP);
+	await browser.click("[data-todo-row]");
+	await browser.type("[data-add-todo]", "Renew the certificate");
+	await browser.click('[data-todo-page] [aria-label="Add"]');
+	await browser.click('[aria-label="More for Renew the certificate"]');
+	await press("Start a session with it", "body", "[role=menuitem]");
+	await browser.click("[data-side-go]");
+	await reads("[data-transcript-user]", "Renew the certificate");
+	await browser.wait(`document.querySelector("[data-todo-page]") === null`);
+	assert.deepEqual(server.errors, []);
+});
+
 it("keeps an answer of a side chat, on a phone", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await at(PHONE);
 	await later("Write ADRs for the session table.");

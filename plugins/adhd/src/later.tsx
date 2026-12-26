@@ -19,7 +19,7 @@ import { type ReactNode, type RefCallback, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { messages } from "../messages.ts";
 import { adhdPlugin } from "../plugin.ts";
-import { NoteMenu, Sticky, useSendNote } from "./note-acts.tsx";
+import { Count, NoteMenu, Sticky, useSendNote } from "./note-acts.tsx";
 import styles from "./notes.module.css";
 import { type NotesHere, useNotesHere } from "./notes-here.ts";
 import { NotesPane } from "./pane-spot.ts";
@@ -171,7 +171,10 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 				<HistoryIcon />
 				<b>{t(isUp ? "piIsDoneShort" : "later")}</b>
 				<span className={styles["cut"]}>{first === undefined ? "" : textOf(first.parts)}</span>
-				<span className={styles["count"]}>{t("howMany", later.length, mine.length)}</span>
+				<span className={styles["counts"]} title={t("howMany", later.length, mine.length)}>
+					<Count of="pi">{later.length}</Count>
+					<Count of="me">{mine.length}</Count>
+				</span>
 				<ExpandLessIcon />
 			</button>
 		);
@@ -203,7 +206,7 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 				<div className={styles["next"]}>
 					{later.slice(0, SHOWN).map((note, index) =>
 						index > 0 ? (
-							<p className={styles["ghost"]} data-note="pi" key={note.id}>
+							<p className={styles["behind"]} data-note="pi" key={note.id}>
 								{textOf(note.parts)}
 							</p>
 						) : (
@@ -252,6 +255,7 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 							</div>
 						),
 					)}
+					{later.length > SHOWN ? <span className={styles["behind"]} /> : null}
 				</div>
 			</div>
 		</section>

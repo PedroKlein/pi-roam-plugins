@@ -5,7 +5,7 @@ import type { Context, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import {
 	AddIcon,
-	HistoryIcon,
+	KeepIcon,
 	plugin,
 	ReplyIcon,
 	useAction,
@@ -76,7 +76,7 @@ function Ways({ answer, here }: { readonly answer: AnswerFootProps["answer"]; re
 	};
 
 	return (
-		<>
+		<span className={styles["ways"]}>
 			<Button
 				className={styles["way"]}
 				data-side-use=""
@@ -98,7 +98,7 @@ function Ways({ answer, here }: { readonly answer: AnswerFootProps["answer"]; re
 				density="compact"
 				disabled={kept || notes === undefined}
 				hierarchy="tertiary"
-				iconStart={<HistoryIcon />}
+				iconStart={<KeepIcon />}
 				onClick={() => void keep()}
 				pending={keeping.pending}
 			>
@@ -117,6 +117,6 @@ function Ways({ answer, here }: { readonly answer: AnswerFootProps["answer"]; re
 				{t("startSession")}
 			</Button>
 			{sheet.isOpen("start") ? <StartSession first={writeBrief} onClose={close} session={here.session} /> : null}
-		</>
+		</span>
 	);
 }

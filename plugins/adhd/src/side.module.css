@@ -111,6 +111,13 @@
 	content: "";
 }
 
+.ways {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 2px 14px;
+	margin-inline-start: 6px;
+}
+
 .way {
 	color: var(--semantic-color-text-information);
 }
@@ -123,12 +130,13 @@
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
-	gap: 8px;
-	padding-block-end: 8px;
+	gap: 4px 14px;
+	padding-block: 6px 8px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
 }
 
 .whole > :first-child {
-	inline-size: 100%;
+	margin-inline-end: auto;
 }
 
 .actions {

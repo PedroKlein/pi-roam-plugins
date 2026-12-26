@@ -1,12 +1,15 @@
-// What the facets share: a session's side chats and notes as one person sees them, and the entry that tells a side chat
-// what happened in the main chat.
+// What the facets share: a session's side chats and notes and the todo list across sessions, as one person sees them,
+// and the entry that tells a side chat what happened in the main chat.
 import {
 	arr,
+	bool,
 	EpochMs,
 	method,
 	nul,
 	obj,
 	oneOf,
+	PersonId,
+	Server,
 	Session,
 	SessionId,
 	type Static,
@@ -94,6 +97,44 @@ export const Notes = adhdPlugin.remote("notes", {
 		remove: method(obj({ id: str() }), nul()),
 	},
 	ticks: { send: { gives: ["notes", "keep", "turn", "remove"] } },
+});
+
+const From = obj({ session: SessionId, name: str() });
+
+const Todo = obj({
+	id: str(),
+	text: str(),
+	/** The session it came from, by the name it had. */
+	from: union([From, nul()]),
+	/** The one being done now: at most one. */
+	now: bool(),
+	addedAt: EpochMs,
+	doneAt: union([EpochMs, nul()]),
+});
+
+/** One thing to do. */
+export type Todo = Static<typeof Todo>;
+
+const WhichTodo = obj({ id: str({ min: 1, max: 100 }) });
+
+/** The caller's own todo list, across sessions: the open ones, and those done in the last week. */
+export const Todos = adhdPlugin.remote("todos", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({ person: PersonId }),
+	state: { todos: whileFollowed(arr(Todo)) },
+	methods: {
+		/** Adds one; the same `id` again changes nothing. */
+		add: method(
+			obj({ id: str({ min: 1, max: 100 }), text: str({ min: 1, max: 10_000 }), from: union([From, nul()]) }),
+			nul(),
+		),
+		/** Makes one the one being done now, or none. */
+		focus: method(obj({ id: union([str(), nul()]) }), nul()),
+		finish: method(obj({ id: str(), done: bool() }), nul()),
+		remove: method(WhichTodo, nul()),
+	},
 });
 
 /** Tells a side chat what happened in the main chat, up to `at`. */

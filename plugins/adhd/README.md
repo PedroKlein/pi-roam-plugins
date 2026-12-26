@@ -1,7 +1,7 @@
 # ADHD
 
-Follow a stray thought without losing the session. Ask about it in a side chat beside the chat, or keep it for later.
-The agent sees neither.
+Follow a stray thought without losing the session. Ask about it in a side chat beside the chat, keep it
+for later in the session, or put it on a todo list across sessions. The agent sees none of it.
 
 ![Two questions in a side chat while the agent in the main chat runs its tests](images/side.webp)
 
@@ -31,9 +31,21 @@ The agent sees neither.
 ![The same, minimized to one line](images/line.webp)
 
 **All** opens the Notes tab with every message in order, and the notes only for you. From ⋯ you start a session with
-one, turn a message into a note for yourself or back, or remove it.
+one, turn a message into a note for yourself or back, move it to the todo list, or remove it.
 
 ![The Notes tab beside the chat](images/notes.webp)
+
+## Todo across sessions
+
+A note belongs to its session, a todo belongs to you. **Todo** under Search in the sidebar opens the list over whatever
+you are looking at, and ⌘K has it as **Open todo**.
+
+- **Now** is the one thing you are doing. Pick it with **Make it Now** in a todo's ⋯, and there is only ever one.
+- A todo remembers the session it came from and leads back there.
+- **Start a session with it** starts in the place of that session, or in Global for a todo you wrote in the list.
+- What you finish stays under **Done this week** for seven days.
+
+![The todo list with one todo as Now](images/todo.webp)
 
 ## Ask on the side
 
@@ -54,8 +66,9 @@ that moment. A line says up to when it knows.
 ## Use an answer
 
 - **Use in chat** puts the answer in the main chat's message box as a quote. Nothing is sent until you send it.
-- **Summary in chat** does the same with a short summary of the whole side chat, without what the agent already knows.
-- **Keep** and **Summary as note** keep an answer, or the summary, as a note for you.
+- **Keep** keeps the answer as a note for you.
+- **Sum up this side chat** writes a short summary of all of it, without what the agent already knows, and puts it in the
+  main chat's message box or in a note.
 - **Start a session** writes a brief from the side chat for a new session in the same place. Change it, then start.
 
 ![An answer quoted in the main chat's message](images/use.webp)
@@ -78,12 +91,14 @@ side chats the line opens a list, where you can also remove one.
 It reads, lists and searches files where the session works. It has no other tools, so it changes nothing and runs no
 commands.
 
-Side chats and notes are yours: other people in the session don't see them in their own list. You need to be allowed to
+Side chats, notes and todos are yours: other people in the session don't see them in their own list. You need to be allowed to
 write in the session.
 
 ## Limits
 
-- Notes belong to their session and are deleted with it.
+- Notes belong to their session and are deleted with it. Todos stay.
+- A todo is text: a file mentioned in a note becomes its name.
+- Todos have no dates or priorities, and don't sync with other apps.
 - Whether they are minimized is kept per browser.
 - It uses the main chat's model. Pi loads only the models a session's own conversations chose.
 - It knows the main chat from a digest: the newest 100,000 characters, with
