@@ -12,6 +12,7 @@ for, how to use it, and pictures of it.
 | [Ask](plugins/ask/README.md) | Agents ask with a form and keep working until you answer. Have any option explained in private first. |
 | [Plan](plugins/plan/README.md) | Agents keep a plan you can watch and change. Your steps arrive in the Inbox. |
 | [Annotate](plugins/annotate/README.md) | Mark up an agent's answer like a document and send all your notes in one message. |
+| [Side chat](plugins/side/README.md) | Ask about a session in a tab beside it while the agent works. |
 
 **Let agents work, safely**
 

@@ -1,0 +1,74 @@
+// What the facets share: a session's side chats as one person sees them, and the entry that tells a side chat what
+// happened in the main chat.
+import {
+	arr,
+	EpochMs,
+	method,
+	nul,
+	obj,
+	oneOf,
+	Session,
+	SessionId,
+	type Static,
+	str,
+	union,
+	whileFollowed,
+} from "@earendil-works/pi-roam/v1";
+import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { SendPart, WhenBusy } from "@earendil-works/pi-roam/v1/sessions";
+import { sidePlugin } from "./plugin.ts";
+
+/** What a side chat starts with: what was said in the main chat, or nothing. */
+export const StartWith = oneOf("chat", "nothing");
+
+/** What a side chat starts with (see `StartWith`). */
+export type StartWith = Static<typeof StartWith>;
+
+const SideChat = obj({
+	conversation: ConversationKey,
+	question: str(),
+	startWith: StartWith,
+	askedAt: EpochMs,
+	answeredAt: union([EpochMs, nul()]),
+	seen: union([EpochMs, nul()]),
+});
+
+/** One side chat: its first question, when it was last asked and answered, and the answer its person last saw. */
+export type SideChat = Static<typeof SideChat>;
+
+const Ask = obj({
+	/** The side chat to ask in, or what a new one starts with. */
+	to: union([obj({ conversation: ConversationKey }), obj({ startWith: StartWith })]),
+	parts: arr(SendPart, { min: 1, max: 1000 }),
+	whenBusy: WhenBusy,
+	requestId: str({ min: 1, max: 200 }),
+});
+
+/** A question to a side chat, or to a new one. */
+export type Ask = Static<typeof Ask>;
+
+const Brief = union([obj({ text: str() }), obj({ error: str() })]);
+
+/** The brief for a new session, or why there is none. */
+export type Brief = Static<typeof Brief>;
+
+const Which = { conversation: ConversationKey };
+
+/** The caller's own side chats of a session. */
+export const SideChats = sidePlugin.remote("side-chats", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: ({ session }) => Session({ session }),
+	admission: obj({}),
+	state: { chats: whileFollowed(arr(SideChat)) },
+	methods: {
+		ask: method(Ask, obj(Which)),
+		see: method(obj(Which), nul()),
+		forget: method(obj(Which), nul()),
+		brief: method(obj({ ...Which, answer: str({ min: 1 }) }), Brief),
+	},
+	ticks: { send: { gives: ["chats", "ask", "see", "forget", "brief"] } },
+});
+
+/** Tells a side chat what happened in the main chat, up to `at`. */
+export const News = sidePlugin.entry<{ readonly at: number }>("news");

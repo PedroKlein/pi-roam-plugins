@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.side",
+	"version": "0.1.0",
+	"title": "Side chat",
+	"description": "Ask about a session in a tab beside it, while the agent works, without adding to its chat.",
+	"requires": ["pi.coding", "pi.harness", "pi.providers", "pi.sessions", "pi.transcript"]
+}

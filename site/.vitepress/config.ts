@@ -35,6 +35,7 @@ const groups = [
 			{ text: "Ask", link: "/ask" },
 			{ text: "Plan", link: "/plan" },
 			{ text: "Annotate", link: "/annotate" },
+			{ text: "Side chat", link: "/side" },
 		],
 	},
 	{
@@ -58,7 +59,7 @@ const groups = [
 
 export default defineConfig({
 	title: "Pi Roam plugins",
-	description: "Ten plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
+	description: "Eleven plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
 	base: "/pi-roam-plugins/",
 	srcDir: "..",
 	srcExclude: ["AGENTS.md", "**/CHANGELOG.md", "**/node_modules/**"],
