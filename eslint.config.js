@@ -100,6 +100,7 @@ export default tseslint.config(
 	{
 		// The page runs in a browser: no Node built-ins, and nothing of the server's.
 		files: ["plugins/*/web.tsx", "plugins/*/src/web/**/*", "plugins/**/*.tsx"],
+		ignores: ["plugins/*/test/**/*"],
 		rules: {
 			"no-restricted-imports": [
 				"error",
