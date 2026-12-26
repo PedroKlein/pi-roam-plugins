@@ -8,7 +8,7 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Ten plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
+Eleven plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
 [Install a plugin](/install#install-a-plugin)
 
 ## Decide and steer
@@ -17,6 +17,7 @@ Ten plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works wi
 <a href="./ask"><img src="../plugins/ask/images/form.webp" alt=""><strong>Ask</strong><span>Agents ask with a form and keep working until you answer.</span></a>
 <a href="./plan"><img src="../plugins/plan/images/plan.webp" alt=""><strong>Plan</strong><span>A plan the agent keeps, which you can watch, change and take part in.</span></a>
 <a href="./annotate"><img src="../plugins/annotate/images/notes.webp" alt=""><strong>Annotate</strong><span>Mark up an agent's answer and send all your notes at once.</span></a>
+<a href="./adhd"><img src="../plugins/adhd/images/side.webp" alt=""><strong>ADHD</strong><span>Follow a stray thought in a side chat while the agent works.</span></a>
 </div>
 
 ## Let agents work, safely

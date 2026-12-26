@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.adhd",
+	"version": "0.1.0",
+	"title": "ADHD",
+	"description": "Follow a stray thought without losing the session: ask about it in a tab beside the chat.",
+	"requires": ["pi.coding", "pi.harness", "pi.providers", "pi.sessions", "pi.transcript"]
+}
