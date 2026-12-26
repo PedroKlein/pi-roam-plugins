@@ -50,6 +50,7 @@ export default defineFacet((_host, self) => {
 			requests: { label: messages.message("toolRequests") },
 			close: { label: messages.message("toolClose") },
 			signout: { label: messages.message("signOut"), line: messages.message("signOutLine") },
+			viewers: { label: messages.message("showViewers"), line: messages.message("showViewersLine") },
 		},
 	});
 

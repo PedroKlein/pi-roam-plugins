@@ -7,8 +7,9 @@ export interface LiveEvents {
 	readonly onState: (state: LiveState) => void;
 }
 
-/** Whether there is a browser to see: `off` when none runs, `missing` when agent-browser isn't installed. */
-export type LiveState = "connecting" | "on" | "off" | "missing";
+/** Whether there is a browser to see: `off` when none runs, `missing` when agent-browser isn't installed,
+ * `hidden` from this Viewer. */
+export type LiveState = "connecting" | "on" | "off" | "missing" | "hidden";
 
 /** A key event as the view reads it. */
 export interface KeyLike {
@@ -33,17 +34,19 @@ const COMPOSING_KEY_CODE = 229;
 const KEY_CODES = { Tab: 9, Enter: 13, Escape: 27 } as const;
 const NO_MODIFIERS = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false } as const;
 
+/** Answers the socket's address, `null` when it is hidden from this person, or nothing when it was refused this time. */
+type Watch = () => Promise<string | null | undefined>;
+
 /** A session's live view (see the file's head). */
 export class LiveView {
-	readonly #watch: () => Promise<string | undefined>;
+	readonly #watch: Watch;
 	readonly #events: LiveEvents;
 	#socket: WebSocket | undefined;
 	#timer: ReturnType<typeof setTimeout> | undefined;
 	#stopped = true;
 	#device: Device = { width: 1280, height: 720 };
 
-	/** `watch` answers the socket's address, or nothing when it was refused this time. */
-	constructor(watch: () => Promise<string | undefined>, events: LiveEvents) {
+	constructor(watch: Watch, events: LiveEvents) {
 		this.#watch = watch;
 		this.#events = events;
 	}
@@ -130,7 +133,11 @@ export class LiveView {
 			return;
 		}
 
-		if (url === undefined) {
+		if (url === null) {
+			this.#events.onState("hidden");
+		}
+
+		if (url === undefined || url === null) {
 			this.#again();
 
 			return;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Ask for control** while someone else drives the browser: they give it or keep it, and **Take over now** doesn't wait.
+- **Show the live page to Viewers** can be turned off (a new switch, on; the stored switches go to version 7).
 - With several people in a session: control is given back when the page of the person who has it goes away, another
   Editor can take over, and an agent's request for a person goes to Editors only and stays open until one of them does it
   or all say they can't.

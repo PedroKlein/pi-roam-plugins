@@ -1,20 +1,26 @@
 // Several people in one session: who has control when one of them leaves or another steps in, and who an agent asks.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { it } from "node:test";
 import {
 	type Ctx,
+	until as chordUntil,
 	BACKGROUND_CONTEXT as context,
 	editor,
+	idOf,
+	PI_WORKSPACE,
 	type PiRoamPrincipal,
 	participant,
 	type Reference,
 	Request,
 	RequestInbox,
+	ThingsList,
+	viewer,
 } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { person } from "@earendil-works/pi-roam/v1/testing";
-import { BrowserView, VIEW_PATH } from "../contract.ts";
+import { person, SHOTS, within } from "@earendil-works/pi-roam/v1/testing";
+import { BrowserView, ToolsKind, VIEW_PATH } from "../contract.ts";
 import { type Browsing, browsing, PAGE_SKIP, site, TOOLS, until } from "./browsing.ts";
 
 type Person = Browsing["page"]["as"];
@@ -48,7 +54,9 @@ it(
 
 			await held.take({}, ctx);
 			await line("Ana has control. The agent is waiting.");
-			await press("Take over");
+			await press("Ask for control");
+			await line("You asked Ana for control.");
+			await press("Take over now");
 			await line("You have control. The agent is waiting.");
 			await held.take({}, ctx);
 			await line("Ana has control. The agent is waiting.");
@@ -58,6 +66,67 @@ it(
 		await say("Read it.", "I read it.");
 	},
 );
+
+it("lets the driver give control to who asks for it, or keep it", { skip: PAGE_SKIP }, async () => {
+	await using pages = await site({ "/": "<title>Orders</title>" });
+	await using at = await browsing([[`return await ${TOOLS}.open({ url: "${pages.url}/" })`, "It is open."]]);
+	const { browser, page, press, say } = at;
+	const ana = await person(page.server, { name: "Ana", in: [at.home], role: editor }, context);
+	const ben = await person(page.server, { name: "Ben", in: [at.home], role: participant }, context);
+	await say("Open it.", "It is open.");
+	await press("Take control");
+	await browser.wait(`document.querySelector("[data-browser-pane] output")?.innerText.startsWith("You have control")`);
+	await assert.rejects(view(at, ben, async (held, ctx) => held.askControl({}, ctx)));
+
+	await view(at, ana, async (held, ctx) => {
+		await held.askControl({}, ctx);
+		await browser.wait(`document.querySelector("[data-browser-asker=Ana]")`);
+		await browser.screenshot(join(SHOTS, "browser-asker.png"));
+		await press("Keep it");
+		await chordUntil(held.askers, (askers) => askers.length === 0, within("the no", ctx));
+		await held.askControl({}, ctx);
+		await press("Give it to Ana");
+		await chordUntil(held.driver, (driver) => driver?.you === true, within("control", ctx));
+	});
+
+	await browser.wait(`!document.querySelector("[data-browser-asker]")`);
+});
+
+it("hides the live page from Viewers where the switch is off", { skip: PAGE_SKIP }, async () => {
+	await using at = await browsing([]);
+	const vic = await person(at.page.server, { name: "Vic", in: [at.home], role: viewer }, context);
+	const ben = await person(at.page.server, { name: "Ben", in: [at.home], role: participant }, context);
+
+	const address = async (who: Person) => {
+		const client = at.page.server.client({ ...who, signIn: await signInOf(at, who) }, context);
+
+		return (await client).root(
+			async (ctx) =>
+				(await (await ctx.get(BrowserView, { session: at.session, conversation: MAIN })).watch({}, ctx)).url,
+			context,
+		);
+	};
+
+	assert.notEqual(await address(vic), null);
+	const socket = await viewSocket(at, vic);
+
+	const closed = new Promise<CloseEvent>((resolve) => {
+		socket.addEventListener("close", resolve, { once: true });
+	});
+
+	await as(at, at.page.as, async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace: PI_WORKSPACE, kind: ToolsKind.name, from: "" });
+		const [row] = (await chordUntil(list, ({ rows }) => rows.length > 0, within("the switches", ctx))).rows;
+		const thing = row === undefined ? undefined : idOf(ToolsKind, row);
+		assert.ok(thing);
+		const switches = await ctx.get(ToolsKind.contract, { workspace: PI_WORKSPACE, thing });
+		await switches.switchTool?.({ tool: "viewers", on: false }, ctx);
+	});
+
+	assert.equal((await closed).reason, "hidden");
+	assert.equal(await address(vic), null);
+	assert.notEqual(await address(ben), null);
+});
 
 it("asks only the people who may take control, until one does it or none can", { skip: PAGE_SKIP }, async () => {
 	await using at = await browsing([
@@ -99,22 +168,28 @@ async function view<T>(
 }
 
 /** The live view as `who`'s page opens it: a socket at an address signed in for them. */
-async function viewSocket(
-	{ page: { server }, session }: Browsing,
-	{ person: subject, name }: Person,
-): Promise<WebSocket> {
-	const { url } = await server.host.root(async (ctx) => {
-		const signIns = await ctx.get(SignIns, {});
+async function viewSocket(at: Browsing, who: Person): Promise<WebSocket> {
+	const signIn = await signInOf(at, who);
 
-		const { signIn } = await signIns.issue(
-			{ person: subject, name, provider: "test", subject, label: "", kind: "browser" },
-			ctx,
-		);
+	const { url } = await at.page.server.host.root(
+		async (ctx) => (await ctx.get(SignIns, {})).urlToken({ signIn, path: `${VIEW_PATH}/${at.session}/${MAIN}` }, ctx),
+		context,
+	);
 
-		return signIns.urlToken({ signIn, path: `${VIEW_PATH}/${session}/${MAIN}` }, ctx);
-	}, context);
+	return new WebSocket(new URL(url, `ws://127.0.0.1:${String(at.page.server.port)}`));
+}
 
-	return new WebSocket(new URL(url, `ws://127.0.0.1:${String(server.port)}`));
+async function signInOf(at: Browsing, { person: subject, name }: Person) {
+	const { signIn } = await at.page.server.host.root(
+		async (ctx) =>
+			(await ctx.get(SignIns, {})).issue(
+				{ person: subject, name, provider: "test", subject, label: "", kind: "browser" },
+				ctx,
+			),
+		context,
+	);
+
+	return signIn;
 }
 
 async function requests(ctx: Ctx<PiRoamPrincipal>) {

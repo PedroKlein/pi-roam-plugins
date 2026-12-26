@@ -40,12 +40,12 @@ sign-ins of another.
 A session's **Browser** pane (its "+" menu) shows the session's browser live, and opens by itself beside the chat
 when an agent starts one. From the top it has the tabs, the address with back, forward and reload, the page, who is
 using it, and the last steps taken: the pages opened, what was clicked or filled (never what was typed) and the page's
-errors. Anyone present in the session can watch.
+errors. Anyone present in the session can watch, unless it is hidden from Viewers (see Settings).
 
 **Take control** (it needs Use on This device) lets your mouse, wheel and keys reach the page, and the tabs, the
 address and its buttons work, while the agents' browser calls wait; **Hand back**, or closing the pane, lets them go
-on. If your page goes away, control is given back 10 seconds later. While someone else has control, **Take over** gives it
-to you. When no browser runs you can open a page without it. A dialog that blocks the page shows over it, to answer without
+on. If your page goes away, control is given back 10 seconds later. While someone else has control, **Ask for control**
+asks them: they give it to you or keep it, and **Take over now** takes it without waiting for their answer. When no browser runs you can open a page without it. A dialog that blocks the page shows over it, to answer without
 taking control (it needs Use too).
 
 In a session with subagents the pane has a menu on top to choose whose browser it shows. It opens at a browser when that
@@ -81,6 +81,10 @@ with the cookies and local storage of the last one that closed. Before you do:
 
 Turn it on again and nothing more is saved; what was kept is deleted when the next browser starts there. Only people have
 this switch, not the agents' tools.
+
+**Show the live page to Viewers** is on. Turn it off and people who may only watch the session no longer get the picture;
+an open pane stops within 5 seconds. They still see the list of steps. What the agent puts in the conversation, its
+screenshots too, stays visible to everyone there. Only people have this switch.
 
 ## Develop
 

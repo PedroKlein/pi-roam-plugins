@@ -1,19 +1,21 @@
 // What the server knows of each conversation's browser, by its name (`browserName`): who drives it by hand, its tabs, its window's size, what was done in
 // it lately, the dialog its page waits on, the person's help an agent asked for and how it closed. Told to each watcher, and waited for by the agents' calls.
 // Kept in memory: a reload or restart lets go of every browser.
-import type { Static } from "@earendil-works/pi-roam/v1";
+import type { PersonId, Static } from "@earendil-works/pi-roam/v1";
 import type { ClosedBrowser, PageDialog, Step, StepInput, TabRow } from "../contract.ts";
 import type { SizeName } from "./sizes.ts";
 
 /** A person driving a browser. */
 export interface Driving {
-	readonly person: string;
+	readonly person: PersonId;
 	readonly name: string;
 }
 
 /** A browser as the server knows it. */
 export interface BrowserState {
 	readonly driver: Driving | null;
+	/** Who asks the driver for control, the first first. */
+	readonly askers: readonly Driving[];
 	readonly tabs: Tabs;
 	readonly size: SizeName;
 	readonly steps: Static<typeof Step>[];
@@ -31,6 +33,7 @@ const GONE_AFTER_MS = 10_000;
 
 const START: BrowserState = {
 	driver: null,
+	askers: [],
 	tabs: [],
 	size: "desktop",
 	steps: [],
@@ -61,8 +64,35 @@ export function changeBrowser(browser: string, change: Partial<BrowserState>): v
 
 /** `driver` drives browser `browser` by hand, whoever did before, until they hand it back or stop viewing it. */
 export function drive(browser: string, driver: Driving): void {
-	changeBrowser(browser, { driver });
+	const askers = browserState(browser).askers.filter(({ person }) => person !== driver.person);
+	changeBrowser(browser, { driver, askers });
 	letGoUnlessViewed(browser, driver.person);
+}
+
+/** Nobody drives browser `browser` any more, so there is nobody to ask for it. */
+export function letGo(browser: string): void {
+	changeBrowser(browser, { driver: null, askers: [] });
+}
+
+/** `asker` asks whoever drives browser `browser` for control. */
+export function askControl(browser: string, asker: Driving): void {
+	const { driver, askers } = browserState(browser);
+
+	if (driver !== null && [driver, ...askers].every(({ person }) => person !== asker.person)) {
+		changeBrowser(browser, { askers: [...askers, asker] });
+	}
+}
+
+/** Gives control of browser `browser` to `person`, who asked for it, or answers them no. */
+export function answerAsker(browser: string, person: PersonId, give: boolean): void {
+	const { askers } = browserState(browser);
+	const asker = askers.find((each) => each.person === person);
+
+	if (give && asker !== undefined) {
+		drive(browser, asker);
+	} else {
+		changeBrowser(browser, { askers: askers.filter((each) => each !== asker) });
+	}
 }
 
 /** `person` views browser `browser` live; answers the stop. */
@@ -92,8 +122,16 @@ function letGoUnlessViewed(browser: string, person: string): void {
 		setTimeout(() => {
 			leaving.delete(view);
 
-			if (!views.has(view) && browserState(browser).driver?.person === person) {
-				changeBrowser(browser, { driver: null });
+			if (views.has(view)) {
+				return;
+			}
+
+			const { driver, askers } = browserState(browser);
+
+			if (driver?.person === person) {
+				letGo(browser);
+			} else if (askers.some((each) => each.person === person)) {
+				changeBrowser(browser, { askers: askers.filter((each) => each.person !== person) });
 			}
 		}, GONE_AFTER_MS).unref(),
 	);

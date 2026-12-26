@@ -162,6 +162,42 @@
 	color: var(--semantic-color-text-primary);
 }
 
+.asker {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: 8px 12px;
+	border-radius: 4px;
+	background: var(--semantic-color-background-fill-secondary-warning);
+}
+
+.asker > .statusText {
+	flex-basis: 10rem;
+}
+
+.pane[data-narrow] .asker {
+	order: 1;
+}
+
+.hidden {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 48px 16px;
+	text-align: center;
+	border-radius: 4px;
+	outline: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-surface);
+}
+
+.hidden > svg {
+	color: var(--semantic-color-text-secondary);
+}
+
 .note {
 	display: flex;
 	flex: none;
