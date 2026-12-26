@@ -26,6 +26,17 @@ now.
 The session's browser is agent-browser's session `pi-<session id>`, so you can look at it yourself:
 `agent-browser --session pi-<session id> screenshot`.
 
+## The Browser pane
+
+A session's **Browser** pane (its "+" menu) shows the session's browser live, and opens by itself beside the chat
+when an agent opens a page. **Take control** (it needs Use on This device) lets your mouse, wheel and keys reach the
+page while the agents' browser calls wait; **Hand back**, or closing the pane, lets them go on. Anyone present in the
+session can watch.
+
+The pane gets the picture from agent-browser's stream (`agent-browser stream status`), which only accepts local
+connections, so the plugin's server relays it over its own socket (`/x/pedroklein.browser/view/<session>`), signed in
+once per connection.
+
 ## Settings
 
 **Browser** in Global's agent tools: a switch per tool, and whether agents may change the switches. Override it in
@@ -33,5 +44,6 @@ any place below.
 
 ## Develop
 
-`test/tools.test.ts` runs the tools through an agent on a fake model against the real `agent-browser`, and is skipped
-when it isn't installed.
+`test/tools.test.ts` runs the tools through an agent on a fake model against the real `agent-browser` (and checks that
+they wait while a person has control), and is skipped when it isn't installed. Try the pane in a lab Pi
+(`scripts/lab.sh`).

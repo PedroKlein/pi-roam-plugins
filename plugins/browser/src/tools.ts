@@ -10,11 +10,12 @@ import {
 	obj,
 	opt,
 	PluginError,
+	type SessionId,
 	str,
 } from "@earendil-works/pi-roam/v1";
-import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
-import { answered, type CodeModeTool, defineTool } from "@earendil-works/pi-roam/v1/worker/harness";
-import { ToolsKind } from "../contract.ts";
+import { chord, type ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
+import { answered, type CodeModeTool, defineTool, Shows } from "@earendil-works/pi-roam/v1/worker/harness";
+import { BrowserView, ToolsKind } from "../contract.ts";
 import { browserPlugin } from "../plugin.ts";
 import { type Answer, agentBrowser } from "./agent-browser.ts";
 
@@ -27,15 +28,22 @@ export interface BrowserSource {
 /** The description of the tools' namespace. */
 export const TOOLS_DESCRIPTION =
 	"Browser: a headless browser of this session's own (agent-browser), kept between calls: open a page, snapshot it " +
-	"for refs (@e1…), click and fill by ref or CSS selector, read its text, take screenshots.";
+	"for refs (@e1…), click and fill by ref or CSS selector, read its text, take screenshots. People watch it live in " +
+	"the session's Browser pane; while one of them has taken control, each call waits until they hand it back (the " +
+	"page may have changed then: snapshot again).";
 
 const Target = described(str({ min: 1, max: 1000 }), "A ref from snapshot (`@e3`) or a CSS selector.");
 const ImageBlock = obj({ type: lit("image"), data: str(), mimeType: str({ max: 100 }) });
 
 /** The tools, in the switches' order. */
 export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
-	const run = async (env: ExecutionEnv | undefined, args: readonly string[], context: Context) =>
-		agentBrowser(machine(env), source.session, args, context);
+	const run = async (env: ExecutionEnv | undefined, args: readonly string[], context: Context) => {
+		const where = machine(env);
+
+		await untilNoDriver(source.session, context);
+
+		return agentBrowser(where, source.session, args, context);
+	};
 
 	return [
 		defineTool({
@@ -45,6 +53,8 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			structuredOutputSchema: obj({ title: str(), url: str() }),
 			execute: async ({ url }, api, context) => {
 				const data = await run(api.env, ["open", url], context);
+
+				await showPane(context);
 
 				return answered({ title: asText(data["title"]), url: asText(data["url"]) });
 			},
@@ -160,6 +170,19 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			},
 		}),
 	];
+}
+
+/** Waits while a person drives the session's browser by hand. */
+async function untilNoDriver(session: string, context: Context): Promise<void> {
+	await chord(async (ctx) => (await ctx.get(BrowserView, { session: session as SessionId })).free({}, ctx), context);
+}
+
+/** Opens the Browser pane for the people viewing the session, without taking their focus. */
+async function showPane(context: Context): Promise<void> {
+	await chord(
+		async (ctx) => (await ctx.get(Shows, {})).showPart({ part: browserPlugin.id("pane"), value: "" }, ctx),
+		context,
+	);
 }
 
 function name(tool: string): string {
