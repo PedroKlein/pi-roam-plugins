@@ -4,6 +4,7 @@ import {
 	agentTool,
 	type Context,
 	isChordError,
+	type PersonId,
 	type RequestId,
 	SessionRequestWrites,
 } from "@earendil-works/pi-roam/v1";
@@ -33,6 +34,8 @@ interface Asking {
 	readonly plan: PlanId;
 	readonly step: string;
 	readonly input: { title: string; detail?: string; doneWhen?: string; holds: string[] };
+	/** The one person asked; everyone here without. */
+	readonly to?: PersonId;
 	readonly callId: string;
 }
 
@@ -45,13 +48,13 @@ const DONE = { status: "terminal", outcome: { status: "completed", result: null 
 
 /** Asks the person in the name of a waiting task (the same task asks once); nothing when the step no longer needs it. */
 async function ask(
-	{ plan, step, input, callId }: Asking,
+	{ plan, step, input, to, callId }: Asking,
 	{ taskId, conversationId }: Pick<Invocation, "taskId" | "conversationId">,
 	context: Context,
 ): Promise<RequestId | undefined> {
 	const { request } = await raiseAsAgents(
 		YourStep,
-		{ input, why: "" },
+		{ input, why: "", ...(to === undefined ? {} : { to: [to] }) },
 		withRequestInvocation({ taskId, conversationId, callId }, context),
 	);
 
@@ -119,25 +122,29 @@ export const AskPerson = defineTask<Asking, State, null>({
 			// The server checked a resolved request's result against the request type's answer.
 			const answer: StepAnswer = settled.status === "resolved" ? (settled.result as StepAnswer) : { did: false };
 
-			const { steps, applied } = await chord(async (ctx) => {
+			const { steps, applied, by } = await chord(async (ctx) => {
 				const ref = await getThingWith(PlanKind, plan, "edit", ctx);
 				const note = answer.said === undefined ? {} : { note: answer.said };
 				const step = ref.steps.value.find((each) => each.id === id);
 
 				if (step?.request !== request || step.status !== "todo") {
-					return { steps: ref.steps.value, applied: settled.status === "resolved" };
+					return { steps: ref.steps.value, applied: settled.status === "resolved", by: step?.doneBy };
 				}
 
 				const edited = await ref.mark({ step: id, status: answer.did ? "done" : "stuck", ...note }, ctx);
 
-				return { steps: edited.steps, applied: true };
+				return {
+					steps: edited.steps,
+					applied: true,
+					by: edited.steps.find((each) => each.id === id)?.doneBy,
+				};
 			}, context);
 
 			const conversation = await runtime.conversation(runtime.conversationId, context);
 
 			await runtime.commit(async (tx) => {
 				if (applied) {
-					const said: Answered = { title: input.title, ...answer };
+					const said: Answered = { title: input.title, ...answer, ...(by === undefined ? {} : { by }) };
 
 					await conversation?.admit(tx, {
 						type: "input",
@@ -196,11 +203,12 @@ function toAsk(steps: readonly Step[]): Step[] {
 }
 
 function asking(plan: PlanId, step: Step, steps: readonly Step[], callId: string): Asking {
-	const { id, title, detail, doneWhen } = step;
+	const { id, title, detail, doneWhen, who } = step;
 
 	return {
 		plan,
 		step: id,
+		...(who === undefined ? {} : { to: who.person }),
 		callId,
 		input: {
 			title,
@@ -230,13 +238,15 @@ async function withdraw(requests: readonly RequestId[], context: Context): Promi
 	}
 }
 
-function answeredText(id: string, { title, did, said }: Answered, steps: readonly Step[]): string {
+function answeredText(id: string, { title, did, said, by }: Answered, steps: readonly Step[]): string {
 	const free = freeSteps(steps)
 		.filter((step) => !step.yours)
 		.map((step) => step.id);
 
+	const name = by?.name ?? "Someone here";
+
 	return [
-		did ? `The person did their step "${title}" (${id}).` : `The person can't do their step "${title}" (${id}).`,
+		`${name} ${did ? "did" : "can't do"} the step "${title}" (${id}).`,
 		...(said === undefined || said === "" ? [] : [`They said: ${said}`]),
 		did
 			? `Free to start now: ${free.length === 0 ? "nothing new" : free.join(", ")}.`

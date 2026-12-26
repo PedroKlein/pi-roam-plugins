@@ -8,9 +8,11 @@ import {
 	int,
 	invalid,
 	type JsonValue,
+	NO_THING,
 	obj,
 	opt,
 	type PiRoamPrincipal,
+	ShareList,
 	str,
 	ThingsList,
 	until,
@@ -30,6 +32,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { CHANGES, NewStep, Note, PlanId, PlanKind, type Step, StepId, StepStatus, Steps } from "../contract.ts";
 import { followUp } from "./asking.ts";
+import { answerers } from "./people.ts";
 import { freeSteps, isFinished } from "./steps.ts";
 import { Told, tellChange } from "./told.ts";
 
@@ -40,15 +43,16 @@ const Free = described(arr(StepId), "Steps that can start now.");
 const BY_NAME = (verb: string) => agentTool(PlanKind.name, verb);
 
 export const PLAN_DESCRIPTION =
-	"Plans: steps you keep current while you work, shown to the person beside the chat. Make one for work of several " +
+	"Plans: steps you keep current while you work, shown to the people beside the chat. Make one for work of several " +
 	"steps, never for a short task.";
 
 export const PLAN_INSTRUCTIONS =
 	`Make a plan with ${BY_NAME("make")}, then keep it true: ${BY_NAME("step")} with \`doing\` before you work on a ` +
 	"step and `done` with what came out as soon as it is done, not all at the end. Several steps may be under way at " +
 	`once. When the work turns out different, ${BY_NAME("change")} the plan and say why. Mark a step \`yours: true\` ` +
-	"when only the person can do it (sign in, decide, check a device): they are asked in their Inbox once it is free, " +
-	"and their answer comes to you as a message, so never wait for it. A subagent marks its own step: give it the " +
+	"when only a person can do it (sign in, decide, check a device), and name them in `who` when it is for one of the " +
+	"people here: they are asked in their Inbox once it is free, and the answer comes to you as a message, so never " +
+	"wait for it. A subagent marks its own step: give it the " +
 	"plan's id and the step's. For work larger than one session, make the plan in a place above with `workspace`: each " +
 	"step is then taken by a session, which keeps its own plan for it. The plan is finished once every step is done or " +
 	"skipped.";
@@ -70,8 +74,9 @@ export function planTools({ here }: SessionObjects): readonly CodeModeTool[] {
 			}),
 			structuredOutputSchema: obj({ told: Told, free: Free }),
 			subject: subjectOf,
-			execute: async ({ title, steps, workspace }, api, context) => {
+			execute: async ({ title, steps: asked, workspace }, api, context) => {
 				const { plan, made } = await chord(async (ctx) => {
+					const steps = await identified(asked, here.info.value.workspace, ctx);
 					const id = await makeAsAgents(here, workspace, PlanKind, { name: title, input: { steps } }, ctx);
 					const ref = await getThingWith(PlanKind, id, "edit", ctx);
 
@@ -81,7 +86,12 @@ export function planTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				await followUp(plan, { steps: made, withdraw: [] }, api, context);
 
 				return answered({
-					told: { kind: "made", plan, steps: made.length, yours: made.filter((step) => step.yours).length },
+					told: {
+						kind: "made",
+						plan,
+						steps: made.length,
+						yours: made.filter((step) => step.yours && step.who === undefined).length,
+					},
 					free: idsOf(freeSteps(made)),
 				});
 			},
@@ -151,7 +161,16 @@ export function planTools({ here }: SessionObjects): readonly CodeModeTool[] {
 					const id = await named(plan, ctx);
 					const ref = await getThingWith(PlanKind, id, "edit", ctx);
 
-					return { id, edited: await ref.change(change, ctx) };
+					const { add, edit } = change;
+					const at = here.info.value.workspace;
+
+					const whole = {
+						...change,
+						...(add === undefined ? {} : { add: await identified(add, at, ctx) }),
+						...(edit === undefined ? {} : { edit: await identified(edit, at, ctx) }),
+					};
+
+					return { id, edited: await ref.change(whole, ctx) };
 				}, context);
 
 				const { id, edited } = changed;
@@ -190,6 +209,46 @@ function subjectOf(_args: unknown, outcome?: { readonly structuredOutput: unknow
 	const told = (outcome?.structuredOutput as { told?: Told } | undefined)?.told;
 
 	return told === undefined ? {} : { told };
+}
+
+/** `steps` with the id of each person they name, of those who can answer in `session`. */
+async function identified<S extends { readonly who?: string | undefined }>(
+	steps: readonly S[],
+	session: WorkspaceId,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<S[]> {
+	if (steps.every(({ who }) => who === undefined)) {
+		return [...steps];
+	}
+
+	const { list } = await ctx.get(ShareList, { workspace: session, thing: NO_THING });
+	const people = answerers((await until(list, () => true, ctx)).rows);
+
+	return steps.map((step) => {
+		const { who } = step;
+
+		if (who === undefined) {
+			return step;
+		}
+
+		const asked = people.filter(
+			({ person, name }) => person === who || name.toLowerCase() === who.trim().toLowerCase(),
+		);
+
+		const [one] = asked;
+
+		if (one === undefined || asked.length > 1) {
+			const known = people.map(({ person, name }) => `${name} (${person})`).join(", ");
+
+			throw invalid(
+				"args",
+				`${one === undefined ? "Nobody here is called" : "Several people here are called"} "${who}". ` +
+					`Give one of these by name or id: ${known}.`,
+			);
+		}
+
+		return { ...step, who: one.person };
+	});
 }
 
 /** The newest plan of `session` itself. */

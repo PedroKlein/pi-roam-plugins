@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- A step can be for one named person, who alone is asked. The agent names them, or I pick them when I add a step.
+- Notes, answers and finished steps say whose they are, in the plan and to the agent.
+
 ## [0.1.0]
 
 - Agents keep a plan as a thing of their session: steps with what counts as done, what they wait for and what came out.

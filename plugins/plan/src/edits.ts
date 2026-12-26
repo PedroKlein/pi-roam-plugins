@@ -1,18 +1,28 @@
 // The writes to a plan's steps, each a pure function of the steps before it. A refusal says what to do instead: an
 // agent reads it.
 import { invalid, type SessionId } from "@earendil-works/pi-roam/v1";
-import type { Change, Edited, Mark, NewStep, Step } from "../contract.ts";
+import type { Change, Edited, Mark, NewStep, Step, Who } from "../contract.ts";
 import { isClosed, waitsFor } from "./steps.ts";
 
-export function newSteps(added: readonly NewStep[], why?: string): Step[] {
-	return added.map((step) => ({
+/** The people that steps name, by how the steps name them. */
+type People = ReadonlyMap<string, Who>;
+
+export function newSteps(added: readonly NewStep[], people: People, why?: string): Step[] {
+	return added.map(({ yours, who, ...step }) => ({
 		...step,
+		...personOf({ yours, who }, people),
 		after: step.after ?? [],
-		yours: step.yours ?? false,
 		status: "todo",
 		comments: [],
 		...(why === undefined ? {} : { changed: why }),
 	}));
+}
+
+/** Whose step it is, as asked for: naming someone makes it theirs. */
+function personOf({ yours = false, who }: Pick<NewStep, "yours" | "who">, people: People): Pick<Step, "yours" | "who"> {
+	const person = who === undefined ? undefined : people.get(who);
+
+	return person === undefined ? { yours } : { yours: true, who: person };
 }
 
 /** Refuses steps that share an id, wait for one that isn't there, or wait for each other. */
@@ -49,7 +59,12 @@ export function checked(steps: Step[]): Step[] {
 	}
 }
 
-export function marked(steps: Step[], { step: id, status, note, conversation }: Mark, by: SessionId | null): Edited {
+export function marked(
+	steps: Step[],
+	{ step: id, status, note, conversation }: Mark,
+	by: SessionId | null,
+	doneBy?: Who,
+): Edited {
 	const step = found(steps, id);
 
 	if (by !== null && note === undefined && (status === "stuck" || status === "skipped")) {
@@ -72,7 +87,7 @@ export function marked(steps: Step[], { step: id, status, note, conversation }: 
 	}
 
 	const now = Date.now();
-	const { note: _note, by: before, startedAt, endedAt: _endedAt, request, ...kept } = step;
+	const { note: _note, by: before, startedAt, endedAt: _endedAt, doneBy: _doneBy, request, ...kept } = step;
 	const closes = status === "done" || status === "skipped";
 	const taken = by !== null && conversation !== undefined ? { session: by, conversation } : before;
 	const again = status === "todo";
@@ -86,6 +101,7 @@ export function marked(steps: Step[], { step: id, status, note, conversation }: 
 		...(again || started === undefined ? {} : { startedAt: started }),
 		...(closes ? { endedAt: now } : {}),
 		...(again || request === undefined ? {} : { request }),
+		...(again || doneBy === undefined ? {} : { doneBy }),
 	};
 
 	return {
@@ -94,7 +110,12 @@ export function marked(steps: Step[], { step: id, status, note, conversation }: 
 	};
 }
 
-export function changed(steps: Step[], { why, add = [], edit = [], skip = [] }: Change, by: SessionId | null): Edited {
+export function changed(
+	steps: Step[],
+	{ why, add = [], edit = [], skip = [] }: Change,
+	by: SessionId | null,
+	people: People,
+): Edited {
 	if (add.length + edit.length + skip.length === 0) {
 		throw invalid("args", "Nothing to change: give `add`, `edit` or `skip`.");
 	}
@@ -109,13 +130,32 @@ export function changed(steps: Step[], { why, add = [], edit = [], skip = [] }: 
 
 	const reason = why === undefined || why === "" ? {} : { changed: why };
 
-	const edited = steps.map((step) => {
+	const withdraw: Edited["withdraw"] = [];
+
+	const edited = steps.map((step): Step => {
 		const change = edits.get(step.id);
 
-		return change === undefined ? step : { ...step, ...change, ...reason };
+		if (change === undefined) {
+			return step;
+		}
+
+		const { yours, who, ...rest } = change;
+
+		if (yours === undefined && who === undefined) {
+			return { ...step, ...rest, ...reason };
+		}
+
+		// It is asked for anew, so the question to whoever had it goes.
+		const { who: _who, request, ...kept } = step;
+
+		if (request !== undefined) {
+			withdraw.push(request);
+		}
+
+		return { ...kept, ...rest, ...personOf({ yours, who }, people), ...reason };
 	});
 
-	let result: Edited = { steps: checked([...edited, ...newSteps(add, reason.changed)]), withdraw: [] };
+	let result: Edited = { steps: checked([...edited, ...newSteps(add, people, reason.changed)]), withdraw };
 
 	for (const step of skip) {
 		const next = marked(result.steps, { step, status: "skipped", ...(why === undefined ? {} : { note: why }) }, by);
@@ -125,11 +165,13 @@ export function changed(steps: Step[], { why, add = [], edit = [], skip = [] }: 
 	return result;
 }
 
-export function commented(steps: Step[], id: string, text: string): Step[] {
+export function commented(steps: Step[], id: string, text: string, by?: Who): Step[] {
 	const step = found(steps, id);
 
 	return steps.map((each) =>
-		each === step ? { ...step, comments: [...step.comments, { text, at: Date.now() }] } : each,
+		each === step
+			? { ...step, comments: [...step.comments, { text, at: Date.now(), ...(by === undefined ? {} : { by }) }] }
+			: each,
 	);
 }
 

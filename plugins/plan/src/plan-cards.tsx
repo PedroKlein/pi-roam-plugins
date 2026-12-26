@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { Answered, type PlanId, PlanKind, type Step } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { PlanIcon } from "./icons.tsx";
+import { useMeHere } from "./me.ts";
 import styles from "./plan.module.css";
 import { StepIcon } from "./step-icon.tsx";
 import { finishedAt, isFinished } from "./steps.ts";
@@ -216,7 +217,7 @@ function FinishedCard({ call, plan }: CardProps): ReactNode {
 
 function Result({ step }: { readonly step: Step }): ReactNode {
 	const t = useWords();
-	const words = resultOf(step, t);
+	const words = resultOf(step, useMeHere(), t);
 
 	return (
 		<li className={styles["result"]}>
@@ -232,19 +233,22 @@ function Result({ step }: { readonly step: Step }): ReactNode {
 /** A person's answer to their step, as the message it reached the agent in. */
 export function AnsweredLine({ entry }: EntryRendererProps<Answered>): ReactNode {
 	const t = useWords();
+	const me = useMeHere();
 
 	// An entry's data is only typed by its kind, never checked.
 	if (checkValue(Answered, entry.data) !== undefined) {
 		return null;
 	}
 
-	const { title, did, said } = entry.data;
+	const { title, did, said, by } = entry.data;
+	const other = by === undefined || by.person === me.person ? undefined : by.name;
+	const mine = t(did ? "youDid" : "youCannot", title);
 
 	return (
 		<div className={styles["moment"]} data-plan-answered={did}>
 			<StepIcon status={did ? "todo" : "stuck"} yours={did} />
 			<span>
-				{t(did ? "youDid" : "youCannot", title)}
+				{other === undefined ? mine : t(did ? "theyDid" : "theyCannot", other, title)}
 				{said === undefined || said === "" ? null : <span className={styles["quiet"]}>{said}</span>}
 			</span>
 		</div>

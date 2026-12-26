@@ -4,7 +4,13 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type SessionId, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	BACKGROUND_CONTEXT as context,
+	participant,
+	type SessionId,
+	sessionOf,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -17,6 +23,7 @@ import {
 	owner,
 	PHONE,
 	Place,
+	person,
 	SHOTS,
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
@@ -107,7 +114,7 @@ it("follows a plan from its card to its end", { skip: BROWSER_SKIP }, async () =
 	await browser.call("Input.insertText", { text: "Keep the old helper for the themes tests" });
 	await browser.screenshot(join(SHOTS, "plan-step.png"));
 	await browser.click('[data-plan-step="editor"] [data-plan-note-add]');
-	await reads(browser, '[data-plan-step="editor"] dl', "Your note\nKeep the old helper for the themes tests");
+	await reads(browser, '[data-plan-step="editor"] dl', "You\nKeep the old helper for the themes tests");
 	await browser.click('[data-plan-step="editor"] [aria-expanded]');
 
 	await browser.click('[data-plan-step="version"] [data-plan-done]');
@@ -202,6 +209,42 @@ it("asks for my step in the Inbox", { skip: BROWSER_SKIP }, async () => {
 	await browser.screenshot(join(SHOTS, "plan-inbox.png"));
 	await browser.click("[data-plan-did]");
 	await browser.wait(`!document.querySelector("[data-plan-ask]")`);
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("gives a step to someone, and closes it for them", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await sessionSaying(
+		[
+			script(
+				call("make", {
+					title: TITLE,
+					steps: [
+						{ id: "release", title: "Release it", who: "Ben" },
+						{ id: "tests", title: "Write the tests" },
+					],
+				}),
+			),
+			"The chip tests pass.",
+		],
+		"Ben",
+	);
+
+	await browser.click("[data-plan-line] button");
+	await reads(browser, "[data-plan]", "Ben’s step\nRelease it\nWaiting for Ben");
+	await browser.click("[data-plan-add]");
+	await browser.click("[data-plan-title]");
+	await browser.call("Input.insertText", { text: "Tell the users" });
+	await browser.click("[data-plan-who]");
+	await browser.click('[data-plan-doer="Ben"]');
+	await browser.click('form button[type="submit"]');
+	await reads(browser, "[data-plan]", "Ben’s step\nRelease it\nWaiting for Ben\nTell the users\nWaiting for Ben");
+
+	await browser.click('[data-plan-step="release"] [aria-expanded]');
+	await press(browser, `e.getAttribute("aria-label") === "Menu of Release it"`);
+	await browser.wait(`document.querySelector('[role="menuitem"]')`);
+	await browser.evaluate(`document.querySelector('[role="menuitem"]').click()`);
+	await reads(browser, "[data-plan]", "1 of 3 done");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
@@ -304,9 +347,13 @@ async function placeWith(
 	return { opened, home, path: [pi, home] };
 }
 
-/** The page on a session that was asked to port the tests and said its first two `answers`. */
-async function sessionSaying(answers: readonly string[]): Promise<OpenedPage> {
+/** The page on a session that was asked to port the tests and said its first two `answers`; `other` may join it. */
+async function sessionSaying(answers: readonly string[], other?: string): Promise<OpenedPage> {
 	const { opened, home, path } = await placeWith(answers);
+
+	if (other !== undefined) {
+		await person(opened.server, { name: other, in: [home], role: participant }, context);
+	}
 
 	const session: SessionId = await opened.server.host.root(async (ctx) => {
 		const by = { kind: "person", person: opened.as.person } as const;

@@ -65,15 +65,15 @@ function stepText(step: Step, steps: readonly Step[]): string {
 	const waits = waitsFor(step, steps).map(({ id }) => id);
 
 	return [
-		`- ${step.id} [${step.yours ? "the person's, " : ""}${stateText(step, waits)}]: ${step.title}`,
+		`- ${step.id} [${step.yours ? `${step.who === undefined ? "for a person here" : `for ${step.who.name}`}, ` : ""}${stateText(step, waits)}]: ${step.title}`,
 		...(step.detail === undefined ? [] : [`  ${step.detail}`]),
 		...(step.doneWhen === undefined ? [] : [`  Done when: ${step.doneWhen}`]),
 		...(step.note === undefined ? [] : [`  Note: ${step.note}`]),
-		...step.comments.map(({ text }) => `  The person wrote: ${text}`),
+		...step.comments.map(({ text, by }) => `  ${by?.name ?? "A person"} wrote: ${text}`),
 	].join("\n");
 }
 
-function stateText({ status, request }: Step, waits: readonly string[]): string {
+function stateText({ status, request, who }: Step, waits: readonly string[]): string {
 	if (status !== "todo") {
 		return status;
 	}
@@ -82,7 +82,7 @@ function stateText({ status, request }: Step, waits: readonly string[]): string 
 		return `waits for ${waits.join(", ")}`;
 	}
 
-	return request === undefined ? "free" : "the person was asked";
+	return request === undefined ? "free" : `${who?.name ?? "everyone here"} was asked`;
 }
 
 function doneOf(steps: readonly Step[]): string {

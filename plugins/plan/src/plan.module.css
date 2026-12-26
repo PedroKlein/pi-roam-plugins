@@ -279,14 +279,25 @@ summary.groupTitle {
 
 .addForm {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
+	flex-direction: column;
+	gap: 6px;
 	padding-inline: 10px;
 }
 
-.addForm > :first-child {
-	flex: 1 1 12rem;
+.addForm > h3 {
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.doer {
+	justify-content: space-between;
+	margin-block-end: 6px;
+}
+
+.addActions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
 }
 
 .line {

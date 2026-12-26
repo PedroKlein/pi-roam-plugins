@@ -11,6 +11,7 @@ import {
 	obj,
 	oneOf,
 	opt,
+	PersonId,
 	participant,
 	type RequestId,
 	SessionId,
@@ -32,6 +33,13 @@ export const StepId = str({ min: 1, max: 40, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
 
 const Request = str<RequestId>();
 
+const Who = obj({ person: PersonId, name: str() });
+
+/** A person, with the name they had then. */
+export type Who = Static<typeof Who>;
+
+const Asked = str({ min: 1, max: 200 });
+
 const After = arr(StepId, { max: STEPS_MAX });
 
 export const NewStep = obj({
@@ -40,7 +48,8 @@ export const NewStep = obj({
 	detail: opt(described(Note, "What someone doing the step needs to know, if the title doesn't say it.")),
 	doneWhen: opt(described(Note, "The check that tells the step is done.")),
 	after: opt(described(After, "Ids of the steps that must be done first.")),
-	yours: opt(described(bool(), "True for a step only the person can do. They are asked once it is free.")),
+	yours: opt(described(bool(), "True for a step only a person can do. The people here are asked once it is free.")),
+	who: opt(described(Asked, "The one person who should do it, by name. They alone are asked.")),
 });
 
 /** A step as an agent or a person writes it. */
@@ -53,6 +62,7 @@ const StepEdit = obj({
 	doneWhen: opt(Note),
 	after: opt(After),
 	yours: opt(bool()),
+	who: opt(Asked),
 });
 
 export const StepStatus = oneOf("todo", "doing", "stuck", "done", "skipped");
@@ -64,19 +74,22 @@ const Step = obj({
 	doneWhen: opt(Note),
 	after: After,
 	yours: bool(),
+	who: opt(Who),
 	status: StepStatus,
 	note: opt(Note),
 	changed: opt(Note),
 	by: opt(obj({ session: SessionId, conversation: ConversationKey })),
 	startedAt: opt(int()),
 	endedAt: opt(int()),
-	comments: arr(obj({ text: Note, at: int() }), { max: 50 }),
+	comments: arr(obj({ text: Note, at: int(), by: opt(Who) }), { max: 50 }),
 	request: opt(Request),
+	doneBy: opt(Who),
 });
 
 /**
  * One step: `note` says how it goes, what is in the way, what came out or why it was skipped, by its status; `changed`
- * why it was added or edited later; `by` the conversation that took it; `request` what asked the person for it.
+ * why it was added or edited later; `by` the conversation that took it; `request` what asked for it, `who` the one
+ * person it is for (anyone here without), and `doneBy` the person who did it or said they can't.
  */
 export type Step = Static<typeof Step>;
 
@@ -110,7 +123,7 @@ export type Edited = Static<typeof Edited>;
 
 /** A plan: in a session its agent's own, in a place above shared by the sessions below. */
 export const PlanKind = planPlugin.thing("plan", {
-	version: 1,
+	version: 2,
 	// A session's agents are at most Participant above it.
 	make: { atLeast: participant },
 	input: obj({ steps: arr(NewStep, { min: 1, max: STEPS_MAX }) }),
@@ -168,7 +181,7 @@ export const YourStep = planPlugin.request("your-step", {
 	describe: ({ title }) => title,
 });
 
-export const Answered = obj({ title: str(), did: bool(), said: opt(str()) });
+export const Answered = obj({ title: str(), did: bool(), said: opt(str()), by: opt(Who) });
 
 /** A person's answer to their step, as the conversation shows it. */
 export type Answered = Static<typeof Answered>;
