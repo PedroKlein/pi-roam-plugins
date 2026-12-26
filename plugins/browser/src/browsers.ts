@@ -26,6 +26,8 @@ type Tabs = Static<typeof TabRow>[];
 type Listener = (state: BrowserState) => void;
 
 const STEPS_KEPT = 50;
+/** How long a driver may be without the live view: a reload or a lost connection is back sooner. */
+const GONE_AFTER_MS = 10_000;
 
 const START: BrowserState = {
 	driver: null,
@@ -39,6 +41,8 @@ const START: BrowserState = {
 
 const states = new Map<string, BrowserState>();
 const listeners = new Map<string, Set<Listener>>();
+const views = new Map<string, number>();
+const leaving = new Map<string, ReturnType<typeof setTimeout>>();
 
 /** Browser `browser` now. */
 export function browserState(browser: string): BrowserState {
@@ -53,6 +57,50 @@ export function changeBrowser(browser: string, change: Partial<BrowserState>): v
 	for (const listener of listeners.get(browser) ?? []) {
 		listener(next);
 	}
+}
+
+/** `driver` drives browser `browser` by hand, whoever did before, until they hand it back or stop viewing it. */
+export function drive(browser: string, driver: Driving): void {
+	changeBrowser(browser, { driver });
+	letGoUnlessViewed(browser, driver.person);
+}
+
+/** `person` views browser `browser` live; answers the stop. */
+export function viewBrowser(browser: string, person: string): () => void {
+	const view = viewOf(browser, person);
+	views.set(view, (views.get(view) ?? 0) + 1);
+
+	return () => {
+		const left = (views.get(view) ?? 1) - 1;
+
+		if (left > 0) {
+			views.set(view, left);
+		} else {
+			views.delete(view);
+			letGoUnlessViewed(browser, person);
+		}
+	};
+}
+
+/** Lets go of browser `browser` if `person` drives it and doesn't view it for a while: the agents would wait for no one. */
+function letGoUnlessViewed(browser: string, person: string): void {
+	const view = viewOf(browser, person);
+	clearTimeout(leaving.get(view));
+
+	leaving.set(
+		view,
+		setTimeout(() => {
+			leaving.delete(view);
+
+			if (!views.has(view) && browserState(browser).driver?.person === person) {
+				changeBrowser(browser, { driver: null });
+			}
+		}, GONE_AFTER_MS).unref(),
+	);
+}
+
+function viewOf(browser: string, person: string): string {
+	return JSON.stringify([browser, person]);
 }
 
 /** Calls `listener` at each change of browser `browser`; answers the stop. */

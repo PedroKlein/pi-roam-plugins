@@ -63,6 +63,7 @@ export const messages = browserPlugin.messages({
 		nobodyCame: "Nobody took over in time",
 		keys: "Keys to the page",
 		take: "Take control",
+		takeOver: "Take over",
 		handBack: "Hand back",
 		youDrive: "You have control. The agent is waiting.",
 		otherDrives: (name: string) => `${name} has control. The agent is waiting.`,

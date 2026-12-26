@@ -35,7 +35,16 @@ import { BrowserView, HandOff, SWITCHES, ToolsKind, VIEW_PATH } from "./contract
 import { browserPlugin } from "./plugin.ts";
 import { actIn, resize } from "./src/acting.ts";
 import { type BrowserOwner, browserName } from "./src/agent-browser.ts";
-import { addStep, browserClosed, browserState, changeBrowser, untilFree, watchBrowser } from "./src/browsers.ts";
+import {
+	addStep,
+	browserClosed,
+	browserState,
+	changeBrowser,
+	drive,
+	untilFree,
+	viewBrowser,
+	watchBrowser,
+} from "./src/browsers.ts";
 import { answerDialog, isRunning } from "./src/local-browser.ts";
 import { signInsOf } from "./src/sign-ins.ts";
 import { CLOSE_GONE, type PageSocket, relay } from "./src/stream.ts";
@@ -114,10 +123,11 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 
 					await checkUse(things, device, session, caller, ctx);
 
-					changeBrowser(name, {
-						driver: { person: person.person, name: person.name },
-						...(asked === undefined ? {} : { asked }),
-					});
+					if (asked !== undefined) {
+						changeBrowser(name, { asked });
+					}
+
+					drive(name, { person: person.person, name: person.name });
 
 					return null;
 				},
@@ -206,6 +216,7 @@ function serveViewSocket(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					const name = browserName(owner);
+					page.once("close", viewBrowser(name, person.person));
 					await relay(page, name, () => drives(name, person));
 				},
 			},

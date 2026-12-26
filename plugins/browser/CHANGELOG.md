@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- With several people in a session: control is given back when the page of the person who has it goes away, another
+  Editor can take over, and an agent's request for a person goes to Editors only and stays open until one of them does it
+  or all say they can't.
 - Each subagent has a browser of its own, chosen from a menu in the pane. The pane opens by itself when a browser starts,
   not at each page.
 - **Sign out when the browser closes** can be turned off to keep sign-ins for the next browser (a new switch, on; the

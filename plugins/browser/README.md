@@ -44,7 +44,8 @@ errors. Anyone present in the session can watch.
 
 **Take control** (it needs Use on This device) lets your mouse, wheel and keys reach the page, and the tabs, the
 address and its buttons work, while the agents' browser calls wait; **Hand back**, or closing the pane, lets them go
-on. When no browser runs you can open a page without it. A dialog that blocks the page shows over it, to answer without
+on. If your page goes away, control is given back 10 seconds later. While someone else has control, **Take over** gives it
+to you. When no browser runs you can open a page without it. A dialog that blocks the page shows over it, to answer without
 taking control (it needs Use too).
 
 In a session with subagents the pane has a menu on top to choose whose browser it shows. It opens at a browser when that
@@ -52,7 +53,8 @@ one starts, and stays on the one you chose after that.
 
 When an agent needs a person, a card in the chat says what for. **Take control** there opens the pane; when you hand
 back, your **Note for the agent** comes to the conversation as a message and the agent goes on. **Can't do this now**
-tells it so. The request also shows in the Inbox and survives a restart.
+tells it so. Only people who may take control are asked (Editors), and the request stays open until one of them does it or
+all of them say they can't. The request also shows in the Inbox and survives a restart.
 
 The window has a size of its own, whatever the pane's shape: Desktop (1280 × 800), Tablet (820 × 1180) or Phone
 (390 × 844), from the menu beside the address. Only the size changes: the browser doesn't say that it is a phone.

@@ -14,8 +14,8 @@ import {
 	type HandedBack,
 	HandedBackEntry,
 	HandOff,
-	type HandOffAnswer,
 	type HandOffInput,
+	type HandOffResult,
 } from "../contract.ts";
 import { browserPlugin } from "../plugin.ts";
 
@@ -115,9 +115,13 @@ function endOf({ status, result }: RequestSettledValue): HandedBack | undefined 
 	switch (status) {
 		case "closed":
 			return undefined;
-		case "resolved":
-			// The server checked it against the request type's answer.
-			return { status, note: (result as HandOffAnswer).note };
+		case "resolved": {
+			// The server checked it against the request type's result.
+			const { note, declined } = result as HandOffResult;
+
+			return { status: declined === true ? "declined" : status, note };
+		}
+
 		case "declined":
 		case "expired":
 			return { status, note: "" };

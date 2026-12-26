@@ -3,6 +3,8 @@
 import {
 	arr,
 	bool,
+	custom,
+	editor,
 	int,
 	method,
 	nul,
@@ -10,7 +12,6 @@ import {
 	obj,
 	oneOf,
 	opt,
-	participant,
 	Server,
 	SessionId,
 	type Static,
@@ -91,6 +92,8 @@ const Asked = str({ max: 200 });
 
 const HandOffInput = obj({ reason: str({ max: 1000 }), conversation: ConversationKey });
 const HandOffAnswer = obj({ note: str({ max: 4000 }) });
+/** The answer, or `declined` once everyone asked can't do it. */
+const HandOffResult = obj({ note: str(), declined: opt(bool()) });
 
 /** What an agent asks a person to do in the browser, and in which conversation. */
 export type HandOffInput = Static<typeof HandOffInput>;
@@ -98,12 +101,25 @@ export type HandOffInput = Static<typeof HandOffInput>;
 /** What the person who did it tells the agent. */
 export type HandOffAnswer = Static<typeof HandOffAnswer>;
 
+export type HandOffResult = Static<typeof HandOffResult>;
+
 /** An agent needs a person in the browser: they take control, and handing back with a note answers it. */
 export const HandOff = browserPlugin.request("hand-off", {
 	version: 1,
 	input: HandOffInput,
 	answer: HandOffAnswer,
-	answeredBy: { atLeast: participant },
+	// Taking control needs Use on This device, which Editors have.
+	answeredBy: { atLeast: editor },
+	// One person who can't do it doesn't answer for the others.
+	resolve: custom<HandOffAnswer, typeof HandOffResult>(({ addressees, responses }) => {
+		const answered = responses.find((response) => response.kind === "answer");
+
+		if (answered !== undefined) {
+			return answered.answer;
+		}
+
+		return responses.length < addressees.length ? undefined : { note: "", declined: true };
+	}, HandOffResult),
 	raisedBy: "agents",
 	workerRaise: true,
 	// Pi Roam's own notice carries no answer: the plugin's waiting task delivers the note instead.
