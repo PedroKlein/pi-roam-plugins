@@ -18,13 +18,22 @@ import {
 import { makeThing, makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { TEST_MODEL_PROVIDER, type TestServer, testHarness, testServer } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { type IndexId, IndexKind, Profile, ReposKind, Workstream } from "../contract.ts";
+import { type IndexId, IndexKind, Profile, type ReposId, ReposKind, Workstream } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
 import { exportPlace, type Imported, importFolder } from "../src/files.ts";
 import { PlacesStore } from "../src/store.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BY = { kind: "plugin", plugin: placesPlugin.name } as const;
+
+const TICKETS = { url: "https://tickets.example.com/projects/CMK", name: "CMK tickets", reason: "what is planned" };
+
+const DASHBOARD = {
+	url: "https://dash.example.com/kms",
+	name: "Key dashboard",
+	reason: "",
+	repo: "github.example.com/strat/kms-lite",
+};
 
 let t: TestServer;
 let folder: string;
@@ -80,7 +89,7 @@ async function writeTree(): Promise<string> {
 		kind: "workstream",
 		name: "CMK",
 		repos: ["github.example.com/strat/kms-workflows"],
-		references: [{ repo: "github.example.com/cmk/docs", reason: "the docs" }],
+		references: [{ repo: "github.example.com/cmk/docs", reason: "the docs" }, TICKETS, DASHBOARD],
 		connections: [
 			{
 				from: "github.example.com/strat/kms-workflows",
@@ -106,6 +115,22 @@ async function writeTree(): Promise<string> {
 		kind: "workstream",
 		name: "Infra",
 		repos: ["github.example.com/strat/cmk-infra"],
+		connections: [
+			{
+				from: "github.example.com/strat/cmk-infra",
+				kind: "deploys-to",
+				to: "github.example.com/strat/kms-lite",
+				note: "its charts",
+			},
+		],
+	});
+
+	await place(join(work, "docs"), {
+		id: "work.docs",
+		kind: "workstream",
+		name: "Docs",
+		repos: ["github.example.com/strat/handbook"],
+		workstreams: [{ id: "work.cmk", reason: "what it documents" }],
 	});
 
 	return work;
@@ -166,6 +191,39 @@ describe("a workstream's neighbours", () => {
 		assert.deepEqual(cmk.referenced, []);
 	});
 
+	it("are also those whose repos connect with its own, and those that reference it", async () => {
+		await importIt(await writeTree());
+
+		const infra = await around(await idOf("work.infra"));
+
+		assert.deepEqual(
+			infra.connected.map(({ name, reason, connections }) => ({ name, reason, connections })),
+			[
+				{
+					name: "KMS",
+					reason: "the infra it runs on",
+					connections: [
+						{
+							from: "github.example.com/strat/cmk-infra",
+							kind: "deploys-to",
+							to: "github.example.com/strat/kms-lite",
+							note: "its charts",
+						},
+					],
+				},
+			],
+		);
+
+		const cmk = await around(await idOf("work.cmk"));
+
+		assert.deepEqual(brief(cmk.connected), [
+			{ name: "Docs", repos: ["github.example.com/strat/handbook"], reason: "what it documents" },
+		]);
+
+		// Already told as the workstream it sits in and the one it references.
+		assert.deepEqual((await around(await idOf("work.cmk.kms"))).connected, []);
+	});
+
 	it("are written back by an export, by their place.json ids", async () => {
 		const report = await importIt(await writeTree());
 		const out = join(folder, "out");
@@ -180,10 +238,114 @@ describe("a workstream's neighbours", () => {
 		>;
 
 		assert.deepEqual(kms["workstreams"], [{ id: "work.infra", reason: "the infra it runs on" }]);
+
+		const cmk = JSON.parse(await readFile(join(out, "work", "cmk", "place.json"), "utf8")) as Record<string, unknown>;
+
+		assert.deepEqual(cmk["references"], [
+			{ repo: "github.example.com/cmk/docs", reason: "the docs" },
+			TICKETS,
+			DASHBOARD,
+		]);
 	});
 });
 
 describe("an agent", () => {
+	it("reads in the prompt which workstreams connect with its own, and by what", async () => {
+		await importIt(await writeTree());
+		const h = await testHarness(t, { plugins: [ROOT] }, context);
+
+		try {
+			const infra = (await idOf("work.infra")) as WorkspaceId;
+
+			const repos = await withDeps(async ({ store, pi }, ctx) => {
+				const root = withTicks(await ctx.get(Workspace, { workspace: pi }), "move");
+				assert.ok(root);
+				await root.moveWorkspace({ workspace: h.workspace, to: infra }, ctx);
+
+				return (await store.thingsAt({ workspace: infra }, ctx)).repos;
+			});
+
+			await h.held(repos as ReposId, () => true, context);
+			h.respond([fauxAssistantMessage([fauxText("ok")])]);
+			assert.equal((await h.ask("Hi.", context)).status, "done");
+
+			const section = h.sections().get("pedroklein-places-repos") ?? "";
+			const [, connected = ""] = section.split("# Workstreams connected with this one");
+
+			assert.match(connected, /## KMS \(.+\): references this one, the infra it runs on/);
+			assert.match(connected, /- \S+\/cmk-infra deploys-to \S+\/kms-lite: its charts/);
+			assert.deepEqual(h.errors, []);
+		} finally {
+			await h.close(context);
+		}
+	});
+
+	it("reads in the prompt the pages of the workstream its own sits in, and one it references itself", async () => {
+		await importIt(await writeTree());
+		const h = await testHarness(t, { plugins: [ROOT] }, context);
+
+		try {
+			const kms = (await idOf("work.cmk.kms")) as WorkspaceId;
+
+			const repos = await withDeps(async ({ store, pi }, ctx) => {
+				const root = withTicks(await ctx.get(Workspace, { workspace: pi }), "move");
+				assert.ok(root);
+				await root.moveWorkspace({ workspace: h.workspace, to: kms }, ctx);
+
+				return (await store.thingsAt({ workspace: kms }, ctx)).repos;
+			});
+
+			await h.held(repos as ReposId, () => true, context);
+
+			const call = (code: string) =>
+				fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" });
+
+			h.respond([
+				call(
+					`return await tools.pedroklein__places__tools__reference({ url: "https://wiki.example.com/keys", name: "Key rotation", reason: "the steps" });`,
+				),
+				fauxAssistantMessage([fauxText("Referenced.")]),
+				fauxAssistantMessage([fauxText("ok")]),
+				call(
+					`return await tools.pedroklein__places__tools__reference({ url: "https://wiki.example.com/keys", name: "Rotating keys", reason: "", repo: "https://github.example.com/strat/kms-lite.git" });`,
+				),
+				fauxAssistantMessage([fauxText("Updated.")]),
+				fauxAssistantMessage([fauxText("ok")]),
+				call(
+					`return await tools.pedroklein__places__tools__unreference({ url: "https://wiki.example.com/keys" });`,
+				),
+				fauxAssistantMessage([fauxText("Removed.")]),
+				fauxAssistantMessage([fauxText("ok")]),
+			]);
+
+			assert.equal((await h.ask("Reference the wiki page.", context)).status, "done");
+			assert.equal(h.results()[0]?.isError, false, h.results()[0]?.text);
+			assert.equal((await h.ask("Hi.", context)).status, "done");
+
+			const section = h.sections().get("pedroklein-places-repos") ?? "";
+			const [own = "", above = ""] = section.split("# Workstreams around this one");
+
+			assert.ok(own.includes("- Key rotation: https://wiki.example.com/keys (the steps)"), section);
+			assert.ok(above.includes(`- ${TICKETS.name}: ${TICKETS.url} (${TICKETS.reason})`), section);
+			assert.ok(above.includes(`- ${DASHBOARD.name}, about ${DASHBOARD.repo}: ${DASHBOARD.url}\n`), section);
+
+			assert.equal((await h.ask("It is about kms-lite.", context)).status, "done");
+			assert.equal((await h.ask("Hi.", context)).status, "done");
+
+			const updated = h.sections().get("pedroklein-places-repos") ?? "";
+			const line = "- Rotating keys, about github.example.com/strat/kms-lite: https://wiki.example.com/keys\n";
+			assert.ok(updated.includes(line), updated);
+			assert.doesNotMatch(updated, /Key rotation/);
+
+			assert.equal((await h.ask("Remove it.", context)).status, "done");
+			assert.equal((await h.ask("Hi.", context)).status, "done");
+			assert.doesNotMatch(h.sections().get("pedroklein-places-repos") ?? "", /Rotating keys/);
+			assert.deepEqual(h.errors, []);
+		} finally {
+			await h.close(context);
+		}
+	});
+
 	it("references another workstream and then reads its repos in the prompt", async () => {
 		const h = await testHarness(t, { plugins: [ROOT] }, context);
 

@@ -199,6 +199,56 @@
 	color: var(--semantic-color-text-secondary);
 }
 
+.pageLink {
+	display: flex;
+	align-items: center;
+}
+
+.pageLink > a {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	text-decoration: none;
+}
+
+.detail .pageLink > a {
+	padding-inline-start: 0;
+}
+
+.pageLink > a > svg,
+.pageLink > button {
+	color: var(--semantic-color-text-secondary);
+}
+
+.connected {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 2px 8px 12px 38px;
+}
+
+.pickedHead {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+}
+
+.joined {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.open {
+	align-self: flex-start;
+	color: var(--semantic-color-text-link);
+	font: var(--semantic-typography-ui-secondary);
+	text-decoration: none;
+}
+
+.open:hover {
+	text-decoration: underline;
+}
+
 .flush {
 	align-self: flex-start;
 	margin-inline-start: calc(-1 * var(--semantic-dimension-space-padding-medium));
@@ -294,6 +344,68 @@
 	position: relative;
 }
 
+.frame {
+	position: absolute;
+	box-sizing: border-box;
+	overflow: hidden;
+	padding: 9px 14px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-ghost-hover);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* What doesn't fit beside the name wraps to a second line, out of sight. */
+.frameName {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 5px;
+	block-size: 1lh;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+.frameName > * {
+	overflow: hidden;
+	max-inline-size: 100%;
+	text-overflow: ellipsis;
+}
+
+.head {
+	position: absolute;
+	inline-size: 9px;
+	block-size: 8px;
+	translate: -100% -50%;
+	background: var(--semantic-color-text-secondary);
+	clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.head[data-back="true"] {
+	translate: 0 -50%;
+	clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+
+.head[data-on="true"] {
+	background: var(--semantic-color-text-link);
+}
+
+.count {
+	position: absolute;
+	box-sizing: border-box;
+	min-inline-size: 20px;
+	block-size: 20px;
+	padding-inline: 4px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 10px;
+	translate: -50% -50%;
+	background: var(--semantic-color-background-surface);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	font-size: 12px;
+	line-height: 18px;
+	text-align: center;
+}
+
 .map svg {
 	position: absolute;
 	inset: 0;
@@ -307,6 +419,10 @@
 	vector-effect: non-scaling-stroke;
 }
 
+.map path[data-dashed="true"] {
+	stroke-dasharray: 5 5;
+}
+
 .map path[data-on="true"] {
 	stroke: var(--semantic-color-text-link);
 	stroke-width: 2;
@@ -314,19 +430,34 @@
 
 .node {
 	position: absolute;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
 	box-sizing: border-box;
 	overflow: hidden;
-	padding-inline: 12px;
+	padding-inline: 10px;
 	border: 1px solid var(--semantic-color-border-secondary);
 	border-radius: var(--semantic-dimension-radius-small);
 	background: var(--semantic-color-background-canvas);
 	color: inherit;
 	font: var(--semantic-typography-ui-secondary);
-	font-weight: var(--semantic-font-weight-ui-emphasis);
 	text-align: start;
-	text-overflow: ellipsis;
 	white-space: nowrap;
 	cursor: pointer;
+}
+
+.node > strong {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.node > strong:only-child {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+	white-space: normal;
 }
 
 .node[aria-pressed="true"] {

@@ -43,9 +43,10 @@ import { placesPlugin } from "./plugin.ts";
 import { applyPlaceFile } from "./src/apply.ts";
 import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
+import { joinsAt, joinsOf, type PlaceNode } from "./src/joins.ts";
 import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
 import { MemoryTexts } from "./src/memory-text.ts";
-import { fingerprintOf, instructionsItem, parsePlaceFile } from "./src/place-file.ts";
+import { fingerprintOf, instructionsItem, parsePlaceFile, type WantedLink } from "./src/place-file.ts";
 import { livePlace, server } from "./src/roam.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
@@ -109,7 +110,12 @@ export default defineFacet((host) => {
 				{
 					kind: ReposKind,
 					name: "Repos",
-					input: { repos, references: input.references ?? [], connections: input.connections ?? [] },
+					input: {
+						repos,
+						references: input.references ?? [],
+						connections: input.connections ?? [],
+						links: input.links ?? [],
+					},
 					fixed: true,
 				},
 			];
@@ -222,6 +228,8 @@ export default defineFacet((host) => {
 					{ thing, workspace, references: input.references ?? [], connections: input.connections ?? [] },
 					ctx,
 				);
+
+				await store.setPageLinks({ thing, workspace, links: input.links ?? [] }, ctx);
 			});
 		},
 		implement: ({ thing, workspace, self }) => {
@@ -233,6 +241,10 @@ export default defineFacet((host) => {
 			const connections = self.derive([linkRow], ([{ rows }]) => rows[0]?.connections ?? []);
 			const workstreamRow = self.liveQuery(store.workstreamLinks.one, { thing }, { first: 1 });
 			const workstreams = self.derive([workstreamRow], ([{ rows }]) => rows[0]?.workstreams ?? []);
+
+			const pageRow = self.liveQuery(store.pageLinks.one, { thing }, { first: 1 });
+			const links = self.derive([pageRow], ([{ rows }]) => rows[0]?.links ?? []);
+			const linksBut = (url: string) => links.value.filter((l) => l.url !== url);
 
 			const setWorkstreams = async (all: WorkstreamLink[], ctx: Ctx<PiRoamPrincipal>): Promise<null> =>
 				store.setWorkstreamLinks({ thing, workspace, workstreams: all }, ctx);
@@ -265,6 +277,10 @@ export default defineFacet((host) => {
 				references: () => references,
 				connections: () => connections,
 				workstreams: () => workstreams,
+				links: () => links,
+				referLink: async (link, ctx) =>
+					store.setPageLinks({ thing, workspace, links: [...linksBut(link.url), link] }, ctx),
+				unreferLink: async ({ url }, ctx) => store.setPageLinks({ thing, workspace, links: linksBut(url) }, ctx),
 				referWorkstream: async (link, ctx) => {
 					if (
 						link.workstream === workspace ||
@@ -301,7 +317,7 @@ export default defineFacet((host) => {
 					setLinks({ connections: [...connections.value.filter((c) => !sameLink(c, link)), link] }, ctx),
 				disconnect: async (link, ctx) =>
 					setLinks({ connections: connections.value.filter((c) => !sameLink(c, link)) }, ctx),
-				setLinks: async (links, ctx) => setLinks(links, ctx),
+				setLinks: async (wanted, ctx) => setLinks(wanted, ctx),
 				add: async ({ repo }, ctx) => change(withRepo(repo), ctx),
 				remove: async ({ repo }, ctx) => change((all) => all.filter((r) => r !== repo), ctx),
 				local: async ({ query }) => {
@@ -360,6 +376,7 @@ export default defineFacet((host) => {
 					return found;
 				},
 				around: async ({ repos }, ctx) => around(store, await store.reposPlace({ thing: repos }, ctx), ctx),
+				graph: async (_args, ctx) => graphOf(await visibleRows(store, ctx), store, ctx),
 				place: async ({ workspace }, ctx) => {
 					const rows = await visibleRows(store, ctx);
 					const row = rows.find((r) => r.workspace === workspace);
@@ -485,12 +502,16 @@ async function visibleWorkstreams(store: StoreRef, ctx: Ctx<PiRoamPrincipal>) {
 
 /**
  * The workstreams around `workstream` the caller may see: those it sits inside (outermost first), every one inside it
- * (depth first) and those it references, each with its repos, references and connections.
+ * (depth first), those it references, and any other that connects with it, each with its repos, references and
+ * connections.
  */
 async function around(store: StoreRef, workstream: string, ctx: Ctx<PiRoamPrincipal>) {
 	const rows = await visibleRows(store, ctx);
 	const byId = new Map(rows.map((r) => [r.workspace, r]));
-	const linked = new Map((await store.allWorkstreamLinks({}, ctx)).map((l) => [l.workspace, l.workstreams]));
+	const graph = await graphOf(rows, store, ctx);
+	// A session may hold Repos from a place that is no workstream, which the graph doesn't have.
+	const references = await store.allWorkstreamLinks({}, ctx);
+	const referenced = references.find((l) => l.workspace === workstream)?.workstreams ?? [];
 
 	const neighbour = async (workspace: string, reason: string) => {
 		const row = byId.get(workspace);
@@ -509,6 +530,7 @@ async function around(store: StoreRef, workstream: string, ctx: Ctx<PiRoamPrinci
 				repos: [...row.repos],
 				references: [...links.references],
 				connections: [...links.connections],
+				links: [...(await store.pageLinksAt({ workspace }, ctx))],
 				reason,
 			},
 		];
@@ -539,11 +561,43 @@ async function around(store: StoreRef, workstream: string, ctx: Ctx<PiRoamPrinci
 	const all = async (list: readonly { id: string; reason: string }[]) =>
 		(await Promise.all(list.map(async ({ id, reason }) => neighbour(id, reason)))).flat();
 
+	const told = new Set([...outerIds, ...innerIds, ...referenced.map((w) => w.workstream)]);
+
+	const connected = joinsAt(workstream, joinsOf(graph))
+		.filter(({ other }) => !told.has(other))
+		.map(async ({ other, joins }) =>
+			(await neighbour(other, joins.find((j) => j.from === other)?.reason ?? "")).map((n) => ({
+				...n,
+				connections: joins.flatMap((j) => j.connections),
+			})),
+		);
+
 	return {
 		outer: await all(outerIds.map((id) => ({ id, reason: "" }))),
 		inner: await all(innerIds.map((id) => ({ id, reason: "" }))),
-		referenced: await all((linked.get(workstream) ?? []).map((w) => ({ id: w.workstream, reason: w.reason }))),
+		referenced: await all(referenced.map((w) => ({ id: w.workstream, reason: w.reason }))),
+		connected: (await Promise.all(connected)).flat(),
 	};
+}
+
+/** `rows` with what connects each to others. */
+async function graphOf(
+	rows: Awaited<ReturnType<typeof visibleRows>>,
+	store: StoreRef,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<PlaceNode[]> {
+	const links = new Map((await store.allLinks({}, ctx)).map((l) => [l.workspace, l.connections]));
+	const referenced = new Map((await store.allWorkstreamLinks({}, ctx)).map((l) => [l.workspace, l.workstreams]));
+
+	return rows.map(({ workspace, kind, parent, name, repos }) => ({
+		workspace,
+		kind,
+		parent,
+		name,
+		repos: [...repos],
+		connections: [...(links.get(workspace) ?? [])],
+		workstreams: [...(referenced.get(workspace) ?? [])],
+	}));
 }
 
 /** "Global → Work → kms" for `workspace` among `rows`. */
@@ -638,13 +692,15 @@ async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamP
 				const read = async <T>(fn: () => Promise<T>, none: T): Promise<T> => fn().catch(() => none);
 				const placeJson = await read(async () => (await readPlaceJson(folder)) ?? "", "");
 
-				const links =
+				const { workspace: at } = row;
+
+				const given =
 					row.kind === "profile"
-						? (parsePlaceFile(placeJson === "" ? "{}" : placeJson).meta as {
-								references: readonly { repo: string; reason: string }[];
-								connections: readonly RepoConnection[];
-							})
-						: await store.linksAt({ workspace: row.workspace }, ctx);
+						? parsePlaceFile(placeJson === "" ? "{}" : placeJson).meta
+						: {
+								...(await store.linksAt({ workspace: at }, ctx)),
+								links: await store.pageLinksAt({ workspace: at }, ctx),
+							};
 
 				return {
 					workspace: row.workspace,
@@ -653,29 +709,29 @@ async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamP
 					here: row.workspace === workspace,
 					instructions: await read(async () => readInstructions(folder), ""),
 					skills: await read(async () => readSkills(folder), []),
-					references: [...links.references],
-					connections: [...links.connections],
+					references: [...given.references],
+					links: [...given.links],
+					connections: [...given.connections],
 				};
 			}),
 	);
 }
 
-/** A profile's `place.json` references, each with its local folder (`""`: not here), and connections. */
+/** A profile's `place.json` references, each repo with its local folder (`""`: not here), and connections. */
 async function profileLinks(folder: string): Promise<{
 	references: { repo: string; reason: string; path: string }[];
+	links: WantedLink[];
 	connections: RepoConnection[];
 }> {
 	const text = await readPlaceJson(folder);
 
-	const { references, connections } = (text === undefined ? undefined : parsePlaceFile(text))?.meta ?? {
-		references: [],
-		connections: [],
-	};
+	const { references, links, connections } = parsePlaceFile(text ?? "{}").meta;
 
 	const local = references.length === 0 ? [] : await localRepos().catch(() => []);
 
 	return {
 		references: references.map((r) => ({ ...r, path: local.find((l) => l.identity === r.repo)?.path ?? "" })),
+		links: [...links],
 		connections: [...connections],
 	};
 }

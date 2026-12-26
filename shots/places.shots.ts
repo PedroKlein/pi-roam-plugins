@@ -43,7 +43,20 @@ const WORKSTREAMS = {
 			kind: "workstream",
 			name: "New checkout",
 			repos: [repo("storefront"), repo("orders-api"), repo("mailer"), repo("infra")],
-			references: [{ repo: repo("design-system"), reason: "The buttons and forms the storefront uses" }],
+			references: [
+				{ repo: repo("design-system"), reason: "The buttons and forms the storefront uses" },
+				{
+					url: "https://tickets.northwind.example/SHOP",
+					name: "SHOP tickets",
+					reason: "What is planned and who has it",
+				},
+				{
+					url: "https://dash.northwind.example/checkout",
+					name: "Checkout dashboard",
+					reason: "Failed payments, before and after a release",
+					repo: repo("orders-api"),
+				},
+			],
 			connections: [
 				{ from: repo("storefront"), to: repo("orders-api"), kind: "consumes", note: "Carts, orders and refunds." },
 				{ from: repo("storefront"), to: repo("design-system"), kind: "depends-on", note: "" },
@@ -55,6 +68,12 @@ const WORKSTREAMS = {
 					note: "The orders service on staging and production.",
 				},
 				{ from: repo("mailer"), to: repo("infra"), kind: "deploys-to", note: "" },
+				{
+					from: repo("storefront"),
+					to: repo("search-index"),
+					kind: "consumes",
+					note: "The search box and its suggestions.",
+				},
 			],
 		},
 		instructions: "The old shop stays up until the last customer has moved.",
@@ -65,13 +84,30 @@ const WORKSTREAMS = {
 			id: "search",
 			kind: "workstream",
 			name: "Faster search",
-			repos: [repo("storefront"), repo("search-index")],
+			repos: [repo("search-index"), repo("catalog")],
+			connections: [
+				{ from: repo("search-index"), to: repo("catalog"), kind: "consumes", note: "Every product, each night." },
+			],
 		},
 		instructions: "Measure before and after.",
 		skills: {},
 	},
 	partners: {
-		file: { id: "partners", kind: "workstream", name: "Docs for partners", repos: [repo("partner-docs")] },
+		file: {
+			id: "partners",
+			kind: "workstream",
+			name: "Docs for partners",
+			repos: [repo("partner-docs")],
+			connections: [
+				{
+					from: repo("partner-docs"),
+					to: repo("orders-api"),
+					kind: "depends-on",
+					note: "The API pages are made from its spec.",
+				},
+			],
+			workstreams: [{ id: "search", reason: "Partners ask how their products rank" }],
+		},
 		instructions: "Plain English.",
 		skills: {},
 	},
@@ -162,6 +198,10 @@ it("a workstream, its map, what its sessions get, and its profile", async (t) =>
 	await shot("instructions");
 	await open(work);
 	await reads("New checkout");
+	await size({ ...WINDOW, height: 860 });
+	await choose("Map");
+	await shot("workstreams");
+	await choose("List");
 	await size({ ...WINDOW, height: 700 });
 	await browser.click('button[aria-haspopup="menu"][data-place-menu], header button[aria-haspopup="menu"]');
 	await choose("Apply place.json again");

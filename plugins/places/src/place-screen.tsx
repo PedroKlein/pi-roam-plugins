@@ -13,7 +13,7 @@ import {
 	type WorkspaceViewProps,
 } from "@earendil-works/pi-roam/v1/web";
 import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
-import { type JSX, useEffect, useState } from "react";
+import { type JSX, useEffect, useMemo, useState } from "react";
 import {
 	ConfigKind,
 	IndexKind,
@@ -24,13 +24,19 @@ import {
 	Workstream,
 } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { ConnectedSection } from "./connected-section.tsx";
+import { useGraph } from "./graph.ts";
+import { joinsOf } from "./joins.ts";
+import { LinksSection } from "./links-section.tsx";
 import { MemorySection } from "./memory-section.tsx";
 import { useOverlap } from "./overlap.ts";
 import { PlaceMenu, Report } from "./place-menu.tsx";
 import styles from "./places.module.css";
-import { PlacesSection } from "./places-section.tsx";
-import { MapSection, ReposSection, useRepos } from "./repos-section.tsx";
+import { NewWorkstreamButton, PlacesSection } from "./places-section.tsx";
+import { MapSection, type OwnerOf, ReposSection, useRepos } from "./repos-section.tsx";
 import { SessionGets } from "./session-gets.tsx";
+import { workstreamMap } from "./workstream-map.ts";
+import { WorkstreamMapSection } from "./workstream-map-section.tsx";
 
 type Detail = Static<typeof PlaceDetail>;
 
@@ -97,7 +103,7 @@ function Place({
 	readonly index: IndexHeld;
 	readonly detail: Detail;
 }): JSX.Element {
-	const [mapped, setMapped] = useState(false);
+	const [mapped, setMapped] = useState<"repos" | "workstreams" | undefined>(undefined);
 
 	const config = useThing(
 		ConfigKind,
@@ -109,6 +115,17 @@ function Place({
 	const configHeld = config.kind === "ready" ? config.held : undefined;
 	const repos = useRepos(workspace, detail.repos === "" ? undefined : (detail.repos as IdOf<typeof ReposKind>));
 	const profile = detail.kind === "profile";
+	const places = useGraph(index, repos === undefined ? "" : JSON.stringify(repos.data));
+	const joins = useMemo(() => joinsOf(places), [places]);
+	const map = useMemo(() => workstreamMap(workspace, places, joins), [workspace, places, joins]);
+	const mapsPlaces = mapped === "workstreams" && map.layouts.length > 0;
+	const others = places.filter((p) => p.workspace !== workspace);
+	const ownerOf: OwnerOf = (repo) => others.find((p) => p.repos.includes(repo));
+	const gets = <SessionGets workspace={workspace} index={index} config={configHeld} />;
+
+	const showList = (): void => {
+		setMapped(undefined);
+	};
 
 	return (
 		<div className={styles["screen"]}>
@@ -121,12 +138,16 @@ function Place({
 					<StartComposer place={workspace} />
 				</div>
 				{configHeld !== undefined && <Problems config={configHeld} />}
-				{mapped && repos !== undefined && (
-					<MapSection
-						held={repos}
-						onList={() => {
-							setMapped(false);
-						}}
+				{mapped === "repos" && repos !== undefined && (
+					<MapSection held={repos} ownerOf={ownerOf} onList={showList} />
+				)}
+				{mapsPlaces && (
+					<WorkstreamMapSection
+						map={map}
+						places={places}
+						joins={joins}
+						actions={<NewWorkstreamButton workspace={workspace} />}
+						onList={showList}
 					/>
 				)}
 				<div className={styles["columns"]}>
@@ -134,19 +155,35 @@ function Place({
 						{detail.memory !== "" && (
 							<MemorySection workspace={workspace} thing={detail.memory as IdOf<typeof MemoryKind>} />
 						)}
-						<PlacesSection workspace={workspace} profile={profile} />
+						{repos !== undefined && (
+							<ConnectedSection workspace={workspace} places={places} joins={joins} held={repos} />
+						)}
+						<PlacesSection
+							workspace={workspace}
+							profile={profile}
+							mapped={mapsPlaces}
+							onMap={
+								map.layouts.length === 0
+									? undefined
+									: () => {
+											setMapped("workstreams");
+										}
+							}
+						/>
+						{profile && mapsPlaces && gets}
 					</div>
 					<div className={styles["column"]}>
 						{repos !== undefined && (
 							<ReposSection
 								held={repos}
-								mapped={mapped}
+								mapped={mapped === "repos"}
 								onMap={() => {
-									setMapped(true);
+									setMapped("repos");
 								}}
 							/>
 						)}
-						<SessionGets workspace={workspace} index={index} config={configHeld} />
+						{repos !== undefined && <LinksSection held={repos} />}
+						{!(profile && mapsPlaces) && gets}
 					</div>
 				</div>
 			</div>

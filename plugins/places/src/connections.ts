@@ -4,6 +4,17 @@ import type { RepoConnection, RepoReference } from "../contract.ts";
 export type Connection = Static<typeof RepoConnection>;
 export type Reference = Static<typeof RepoReference>;
 
+/** The message for each kind of connection, from where it starts and from where it ends. */
+export const VERBS = {
+	"depends-on": ["dependsOn", "neededBy"],
+	"deploys-to": ["deploysTo", "deployedFrom"],
+	configures: ["configures", "configuredBy"],
+	"shared-lib": ["sharesLibrary", "sharesLibrary"],
+	imports: ["imports", "importedBy"],
+	consumes: ["consumes", "consumedBy"],
+	related: ["relatesTo", "relatedTo"],
+} as const;
+
 /** A connection as `repo` sees it: the other repo, and whether `repo` is where it starts. */
 export interface Link {
 	readonly connection: Connection;

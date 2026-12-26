@@ -34,6 +34,7 @@ const groups = [
 		items: [
 			{ text: "Ask", link: "/ask" },
 			{ text: "Plan", link: "/plan" },
+			{ text: "Tree", link: "/tree" },
 			{ text: "Annotate", link: "/annotate" },
 			{ text: "ADHD", link: "/adhd" },
 		],

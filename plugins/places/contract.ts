@@ -19,7 +19,7 @@ import {
 import { toolSwitches } from "@earendil-works/pi-roam/v1/harness";
 import { messages } from "./messages.ts";
 import { placesPlugin } from "./plugin.ts";
-import { CONNECTION_KINDS } from "./src/place-file.ts";
+import { CONNECTION_KINDS, WEB_ADDRESS } from "./src/place-file.ts";
 
 /** A folder as typed (`~/` allowed), read on Pi's server machine. */
 export const FolderText = str({ max: 1000 });
@@ -31,6 +31,17 @@ export { CONNECTION_KINDS };
 
 /** A repo kept locally for reading, not worked on, and why. */
 export const RepoReference = obj({ repo: RepoIdentity, reason: str({ max: 500 }) });
+
+/** A page's address. */
+export const PageUrl = str({ min: 8, max: 2000, pattern: WEB_ADDRESS.source });
+
+/** A page the work needs (a ticket project, a wiki page, a dashboard), why, and the repo it is about, if only one. */
+export const LinkReference = obj({
+	url: PageUrl,
+	name: str({ min: 1, max: 100 }),
+	reason: str({ max: 500 }),
+	repo: opt(RepoIdentity),
+});
 
 /** A connection between two repos (`from` `kind` `to`), with an optional note. */
 export const RepoConnection = obj({
@@ -63,6 +74,7 @@ export const Workstream = placesPlugin.workspace("workstream", {
 		repos: opt(arr(RepoIdentity)),
 		references: opt(arr(RepoReference)),
 		connections: opt(arr(RepoConnection)),
+		links: opt(arr(LinkReference)),
 		fileId: opt(FileId),
 	}),
 });
@@ -75,10 +87,11 @@ export const LocalReference = obj({ repo: str(), reason: str(), path: str() });
 
 /**
  * What a config folder gives the agents' prompt: instructions, skills and, for a profile, its `place.json`'s references
- * (with their local folders) and connections, which reach every session below it.
+ * (with their local folders and links) and connections, which reach every session below it.
  */
 export const FolderPrompt = obj({
 	references: opt(arr(LocalReference)),
+	links: opt(arr(LinkReference)),
 	connections: opt(arr(RepoConnection)),
 	instructions: str(),
 	skills: arr(obj({ name: str(), description: str(), path: str() })),
@@ -97,6 +110,7 @@ export const ConfigLayer = obj({
 	instructions: str(),
 	skills: arr(obj({ name: str(), description: str(), path: str() })),
 	references: arr(RepoReference),
+	links: arr(LinkReference),
 	connections: arr(RepoConnection),
 });
 
@@ -154,19 +168,20 @@ export const LocalRepo = obj({ identity: str(), path: str() });
 export const RemoteRepo = obj({ identity: str(), description: str() });
 
 /**
- * A workstream's repos, by identity (`repos` finds or clones them), the repos it references for reading, and how they
- * connect.
+ * A workstream's repos, by identity (`repos` finds or clones them), the repos and pages it references for reading, and
+ * how the repos connect.
  */
 // Version 2 moved what reaches this machine and the owner's GitHub accounts from `edit` to `find`; version 3 added the
-// workstreams it references.
+// workstreams it references, version 4 the links.
 export const ReposKind = placesPlugin.thing("repos", {
-	version: 3,
+	version: 4,
 	make: { atLeast: editor },
 	state: {
 		repos: arr(str()),
 		references: arr(RepoReference),
 		connections: arr(RepoConnection),
 		workstreams: arr(WorkstreamLink),
+		links: arr(LinkReference),
 	},
 	methods: {
 		add: method(obj({ repo: RepoIdentity }), nul()),
@@ -177,6 +192,9 @@ export const ReposKind = placesPlugin.thing("repos", {
 		/** Adds another workstream to read, or updates its reason. */
 		referWorkstream: method(WorkstreamLink, nul()),
 		unreferWorkstream: method(obj({ workstream: str({ min: 1, max: 100 }) }), nul()),
+		/** Adds a page to read, or updates the name and reason of the one at the same address. */
+		referLink: method(LinkReference, nul()),
+		unreferLink: method(obj({ url: PageUrl }), nul()),
 		/** Adds a connection, or updates the note of the same `from`, `kind` and `to`. */
 		connect: method(RepoConnection, nul()),
 		disconnect: method(obj({ from: RepoIdentity, to: RepoIdentity, kind: oneOf(...CONNECTION_KINDS) }), nul()),
@@ -192,7 +210,7 @@ export const ReposKind = placesPlugin.thing("repos", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["repos", "references", "connections", "workstreams"],
+			gives: ["repos", "references", "connections", "workstreams", "links"],
 			atLeast: viewer,
 		},
 		edit: {
@@ -204,6 +222,8 @@ export const ReposKind = placesPlugin.thing("repos", {
 				"unrefer",
 				"referWorkstream",
 				"unreferWorkstream",
+				"referLink",
+				"unreferLink",
 				"connect",
 				"disconnect",
 				"setLinks",
@@ -220,6 +240,7 @@ export const ReposKind = placesPlugin.thing("repos", {
 		repos: arr(RepoIdentity),
 		references: opt(arr(RepoReference)),
 		connections: opt(arr(RepoConnection)),
+		links: opt(arr(LinkReference)),
 	}),
 });
 
@@ -235,7 +256,7 @@ export const WorkstreamSummary = obj({
 
 /**
  * A workstream next to another: one it sits inside, one inside it, or one it references (`reason`), with its repos,
- * references and connections.
+ * references, links and connections.
  */
 export const Neighbour = obj({
 	workstream: str(),
@@ -244,11 +265,31 @@ export const Neighbour = obj({
 	repos: arr(str()),
 	references: arr(RepoReference),
 	connections: arr(RepoConnection),
+	links: arr(LinkReference),
 	reason: str(),
 });
 
-/** The workstreams around one: those it sits inside (outermost first), those inside it, and those it references. */
-export const Around = obj({ outer: arr(Neighbour), inner: arr(Neighbour), referenced: arr(Neighbour) });
+/**
+ * The workstreams around one: those it sits inside (outermost first), those inside it, those it references, and any
+ * other whose repos connect with its own or that references it (`connections`: only those joining the two).
+ */
+export const Around = obj({
+	outer: arr(Neighbour),
+	inner: arr(Neighbour),
+	referenced: arr(Neighbour),
+	connected: arr(Neighbour),
+});
+
+/** A profile or workstream among all, with what connects it to others: its repos, connections and references. */
+export const PlaceNode = obj({
+	workspace: str(),
+	kind: str(),
+	parent: str(),
+	name: str(),
+	repos: arr(str()),
+	connections: arr(RepoConnection),
+	workstreams: arr(WorkstreamLink),
+});
 
 /** A place as its view reads it: kind, path, `place.json` id and the things it was made with (`""`: none). */
 export const PlaceDetail = obj({
@@ -272,15 +313,18 @@ export const ExportReport = obj({ folders: arr(str()) });
  * reads it. Import makes or updates places from a folder of `place.json` files; export writes a place and the places
  * in it as one (Editor at Global).
  */
-// Version 2 added `around`; version 3 asks it by the workstream's Repos thing (a session holds it from its own place).
+// Version 2 added `around`; version 3 asks it by the workstream's Repos thing (a session holds it from its own place);
+// version 4 added `graph` and what `around` answers as `connected`, version 5 the links `around` and `layers` answer.
 export const IndexKind = placesPlugin.thing("index", {
-	version: 3,
+	version: 5,
 	state: {},
 	methods: {
 		search: method(obj({ query: str({ min: 1, max: 200 }) }), arr(WorkstreamSummary)),
 		detail: method(obj({ workstream: str() }), WorkstreamSummary),
 		/** The workstreams around the one `repos` (its Repos thing) belongs to, those the caller may see. */
 		around: method(obj({ repos: str() }), Around),
+		/** Every place the caller may see, for the lists and maps of how workstreams connect. */
+		graph: method(obj({}), arr(PlaceNode)),
 		place: method(obj({ workspace: str() }), PlaceDetail),
 		/** Every level a session below the place gets, outermost first, this place last if it has a config folder. */
 		layers: method(obj({ workspace: str() }), arr(ConfigLayer)),
@@ -290,7 +334,7 @@ export const IndexKind = placesPlugin.thing("index", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["search", "detail", "around", "place", "layers"],
+			gives: ["search", "detail", "around", "graph", "place", "layers"],
 			atLeast: viewer,
 		},
 		files: { label: messages.message("tickFiles"), gives: ["read", "importFolder", "exportPlace"], atLeast: editor },
