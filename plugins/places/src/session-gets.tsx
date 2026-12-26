@@ -46,7 +46,8 @@ export function SessionGets({
 
 	// A workstream's own references are already in its repos.
 	const referring =
-		layers?.filter((l) => l.kind === "profile" && l.references.length + l.connections.length > 0) ?? [];
+		layers?.filter((l) => l.kind === "profile" && l.references.length + l.links.length + l.connections.length > 0) ??
+		[];
 
 	const row = (id: string, label: string, value: string): JSX.Element => (
 		<li>
@@ -76,7 +77,11 @@ export function SessionGets({
 				{layers !== undefined &&
 					row("skills", t("skills"), own > 0 && own < skills ? t("skillsFromHere", skills, own) : String(skills))}
 				{referring.length > 0 &&
-					row("references", t("references"), String(referring.flatMap((layer) => layer.references).length))}
+					row(
+						"references",
+						t("references"),
+						String(referring.flatMap((layer) => [...layer.references, ...layer.links]).length),
+					)}
 				<ModelRow workspace={workspace} row={row} sheet={sheet} />
 			</ul>
 			{folder !== undefined && (
@@ -133,6 +138,17 @@ export function SessionGets({
 						<ul className={styles["list"]}>
 							{layer.references.map((r) => (
 								<Item key={r.repo} title={repoWords(r.repo).name} note={r.reason} />
+							))}
+							{layer.links.map((l) => (
+								<Item
+									key={l.url}
+									title={
+										<a className={styles["open"]} href={l.url} rel="noreferrer" target="_blank">
+											{l.name}
+										</a>
+									}
+									note={l.reason}
+								/>
 							))}
 							{layer.connections.map((c) => (
 								<Item
@@ -283,7 +299,7 @@ function LayersSheet({
 	);
 }
 
-function Item({ title, note }: { readonly title: string; readonly note: string }): JSX.Element {
+function Item({ title, note }: { readonly title: ReactNode; readonly note: string }): JSX.Element {
 	return (
 		<li className={styles["item"]}>
 			{title}

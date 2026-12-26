@@ -25,7 +25,7 @@ import { layoutMap } from "./map-layout.ts";
 import styles from "./places.module.css";
 import { Section } from "./section.tsx";
 
-const READ = ["repos", "references", "connections", "workstreams"] as const;
+const READ = ["repos", "references", "connections", "workstreams", "links"] as const;
 
 /** The workstream a repo of another one belongs to. */
 export type OwnerOf = (repo: string) => PlaceNode | undefined;

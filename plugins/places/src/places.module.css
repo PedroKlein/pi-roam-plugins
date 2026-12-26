@@ -199,6 +199,22 @@
 	color: var(--semantic-color-text-secondary);
 }
 
+.pageLink {
+	display: flex;
+	align-items: center;
+}
+
+.pageLink > a {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	text-decoration: none;
+}
+
+.pageLink > a > svg,
+.pageLink > button {
+	color: var(--semantic-color-text-secondary);
+}
+
 .connected {
 	display: flex;
 	flex-direction: column;

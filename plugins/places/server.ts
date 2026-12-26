@@ -46,7 +46,7 @@ import { identityOf } from "./src/identity.ts";
 import { joinsAt, joinsOf, type PlaceNode } from "./src/joins.ts";
 import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
 import { MemoryTexts } from "./src/memory-text.ts";
-import { fingerprintOf, instructionsItem, parsePlaceFile } from "./src/place-file.ts";
+import { fingerprintOf, instructionsItem, parsePlaceFile, type WantedLink } from "./src/place-file.ts";
 import { livePlace, server } from "./src/roam.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
@@ -110,7 +110,12 @@ export default defineFacet((host) => {
 				{
 					kind: ReposKind,
 					name: "Repos",
-					input: { repos, references: input.references ?? [], connections: input.connections ?? [] },
+					input: {
+						repos,
+						references: input.references ?? [],
+						connections: input.connections ?? [],
+						links: input.links ?? [],
+					},
 					fixed: true,
 				},
 			];
@@ -223,6 +228,8 @@ export default defineFacet((host) => {
 					{ thing, workspace, references: input.references ?? [], connections: input.connections ?? [] },
 					ctx,
 				);
+
+				await store.setPageLinks({ thing, workspace, links: input.links ?? [] }, ctx);
 			});
 		},
 		implement: ({ thing, workspace, self }) => {
@@ -234,6 +241,10 @@ export default defineFacet((host) => {
 			const connections = self.derive([linkRow], ([{ rows }]) => rows[0]?.connections ?? []);
 			const workstreamRow = self.liveQuery(store.workstreamLinks.one, { thing }, { first: 1 });
 			const workstreams = self.derive([workstreamRow], ([{ rows }]) => rows[0]?.workstreams ?? []);
+
+			const pageRow = self.liveQuery(store.pageLinks.one, { thing }, { first: 1 });
+			const links = self.derive([pageRow], ([{ rows }]) => rows[0]?.links ?? []);
+			const linksBut = (url: string) => links.value.filter((l) => l.url !== url);
 
 			const setWorkstreams = async (all: WorkstreamLink[], ctx: Ctx<PiRoamPrincipal>): Promise<null> =>
 				store.setWorkstreamLinks({ thing, workspace, workstreams: all }, ctx);
@@ -266,6 +277,10 @@ export default defineFacet((host) => {
 				references: () => references,
 				connections: () => connections,
 				workstreams: () => workstreams,
+				links: () => links,
+				referLink: async (link, ctx) =>
+					store.setPageLinks({ thing, workspace, links: [...linksBut(link.url), link] }, ctx),
+				unreferLink: async ({ url }, ctx) => store.setPageLinks({ thing, workspace, links: linksBut(url) }, ctx),
 				referWorkstream: async (link, ctx) => {
 					if (
 						link.workstream === workspace ||
@@ -302,7 +317,7 @@ export default defineFacet((host) => {
 					setLinks({ connections: [...connections.value.filter((c) => !sameLink(c, link)), link] }, ctx),
 				disconnect: async (link, ctx) =>
 					setLinks({ connections: connections.value.filter((c) => !sameLink(c, link)) }, ctx),
-				setLinks: async (links, ctx) => setLinks(links, ctx),
+				setLinks: async (wanted, ctx) => setLinks(wanted, ctx),
 				add: async ({ repo }, ctx) => change(withRepo(repo), ctx),
 				remove: async ({ repo }, ctx) => change((all) => all.filter((r) => r !== repo), ctx),
 				local: async ({ query }) => {
@@ -515,6 +530,7 @@ async function around(store: StoreRef, workstream: string, ctx: Ctx<PiRoamPrinci
 				repos: [...row.repos],
 				references: [...links.references],
 				connections: [...links.connections],
+				links: [...(await store.pageLinksAt({ workspace }, ctx))],
 				reason,
 			},
 		];
@@ -676,13 +692,15 @@ async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamP
 				const read = async <T>(fn: () => Promise<T>, none: T): Promise<T> => fn().catch(() => none);
 				const placeJson = await read(async () => (await readPlaceJson(folder)) ?? "", "");
 
-				const links =
+				const { workspace: at } = row;
+
+				const given =
 					row.kind === "profile"
-						? (parsePlaceFile(placeJson === "" ? "{}" : placeJson).meta as {
-								references: readonly { repo: string; reason: string }[];
-								connections: readonly RepoConnection[];
-							})
-						: await store.linksAt({ workspace: row.workspace }, ctx);
+						? parsePlaceFile(placeJson === "" ? "{}" : placeJson).meta
+						: {
+								...(await store.linksAt({ workspace: at }, ctx)),
+								links: await store.pageLinksAt({ workspace: at }, ctx),
+							};
 
 				return {
 					workspace: row.workspace,
@@ -691,29 +709,29 @@ async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamP
 					here: row.workspace === workspace,
 					instructions: await read(async () => readInstructions(folder), ""),
 					skills: await read(async () => readSkills(folder), []),
-					references: [...links.references],
-					connections: [...links.connections],
+					references: [...given.references],
+					links: [...given.links],
+					connections: [...given.connections],
 				};
 			}),
 	);
 }
 
-/** A profile's `place.json` references, each with its local folder (`""`: not here), and connections. */
+/** A profile's `place.json` references, each repo with its local folder (`""`: not here), and connections. */
 async function profileLinks(folder: string): Promise<{
 	references: { repo: string; reason: string; path: string }[];
+	links: WantedLink[];
 	connections: RepoConnection[];
 }> {
 	const text = await readPlaceJson(folder);
 
-	const { references, connections } = (text === undefined ? undefined : parsePlaceFile(text))?.meta ?? {
-		references: [],
-		connections: [],
-	};
+	const { references, links, connections } = parsePlaceFile(text ?? "{}").meta;
 
 	const local = references.length === 0 ? [] : await localRepos().catch(() => []);
 
 	return {
 		references: references.map((r) => ({ ...r, path: local.find((l) => l.identity === r.repo)?.path ?? "" })),
+		links: [...links],
 		connections: [...connections],
 	};
 }

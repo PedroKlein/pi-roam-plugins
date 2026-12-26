@@ -33,6 +33,7 @@ and **What sessions get** (instructions, skills and the model, each opening to t
 
 - A workstream shows its **Memory**, edited in place, and its **Repos**, each opening to its connections. **Map** draws
   the repos and how they connect, those of another workstream in a frame with its name.
+- **Links** lists the pages it needs, each opening in a new tab.
 - **Connected workstreams** lists the ones it connects with and why, from either side.
 - A profile shows its **Workstreams**, with their repos and sessions counted. **Map** draws how all of those below it
   connect.
@@ -64,6 +65,10 @@ On a phone there are only the lists.
 - **References**: repos the workstream reads but doesn't change (an API, a library, docs), each with a reason; listed
   with their local folders, cloned when an agent adds one. A profile's `place.json` references reach every session
   below it.
+- **Links**: pages the workstream reads (a ticket project, a wiki page, a dashboard), each with a name and a reason;
+  written among `place.json`'s `references`, with a `url` instead of a `repo`. Prompts get the name, address and reason,
+  not the page, and sessions inside the workstream get them too, so keep to the few pages all of its work needs. A link
+  gives no access: agents open it with the tools or skills they have there, which the reason can name.
 - **Connections**: how two repos relate, `from` `kind` `to` (`depends-on`, `deploys-to`, `configures`, `shared-lib`,
   `imports`, `consumes`, `related`), with a note. A profile's `place.json` connections reach every session below it.
   Notes about a repo belong in the memory.
@@ -132,7 +137,7 @@ One switchable set, under *Agent tools* in a place's Settings (`pedroklein__plac
 | `read` | Reads one workstream whole |
 | `remember` | Rewrites the session's workstream memory |
 | `track` / `untrack` | Adds (cloning if needed) or removes a repo of the session's workstream |
-| `reference` / `unreference` | Adds (cloning if needed, with a reason) or removes a reference of the session's workstream: a repo, or another workstream |
+| `reference` / `unreference` | Adds (cloning if needed, with a reason) or removes a reference of the session's workstream: a repo, a page, or another workstream |
 | `connect` / `disconnect` | Adds or removes a connection between repos of the session's workstream |
 | `import` / `export` | Makes or updates places from a folder of `place.json` files; writes a place as one |
 

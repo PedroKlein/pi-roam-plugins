@@ -43,7 +43,19 @@ const WORKSTREAMS = {
 			kind: "workstream",
 			name: "New checkout",
 			repos: [repo("storefront"), repo("orders-api"), repo("mailer"), repo("infra")],
-			references: [{ repo: repo("design-system"), reason: "The buttons and forms the storefront uses" }],
+			references: [
+				{ repo: repo("design-system"), reason: "The buttons and forms the storefront uses" },
+				{
+					url: "https://tickets.northwind.example/SHOP",
+					name: "SHOP tickets",
+					reason: "What is planned and who has it",
+				},
+				{
+					url: "https://dash.northwind.example/checkout",
+					name: "Checkout dashboard",
+					reason: "Failed payments, before and after a release",
+				},
+			],
 			connections: [
 				{ from: repo("storefront"), to: repo("orders-api"), kind: "consumes", note: "Carts, orders and refunds." },
 				{ from: repo("storefront"), to: repo("design-system"), kind: "depends-on", note: "" },
