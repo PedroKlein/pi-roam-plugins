@@ -7,10 +7,8 @@ import {
 	epochNow,
 	type FacetHost,
 	forbidden,
-	invalid,
 	type PersonId,
 	type PiRoamPrincipal,
-	until,
 } from "@earendil-works/pi-roam/v1";
 import {
 	type ConversationKey,
@@ -24,7 +22,6 @@ import {
 	admitBySessionAccess,
 	CODEMODE_TOOL_NAME,
 	type Conversation,
-	type ConversationId,
 	configure,
 	defineDoc,
 	defineTask,
@@ -35,11 +32,12 @@ import {
 	LiveDoc,
 	type Message,
 } from "@earendil-works/pi-roam/v1/worker";
-import { type OpenHarness, SessionHarness, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
+import { type OpenHarness, SessionHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Expansion } from "@earendil-works/pi-roam/v1/worker/mentions";
 import { News, type SideChat, SideChats, type StartWith } from "../contract.ts";
 import { adhdPlugin } from "../plugin.ts";
 import { digest, doingNow } from "./digest.ts";
+import { conversationOf, mainChat } from "./main-chat.ts";
 import { Hidden, READING } from "./reading.ts";
 import { writeFrom } from "./writing.ts";
 
@@ -116,33 +114,9 @@ export function serveSideChats(host: FacetHost<PiRoamPrincipal>): void {
 		SideChats,
 		(_params, principal, _admitted, self) => {
 			const harness = self.registry(SessionHarness);
-			const settings = self.registry(SessionSettings);
 			const person = principal.kind === "person" ? principal.person : undefined;
 
-			const opened = async (ctx: Context): Promise<OpenHarness> => {
-				const open = await until(harness, (now) => now !== undefined, ctx);
-
-				if (open === undefined) {
-					throw invalid("args", "the session is closed");
-				}
-
-				await open.ready(ctx);
-
-				return open;
-			};
-
-			const known = async (ctx: Context) => {
-				const now = await until(settings, (value) => value?.known === true, ctx);
-
-				if (now?.known !== true) {
-					throw invalid("args", "the session is closed");
-				}
-
-				return now;
-			};
-
-			const mainOf = async (open: OpenHarness, ctx: Context): Promise<Conversation> =>
-				conversationOf(open, conversationId((await known(ctx)).main), ctx);
+			const { opened, known, mainOf } = mainChat(self);
 
 			/** The caller's own side chat `conversation`, with its harness. */
 			const own = async (conversation: ConversationKey, ctx: Context) => {
@@ -402,20 +376,6 @@ async function newsOf(
 	].join("\n");
 
 	return { text, upTo: items[0]?.id ?? null };
-}
-
-async function conversationOf(
-	{ durable }: OpenHarness,
-	id: ConversationId | undefined,
-	ctx: Context,
-): Promise<Conversation> {
-	const found = id === undefined ? undefined : await durable.conversation(id, ctx);
-
-	if (found === undefined) {
-		throw invalid("args", "no such conversation here");
-	}
-
-	return found;
 }
 
 async function drop({ durable }: OpenHarness, conversation: ConversationKey, ctx: Context): Promise<void> {

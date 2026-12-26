@@ -260,7 +260,7 @@
 	font: var(--semantic-typography-ui-secondary);
 }
 
-.count[data-of="me"] {
+.count[data-of="note"] {
 	border: 0;
 	background: light-dark(oklch(92% 0.1 97deg), oklch(40% 0.06 92deg));
 	color: var(--semantic-color-text-primary);

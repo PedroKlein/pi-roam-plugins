@@ -1,7 +1,7 @@
 # ADHD
 
-Follow a stray thought without losing the session. Ask about it in a side chat beside the chat, keep it
-for later in the session, or put it on a todo list across sessions. The agent sees none of it.
+Follow a stray thought without losing the session. Write it down with one shortcut, ask about it in a side chat, or keep
+it for later. What you keep is on one Desk, and the agent sees none of it.
 
 ![Two questions in a side chat while the agent in the main chat runs its tests](images/side.webp)
 
@@ -11,13 +11,61 @@ for later in the session, or put it on a todo list across sessions. The agent se
   agent.
 - **Checking on long work.** Ask what the agent is doing and what to check before it finishes.
 - **Knowing the next step too early.** Write it down as your next message while the agent still works on this one.
+- **Remembering something at the wrong moment.** Write it down from anywhere and go on.
+- **Coming back after a while.** Read where you were in three lines.
 - **A small question in between.** Start with nothing and ask something that has little to do with the session.
 
 ## Install
 
 [Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/adhd`.
 
-## Keep it for later
+## Write it down
+
+**⌘⇧K** (Ctrl+Alt+K elsewhere) opens a paper over whatever you are looking at. Type, press Enter, and you are back.
+
+![A yellow paper over the session with a thought on it](images/capture.webp)
+
+Your words are kept first, as you wrote them. Then the model of the session you are in finds their place, and a line says
+where they went, with **Change** and **Undo**.
+
+| You write                                       | It goes to                                   |
+| ----------------------------------------------- | -------------------------------------------- |
+| monday: ask Rui who owns the staging db         | Todo, and it comes back on Monday            |
+| renew the certificate                           | Todo                                         |
+| also check the login flow on staging            | Your next messages in this session, not sent |
+| the VPN needs the token first, then the password | Remember                                     |
+| hmm bananas?                                    | Not sorted, so the Desk asks you             |
+
+![The line that says it was kept for Tuesday](images/told.webp)
+
+## The Desk
+
+**Desk** under Search in the sidebar opens everything you kept, over whatever you are looking at. ⌘K has it as **Open the
+Desk**, and **Write anything** there sorts the same way.
+
+![The Desk with a todo as Now, the next ones, those coming back, and notes to remember](images/desk.webp)
+
+- **Now** is the one thing you are doing, and it stays in sight in the sidebar. Pick it with **Make it Now** in a todo's
+  ⋯, and there is only ever one.
+- **Small steps** break a todo up, one level deep. Now shows the first open one.
+- **Bring it back** in a todo's ⋯ puts it out of sight until a morning you choose.
+- **Remember** is for what has nothing to do in it.
+- **Waiting in sessions** counts the messages and notes you kept in each session and says what Pi does there.
+- **Start a session with it** starts in the place of the session it came from, or in Global.
+- What you finish stays under **Done this week** for seven days.
+
+![A todo with small steps](images/steps.webp)
+
+![The Desk on a phone](images/desk-phone.webp)
+
+## Where was I?
+
+Come back to a session after more than an hour in which something happened there, and a card above the message box says
+what you wanted, what happened since, and what waits for you. It goes when you close it or go on.
+
+![The card above the message box, after three hours away](images/where.webp)
+
+## Keep it for later in a session
 
 - **Later**, beside Send, keeps what you wrote as a message for later. It waits above the message box, and the agent
   doesn't see it.
@@ -31,21 +79,9 @@ for later in the session, or put it on a todo list across sessions. The agent se
 ![The same, minimized to one line](images/line.webp)
 
 **All** opens the Notes tab with every message in order, and the notes only for you. From ⋯ you start a session with
-one, turn a message into a note for yourself or back, move it to the todo list, or remove it.
+one, turn a message into a note for yourself or back, move it to Todo or Remember, or remove it.
 
 ![The Notes tab beside the chat](images/notes.webp)
-
-## Todo across sessions
-
-A note belongs to its session, a todo belongs to you. **Todo** under Search in the sidebar opens the list over whatever
-you are looking at, and ⌘K has it as **Open todo**.
-
-- **Now** is the one thing you are doing. Pick it with **Make it Now** in a todo's ⋯, and there is only ever one.
-- A todo remembers the session it came from and leads back there.
-- **Start a session with it** starts in the place of that session, or in Global for a todo you wrote in the list.
-- What you finish stays under **Done this week** for seven days.
-
-![The todo list with one todo as Now](images/todo.webp)
 
 ## Ask on the side
 
@@ -91,14 +127,17 @@ side chats the line opens a list, where you can also remove one.
 It reads, lists and searches files where the session works. It has no other tools, so it changes nothing and runs no
 commands.
 
-Side chats, notes and todos are yours: other people in the session don't see them in their own list. You need to be allowed to
-write in the session.
+Side chats and what you keep are yours: other people in the session don't see them in their own list. For a side chat you
+need to be allowed to write in the session.
 
 ## Limits
 
-- Notes belong to their session and are deleted with it. Todos stay.
-- A todo is text: a file mentioned in a note becomes its name.
-- Todos have no dates or priorities, and don't sync with other apps.
+- The shortcut works inside Pi Roam only, not in other apps.
+- Finding a place takes a small model request with the end of the session's chat, about 3,000 characters. Outside a
+  session no model can be asked, so your words wait on the Desk as not sorted.
+- Where was I? is one model request for each return. When you left is kept per browser.
+- When a session is deleted, what you kept in it stays on the Desk to sort.
+- A Desk holds 500 open things. They have no priorities, and don't sync with other apps.
 - Whether they are minimized is kept per browser.
 - It uses the main chat's model. Pi loads only the models a session's own conversations chose.
 - It knows the main chat from a digest: the newest 100,000 characters, with

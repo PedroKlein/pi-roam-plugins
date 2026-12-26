@@ -249,7 +249,7 @@ function WholeChat(props: {
 			}
 
 			if (to === "note") {
-				await notes?.send.keep({ whom: "me", parts: [summary.text] }, context);
+				await notes?.keep("note", [summary.text], context);
 			}
 
 			return summary.text;

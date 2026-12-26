@@ -1,5 +1,5 @@
-// What the facets share: a session's side chats and notes and the todo list across sessions, as one person sees them,
-// and the entry that tells a side chat what happened in the main chat.
+// What the facets share: a session's side chats and everything a person kept, as that person sees them, what the
+// session's model does for them, and the entry that tells a side chat what happened in the main chat.
 import {
 	arr,
 	bool,
@@ -76,65 +76,95 @@ export const SideChats = adhdPlugin.remote("side-chats", {
 	ticks: { send: { gives: ["chats", "ask", "see", "forget", "brief", "summary"] } },
 });
 
-/** Whom a note is for: Pi, as a message to send later, or the person alone. */
-export const Whom = oneOf("pi", "me");
+const From = obj({ session: SessionId, name: str(), place: str() });
 
-const Note = obj({ id: str(), whom: Whom, parts: arr(SendPart), keptAt: EpochMs });
+/** The session something came from, by the names it and the place it is in had. */
+export type From = Static<typeof From>;
 
-/** A note a person keeps in a session. */
-export type Note = Static<typeof Note>;
+/**
+ * Where a kept thing is: not sorted yet, to do, to remember, or in the session it came from, as a message for Pi or as
+ * a note.
+ */
+export const Drawer = oneOf("unsorted", "todo", "remember", "message", "note");
 
-/** The caller's own notes of a session, the oldest first. */
-export const Notes = adhdPlugin.remote("notes", {
-	version: 1,
-	params: { session: SessionId },
-	hostAddress: ({ session }) => Session({ session }),
-	admission: obj({}),
-	state: { notes: whileFollowed(arr(Note)) },
-	methods: {
-		keep: method(obj({ whom: Whom, parts: arr(SendPart, { min: 1, max: 1000 }) }), obj({ id: str() })),
-		turn: method(obj({ id: str(), whom: Whom }), nul()),
-		remove: method(obj({ id: str() }), nul()),
-	},
-	ticks: { send: { gives: ["notes", "keep", "turn", "remove"] } },
-});
+/** Where a kept thing is (see `Drawer`). */
+export type Drawer = Static<typeof Drawer>;
 
-const From = obj({ session: SessionId, name: str() });
+/** A day where the person is, such as `2026-01-31`. */
+export const Day = str({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" });
 
-const Todo = obj({
+/** One small step of a todo. */
+export const Step = obj({ id: str({ min: 1, max: 100 }), text: str({ min: 1, max: 1000 }), done: bool() });
+
+/** One small step of a todo (see `Step`). */
+export type Step = Static<typeof Step>;
+
+const Kept = obj({
 	id: str(),
-	text: str(),
-	/** The session it came from, by the name it had. */
+	drawer: Drawer,
+	parts: arr(SendPart),
 	from: union([From, nul()]),
 	/** The one being done now: at most one. */
 	now: bool(),
-	addedAt: EpochMs,
+	/** The day it comes back; out of sight until then. */
+	day: union([Day, nul()]),
+	steps: arr(Step),
+	keptAt: EpochMs,
 	doneAt: union([EpochMs, nul()]),
 });
 
-/** One thing to do. */
-export type Todo = Static<typeof Todo>;
+/** One thing a person kept. */
+export type Kept = Static<typeof Kept>;
 
-const WhichTodo = obj({ id: str({ min: 1, max: 100 }) });
+const WhichKept = { id: str({ min: 1, max: 100 }) };
 
-/** The caller's own todo list, across sessions: the open ones, and those done in the last week. */
-export const Todos = adhdPlugin.remote("todos", {
+/** All the caller kept, in every session and outside: what is open, and what got done in the last week. */
+export const Desk = adhdPlugin.remote("desk", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ person: PersonId }),
-	state: { todos: whileFollowed(arr(Todo)) },
+	state: { kept: whileFollowed(arr(Kept)) },
 	methods: {
-		/** Adds one; the same `id` again changes nothing. */
-		add: method(
-			obj({ id: str({ min: 1, max: 100 }), text: str({ min: 1, max: 10_000 }), from: union([From, nul()]) }),
+		/** Keeps something; the same `id` again changes nothing. */
+		keep: method(
+			obj({ ...WhichKept, drawer: Drawer, parts: arr(SendPart, { min: 1, max: 1000 }), from: union([From, nul()]) }),
 			nul(),
 		),
-		/** Makes one the one being done now, or none. */
+		/** Puts it elsewhere, to come back on `day` if it names one. */
+		move: method(obj({ ...WhichKept, drawer: Drawer, day: union([Day, nul()]) }), nul()),
+		/** Makes a todo the one being done now, or none. */
 		focus: method(obj({ id: union([str(), nul()]) }), nul()),
-		finish: method(obj({ id: str(), done: bool() }), nul()),
-		remove: method(WhichTodo, nul()),
+		finish: method(obj({ ...WhichKept, done: bool() }), nul()),
+		/** Replaces a todo's steps. */
+		plan: method(obj({ ...WhichKept, steps: arr(Step, { max: 100 }) }), nul()),
+		remove: method(obj(WhichKept), nul()),
 	},
+});
+
+const Sorted = obj({ drawer: Drawer, day: union([Day, nul()]) });
+
+/** Where something belongs. */
+export type Sorted = Static<typeof Sorted>;
+
+const Recap = obj({ wanted: str(), since: str(), waits: union([str(), nul()]) });
+
+/** What the person wanted, what happened since they left, and what waits for them. */
+export type Recap = Static<typeof Recap>;
+
+/** What a session's model does for its people's attention. */
+export const Helper = adhdPlugin.remote("helper", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: ({ session }) => Session({ session }),
+	admission: obj({}),
+	methods: {
+		/** Finds where `text` belongs, `today` being the day where the person is. */
+		sort: method(obj({ text: str({ min: 1, max: 10_000 }), today: Day }), Sorted),
+		/** Tells what the main chat did after `left`; `null` when there is nothing to tell. */
+		recap: method(obj({ left: EpochMs }), union([Recap, nul()])),
+	},
+	ticks: { send: { gives: ["sort", "recap"] } },
 });
 
 /** Tells a side chat what happened in the main chat, up to `at`. */

@@ -8,5 +8,8 @@
 - Sum a whole side chat up into the main chat's message or a note.
 - Keep a message for later instead of sending it. It shows above the message box and is offered once the agent is done.
 - Keep notes for yourself in a session, also from a side chat's answer, and see them all in a tab.
-- Keep a todo list across sessions, with one todo as Now. A note can move there.
+- Write anything down from anywhere with ⌘⇧K. It is kept first and then finds its place by itself.
+- See everything you kept on the Desk: todos, what comes back on a day, what to remember, and what waits in sessions.
+- Have one todo as Now, in sight in the sidebar, and break a todo up into small steps.
+- Read where you were when you come back to a session after a while.
 - A line under the message box tells of new answers and lists several side chats.

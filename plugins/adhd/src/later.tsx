@@ -24,6 +24,7 @@ import styles from "./notes.module.css";
 import { type NotesHere, useNotesHere } from "./notes-here.ts";
 import { NotesPane } from "./pane-spot.ts";
 import { allOf, textOf, toParts, toWritten, type Written } from "./parts.ts";
+import { type Told, useMissed, WhereWasI } from "./where.tsx";
 
 const adhdWeb = plugin(adhdPlugin.name);
 const Minimized = adhdWeb.pageSlot("minimized", { initial: false, stored: { version: 1, schema: bool() } });
@@ -71,7 +72,7 @@ function Keep(where: { readonly session: SessionId; readonly conversation: Conve
 			return;
 		}
 
-		const done = await keeping.run(async (context) => chat?.here.send.keep({ whom: "pi", parts }, context));
+		const done = await keeping.run(async (context) => chat?.here.keep("message", parts, context));
 
 		if (done.kind === "done") {
 			actions.insert("", { at: allOf(value) });
@@ -106,13 +107,20 @@ export function LaterStrip({ where: { session, conversation } }: ComposerButtonP
 function InMain(where: { readonly session: SessionId; readonly conversation: ConversationKey }): ReactNode {
 	const chat = useMainChat(where);
 	const { top, ref } = useTopOfDock();
+	const run = useMainRun(where.session, where.conversation);
+
+	const told = useMissed(
+		where.session,
+		chat === undefined ? undefined : run?.lastActivityAt,
+		run?.run.kind === "busy",
+	);
 
 	return (
 		<>
 			<span hidden ref={ref} />
-			{chat === undefined || top === undefined || chat.here.later.length + chat.here.mine.length === 0
+			{chat === undefined || top === undefined
 				? null
-				: createPortal(<Strip {...chat} />, top)}
+				: createPortal(told === undefined ? <Strip {...chat} /> : <Missed {...chat} told={told} />, top)}
 		</>
 	);
 }
@@ -142,6 +150,32 @@ function useTopOfDock(): { readonly top: Element | undefined; readonly ref: RefC
 	return { top, ref };
 }
 
+/** Where was I? in place of the notes, with the first message for later one press away. */
+function Missed({ here, told }: MainChat & { readonly told: Told }): ReactNode {
+	const actions = Composer.useActions();
+	const taking = useAction();
+	const [next] = here.later;
+
+	return (
+		<WhereWasI
+			next={
+				next === undefined
+					? undefined
+					: {
+							text: textOf(next.parts),
+							take: () =>
+								void taking.run(async (context) => {
+									await here.send.remove({ id: next.id }, context);
+									actions.insert(toWritten(next.parts), { at: "end", startLine: true });
+									actions.focus({ at: "end" });
+								}),
+						}
+			}
+			told={told}
+		/>
+	);
+}
+
 function Strip({ session, conversation, here }: MainChat): ReactNode {
 	const { t } = useMessages(messages);
 	const side = useSessionSide();
@@ -155,6 +189,10 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 	const endedAt = useEndOfRun(session, conversation);
 	const isUp = next !== undefined && endedAt !== undefined && next.keptAt < endedAt && putOff < endedAt;
 	const count = later.length + mine.length;
+
+	if (count === 0) {
+		return null;
+	}
 
 	if (minimized) {
 		const first = next ?? mine[0];
@@ -173,8 +211,8 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 				<b>{t(isUp ? "piIsDoneShort" : "later")}</b>
 				<span className={styles["cut"]}>{first === undefined ? "" : textOf(first.parts)}</span>
 				<span aria-label={many} className={styles["counts"]} role="img" title={many}>
-					<Count of="pi">{later.length}</Count>
-					<Count of="me">{mine.length}</Count>
+					<Count of="message">{later.length}</Count>
+					<Count of="note">{mine.length}</Count>
 				</span>
 				<ExpandLessIcon />
 			</button>
@@ -207,11 +245,11 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 				<div className={styles["next"]}>
 					{later.slice(0, SHOWN).map((note, index) =>
 						index > 0 ? (
-							<p className={styles["behind"]} data-note="pi" key={note.id}>
+							<p className={styles["behind"]} data-note="message" key={note.id}>
 								{textOf(note.parts)}
 							</p>
 						) : (
-							<div className={styles["ghost"]} data-first={isUp ? "up" : ""} data-note="pi" key={note.id}>
+							<div className={styles["ghost"]} data-first={isUp ? "up" : ""} data-note="message" key={note.id}>
 								{isUp ? <b>{t("piIsDone")}</b> : null}
 								<p>{textOf(note.parts)}</p>
 								<span className={styles["acts"]}>
@@ -265,12 +303,15 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 
 /** When the main chat's last run ended by itself; `undefined` while one runs and after one that stopped or failed. */
 function useEndOfRun(session: SessionId, conversation: ConversationKey): number | undefined {
-	const agent = useSessionAgent(session, RUNS);
-
-	const own =
-		agent.kind === "ready"
-			? agent.held.data.conversations.rows.find((each) => each.conversation === conversation)
-			: undefined;
+	const own = useMainRun(session, conversation);
 
 	return own?.run.kind === "idle" ? own.lastActivityAt : undefined;
+}
+
+function useMainRun(session: SessionId, conversation: ConversationKey) {
+	const agent = useSessionAgent(session, RUNS);
+
+	return agent.kind === "ready"
+		? agent.held.data.conversations.rows.find((each) => each.conversation === conversation)
+		: undefined;
 }

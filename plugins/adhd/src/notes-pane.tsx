@@ -28,12 +28,12 @@ export function NotesTab({ session }: SidePartProps<undefined>): ReactNode {
 		<div className={styles["pane"]} data-notes="">
 			<div className={styles["lists"]}>
 				<h2>
-					{t("nextMessages")} <Count of="pi">{later.length}</Count>
+					{t("nextMessages")} <Count of="message">{later.length}</Count>
 				</h2>
 				{later.length === 0 ? <p className={styles["quiet"]}>{t("noNext")}</p> : null}
 				<Next here={here} main={main.main} session={session} />
 				<h2>
-					{t("forMe")} <Count of="me">{mine.length}</Count>
+					{t("forMe")} <Count of="note">{mine.length}</Count>
 				</h2>
 				{mine.length === 0 ? <p className={styles["quiet"]}>{t("noMine")}</p> : null}
 				<div className={styles["wall"]}>
@@ -61,7 +61,7 @@ function Next(props: {
 			<ErrorLine text={sending.error} />
 			<ol className={styles["path"]}>
 				{here.later.map((note) => (
-					<li data-note="pi" key={note.id}>
+					<li data-note="message" key={note.id}>
 						<p>{textOf(note.parts)}</p>
 						<span className={styles["pathFoot"]}>
 							<span className={styles["quiet"]}>
@@ -94,7 +94,7 @@ function WriteNote({ here }: { readonly here: NotesHere }): ReactNode {
 	const adding = useAction();
 
 	const add = async () => {
-		const done = await adding.run(async (context) => here.send.keep({ whom: "me", parts: [text.trim()] }, context));
+		const done = await adding.run(async (context) => here.keep("note", [text.trim()], context));
 
 		if (done.kind === "done") {
 			setText("");

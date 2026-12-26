@@ -71,7 +71,7 @@ function Ways({ answer, here }: { readonly answer: AnswerFootProps["answer"]; re
 	);
 
 	const keep = async () => {
-		const done = await keeping.run(async (context) => notes?.send.keep({ whom: "me", parts: [markdown] }, context));
+		const done = await keeping.run(async (context) => notes?.keep("note", [markdown], context));
 		setKept(done.kind === "done");
 	};
 

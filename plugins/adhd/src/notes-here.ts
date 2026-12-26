@@ -1,29 +1,33 @@
-import type { SessionId } from "@earendil-works/pi-roam/v1";
-import { type Held, useHeld } from "@earendil-works/pi-roam/v1/web";
-import { type Note, Notes } from "../contract.ts";
+import type { Context, SessionId } from "@earendil-works/pi-roam/v1";
+import { uuidv7 } from "@earendil-works/pi-roam/v1";
+import type { SendPart } from "@earendil-works/pi-roam/v1/sessions";
+import type { Kept } from "../contract.ts";
+import { type DeskHere, useDesk } from "./desk-here.ts";
+import { useFrom } from "./session-here.ts";
 
-const READ = ["notes"] as const;
-
-/** The person's own notes of a session, the oldest first, and what they may do with them. */
+/** What the person kept in a session, the oldest first, and what they may do with it. */
 export interface NotesHere {
-	readonly later: readonly Note[];
-	readonly mine: readonly Note[];
-	readonly send: NonNullable<Held<typeof Notes, typeof READ>["can"]["send"]>;
+	readonly later: readonly Kept[];
+	readonly mine: readonly Kept[];
+	readonly keep: (drawer: "message" | "note", parts: SendPart[], context: Context) => Promise<null>;
+	readonly send: DeskHere["send"];
 }
 
-/** `undefined` until known, and for someone who may not write in the session. */
+/** `undefined` until known, and for someone who isn't signed in as a person. */
 export function useNotesHere(session: SessionId): NotesHere | undefined {
-	const hold = useHeld(Notes, { session }, READ);
+	const desk = useDesk();
+	const from = useFrom(session);
 
-	if (hold.kind !== "ready" || hold.held.can.send === undefined) {
+	if (desk === undefined || from === undefined) {
 		return undefined;
 	}
 
-	const { notes } = hold.held.data;
+	const kept = desk.waiting.get(session) ?? [];
 
 	return {
-		later: notes.filter(({ whom }) => whom === "pi"),
-		mine: notes.filter(({ whom }) => whom === "me"),
-		send: hold.held.can.send,
+		later: kept.filter(({ drawer }) => drawer === "message"),
+		mine: kept.filter(({ drawer }) => drawer === "note"),
+		keep: async (drawer, parts, context) => desk.send.keep({ id: uuidv7(), drawer, parts, from }, context),
+		send: desk.send,
 	};
 }

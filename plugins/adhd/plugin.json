@@ -3,6 +3,6 @@
 	"name": "pedroklein.adhd",
 	"version": "0.1.0",
 	"title": "ADHD",
-	"description": "Follow a stray thought without losing the session: ask about it beside the chat, keep it for later, or put it on a todo list.",
+	"description": "Follow a stray thought without losing the session: ask about it beside the chat, write it down with one shortcut, and find all you kept on one Desk.",
 	"requires": ["pi.coding", "pi.harness", "pi.providers", "pi.sessions", "pi.transcript"]
 }

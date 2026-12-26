@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { it, type TestContext } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import {
+	type Ctx,
 	BACKGROUND_CONTEXT as context,
 	idOf,
 	type SessionId,
@@ -13,7 +14,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
 import { callAnswer, within } from "@earendil-works/pi-roam/v1/testing";
-import { type Ask, Notes, SideChats, Todos } from "../plugins/adhd/contract.ts";
+import { type Ask, Desk, type Kept, SideChats } from "../plugins/adhd/contract.ts";
 import { folderNamed, homeWith, modelIn, PHONE, type Stage, stage } from "./stage.ts";
 
 const VIEW = { width: 1360, height: 840, phone: false } as const;
@@ -40,12 +41,12 @@ Login sessions move from memory to the Postgres table \`sessions\`. Expired rows
 Add an index on \`sessions.expires_at\` in a migration of its own, and show with EXPLAIN that the delete uses it.`;
 
 const KEPT = [
-	["pi", "Write ADRs for the session table and the expiry."],
-	["pi", "Check the login flow on staging with an expired cookie."],
-	["pi", "Compare the new table with what Rui proposed in March."],
-	["pi", "Update the deploy notes."],
-	["me", "400 requests a second is fine. Index the expiry column first."],
-	["me", "Ask Rui who owns the staging database"],
+	["message", "Write ADRs for the session table and the expiry."],
+	["message", "Check the login flow on staging with an expired cookie."],
+	["message", "Compare the new table with what Rui proposed in March."],
+	["message", "Update the deploy notes."],
+	["note", "400 requests a second is fine. Index the expiry column first."],
+	["note", "Ask Rui who owns the staging database"],
 ] as const;
 
 interface Shop {
@@ -53,20 +54,22 @@ interface Shop {
 	readonly session: SessionId;
 }
 
-/** A shop's session whose agent runs its tests for as long as the pictures take. Side chats there give ANSWERS. */
-async function shop(t: TestContext, at: Stage, test = "sleep 90\n"): Promise<Shop> {
+/** A shop's session whose agent runs its tests for as long as the pictures take. The next model gives `answers`. */
+async function shop(t: TestContext, at: Stage, test = "sleep 90\n", answers = ANSWERS): Promise<Shop> {
 	const folder = await folderNamed(t, "webshop");
 	await writeFile(join(folder, "session.ts"), "export const sessions = new Map<string, Session>();\n");
 	await writeFile(join(folder, "test.sh"), test);
 
 	const run = callAnswer("bash", { command: "sh test.sh sessions" });
+
 	const { home, session: make, open } = await homeWith(at, "Shop", [PLANNED, run, "All pass."], folder);
+
 	const session = await make("Login sessions");
 	await open(session);
 	await at.say(ASKED, PLANNED);
 	await at.say("Go ahead.", "test.sh");
 
-	await answerWith(at, home, session, ANSWERS);
+	await answerWith(at, home, session, answers);
 
 	return { home, session };
 }
@@ -182,13 +185,11 @@ it("messages for later and notes", async (t) => {
 	const at = await stage(t, "adhd", { viewport: VIEW });
 	const { session } = await shop(t, at, "sleep 14\n");
 
-	await (await at.page.server.client(at.page.as, context)).root(async (ctx) => {
-		const notes = must(withTicks(await ctx.get(Notes, { session }), "send"));
-
-		for (const [whom, text] of KEPT) {
-			await notes.keep({ whom, parts: [text] }, ctx);
+	await onDesk(at, async (desk, ctx) => {
+		for (const [drawer, text] of KEPT) {
+			await desk.keep({ id: text, drawer, parts: [text], from: from(session) }, ctx);
 		}
-	}, context);
+	});
 
 	await at.reads("Write ADRs", "[data-later-strip]");
 	await at.shot("later");
@@ -203,37 +204,132 @@ it("messages for later and notes", async (t) => {
 	await at.shot("line");
 });
 
-const TODOS = [
-	["Read how others split long agent sessions", false],
-	["Renew the certificate of the home server", false],
-	["Try the checkout with a saved card on Safari", true],
-	["Update the deploy notes with the new migration step", true],
-	["Ask Rui who owns the staging database", true],
-	["Answer the review of the search page", false],
-	["Move the backups to the new disk", false],
-] as const;
+const DESK: readonly (readonly [Kept["drawer"], string, boolean])[] = [
+	["remember", "Read how others split long agent sessions", false],
+	["remember", "The router's password is on its back", false],
+	["remember", "Order beans before the 5th", false],
+	["remember", "Try the search idea with the small model", false],
+	["remember", "Rui prefers a call over a long message", false],
+	["remember", "400 requests a second is fine for one Postgres", true],
+	["remember", "The VPN needs the token first, then the password", false],
+	["todo", "Renew the certificate of the home server", false],
+	["todo", "Move the backups to the new disk", false],
+	["todo", "Update the deploy notes with the new migration step", true],
+	["todo", "Ask Rui who owns the staging database", true],
+	["todo", "Answer the review of the search page", false],
+	["todo", "Compare the two backup disks", false],
+	["todo", "Pay the domain", false],
+	["message", "Write ADRs for the session table and the expiry.", true],
+	["message", "Check the login flow on staging with an expired cookie.", true],
+	["note", "Index the expiry column first.", true],
+	["unsorted", "hmm bananas?", false],
+];
 
-it("the todo list", async (t) => {
-	const at = await stage(t, "adhd", { viewport: VIEW });
-	const { session } = await shop(t, at);
+const BACKUPS = [
+	{ id: "format", text: "Format the disk", done: true },
+	{ id: "copy", text: "Copy last month and compare", done: false },
+	{ id: "point", text: "Point the job at it", done: false },
+];
 
-	await (await at.page.server.client(at.page.as, context)).root(async (ctx) => {
-		const todos = await ctx.get(Todos, {});
-
-		for (const [text, here] of TODOS) {
-			await todos.add({ id: text, text, from: here ? { session, name: "Login sessions" } : null }, ctx);
+/** Fills Ana's desk with DESK. */
+async function fill(at: Stage, session: SessionId): Promise<void> {
+	await onDesk(at, async (desk, ctx) => {
+		for (const [drawer, text, isHere] of DESK) {
+			await desk.keep({ id: text, drawer, parts: [text], from: isHere ? from(session) : null }, ctx);
 		}
 
-		await todos.focus({ id: TODOS[4][0] }, ctx);
-		await todos.finish({ id: TODOS[5][0], done: true }, ctx);
-		await todos.finish({ id: TODOS[6][0], done: true }, ctx);
-	}, context);
+		await desk.focus({ id: "Ask Rui who owns the staging database" }, ctx);
+		await desk.plan({ id: "Move the backups to the new disk", steps: BACKUPS }, ctx);
+		await desk.move({ id: "Answer the review of the search page", drawer: "todo", day: inDays(1) }, ctx);
+		await desk.move({ id: "Compare the two backup disks", drawer: "todo", day: inDays(3) }, ctx);
+		await desk.finish({ id: "Pay the domain", done: true }, ctx);
+	});
+}
 
-	await at.reads("5", "[data-todo-row]");
-	await at.press("[data-todo-row]");
-	await at.reads("Ask Rui", "[data-todo-now]");
+function inDays(count: number): string {
+	return new Date(Date.now() + count * 24 * 3_600_000).toISOString().slice(0, 10);
+}
+
+function from(session: SessionId) {
+	return { session, name: "Login sessions", place: "Shop" };
+}
+
+async function onDesk({ page }: Stage, act: (desk: Awaited<ReturnType<typeof deskIn>>, ctx: Ctx) => Promise<void>) {
+	await (await page.server.client(page.as, context)).root(async (ctx) => act(await deskIn(ctx), ctx), context);
+}
+
+async function deskIn(ctx: Ctx) {
+	return ctx.get(Desk, {});
+}
+
+it("the Desk, with small steps", async (t) => {
+	const at = await stage(t, "adhd", { viewport: { ...VIEW, height: 960 } });
+	const { session } = await shop(t, at);
+	await fill(at, session);
+	await at.reads("5", "[data-desk-row]");
+	await at.press("[data-desk-row]");
+	await at.reads("Ask Rui", "[data-now]");
 	await setTimeout(500);
-	await at.shot("todo");
+	await at.shot("desk");
+
+	await onDesk(at, async (desk, ctx) => {
+		await desk.focus({ id: "Move the backups to the new disk" }, ctx);
+	});
+
+	await at.reads("Point the job at it", "[data-now]");
+	await setTimeout(500);
+	await at.shot("steps");
+});
+
+it("the Desk on a phone", async (t) => {
+	const at = await stage(t, "adhd", { viewport: PHONE });
+	await at.browser.colorScheme("dark");
+	const { session } = await shop(t, at);
+	await fill(at, session);
+	await at.browser.evaluate(`history.pushState(null, "", location.pathname + "?modal=pedroklein.adhd.desk")`);
+	await at.browser.evaluate(`dispatchEvent(new PopStateEvent("popstate"))`);
+	await at.reads("Ask Rui", "[data-now]");
+	await setTimeout(500);
+	await at.shot("desk-phone");
+});
+
+it("something written down from anywhere", async (t) => {
+	const at = await stage(t, "adhd", { viewport: VIEW });
+	const { home, session } = await shop(t, at);
+	await answerWith(at, home, session, [`TODO ${inDays(3)}`]);
+	const key = { key: "k", code: "KeyK", windowsVirtualKeyCode: 75, modifiers: 3 };
+	await at.browser.call("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+	await at.browser.call("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+	await at.browser.wait(`document.activeElement?.closest("[data-capture]")`);
+	await at.browser.call("Input.insertText", { text: "ask Rui who owns the staging db" });
+	await setTimeout(500);
+	await at.shot("capture");
+	await at.browser.enter();
+	await at.browser.wait(`document.querySelector("[data-told=todo]")`);
+	await setTimeout(500);
+	await at.shot("told");
+});
+
+const RECAP = `WANTED: Login sessions that survive a restart.
+SINCE: Pi moved them to Postgres and all 42 tests pass.
+WAITS: Pi asks whether to delete expired rows every hour or every day.`;
+
+const ASKS = "All 42 tests pass. Should expired rows be deleted every hour or every day?";
+const HOURS_AWAY = 3.5;
+
+it("Where was I?", async (t) => {
+	const at = await stage(t, "adhd", { viewport: VIEW });
+	const { session } = await shop(t, at, "sleep 4\n", [RECAP, "", ASKS]);
+	await fill(at, session);
+	await at.reads("All 42 tests pass.", "[data-transcript-answer]");
+	await setTimeout(2000);
+
+	await at.browser.evaluate(`{ const now = Date.now; Date.now = () => now() + ${String(HOURS_AWAY * 3_600_000)}; }`);
+
+	await at.browser.evaluate(`dispatchEvent(new PointerEvent("pointermove"))`);
+	await at.reads("Away for 3 hours", "[data-where]");
+	await setTimeout(500);
+	await at.shot("where");
 });
 
 it("several side chats", async (t) => {

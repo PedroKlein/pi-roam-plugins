@@ -22,8 +22,8 @@ export const ANSWER = "They go to Postgres, in a table with an expiry.";
 export const SECOND = "Index the expiry column first.";
 export const MAIN_BOX = '[contenteditable="true"]:not([data-side-chat] *)';
 
-/** A person at a session whose agent has said ANSWER, as every conversation there does first; SECOND comes next. */
-export async function chatting(viewport: Viewport): Promise<OpenedPage> {
+/** A person at a session whose agent has said `first`, as every conversation there does; SECOND comes next. */
+export async function chatting(viewport: Viewport, first = ANSWER): Promise<OpenedPage> {
 	const opened = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport }, context);
 	const { browser, server } = opened;
 	const by = { kind: "person", person: opened.as.person } as const;
@@ -38,7 +38,7 @@ export async function chatting(viewport: Viewport): Promise<OpenedPage> {
 
 	const provider = await testModelProvider(
 		server,
-		{ workspace: home, by: opened.as, script: [ANSWER, SECOND], name: "Demo" },
+		{ workspace: home, by: opened.as, script: [first, SECOND], name: "Demo" },
 		context,
 	);
 
@@ -57,7 +57,7 @@ export async function chatting(viewport: Viewport): Promise<OpenedPage> {
 	await browser.click('button[aria-label="Send"]');
 
 	await browser.wait(
-		`document.querySelector("[data-transcript-answer]")?.innerText.includes(${JSON.stringify(ANSWER)})`,
+		`document.querySelector("[data-transcript-answer]")?.innerText.includes(${JSON.stringify(first.split("\n")[0])})`,
 	);
 
 	return opened;

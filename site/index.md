@@ -18,7 +18,7 @@ Twelve plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works
 <a href="./plan"><img src="../plugins/plan/images/plan.webp" alt=""><strong>Plan</strong><span>A plan the agent keeps, which you can watch, change and take part in.</span></a>
 <a href="./tree"><img src="../plugins/tree/images/tree.webp" alt=""><strong>Tree</strong><span>Every branch of a chat, to go back to, try again and switch between.</span></a>
 <a href="./annotate"><img src="../plugins/annotate/images/notes.webp" alt=""><strong>Annotate</strong><span>Mark up an agent's answer and send all your notes at once.</span></a>
-<a href="./adhd"><img src="../plugins/adhd/images/side.webp" alt=""><strong>ADHD</strong><span>Ask on the side while the agent works, keep messages and notes for later, and a todo list.</span></a>
+<a href="./adhd"><img src="../plugins/adhd/images/side.webp" alt=""><strong>ADHD</strong><span>Ask on the side, write anything down and find it on one Desk, and read where you were.</span></a>
 </div>
 
 ## Let agents work, safely

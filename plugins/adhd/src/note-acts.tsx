@@ -16,20 +16,17 @@ import {
 	useMessages,
 	usePopup,
 	useSheet,
-	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
-import type { Note } from "../contract.ts";
+import type { Drawer, Kept } from "../contract.ts";
 import { messages } from "../messages.ts";
 import styles from "./notes.module.css";
 import type { NotesHere } from "./notes-here.ts";
 import { textOf } from "./parts.ts";
 import { StartSession } from "./start-session.tsx";
-import { useTodos } from "./todos-here.ts";
 
 const NOTHING = [] as const;
-const INFO = ["info"] as const;
 
 /** Sends a note to the main chat, where a working agent takes it once its run ends, and forgets the note. */
 export function useSendNote(
@@ -39,7 +36,7 @@ export function useSendNote(
 ): {
 	readonly pending: boolean;
 	readonly error: string | undefined;
-	readonly run: (note: Note) => void;
+	readonly run: (note: Kept) => void;
 } {
 	const chat = useHeld(AgentConversation, { session, conversation: main }, NOTHING);
 	const sender = chat.kind === "ready" ? chat.held.can.send : undefined;
@@ -61,20 +58,20 @@ export function useSendNote(
 
 /** The ⋯ menu of a note. */
 export function NoteMenu(props: {
-	readonly note: Note;
+	readonly note: Kept;
 	readonly session: SessionId;
 	readonly here: NotesHere;
 }): ReactNode {
 	const { note, session, here } = props;
-	const { id, whom } = note;
+	const { id, drawer } = note;
 	const { t } = useMessages(messages);
 	const menu = usePopup();
 	const sheet = useSheet();
 	const acting = useAction();
 	const text = textOf(note.parts);
-	const todos = useTodos();
-	const own = useWorkspace(session, INFO);
-	const name = own.kind === "ready" ? own.held.data.info.name : undefined;
+
+	const move = (to: Drawer) => () =>
+		void acting.run(async (context) => here.send.move({ id, drawer: to, day: null }, context));
 
 	const remove = () => void acting.run(async (context) => here.send.remove({ id }, context));
 
@@ -105,28 +102,17 @@ export function NoteMenu(props: {
 								{t("startWithIt")}
 							</Menu.Item>
 							<Menu.Item
-								icon={whom === "pi" ? <KeepIcon /> : <ReplyIcon />}
-								onClick={() =>
-									void acting.run(async (context) =>
-										here.send.turn({ id, whom: whom === "pi" ? "me" : "pi" }, context),
-									)
-								}
+								icon={drawer === "message" ? <KeepIcon /> : <ReplyIcon />}
+								onClick={move(drawer === "message" ? "note" : "message")}
 							>
-								{t(whom === "pi" ? "toMe" : "toPi")}
+								{t(drawer === "message" ? "toMe" : "toPi")}
 							</Menu.Item>
-							{todos === undefined || name === undefined ? null : (
-								<Menu.Item
-									icon={<TaskAltIcon />}
-									onClick={() =>
-										void acting.run(async (context) => {
-											await todos.send.add({ id, text, from: { session, name } }, context);
-											await here.send.remove({ id }, context);
-										})
-									}
-								>
-									{t("toTodo")}
-								</Menu.Item>
-							)}
+							<Menu.Item icon={<TaskAltIcon />} onClick={move("todo")}>
+								{t("toTodo")}
+							</Menu.Item>
+							<Menu.Item icon={<KeepIcon />} onClick={move("remember")}>
+								{t("toRemember")}
+							</Menu.Item>
 							<Menu.Item icon={<DeleteIcon />} onClick={remove}>
 								{t("remove")}
 							</Menu.Item>
@@ -149,7 +135,7 @@ export function NoteMenu(props: {
 }
 
 /** How many messages or notes there are, in the look of what it counts. */
-export function Count({ of, children }: { readonly of: Note["whom"]; readonly children: number }): ReactNode {
+export function Count({ of, children }: { readonly of: "message" | "note"; readonly children: number }): ReactNode {
 	return children === 0 ? null : (
 		<span className={styles["count"]} data-of={of}>
 			{children}
@@ -164,7 +150,7 @@ export function Sticky({
 	here,
 	small = false,
 }: {
-	readonly note: Note;
+	readonly note: Kept;
 	readonly session: SessionId;
 	readonly here: NotesHere;
 	readonly small?: boolean;
@@ -174,7 +160,7 @@ export function Sticky({
 	return (
 		<div
 			className={`${styles["paper"] ?? ""} ${styles["sticky"] ?? ""}`}
-			data-note="me"
+			data-note="note"
 			data-small={small ? "" : undefined}
 		>
 			<p>{textOf(note.parts)}</p>

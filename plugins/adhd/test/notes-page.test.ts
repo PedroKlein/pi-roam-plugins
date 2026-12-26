@@ -83,14 +83,14 @@ it("shows all of them in a tab, with notes for the person alone", { skip: BROWSE
 
 	await browser.type("[data-write-note]", "Ask Rui who owns the staging database");
 	await press("Add", "[data-notes]");
-	await reads("[data-notes] [data-note=me]", "Ask Rui who owns the staging database");
-	await reads("[data-later-strip] [data-note=me]", "Ask Rui who owns the staging database");
+	await reads("[data-notes] [data-note=note]", "Ask Rui who owns the staging database");
+	await reads("[data-later-strip] [data-note=note]", "Ask Rui who owns the staging database");
 	await browser.size(DESKTOP);
 	await browser.screenshot(join(SHOTS, "notes-tab.png"));
 
 	await browser.click('[data-notes] [aria-label="More for Update the deploy notes."]');
 	await press("Turn into a note for me", "body", "[role=menuitem]");
-	await reads("[data-notes] [data-note=me]", "Update the deploy notes.");
+	await reads("[data-notes] [data-note=note]", "Update the deploy notes.");
 
 	await browser.click('[data-notes] [aria-label="More for Check the login flow on staging."]');
 	await press("Remove", "body", "[role=menuitem]");
@@ -99,43 +99,46 @@ it("shows all of them in a tab, with notes for the person alone", { skip: BROWSE
 	assert.deepEqual(server.errors, []);
 });
 
-it("moves a note to the todo list, where it becomes the one now and gets done", { skip: BROWSER_SKIP }, async () => {
+it("moves a note to the Desk, where it becomes the one now and gets done", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await at(DESKTOP);
 	await later("Update the deploy notes.");
 	await browser.click('[aria-label="More for Update the deploy notes."]');
 	await press("Move to Todo", "body", "[role=menuitem]");
 	await browser.wait(`document.querySelector("[data-later-strip]") === null`);
-	await reads("[data-todo-row]", "1");
+	await reads("[data-desk-row]", "1");
 
-	await browser.click("[data-todo-row]");
-	await reads("[data-todo]", "From Login sessions");
-	await browser.type("[data-add-todo]", "Renew the certificate");
-	await browser.click('[data-todo-page] [aria-label="Add"]');
+	await browser.click("[data-desk-row]");
+	await reads("[data-todo]", "From Login sessions, in Shop");
+	await browser.type("[data-desk-write]", "Renew the certificate");
+	await browser.click('[data-desk] [aria-label="Add"]');
+	await reads('[data-unsorted=""]', "Renew the certificate");
+	await press("Todo", "[data-unsorted]");
 	await reads("[data-todo]", "Renew the certificate");
 
 	await browser.click('[aria-label="More for Update the deploy notes."]');
 	await press("Make it Now", "body", "[role=menuitem]");
-	await reads("[data-todo-now]", "Update the deploy notes.");
-	await browser.screenshot(join(SHOTS, "todo.png"));
-	await browser.click('[data-todo-now] [aria-label="Done: Update the deploy notes."]');
-	await browser.wait(`document.querySelector("[data-todo-now]") === null`);
-	await browser.click("[data-todo-page] summary");
-	await reads("[data-todo-done]", "Update the deploy notes.");
-	await reads("[data-todo-row]", "1");
+	await reads("[data-now]", "Update the deploy notes.");
+	await browser.screenshot(join(SHOTS, "desk.png"));
+	await browser.click('[data-now] [aria-label="Done: Update the deploy notes."]');
+	await browser.wait(`document.querySelector("[data-now]") === null`);
+	await browser.click("[data-desk] summary");
+	await reads("[data-todo=done]", "Update the deploy notes.");
+	await reads("[data-desk-row]", "1");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
 
 it("starts a session with a todo that came from none", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await at(DESKTOP);
-	await browser.click("[data-todo-row]");
-	await browser.type("[data-add-todo]", "Renew the certificate");
-	await browser.click('[data-todo-page] [aria-label="Add"]');
+	await browser.click("[data-desk-row]");
+	await browser.type("[data-desk-write]", "Renew the certificate");
+	await browser.click('[data-desk] [aria-label="Add"]');
+	await press("Todo", "[data-unsorted]");
 	await browser.click('[aria-label="More for Renew the certificate"]');
 	await press("Start a session with it", "body", "[role=menuitem]");
 	await browser.click("[data-side-go]");
 	await reads("[data-transcript-user]", "Renew the certificate");
-	await browser.wait(`document.querySelector("[data-todo-page]") === null`);
+	await browser.wait(`document.querySelector("[data-desk]") === null`);
 	assert.deepEqual(server.errors, []);
 });
 
@@ -150,7 +153,7 @@ it("keeps an answer of a side chat, on a phone", { skip: BROWSER_SKIP }, async (
 	await reads("[data-side-keep]", "Kept");
 	await browser.screenshot(join(SHOTS, "notes-keep-phone.png"));
 	await press("Chat", "body", "[role=tab], button");
-	await reads("[data-later-strip] [data-note=me]", ANSWER);
+	await reads("[data-later-strip] [data-note=note]", ANSWER);
 	await browser.colorScheme("dark");
 	await browser.screenshot(join(SHOTS, "notes-phone.png"));
 	assert.deepEqual(server.errors, []);

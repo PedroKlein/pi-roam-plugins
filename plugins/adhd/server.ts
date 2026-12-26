@@ -1,7 +1,7 @@
-// The plugin on the server: everyone's todo list, which outlives the sessions its items came from.
+// The plugin on the server: everyone's desk, which outlives the sessions its things came from.
 import { defineFacet } from "@earendil-works/pi-roam/v1";
-import { serveTodos } from "./src/todos.ts";
+import { serveDesks } from "./src/desk.ts";
 
 export default defineFacet((host) => {
-	serveTodos(host);
+	serveDesks(host);
 });
