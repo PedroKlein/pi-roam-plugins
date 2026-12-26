@@ -10,6 +10,8 @@ import { answerProblem, settledRows } from "./answers.ts";
 import { AnswerRows } from "./answers-card.tsx";
 import styles from "./ask.module.css";
 import { QuestionFields } from "./question-fields.tsx";
+import { Voted, VoteLine } from "./voted.tsx";
+import { voteOf } from "./votes.ts";
 import { useWaitingForm } from "./waiting-forms.ts";
 
 /** Forms being filled in: Pi Roam drops a form's draft when the page leaves it. Gone with a reload. */
@@ -20,9 +22,12 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 	const { questions, meanwhile, conversation } = input;
 	const { t } = useMessages(messages);
 	const [step, setStep] = useState(0);
+	const [again, setAgain] = useState(false);
+	const vote = voteOf(input);
+	const voted = vote !== undefined && mine !== undefined;
 
 	const form = useWaitingForm(request, {
-		waits: compact && canAnswer,
+		waits: compact && canAnswer && !voted,
 		session,
 		conversation,
 		questions: questions.length,
@@ -30,18 +35,34 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 
 	if (!canAnswer && !refreshing) {
 		// In the conversation the answers stand right below, in their own card.
-		return status === "resolved" && mine && !compact ? <AnswerRows {...settledRows(input, mine)} /> : null;
+		return status === "resolved" && mine && !compact ? <AnswerRows rows={settledRows(input, mine)} /> : null;
 	}
 
-	const answer: AskAnswer = draft ?? drafts.get(request) ?? { answers: questions.map(() => ({ picked: [] })) };
+	if (voted && !again) {
+		return (
+			<Voted
+				{...props}
+				onChange={() => {
+					setAgain(true);
+				}}
+			/>
+		);
+	}
+
+	const answer: AskAnswer = draft ?? drafts.get(request) ?? mine ?? { answers: questions.map(() => ({ picked: [] })) };
 
 	const change = (next: AskAnswer) => {
 		drafts.set(request, next);
 		props.setDraft(next);
 	};
 
+	const done = () => {
+		setAgain(false);
+	};
+
 	const several = questions.length > 1;
-	const { rows } = settledRows(input, answer);
+	const send = several ? "sendAll" : "send";
+	const rows = settledRows(input, answer);
 	const open = rows.filter((row) => row.answer === undefined).length;
 	const sends = open === 0 || step === questions.length - 1;
 	const question = questions[step];
@@ -49,6 +70,7 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 	return (
 		<Stack align="stretch" className={styles["form"]} data-ask-form="" gap="medium" ref={form}>
 			{meanwhile === undefined ? null : <span className={styles["quiet"]}>{t("meanwhile", meanwhile)}</span>}
+			{vote === undefined ? null : <VoteLine decide={vote} progress={props.progress} />}
 			{several ? (
 				<Tabs.Root
 					onValueChange={(next) => {
@@ -101,19 +123,19 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 					data-ask-decide=""
 					disabled={pending || !canAnswer}
 					hierarchy="tertiary"
-					onClick={() => void props.decline()}
+					onClick={() => void props.decline().then(done)}
 				>
-					{t("decide")}
+					{t(vote === undefined ? "decide" : "skipVote")}
 				</Button>
 				{several && sends && open > 0 ? <span className={styles["quiet"]}>{t("open", open)}</span> : null}
 				{sends ? (
 					<Button
 						data-ask-send=""
 						disabled={!canAnswer || pending || answerProblem(questions, answer) !== undefined}
-						onClick={() => void props.answer(answer)}
+						onClick={() => void props.answer(answer).then(done)}
 						pending={pending}
 					>
-						{t(several ? "sendAll" : "send")}
+						{t(vote === undefined ? send : "sendVote")}
 					</Button>
 				) : (
 					<Button

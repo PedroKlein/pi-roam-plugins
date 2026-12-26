@@ -3,6 +3,8 @@ import type { AskAnswer, AskInput, Settled } from "../contract.ts";
 
 type Questions = AskInput["questions"];
 
+export type Row = Settled["rows"][number];
+
 export function questionsTitle(questions: Questions): string {
 	const [first] = questions;
 
@@ -53,40 +55,62 @@ export function answerProblem(questions: Questions, { answers }: AskAnswer): str
 		: undefined;
 }
 
-export function settledRows({ questions }: AskInput, { answers }: AskAnswer): Omit<Settled, "status"> {
-	return {
-		rows: questions.map(({ label, options = [] }, index) => {
-			const { picked, custom, notes = {} } = answers[index] ?? { picked: [] };
-			const parts = [...picked, ...(isBlank(custom) ? [] : [custom.trim()])];
+/** What `answer` says, option by option. */
+export function wordsOf(answer: AskAnswer["answers"][number] | undefined): string[] {
+	const { picked, custom } = answer ?? { picked: [] };
 
-			return {
-				label,
-				...(parts.length === 0 ? {} : { answer: parts.join(", ") }),
-				notes: options.flatMap((option) => {
-					const words = notes[option.label];
+	return [...picked, ...(isBlank(custom) ? [] : [custom.trim()])];
+}
 
-					return isBlank(words) ? [] : [{ option: option.label, note: words.trim() }];
-				}),
-			};
-		}),
-	};
+export function settledRows({ questions }: AskInput, { answers }: AskAnswer): Row[] {
+	return questions.map(({ label, options = [] }, index) => {
+		const { notes = {} } = answers[index] ?? {};
+		const parts = wordsOf(answers[index]);
+
+		return {
+			label,
+			...(parts.length === 0 ? {} : { answer: parts.join(", ") }),
+			notes: options.flatMap((option) => {
+				const words = notes[option.label];
+
+				return isBlank(words) ? [] : [{ option: option.label, note: words.trim() }];
+			}),
+		};
+	});
 }
 
 /** What the agent reads once the form with `title` ended. */
-export function settledText({ status, rows }: Settled, title: string): string {
+export function settledText({ status, rows, by }: Settled, title: string): string {
 	if (status !== "resolved") {
-		const how = status === "declined" ? "The person left this to you" : "Nobody answered in time";
+		const how =
+			status === "declined" ? `${by?.name ?? "The people asked"} left this to you` : "Nobody answered in time";
 
 		return `${how}: ${title}\nGo on with your best judgment: take the options you recommended, and say what you chose.`;
 	}
 
 	return [
-		"Answers to your questions:",
-		...rows.flatMap(({ label, answer, notes }) => [
-			`- ${label}: ${answer ?? "(skipped: use your best judgment)"}`,
-			...notes.map((each) => `    → on "${each.option}": "${each.note}"`),
+		isVote(rows)
+			? "The vote on your questions:"
+			: `Answers to your questions${by === undefined ? "" : ` from ${by.name}`}:`,
+		...rows.flatMap((row) => [
+			`- ${row.label}: ${outcomeOf(row)}`,
+			...row.notes.map(
+				(each) => `    → ${each.by === undefined ? "" : `${each.by} `}on "${each.option}": "${each.note}"`,
+			),
 		]),
 	].join("\n");
+}
+
+export const isVote = (rows: Settled["rows"]): boolean => rows.some(({ picks }) => picks !== undefined);
+
+function outcomeOf({ answer, picks = [] }: Row): string {
+	if (picks.length === 0) {
+		return answer ?? "(skipped: use your best judgment)";
+	}
+
+	const votes = picks.map((pick) => `${pick.answer} (${pick.by.join(", ")})`).join("; ");
+
+	return `${answer === undefined ? "a tie, so weigh the votes yourself" : `${answer} won`}. Votes: ${votes}`;
 }
 
 function isBlank(text: string | undefined): text is undefined {
