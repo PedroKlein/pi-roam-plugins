@@ -27,8 +27,7 @@ const run = promisify(execFile);
 const APP = "Pi Alerts.app";
 
 /** Where macOS keeps `lsregister`, off the usual PATH. */
-const LAUNCH_SERVICES =
-	"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support";
+const LAUNCH_SERVICES = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support";
 
 const PI_ICON = "/Applications/Pi Roam.app/Contents/Resources/AppIcon.icns";
 const BUILD_TIMEOUT_MS = 180_000;
