@@ -58,3 +58,75 @@
 .faded {
 	opacity: 0.7;
 }
+
+.view[data-driving] {
+	touch-action: none;
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* The page behind its dialog can't be used until it is answered, so the veil takes the pointer. */
+.veil {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--semantic-dimension-space-padding-medium);
+	background: rgb(20 24 28 / 35%);
+}
+
+.sheet {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	inline-size: min(340px, 100%);
+	max-block-size: 100%;
+	padding: var(--semantic-dimension-space-padding-large);
+	overflow-y: auto;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-canvas);
+}
+
+.question {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.answers {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.empty {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 12px;
+	min-inline-size: 0;
+	padding: 24px;
+}
+
+.emptyTitle {
+	font-size: 1.125rem;
+}
+
+.command {
+	box-sizing: border-box;
+	inline-size: 100%;
+	margin: 0;
+	padding: 12px;
+	overflow-x: auto;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-secondary);
+	font:
+		0.8125rem / 1.6 ui-monospace,
+		Menlo,
+		monospace;
+}

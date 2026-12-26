@@ -22,6 +22,7 @@ now.
 | `read` | The page's text as Markdown. |
 | `screenshot` | A PNG in the session's uploads folder, answered as an image the agent can look at. |
 | `tab` | List tabs, open a new one, switch to one, close one; the other tools and the pane follow the active tab. |
+| `dialog` | Reads or answers the dialog that blocks a page (`confirm`, `prompt`). |
 | `close` | Closes the session's browser. It also closes itself after an hour without use. |
 
 The session's browser is agent-browser's session `pi-<session id>`, so you can look at it yourself:
@@ -31,13 +32,15 @@ The session's browser is agent-browser's session `pi-<session id>`, so you can l
 
 A session's **Browser** pane (its "+" menu) shows the session's browser live, and opens by itself beside the chat
 when an agent opens a page. **Take control** (it needs Use on This device) lets your mouse, wheel and keys reach the
-page while the agents' browser calls wait; **Hand back**, or closing the pane, lets them go on. Anyone present in the
-session can watch. The browser's window takes the pane's shape (at least 640 pixels wide, so sites keep their
-desktop layout); with several people watching, the last pane resized wins.
+page while the agents' browser calls wait; **Hand back**, or closing the pane, lets them go on. A paste types its
+text, and on a phone a finger's drag scrolls the page. A dialog that blocks the page shows over it, to answer without
+taking control (it needs Use too). Anyone present in the session can watch. The browser's window takes the pane's
+shape (at least 640 pixels wide, so sites keep their desktop layout); with several people watching, the last pane
+resized wins.
 
 The pane gets the picture from agent-browser's stream (`agent-browser stream status`), which only accepts local
-connections, so the plugin's server relays it over its own socket (`/x/pedroklein.browser/view/<session>`), signed in
-once per connection.
+connections, so the plugin's server relays the picture and the tabs, never the agents' commands, over its own socket
+(`/x/pedroklein.browser/view/<session>`), signed in once per connection.
 
 ## Settings
 
@@ -48,5 +51,6 @@ any place below.
 
 `test/tools.test.ts` runs the tools through an agent on a fake model against the real `agent-browser` (and checks that
 they wait while a person has control); `test/pane-page.test.ts` has such an agent open a page and a tab in a real
-session and checks that the watching page's Browser pane opens by itself, live, and is skipped when it isn't installed. Try the pane in a lab Pi
+session and checks that the watching page's Browser pane opens by itself, live, and is skipped when it isn't installed.
+`test/driving.test.ts` drives a page by hand. Try the pane in a lab Pi
 (`scripts/lab.sh`).

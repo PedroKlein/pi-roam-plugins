@@ -35,10 +35,18 @@ export async function agentBrowser(
 		throw failure("not-run", `agent-browser didn't run (${ran.error.message}); install it: npm i -g agent-browser`);
 	}
 
+	return answerOf(stdout, stderr, ran.value.exitCode);
+}
+
+/**
+ * The data of what agent-browser printed, with its `warning` if it gave one (a dialog in the way, another tab active);
+ * its error thrown.
+ */
+export function answerOf(stdout: string, stderr: string, exitCode: unknown): Answer {
 	const answer = parsed(stdout);
 
 	if (answer === undefined) {
-		throw failure("no-answer", `agent-browser exited ${String(ran.value.exitCode)}: ${(stderr || stdout).trim()}`);
+		throw failure("no-answer", `agent-browser exited ${String(exitCode)}: ${(stderr || stdout).trim()}`);
 	}
 
 	if (answer.success !== true) {
@@ -47,7 +55,23 @@ export async function agentBrowser(
 
 	const { lifecycle: _lifecycle, ...data } = (answer.data ?? {}) as Record<string, unknown>;
 
-	return data;
+	return typeof answer.warning === "string" ? { ...data, warning: answer.warning } : data;
+}
+
+/** agent-browser's arguments that answer a dialog; `text` is what a prompt asked for. */
+export function dialogArgs(accept: boolean, text: string | undefined): string[] {
+	if (!accept) {
+		return ["dialog", "dismiss"];
+	}
+
+	return ["dialog", "accept", ...(text === undefined ? [] : [text])];
+}
+
+interface Printed {
+	success?: unknown;
+	data?: unknown;
+	error?: unknown;
+	warning?: unknown;
 }
 
 /** agent-browser's session of Pi session `session`. */
@@ -55,7 +79,7 @@ export function browserSession(session: string): string {
 	return `pi-${session}`;
 }
 
-function parsed(stdout: string): { success?: unknown; data?: unknown; error?: unknown } | undefined {
+function parsed(stdout: string): Printed | undefined {
 	const line = stdout.trim().split("\n").at(-1);
 
 	try {

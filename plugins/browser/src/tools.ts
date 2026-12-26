@@ -20,7 +20,7 @@ import { chord, type ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
 import { answered, type CodeModeTool, defineTool, Shows } from "@earendil-works/pi-roam/v1/worker/harness";
 import { BrowserView, ToolsKind } from "../contract.ts";
 import { browserPlugin } from "../plugin.ts";
-import { type Answer, agentBrowser } from "./agent-browser.ts";
+import { type Answer, agentBrowser, dialogArgs } from "./agent-browser.ts";
 
 /** What the tools need besides their arguments: the session, and its uploads folder where it works. */
 export interface BrowserSource {
@@ -33,9 +33,11 @@ export const TOOLS_DESCRIPTION =
 	"Browser: a headless browser of this session's own (agent-browser), kept between calls: open a page, snapshot it " +
 	"for refs (@e1…), click and fill by ref or CSS selector, read its text, take screenshots. People watch it live in " +
 	"the session's Browser pane; while one of them has taken control, each call waits until they hand it back (the " +
-	"page may have changed then: snapshot again).";
+	"page may have changed then: snapshot again). An answer's `warning` says what else happened: a dialog blocks the " +
+	"page until you answer it with `dialog`, or another tab is now the active one.";
 
 const Target = described(str({ min: 1, max: 1000 }), "A ref from snapshot (`@e3`) or a CSS selector.");
+const Warning = opt(str());
 const Tab = obj({ tab: str(), title: str(), url: str(), active: bool() });
 const ImageBlock = obj({ type: lit("image"), data: str(), mimeType: str({ max: 100 }) });
 
@@ -52,15 +54,16 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 	return [
 		defineTool({
 			name: name("open"),
-			description: "Opens `url` in the session's browser (starting it when needed). Answers `{ title, url }`.",
+			description:
+				"Opens `url` in the session's browser (starting it when needed). Answers `{ title, url, warning? }`.",
 			parameters: obj({ url: str({ min: 1, max: 8000 }) }),
-			structuredOutputSchema: obj({ title: str(), url: str() }),
+			structuredOutputSchema: obj({ title: str(), url: str(), warning: Warning }),
 			execute: async ({ url }, api, context) => {
-				const data = await run(api.env, ["open", url], context);
+				const data = await run(api.env, ["open", "--", url], context);
 
 				await showPane(context);
 
-				return answered({ title: asText(data["title"]), url: asText(data["url"]) });
+				return answered({ title: asText(data["title"]), url: asText(data["url"]), ...warned(data) });
 			},
 		}),
 		defineTool({
@@ -85,36 +88,26 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: name("click"),
-			description: "Clicks `target`. Answers `{}`.",
+			description: "Clicks `target`. Answers `{ warning? }`.",
 			parameters: obj({ target: Target }),
-			structuredOutputSchema: obj({}),
-			execute: async ({ target }, api, context) => {
-				await run(api.env, ["click", target], context);
-
-				return answered({});
-			},
+			structuredOutputSchema: obj({ warning: Warning }),
+			execute: async ({ target }, api, context) => answered(warned(await run(api.env, ["click", target], context))),
 		}),
 		defineTool({
 			name: name("fill"),
-			description: "Clears `target` (an input) and types `text` into it. Answers `{}`.",
+			description: "Clears `target` (an input) and types `text` into it. Answers `{ warning? }`.",
 			parameters: obj({ target: Target, text: str({ max: 100_000 }) }),
-			structuredOutputSchema: obj({}),
-			execute: async ({ target, text: value }, api, context) => {
-				await run(api.env, ["fill", target, "--", value], context);
-
-				return answered({});
-			},
+			structuredOutputSchema: obj({ warning: Warning }),
+			execute: async ({ target, text: value }, api, context) =>
+				answered(warned(await run(api.env, ["fill", target, "--", value], context))),
 		}),
 		defineTool({
 			name: name("press"),
-			description: "Presses `key` on the focused element: `Enter`, `Tab`, `Escape`, `Control+a`. Answers `{}`.",
+			description:
+				"Presses `key` on the focused element: `Enter`, `Tab`, `Escape`, `Control+a`. Answers `{ warning? }`.",
 			parameters: obj({ key: str({ min: 1, max: 100 }) }),
-			structuredOutputSchema: obj({}),
-			execute: async ({ key }, api, context) => {
-				await run(api.env, ["press", key], context);
-
-				return answered({});
-			},
+			structuredOutputSchema: obj({ warning: Warning }),
+			execute: async ({ key }, api, context) => answered(warned(await run(api.env, ["press", key], context))),
 		}),
 		defineTool({
 			name: name("wait"),
@@ -180,6 +173,25 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 				}
 
 				return answered({ tabs: tabsOf((await run(api.env, ["tab", "list"], context))["tabs"]) });
+			},
+		}),
+		defineTool({
+			name: name("dialog"),
+			description:
+				"Answers the dialog that blocks the page (`confirm`, `prompt`): `accept` true for OK, false for Cancel; `text` " +
+				"is what a prompt asked for. Without `accept` it only reads it. Answers `{ open, message? }`, the dialog now " +
+				"open. Accept what can't be undone only when the person asked for it.",
+			parameters: obj({ accept: opt(bool()), text: opt(str({ max: 10_000 })) }),
+			structuredOutputSchema: obj({ open: bool(), message: opt(str()) }),
+			execute: async ({ accept, text }, api, context) => {
+				if (accept !== undefined) {
+					await run(api.env, dialogArgs(accept, text), context);
+				}
+
+				const now = await run(api.env, ["dialog", "status"], context);
+				const open = now["hasDialog"] === true;
+
+				return answered({ open, ...(open ? { message: asText(now["message"]) } : {}) });
 			},
 		}),
 		defineTool({
@@ -267,6 +279,10 @@ function machine(env: ExecutionEnv | undefined): ExecutionEnv {
 	}
 
 	return env;
+}
+
+function warned(data: Answer): { warning?: string } {
+	return typeof data["warning"] === "string" ? { warning: data["warning"] } : {};
 }
 
 function asText(value: Answer[string]): string {
