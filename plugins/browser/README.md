@@ -31,15 +31,23 @@ The session's browser is agent-browser's session `pi-<session id>`, so you can l
 ## The Browser pane
 
 A session's **Browser** pane (its "+" menu) shows the session's browser live, and opens by itself beside the chat
-when an agent opens a page. **Take control** (it needs Use on This device) lets your mouse, wheel and keys reach the
-page while the agents' browser calls wait; **Hand back**, or closing the pane, lets them go on. A paste types its
-text, and on a phone a finger's drag scrolls the page. A dialog that blocks the page shows over it, to answer without
-taking control (it needs Use too). Anyone present in the session can watch. The browser's window takes the pane's
-shape (at least 640 pixels wide, so sites keep their desktop layout); with several people watching, the last pane
-resized wins.
+when an agent opens a page. From the top it has the tabs, the address with back, forward and reload, the page, who is
+using it, and the last steps taken: the pages opened, what was clicked or filled (never what was typed) and the page's
+errors. Anyone present in the session can watch.
+
+**Take control** (it needs Use on This device) lets your mouse, wheel and keys reach the page, and the tabs, the
+address and its buttons work, while the agents' browser calls wait; **Hand back**, or closing the pane, lets them go
+on. When no browser runs you can open a page without it. A dialog that blocks the page shows over it, to answer without
+taking control (it needs Use too).
+
+The window has a size of its own, whatever the pane's shape: Desktop (1280 × 800), Tablet (820 × 1180) or Phone
+(390 × 844), from the menu beside the address. Only the size changes: the browser doesn't say that it is a phone.
+
+On a phone the page starts at a readable size: two fingers zoom and move it. While you have control one finger scrolls
+the page and a tap clicks, and a row of buttons has Tab, Esc, Enter and Paste.
 
 The pane gets the picture from agent-browser's stream (`agent-browser stream status`), which only accepts local
-connections, so the plugin's server relays the picture and the tabs, never the agents' commands, over its own socket
+connections, so the plugin's server relays the picture, never the agents' commands, over its own socket
 (`/x/pedroklein.browser/view/<session>`), signed in once per connection.
 
 ## Settings
@@ -52,5 +60,5 @@ any place below.
 `test/tools.test.ts` runs the tools through an agent on a fake model against the real `agent-browser` (and checks that
 they wait while a person has control); `test/pane-page.test.ts` has such an agent open a page and a tab in a real
 session and checks that the watching page's Browser pane opens by itself, live, and is skipped when it isn't installed.
-`test/driving.test.ts` drives a page by hand. Try the pane in a lab Pi
-(`scripts/lab.sh`).
+`test/driving.test.ts` drives a page by hand, and `test/controls.test.ts` uses the browser's own controls. Try the pane
+in a lab Pi (`scripts/lab.sh`).

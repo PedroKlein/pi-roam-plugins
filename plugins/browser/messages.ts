@@ -1,5 +1,9 @@
 // Every text a person reads.
+import { formatTime } from "@earendil-works/pi-roam/v1";
 import { browserPlugin } from "./plugin.ts";
+import type { SizeName } from "./src/sizes.ts";
+
+const CLOCK: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 
 export const messages = browserPlugin.messages({
 	en: {
@@ -21,10 +25,14 @@ export const messages = browserPlugin.messages({
 		loading: "Loading…",
 		connecting: "Connecting to the browser…",
 		noPage: "No page yet",
-		noPageText: "The browser starts when an agent opens a page.",
+		noPageText: "The browser starts when an agent opens a page, or when you do.",
+		address: "Address",
+		open: "Open",
 		closed: "Browser closed",
-		closedText: (page: string) => `The last page was ${page}.`,
-		notInstalled: "agent-browser isn't installed",
+		closedText: (byAgent: boolean, at: number, page: string) =>
+			`${byAgent ? "The agent closed it" : "It closed"} at ${formatTime(at, CLOCK)}. The last page was ${page}.`,
+		openAgain: (page: string) => `Open ${page} again`,
+		notInstalled: "agent-browser isn’t installed",
 		notInstalledText: "Install it on this device, then check again.",
 		checkAgain: "Check again",
 		asks: (site: string) => `${site} asks`,
@@ -32,12 +40,38 @@ export const messages = browserPlugin.messages({
 		dialogOk: "OK",
 		dialogCancel: "Cancel",
 		dialogAnswer: "Answer",
-		pageWaits: "The page is waiting for an answer.",
+		pageWaits: "The page is waiting for an answer",
 		keys: "Keys to the page",
 		take: "Take control",
 		handBack: "Hand back",
-		youDrive: "You have control: the agent waits until you hand it back.",
-		otherDrives: (name: string) => `${name} has control: the agent waits.`,
-		agentDrives: "The agent's browser, live.",
+		youDrive: "You have control. The agent is waiting.",
+		otherDrives: (name: string) => `${name} has control. The agent is waiting.`,
+		agentUses: "The agent is using the browser",
+		agentIdle: "The agent isn’t using the browser right now",
+		tabs: "Tabs",
+		newTab: "New tab",
+		closeTab: (title: string) => `Close ${title}`,
+		back: "Back",
+		forward: "Forward",
+		reload: "Reload",
+		windowSize: "Window size",
+		size: (name: SizeName, width: number) =>
+			`${{ desktop: "Desktop", tablet: "Tablet", phone: "Phone" }[name]} ${String(width)}`,
+		steps: "Steps",
+		time: (at: number) => formatTime(at, CLOCK),
+		stepOpen: (page: string) => `Opened ${page}`,
+		stepClick: (what: string) => `Clicked “${what}”`,
+		stepFill: (what: string) => `Filled “${what}”`,
+		stepPress: (key: string) => `Pressed ${key}`,
+		stepTab: (page: string) => `Switched to ${page}`,
+		stepDialog: (answer: string) => (answer === "accept" ? "Answered the page: OK" : "Answered the page: Cancel"),
+		stepClose: "Closed the browser",
+		stepError: (error: string) => `Page error: ${error}`,
+		clicked: "Clicked",
+		filled: "Filled",
+		phoneHint: "Drag to scroll, pinch to zoom, tap to click.",
+		keyEscape: "Esc",
+		paste: "Paste",
+		cannotPaste: "This browser doesn’t let the page read your clipboard: paste with the keyboard instead.",
 	},
 });

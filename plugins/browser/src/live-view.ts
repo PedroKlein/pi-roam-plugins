@@ -1,18 +1,10 @@
 // The page's end of the view socket (`server.ts`): connected while the pane shows, again after each close, a fresh
-// signed address per attempt. It tells the pane each frame and the page's address, and sends the person's input
-// while they drive.
+// signed address per attempt. It tells the pane each frame, and sends the person's input while they drive.
 
 /** What the view tells the pane. */
 export interface LiveEvents {
 	readonly onFrame: (src: string) => void;
-	readonly onPage: (page: LivePage) => void;
 	readonly onState: (state: LiveState) => void;
-}
-
-/** The active tab: its address and title. */
-export interface LivePage {
-	readonly url: string;
-	readonly title: string;
 }
 
 /** Whether there is a browser to see: `off` when none runs, `missing` when agent-browser isn't installed. */
@@ -38,6 +30,8 @@ interface Device {
 const AGAIN_MS = 2000;
 const CLOSE_NOT_INSTALLED = 4002;
 const COMPOSING_KEY_CODE = 229;
+const KEY_CODES = { Tab: 9, Enter: 13, Escape: 27 } as const;
+const NO_MODIFIERS = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false } as const;
 
 /** A session's live view (see the file's head). */
 export class LiveView {
@@ -116,6 +110,13 @@ export class LiveView {
 		}
 	}
 
+	/** One of the keys a phone's keyboard lacks, pressed. */
+	press(key: keyof typeof KEY_CODES): void {
+		const pressed = { key, code: key, keyCode: KEY_CODES[key], ...NO_MODIFIERS };
+		this.key("keyDown", pressed);
+		this.key("keyUp", pressed);
+	}
+
 	#send(message: object): void {
 		if (this.#socket?.readyState === WebSocket.OPEN) {
 			this.#socket.send(JSON.stringify(message));
@@ -176,22 +177,6 @@ export class LiveView {
 			case "status":
 				this.#events.onState(message["connected"] === true ? "on" : "off");
 				break;
-			case "url":
-				if (typeof message["url"] === "string") {
-					this.#events.onPage({ url: message["url"], title: "" });
-				}
-
-				break;
-			case "tabs": {
-				const page = activePage(message["tabs"]);
-
-				if (page !== undefined) {
-					this.#events.onPage(page);
-				}
-
-				break;
-			}
-
 			default:
 				break;
 		}
@@ -230,18 +215,6 @@ function sizeOf(metadata: unknown): Device | undefined {
 
 	return typeof deviceWidth === "number" && typeof deviceHeight === "number"
 		? { width: deviceWidth, height: deviceHeight }
-		: undefined;
-}
-
-function activePage(tabs: unknown): LivePage | undefined {
-	if (!Array.isArray(tabs)) {
-		return undefined;
-	}
-
-	const active = (tabs as { active?: unknown; url?: unknown; title?: unknown }[]).find((tab) => tab.active === true);
-
-	return typeof active?.url === "string"
-		? { url: active.url, title: typeof active.title === "string" ? active.title : "" }
 		: undefined;
 }
 

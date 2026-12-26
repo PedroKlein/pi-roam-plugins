@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Browser pane has the browser's tabs, address, back, forward and reload, a list of the last steps with the page's
+  errors, and marks where an agent clicked. You can open a page yourself when no browser runs.
+- The browser's window has its own size (Desktop, Tablet or Phone) and no longer follows the pane's shape.
+- On a phone, two fingers zoom the page, and there are buttons for Tab, Esc, Enter and Paste.
 - A page's `confirm` or `prompt` no longer leaves everyone stuck: agents get a `dialog` tool (a new switch; the stored
   switches go to version 3) and are told when one opens, and the pane shows it to answer.
 - Taking control: paste, hover, input methods and a phone's scrolling reach the page.
@@ -9,7 +13,6 @@
   no longer starts a browser.
 - A pane closed while it was still connecting no longer leaves a connection to the browser open.
 - The view socket no longer carries the agents' commands, which held the text they type.
-- The browser's window takes the Browser pane's shape (at least 640 wide), so the page fills the pane.
 - `tab`: list, open, switch and close tabs (a new switch; the stored switches go to version 2, the ones off
   stay off).
 

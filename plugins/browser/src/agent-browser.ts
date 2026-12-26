@@ -1,7 +1,8 @@
 // agent-browser, run where the session works: one browser per session (`--session pi-<session>`), its JSON answer's
 // data, or its error as a plugin error.
-import { type Context, PluginError } from "@earendil-works/pi-roam/v1";
+import { type Context, PluginError, type Static } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
+import type { TabRow } from "../contract.ts";
 import { browserPlugin } from "../plugin.ts";
 
 /** What agent-browser answered, without its launch details. */
@@ -65,6 +66,28 @@ export function dialogArgs(accept: boolean, text: string | undefined): string[] 
 	}
 
 	return ["dialog", "accept", ...(text === undefined ? [] : [text])];
+}
+
+/** agent-browser's rows of tabs. */
+export function tabsOf(rows: unknown): Static<typeof TabRow>[] {
+	if (!Array.isArray(rows)) {
+		return [];
+	}
+
+	return rows.map((row: unknown) => {
+		const tab = (typeof row === "object" && row !== null ? row : {}) as Record<string, unknown>;
+
+		return {
+			tab: asText(tab["tabId"]),
+			title: asText(tab["title"]),
+			url: asText(tab["url"]),
+			active: tab["active"] === true,
+		};
+	});
+}
+
+export function asText(value: unknown): string {
+	return typeof value === "string" ? value : "";
 }
 
 interface Printed {

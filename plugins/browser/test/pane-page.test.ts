@@ -25,13 +25,6 @@ it(
 		await browser.wait(`document.querySelector("[data-browser-pane] img")?.naturalWidth > 0`);
 		await browser.wait(`document.querySelector("[data-browser-pane]")?.innerText.includes("Second")`);
 
-		// The browser's window takes the pane's shape (at least 640 wide), so the page fills the pane.
-		await browser.wait(`(() => {
-		const view = document.querySelector("[data-browser-pane] [role=application]").getBoundingClientRect();
-		const frame = document.querySelector("[data-browser-pane] img");
-		return frame.naturalWidth >= 640 && Math.abs(frame.naturalWidth / frame.naturalHeight - view.width / view.height) < 0.05;
-	})()`);
-
 		await browser.screenshot(join(SHOTS, "browser-pane.png"));
 
 		assert.equal(

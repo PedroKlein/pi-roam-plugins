@@ -2,7 +2,7 @@
 // (their PATH).
 import { execFile } from "node:child_process";
 import { type Answer, answerOf, browserSession, dialogArgs } from "./agent-browser.ts";
-import { type BrowserState, changeBrowser } from "./browsers.ts";
+import { type BrowserState, browserState, changeBrowser } from "./browsers.ts";
 
 const NOT_FOUND = 127;
 
@@ -33,6 +33,21 @@ export async function localBrowser(session: string, args: readonly string[]): Pr
 	);
 
 	return promise;
+}
+
+/** Whether session `session`'s browser runs; asking starts none, unlike most of agent-browser's commands. */
+export async function isRunning(session: string): Promise<boolean> {
+	return (await localBrowser(session, ["stream", "status"]))["connected"] === true;
+}
+
+/** Reads the active tab's title again: the stream's tabs keep the one from before the page loaded. */
+export async function readTitle(session: string): Promise<void> {
+	const { title } = await localBrowser(session, ["get", "title"]);
+
+	if (typeof title === "string" && title !== "") {
+		const { tabs } = browserState(session);
+		changeBrowser(session, { tabs: tabs.map((tab) => (tab.active ? { ...tab, title } : tab)) });
+	}
 }
 
 /** Reads again whether session `session`'s page waits on a dialog. */

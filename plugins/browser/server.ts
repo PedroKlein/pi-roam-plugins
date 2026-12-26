@@ -26,8 +26,9 @@ import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { BrowserView, TOOL_SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
-import { browserState, changeBrowser, untilFree, watchBrowser } from "./src/browsers.ts";
-import { answerDialog, localBrowser } from "./src/local-browser.ts";
+import { actIn, resize } from "./src/acting.ts";
+import { addStep, browserClosed, browserState, changeBrowser, untilFree, watchBrowser } from "./src/browsers.ts";
+import { answerDialog, isRunning } from "./src/local-browser.ts";
 import { CLOSE_GONE, type PageSocket, relay } from "./src/stream.ts";
 
 // Version 2 added the tab switch, version 3 the dialog switch: a stored list of switches off keeps the ones still known.
@@ -77,7 +78,11 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 						? null
 						: { name: driver.name, you: principal.kind === "person" && driver.person === principal.person },
 				),
+				tabs: self.derive([browser], ([{ tabs }]) => tabs),
+				size: self.derive([browser], ([{ size }]) => size),
+				steps: self.derive([browser], ([{ steps }]) => steps),
 				dialog: self.derive([browser], ([{ dialog }]) => dialog),
+				closed: self.derive([browser], ([{ closed }]) => closed),
 				watch: async (_args, ctx) => {
 					const signedIn = ctx.principal;
 
@@ -100,16 +105,31 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 					return null;
 				},
 				handBack: async (_args, ctx) => {
-					const person = ctx.principal;
-
-					if (person?.kind === "person" && browserState(session).driver?.person === person.person) {
+					if (drives(session, ctx.principal)) {
 						changeBrowser(session, { driver: null });
 					}
 
 					return Promise.resolve(null);
 				},
-				fit: async ({ width, height }) => {
-					await localBrowser(session, ["set", "viewport", String(width), String(height)]);
+				act: async (act, ctx) => {
+					await checkUse(things, device, session, caller, ctx);
+
+					if (!drives(session, ctx.principal) && !(act.action === "open" && (await isFree(session)))) {
+						throw forbidden("browser: take control first");
+					}
+
+					await actIn(session, act);
+
+					return null;
+				},
+				resize: async ({ size }, ctx) => {
+					await checkUse(things, device, session, caller, ctx);
+
+					if (browserState(session).driver !== null && !drives(session, ctx.principal)) {
+						throw forbidden("browser: someone else has control");
+					}
+
+					await resize(session, size);
 
 					return null;
 				},
@@ -122,7 +142,20 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 				free: async (_args, ctx) => {
 					await untilFree(session, ctx.abortSignal);
 
-					return null;
+					return { size: browserState(session).size };
+				},
+				did: async (step, ctx) => {
+					if (ctx.principal?.kind !== "worker") {
+						throw forbidden("browser: only an agent tells its steps");
+					}
+
+					addStep(session, step);
+
+					if (step.kind === "close") {
+						browserClosed(session, true);
+					}
+
+					return Promise.resolve(null);
 				},
 			};
 		},
@@ -146,9 +179,7 @@ function serveViewSocket(host: FacetHost<PiRoamPrincipal>): void {
 						return;
 					}
 
-					const id: string = person.person;
-
-					await relay(page, session, () => browserState(session).driver?.person === id);
+					await relay(page, session, () => drives(session, person));
 				},
 			},
 		});
@@ -157,6 +188,15 @@ function serveViewSocket(host: FacetHost<PiRoamPrincipal>): void {
 
 function viewPath(session: SessionId): string {
 	return `${VIEW_PATH}/${encodeURIComponent(session)}`;
+}
+
+function drives(session: string, principal: PiRoamPrincipal | undefined): boolean {
+	return principal?.kind === "person" && browserState(session).driver?.person === principal.person;
+}
+
+/** Whether a page may be opened without control: no one drives the browser and none runs, so no agent uses it. */
+async function isFree(session: string): Promise<boolean> {
+	return browserState(session).driver === null && !(await isRunning(session));
 }
 
 /** Refuses `caller` unless the machine rule lets them use This device in `session`. */

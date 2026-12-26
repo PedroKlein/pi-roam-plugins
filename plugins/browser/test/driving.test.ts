@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
 import { BROWSER_SKIP, PHONE, SHOTS } from "@earendil-works/pi-roam/v1/testing";
-import { browsing, PAGE_SKIP, site, TOOLS } from "./browsing.ts";
+import { browsing, PAGE_SKIP, site, TOOLS, until } from "./browsing.ts";
 
 const FORM = `<title>Sign in</title><input id=name style="font-size:30px"><p id=heard></p><div style="height:4000px"></div>
 <script>addEventListener("mousemove", () => { document.querySelector("#heard").textContent = "moved"; });</script>`;
@@ -44,24 +44,45 @@ it("sends hover, clicks, keys and a paste to the page while a person drives", { 
 	assert.deepEqual(browser.errors, []);
 });
 
-it("scrolls the page with a finger on a phone", { skip: PAGE_SKIP }, async () => {
-	await using pages = await site({ "/": FORM });
-	await using at = await browsing([[`return await ${TOOLS}.open({ url: "${pages.url}/" })`, "It is open."]], PHONE);
-	const { browser, look, press, say } = at;
-	await say("Open it.", "It is open.");
+it(
+	"scrolls the page with a finger on a phone, zooms with two and types the keys its keyboard lacks",
+	{ skip: PAGE_SKIP },
+	async () => {
+		await using pages = await site({ "/": FORM });
+		await using at = await browsing([[`return await ${TOOLS}.open({ url: "${pages.url}/" })`, "It is open."]], PHONE);
+		const { browser, look, press, say } = at;
+		await say("Open it.", "It is open.");
 
-	await browser.evaluate(
-		`[...document.querySelectorAll("button, [role=tab]")].find((e) => (e.getAttribute("aria-label") ?? e.textContent).startsWith("Browser")).click()`,
-	);
+		await browser.evaluate(
+			`[...document.querySelectorAll("button, [role=tab]")].find((e) => (e.getAttribute("aria-label") ?? e.textContent).startsWith("Browser")).click()`,
+		);
 
-	await browser.wait(`document.querySelector("[data-browser-pane] img")?.naturalWidth > 0`);
-	await press("Take control");
-	await browser.wait(`document.querySelector("[data-browser-pane] textarea:enabled")`);
-	const box = await browser.box("[data-browser-pane] img");
-	const x = box.x + box.width / 2;
-	await browser.swipe(x, box.y + box.height * 0.7, x, box.y + box.height * 0.3);
-	await until(() => Number(look("eval", "scrollY")["result"]) > 0);
-});
+		await browser.wait(`document.querySelector("[data-browser-pane] img")?.naturalWidth > 0`);
+		await press("Take control");
+		await browser.wait(`document.querySelector("[data-browser-pane] textarea:enabled")`);
+		const box = await browser.box("[data-browser-pane] [role=application]");
+		const x = box.x + box.width / 2;
+		await browser.swipe(x, box.y + box.height * 0.7, x, box.y + box.height * 0.3);
+		await until(() => Number(look("eval", "scrollY")["result"]) > 0);
+
+		const width = async () => browser.evaluate<number>(`document.querySelector("[data-browser-pane] img").width`);
+		const before = await width();
+
+		const fingers = async (type: string, apart: number) =>
+			browser.call("Input.dispatchTouchEvent", {
+				type,
+				touchPoints: apart === 0 ? [] : [-apart, apart].map((dx, id) => ({ x: x + dx, y: box.y + 200, id })),
+			});
+
+		await fingers("touchStart", 40);
+		await fingers("touchMove", 60);
+		await fingers("touchMove", 80);
+		await fingers("touchEnd", 0);
+		assert.ok((await width()) > before * 1.8);
+		await press("Tab");
+		await until(() => look("eval", "document.activeElement.id")["result"] === "name");
+	},
+);
 
 it("shows the dialog that blocks the page and answers it without taking control", { skip: PAGE_SKIP }, async () => {
 	await using pages = await site({ "/": DELETE });
@@ -94,7 +115,10 @@ it("starts no browser by itself, and says when the browser closed", { skip: PAGE
 	await say("Open it.", "It is open.");
 	await browser.wait(`document.querySelector("[data-browser-pane] img")?.naturalWidth > 0`);
 	await say("Close it.", "It is closed.");
-	await browser.wait(`document.querySelector("[data-browser-empty=closed]")?.innerText.includes("127.0.0.1")`);
+
+	await browser.wait(
+		`/The agent closed it at .* The last page was Orders\\./.test(document.querySelector("[data-browser-empty=closed]")?.innerText)`,
+	);
 });
 
 it("says how to install agent-browser when it is missing", { skip: BROWSER_SKIP }, async () => {
@@ -116,15 +140,3 @@ it("says how to install agent-browser when it is missing", { skip: BROWSER_SKIP 
 		await rm(folder, { recursive: true, force: true });
 	}
 });
-
-async function until(holds: () => boolean): Promise<void> {
-	for (let tries = 0; tries < 50; tries += 1) {
-		if (holds()) {
-			return;
-		}
-
-		await new Promise((resolve) => setTimeout(resolve, 100));
-	}
-
-	assert.fail(`never held: ${holds.toString()}`);
-}
