@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `tab`: list, open, switch and close tabs (a new switch; the stored switches go to version 2, the ones off
+  stay off).
+
 ## [0.1.0]
 
 - Browser tools for agents over agent-browser: open, snapshot, click, fill, press, wait, read, screenshot and close,

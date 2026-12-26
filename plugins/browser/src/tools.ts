@@ -2,15 +2,18 @@
 // browser, where the session works.
 import {
 	agentTool,
+	arr,
 	bool,
 	type Context,
 	described,
 	int,
 	lit,
 	obj,
+	oneOf,
 	opt,
 	PluginError,
 	type SessionId,
+	type Static,
 	str,
 } from "@earendil-works/pi-roam/v1";
 import { chord, type ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
@@ -33,6 +36,7 @@ export const TOOLS_DESCRIPTION =
 	"page may have changed then: snapshot again).";
 
 const Target = described(str({ min: 1, max: 1000 }), "A ref from snapshot (`@e3`) or a CSS selector.");
+const Tab = obj({ tab: str(), title: str(), url: str(), active: bool() });
 const ImageBlock = obj({ type: lit("image"), data: str(), mimeType: str({ max: 100 }) });
 
 /** The tools, in the switches' order. */
@@ -159,6 +163,26 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			},
 		}),
 		defineTool({
+			name: name("tab"),
+			description:
+				"The browser's tabs: `list` them, open a `new` one (at `url`, else blank) and make it the one the other tools " +
+				"act on, `switch` to `tab`, or `close` `tab` (else the active one). Answers `{ tabs }` after it, each " +
+				"`{ tab, title, url, active }`; the active one is the one the other tools and the Browser pane show.",
+			parameters: obj({
+				action: oneOf("list", "new", "switch", "close"),
+				url: opt(str({ min: 1, max: 8000 })),
+				tab: opt(described(str({ min: 1, max: 100 }), "A tab's id from the list (`t2`).")),
+			}),
+			structuredOutputSchema: obj({ tabs: arr(Tab) }),
+			execute: async ({ action, url, tab }, api, context) => {
+				if (action !== "list") {
+					await run(api.env, tabArgs(action, url, tab), context);
+				}
+
+				return answered({ tabs: tabsOf((await run(api.env, ["tab", "list"], context))["tabs"]) });
+			},
+		}),
+		defineTool({
 			name: name("close"),
 			description: "Closes the session's browser. Answers `{}`.",
 			parameters: obj({}),
@@ -183,6 +207,38 @@ async function showPane(context: Context): Promise<void> {
 		async (ctx) => (await ctx.get(Shows, {})).showPart({ part: browserPlugin.id("pane"), value: "" }, ctx),
 		context,
 	);
+}
+
+function tabArgs(action: "new" | "switch" | "close", url: string | undefined, tab: string | undefined): string[] {
+	switch (action) {
+		case "new":
+			return ["tab", "new", ...(url === undefined ? [] : [url])];
+		case "switch":
+			if (tab === undefined) {
+				throw new PluginError(browserPlugin.id("tab-which"), "browser: switch needs `tab` (an id from list)");
+			}
+
+			return ["tab", tab];
+		case "close":
+			return ["tab", "close", ...(tab === undefined ? [] : [tab])];
+	}
+}
+
+function tabsOf(value: Answer[string]): Static<typeof Tab>[] {
+	if (!Array.isArray(value)) {
+		return [];
+	}
+
+	return value.map((row: unknown) => {
+		const tab = (typeof row === "object" && row !== null ? row : {}) as Record<string, unknown>;
+
+		return {
+			tab: asText(tab["tabId"]),
+			title: asText(tab["title"]),
+			url: asText(tab["url"]),
+			active: tab["active"] === true,
+		};
+	});
 }
 
 function name(tool: string): string {

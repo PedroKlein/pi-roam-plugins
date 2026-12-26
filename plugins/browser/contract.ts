@@ -14,6 +14,7 @@ export const TOOL_SWITCHES = [
 	"wait",
 	"read",
 	"screenshot",
+	"tab",
 	"close",
 ] as const;
 

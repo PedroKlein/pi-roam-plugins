@@ -29,7 +29,18 @@ import { browserPlugin } from "./plugin.ts";
 import { driverOf, setDriver, untilFree, watchDriver } from "./src/drivers.ts";
 import { CLOSE_AGAIN, type PageSocket, relay } from "./src/stream.ts";
 
-const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", { ...switchesValue(TOOL_SWITCHES), version: 1 });
+// Version 2 added the tab switch: a stored list of switches off keeps the ones still known.
+const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
+	...switchesValue(TOOL_SWITCHES),
+	version: 2,
+	migrate: (old) =>
+		Array.isArray(old)
+			? old.filter(
+					(s): s is (typeof TOOL_SWITCHES)[number] =>
+						typeof s === "string" && (TOOL_SWITCHES as readonly string[]).includes(s),
+				)
+			: [],
+});
 
 export default defineFacet((host) => {
 	serveToolSwitches(host, ToolsKind, TOOL_SWITCHES, ToolSwitches);

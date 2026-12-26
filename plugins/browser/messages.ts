@@ -14,6 +14,7 @@ export const messages = browserPlugin.messages({
 		toolWait: "Wait for the page",
 		toolRead: "Read the page's text",
 		toolScreenshot: "Take a screenshot",
+		toolTab: "Open, switch and close tabs",
 		toolClose: "Close the browser",
 		pane: "Browser",
 		loading: "Loading…",

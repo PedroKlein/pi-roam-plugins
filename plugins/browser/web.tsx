@@ -31,6 +31,7 @@ export default defineFacet((_host, self) => {
 			wait: { label: messages.message("toolWait") },
 			read: { label: messages.message("toolRead") },
 			screenshot: { label: messages.message("toolScreenshot") },
+			tab: { label: messages.message("toolTab") },
 			close: { label: messages.message("toolClose") },
 		},
 	});
