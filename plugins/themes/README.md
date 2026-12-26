@@ -1,12 +1,35 @@
 # Themes
 
-Draws Pi in the colours of the theme my [`themes` CLI](https://github.com/PedroKlein/tools/tree/main/cmd/themes) has
+Draws Pi in the colours of the theme your [`themes` CLI](https://github.com/PedroKlein/tools/tree/main/cmd/themes) has
 active. `themes set <name>` changes every open page at once, terminals too.
+
+| Tokyo Night | Everforest |
+| --- | --- |
+| ![A session in Tokyo Night](images/tokyo-night.webp) | ![The same session in Everforest](images/everforest.webp) |
+
+| Rosé Pine Dawn | Catppuccin Latte |
+| --- | --- |
+| ![The same session in Rosé Pine Dawn](images/rose-pine-dawn.webp) | ![The same session in Catppuccin Latte](images/catppuccin-latte.webp) |
+
+## When it helps
+
+- **One theme for the whole machine.** You switch terminal, editor and bar with `themes set`, and Pi was the one window
+  that stayed as it was.
+- **Light by day, dark by night.** Whatever runs `themes set` for you takes Pi along.
+- **Pi on other devices.** Your phone shows the theme of the machine Pi runs on.
+
+## Install
+
+[Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/themes`. It needs the [`themes` CLI](https://github.com/PedroKlein/tools/tree/main/cmd/themes).
 
 ## Use it
 
-Install the plugin on the machine where `themes` runs. There is nothing to set: it reads
+The plugin runs on the machine where `themes` runs. There is nothing to set: it reads
 `$XDG_STATE_HOME/themes/current/theme.json` (`~/.local/state/themes/…` by default) and watches that folder.
+
+```sh
+themes set tokyonight
+```
 
 Only the Pi's owner gets the theme, on every device they open that Pi from. Other people keep Pi's own colours.
 
