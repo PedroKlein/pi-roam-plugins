@@ -72,6 +72,7 @@ export const PlacesStore = placesPlugin.local("store", {
 		configs: queries(obj({ workspace: str(), folder: str(), report: ApplyReport }), { one: obj({ thing: str() }) }),
 		putPlace: method(obj({ workspace: str(), kind: str(), parent: str(), name: str() }), nul()),
 		startMemory: method(obj({ thing: str(), workspace: str() }), nul()),
+		memoryOf: method(obj({ thing: str() }), str()),
 		setMemory: method(obj({ thing: str(), text: str() }), nul()),
 		startRepos: method(obj({ thing: str(), workspace: str(), repos: arr(str()) }), nul()),
 		setRepos: method(obj({ thing: str(), repos: arr(str()) }), nul()),
@@ -237,6 +238,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				write(ctx, (tx) => {
 					tx.put(memories, { thing, workspace, text: "" });
 				}),
+			memoryOf: async ({ thing }, ctx) =>
+				self.tx(async (tx) => (await tx.get(memories, { thing }))?.text ?? "", ctx),
 			setMemory: async ({ thing, text }, ctx) =>
 				write(ctx, (tx) => {
 					tx.update(memories, { thing }, { text });

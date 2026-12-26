@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Several people and agents can edit a workstream's memory at once: each sees the others' text and cursors as they type,
+  and an agent's rewrite keeps what others changed meanwhile. There is no Save any more (the Memory kind goes to version
+  2; memories written before stay).
+- Listing this machine's repos, searching GitHub and cloning need Editor instead of Participant (the Repos kind goes to
+  version 2). Participants still remove repos and change connections.
 - A profile's and a workstream's page starts with Roam's message box. Memory, repos and what sessions get are on that
   one page instead of tabs; import, export and apply are in its ⋯ menu. A profile lists its workstreams.
 - A map of a workstream's repos and their connections.

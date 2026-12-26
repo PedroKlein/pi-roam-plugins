@@ -116,9 +116,9 @@ export function MapSection({ held, onList }: { readonly held: ReposHeld; readonl
 function AddRepoButton({ held }: { readonly held: ReposHeld }): JSX.Element | null {
 	const { t } = useMessages(messages);
 	const sheet = useSheet();
-	const edit = held.can.edit;
+	const find = held.can.find;
 
-	if (edit === undefined) {
+	if (find === undefined) {
 		return null;
 	}
 
@@ -135,7 +135,7 @@ function AddRepoButton({ held }: { readonly held: ReposHeld }): JSX.Element | nu
 			</Button>
 			{sheet.isOpen("add") && (
 				<AddRepoSheet
-					edit={edit}
+					find={find}
 					held={held}
 					onClose={() => {
 						sheet.close();

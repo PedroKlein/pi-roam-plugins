@@ -17,11 +17,11 @@ const URL_START = /^(https?:\/\/|ssh:\/\/|git@)/;
 /** One field over the repos on this machine, the person's and their orgs' on GitHub, and any pasted URL. */
 export function AddRepoSheet({
 	held,
-	edit,
+	find,
 	onClose,
 }: {
 	readonly held: ReposHeld;
-	readonly edit: NonNullable<ReposHeld["can"]["edit"]>;
+	readonly find: NonNullable<ReposHeld["can"]["find"]>;
 	readonly onClose: () => void;
 }): JSX.Element {
 	const { t } = useMessages(messages);
@@ -41,7 +41,7 @@ export function AddRepoSheet({
 
 		let live = true;
 
-		void overlap(async (ctx) => edit.local({ query: typed }, ctx)).then((result) => {
+		void overlap(async (ctx) => find.local({ query: typed }, ctx)).then((result) => {
 			if (live && result.kind === "done") {
 				setLocal(result.value.map((r) => ({ identity: r.identity, detail: r.path })));
 			}
@@ -50,10 +50,10 @@ export function AddRepoSheet({
 		return () => {
 			live = false;
 		};
-	}, [overlap, edit, typed, pasted]);
+	}, [overlap, find, typed, pasted]);
 
 	const searchRemote = async (): Promise<void> => {
-		const result = await action.run(async (ctx) => edit.remote({ query: typed }, ctx));
+		const result = await action.run(async (ctx) => find.remote({ query: typed }, ctx));
 
 		if (result.kind === "done") {
 			setRemote(result.value.map((r) => ({ identity: r.identity, detail: r.description })));
@@ -62,7 +62,7 @@ export function AddRepoSheet({
 
 	const clone = async (repo: string): Promise<void> => {
 		setCloning(repo);
-		await overlap(async (ctx) => edit.clone({ repo }, ctx));
+		await overlap(async (ctx) => find.clone({ repo }, ctx));
 		setCloning(undefined);
 	};
 
@@ -120,7 +120,7 @@ export function AddRepoSheet({
 						{(typed !== "" || local?.some(isNew) === true) &&
 							local !== undefined &&
 							group(t("onMachine"), local.filter(isNew), t("add"), (repo) => {
-								void action.run(async (ctx) => edit.add({ repo }, ctx));
+								void action.run(async (ctx) => find.add({ repo }, ctx));
 							})}
 						{remote === undefined ? (
 							<Button

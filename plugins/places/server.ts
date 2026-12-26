@@ -43,6 +43,7 @@ import { applyPlaceFile } from "./src/apply.ts";
 import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
 import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
+import { MemoryTexts } from "./src/memory-text.ts";
 import { fingerprintOf, instructionsItem, parsePlaceFile } from "./src/place-file.ts";
 import { livePlace, server } from "./src/roam.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
@@ -193,13 +194,20 @@ export default defineFacet((host) => {
 		making: async ({ thing, workspace }, ctx) => {
 			await withStore(ctx, async (store) => store.startMemory({ thing, workspace }, ctx));
 		},
-		implement: ({ thing, self }) => {
+		texts: [MemoryTexts],
+		implement: ({ thing, caller, self }) => {
 			const store = self.get(PlacesStore, {});
 			const row = self.liveQuery(store.memories.one, { thing }, { first: 1 });
+			const live = MemoryTexts.at(self, thing, caller);
 
 			return {
+				...live.members,
 				text: () => self.derive([row], ([{ rows }]) => rows[0]?.text ?? ""),
-				set: async ({ text }, ctx) => store.setMemory({ thing, text }, ctx),
+				set: async ({ text, base }, ctx) => {
+					await live.setText(text, ctx, base === undefined ? {} : { base });
+
+					return null;
+				},
 			};
 		},
 	});

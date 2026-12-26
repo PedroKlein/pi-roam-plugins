@@ -212,6 +212,13 @@
 	border-block-start: 1px solid var(--semantic-color-border-secondary);
 }
 
+.editor {
+	height: 360px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	overflow: hidden;
+}
+
 /* A memory's or an instructions file's own titles stay below the page's. */
 .markdown > * {
 	--semantic-typography-primary-font-family: var(--semantic-typography-ui-primary-font-family);
