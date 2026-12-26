@@ -16,7 +16,8 @@ export const messages = annotatePlugin.messages({
 		pinpointHint:
 			"Pinpoint: click a block to note it; j/k move, Enter notes, Esc ends. Hold ⌘⇧ for Pinpoint while held.",
 		note: "Note",
-		save: "Save note",
+		keeps: "Click away to keep it",
+		save: "Save",
 		cancel: "Cancel",
 		delete: "Delete note",
 		notes: (count: number) => (count === 0 ? "Notes" : `Notes (${String(count)})`),

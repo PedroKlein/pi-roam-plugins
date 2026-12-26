@@ -89,6 +89,26 @@ describe("picking a passage", () => {
 		});
 	});
 
+	it("keeps the rest of the sentence only for words the message says more than once", () => {
+		const answer = find("[data-transcript-markdown]");
+		answer.innerHTML = "<ul><li>Start small. Go in batches of 50 teams.</li><li>End at 50 teams</li></ul>";
+		drag(answer, "50 teams");
+		assert.deepEqual(picked[0]?.passage.around, { before: "Go in batches of ", after: "." });
+
+		drag(answer, "Start small");
+		assert.equal(picked[1]?.passage.around, undefined);
+	});
+
+	it("keeps the row of a table cell whose words the message repeats", () => {
+		const answer = find("[data-transcript-markdown]");
+
+		answer.innerHTML =
+			"<table><tbody><tr><td>Flag</td><td>Low</td></tr><tr><td>Cutover</td><td>Low</td></tr></tbody></table>";
+
+		drag(answer, "Low");
+		assert.deepEqual(picked[0]?.passage.around, { before: "Flag | ", after: "" });
+	});
+
 	it("picks a passage of my own message and of someone else's, with who wrote it", () => {
 		drag(find("#mine"), "old API");
 		drag(find("#anna"), "on Friday");

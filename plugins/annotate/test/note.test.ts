@@ -66,11 +66,11 @@ function note(over: Partial<Note> = {}): Note {
 describe("notes in the composer", () => {
 	it("sends each kind as a quote of the passage and a labelled line", () => {
 		const cases: readonly [Partial<Note>, string][] = [
-			[{ kind: "comment", text: "Start smaller." }, "> 50 teams\n\n**Comment:** Start smaller."],
-			[{ kind: "replace", text: "10 teams" }, "> 50 teams\n\n**Replace with:** 10 teams"],
-			[{ kind: "remove", text: "" }, "> 50 teams\n\n**Remove this.**"],
-			[{ kind: "remove", text: "Out of scope." }, "> 50 teams\n\n**Remove this:** Out of scope."],
-			[{ kind: "question", text: "Why 50?" }, "> 50 teams\n\n**Question:** Why 50?"],
+			[{ kind: "comment", text: "Start smaller." }, "> 50 teams\n\nComment: Start smaller."],
+			[{ kind: "replace", text: "10 teams" }, "> 50 teams\n\nReplace with: 10 teams"],
+			[{ kind: "remove", text: "" }, "> 50 teams\n\nRemove this."],
+			[{ kind: "remove", text: "Out of scope." }, "> 50 teams\n\nRemove this: Out of scope."],
+			[{ kind: "question", text: "Why 50?" }, "> 50 teams\n\nQuestion: Why 50?"],
 		];
 
 		for (const [over, expected] of cases) {
@@ -83,23 +83,47 @@ describe("notes in the composer", () => {
 	it("names the author of a passage that isn't the agent's", () => {
 		const mine = composer();
 		saveNote(mine.actions, note({ author: { kind: "me" } }), "label");
-		assert.equal(mine.sent().trim(), "> 50 teams\n> — me\n\n**Comment:** Start smaller.");
+		assert.equal(mine.sent().trim(), "> 50 teams\n> — me\n\nComment: Start smaller.");
 
 		const anna = composer();
 		saveNote(anna.actions, note({ author: { kind: "other", name: "Anna" } }), "label");
-		assert.equal(anna.sent().trim(), "> 50 teams\n> — Anna\n\n**Comment:** Start smaller.");
+		assert.equal(anna.sent().trim(), "> 50 teams\n> — Anna\n\nComment: Start smaller.");
 	});
 
 	it("quotes every line of a passage over several lines", () => {
 		const box = composer();
 		saveNote(box.actions, note({ quote: "first\nsecond" }), "label");
-		assert.equal(box.sent().trim(), "> first\n> second\n\n**Comment:** Start smaller.");
+		assert.equal(box.sent().trim(), "> first\n> second\n\nComment: Start smaller.");
+	});
+
+	it("marks which of the repeated words a note is on, in the quote and in what it asks", () => {
+		const around = { before: "Week two: everyone else, in batches of ", after: "." };
+		const quote = "> Week two: everyone else, in batches of [50 teams].";
+
+		const cases: readonly [Partial<Note>, string][] = [
+			[{ kind: "comment", text: "Smaller." }, "Comment on [50 teams]: Smaller."],
+			[{ kind: "replace", text: "10 teams" }, "Replace [50 teams] with: 10 teams"],
+			[{ kind: "remove", text: "" }, "Remove [50 teams]."],
+			[{ kind: "question", text: "Why 50?" }, "Question about [50 teams]: Why 50?"],
+		];
+
+		for (const [over, asks] of cases) {
+			const box = composer();
+			saveNote(box.actions, note({ ...over, around }), "label");
+			assert.equal(box.sent().trim(), `${quote}\n\n${asks}`);
+		}
+	});
+
+	it("quotes the words with the line breaks a person sees, where the page's text runs them together", () => {
+		const box = composer();
+		saveNote(box.actions, note({ quote: "pilot listWeek two", words: "pilot list\nWeek two" }), "label");
+		assert.equal(box.sent().trim(), "> pilot list\n> Week two\n\nComment: Start smaller.");
 	});
 
 	it("quotes a code block as code", () => {
 		const box = composer();
 		saveNote(box.actions, note({ quote: "const a = 1;\nconst b = 2;", code: true }), "label");
-		assert.equal(box.sent().trim(), "> ```\n> const a = 1;\n> const b = 2;\n> ```\n\n**Comment:** Start smaller.");
+		assert.equal(box.sent().trim(), "> ```\n> const a = 1;\n> const b = 2;\n> ```\n\nComment: Start smaller.");
 	});
 
 	it("reads back the notes it saved, and only those", () => {
