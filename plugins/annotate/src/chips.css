@@ -1,0 +1,4 @@
+/* A note's chip replaces the look of the paste chip that carries it (the chip's host is the composer's, not ours). */
+[data-chip-id]:has(> [data-annotate-chip]) > :is([data-chip-content], [data-description]) {
+	display: none;
+}

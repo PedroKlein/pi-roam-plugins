@@ -183,3 +183,24 @@ export function paintPassages(scope: HTMLElement, name: string, passages: readon
 		}
 	};
 }
+
+/** The saved passage drawn at the point (`x`, `y`) of the page in `scope`, the shortest where several overlap. */
+export function passageAt<P extends Passage>(
+	scope: HTMLElement,
+	passages: readonly P[],
+	x: number,
+	y: number,
+): P | undefined {
+	let found: P | undefined;
+	for (const passage of passages) {
+		const hit = rangesOf(scope, passage)?.some((range) =>
+			[...range.getClientRects()].some((box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom),
+		);
+
+		if (hit === true && (found === undefined || passage.quote.length < found.quote.length)) {
+			found = passage;
+		}
+	}
+
+	return found;
+}

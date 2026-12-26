@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, it } from "node:test";
+import { afterEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type FolderPath, sessionOf } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
@@ -12,15 +12,18 @@ import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	BROWSER_SKIP,
+	type Browser,
 	DESKTOP,
 	ids,
 	type OpenedPage,
 	openPage,
 	owner,
+	PHONE,
 	SHOTS,
 	TEST_MODEL_PROVIDER,
 	targetPath,
 	testModelProvider,
+	type Viewport,
 } from "@earendil-works/pi-roam/v1/testing";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -34,14 +37,11 @@ const ANSWER = [
 let page: OpenedPage | undefined;
 let folder: FolderPath | undefined;
 
-beforeEach(async () => {
-	if (BROWSER_SKIP !== false) {
-		return;
-	}
-
+/** A session answered by the test model, opened on a page at `viewport`; the page's browser. */
+async function openSession(viewport: Viewport): Promise<Browser> {
 	const work = ids.folder(await mkdtemp(join(tmpdir(), "annotate-page-")));
 	folder = work;
-	const opened = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
+	const opened = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport }, context);
 	page = opened;
 	const by = { kind: "person", person: opened.as.person } as const;
 
@@ -81,7 +81,9 @@ beforeEach(async () => {
 	}, context);
 
 	await opened.open(targetPath([pi, home, session], { kind: "workspace", workspace: session }));
-});
+
+	return opened.browser;
+}
 
 afterEach(async () => {
 	await page?.close(context);
@@ -94,8 +96,7 @@ it(
 	"notes passages of the answer and of my message, and sends them with the next message",
 	{ skip: BROWSER_SKIP },
 	async () => {
-		assert.ok(page);
-		const { browser } = page;
+		const browser = await openSession(DESKTOP);
 		await browser.wait(`document.querySelector("[data-annotate-notes]")`);
 		await browser.type('[contenteditable="true"]', "Plan the rollout and ship it on Friday.");
 		await browser.click('button[aria-label="Send"]');
@@ -121,14 +122,58 @@ it(
 
 		assert.equal(await browser.evaluate<number>(`CSS.highlights.get("pedroklein-annotate")?.size ?? 0`), 2);
 
+		await browser.wait(`document.querySelectorAll("[data-annotate-chip]").length === 2`);
+
 		assert.deepEqual(
 			await browser.evaluate<string[]>(
-				`[...document.querySelectorAll('[data-chip-kind="paste"]')].map((c) => c.textContent)`,
+				`[...document.querySelectorAll("[data-annotate-chip] button:first-child")].map((c) => c.innerText.replace(/\\s+/g, " "))`,
 			),
-			["PastedReplace: 10 teams", "PastedQuestion: Why Friday?"],
+			["Replace 10 teams 50 teams", "Question Why Friday? on Friday"],
+		);
+
+		assert.equal(
+			await browser.evaluate<boolean>(
+				`[...document.querySelectorAll('[data-chip-kind="paste"]')].some((c) => c.checkVisibility())`,
+			),
+			false,
+			"Roam's own look of the chips is hidden",
 		);
 
 		await browser.screenshot(join(SHOTS, "annotate-notes.png"));
+
+		const box = await browser.evaluate<{ x: number; y: number }>(`(() => {
+			const bold = document.querySelector('[data-transcript-answer="final"] strong');
+			const range = document.createRange();
+			range.selectNodeContents(bold);
+			const box = range.getBoundingClientRect();
+			return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+		})()`);
+
+		await browser.call("Input.dispatchMouseEvent", {
+			type: "mousePressed",
+			x: box.x,
+			y: box.y,
+			button: "left",
+			clickCount: 1,
+		});
+
+		await browser.call("Input.dispatchMouseEvent", {
+			type: "mouseReleased",
+			x: box.x,
+			y: box.y,
+			button: "left",
+			clickCount: 1,
+		});
+
+		await browser.wait(`document.querySelector("[data-annotate-editor] textarea")?.value === "10 teams"`);
+		assert.equal(await browser.text("[data-annotate-editor] q"), "50 teams");
+		await browser.escape();
+		await browser.wait(`!document.querySelector("[data-annotate-editor]")`);
+
+		await browser.click('[data-annotate-chip="question"] button');
+		await browser.wait(`document.querySelector("[data-annotate-editor] textarea")?.value === "Why Friday?"`);
+		await browser.escape();
+		await browser.wait(`!document.querySelector("[data-annotate-editor]")`);
 
 		await browser.click('button[aria-label="Send"]');
 		await browser.wait(`document.querySelectorAll('[data-transcript-user="own"]').length === 2`);
@@ -143,7 +188,7 @@ it(
 		assert.equal(await browser.evaluate<number>(`CSS.highlights.get("pedroklein-annotate")?.size ?? 0`), 0);
 
 		assert.deepEqual(browser.errors, []);
-		assert.deepEqual(page.server.errors, []);
+		assert.deepEqual(page?.server.errors, []);
 	},
 );
 
@@ -151,8 +196,7 @@ it(
 	"notes whole blocks in Pinpoint: by click, by j/k and Enter, and while Cmd+Shift is held",
 	{ skip: BROWSER_SKIP },
 	async () => {
-		assert.ok(page);
-		const { browser } = page;
+		const browser = await openSession(DESKTOP);
 		await browser.wait(`document.querySelector("[data-annotate-notes]")`);
 		await browser.type('[contenteditable="true"]', "Plan the rollout.");
 		await browser.click('button[aria-label="Send"]');
@@ -220,9 +264,38 @@ it(
 		assert.match(sent, /rollout --teams 10[\s\S]*Question:\*\* Why 10\?/);
 
 		assert.deepEqual(browser.errors, []);
-		assert.deepEqual(page.server.errors, []);
+		assert.deepEqual(page?.server.errors, []);
 	},
 );
+
+it("notes a block with a tap in Pinpoint on a phone", { skip: BROWSER_SKIP }, async () => {
+	const browser = await openSession(PHONE);
+	await browser.wait(`document.querySelector("[data-annotate-notes]")`);
+	await browser.type('[contenteditable="true"]', "Plan the rollout.");
+	await browser.click('button[aria-label="Send"]');
+	await browser.wait(`document.querySelector("[data-transcript-answer-foot]")`);
+
+	await browser.click('[data-annotate-pinpoint="off"]');
+	await browser.click('[data-transcript-answer="final"] li:nth-child(1)');
+	await browser.wait(`document.querySelector("[data-annotate-editor]")`);
+	assert.equal(await browser.text("[data-annotate-editor] q"), "Week one: 10 teams");
+	await browser.type("[data-annotate-editor] textarea", "Start with 5.");
+	await browser.screenshot(join(SHOTS, "annotate-phone.png"));
+	await browser.click("[data-annotate-save]");
+	await browser.wait(`document.querySelector('[data-annotate-chip="comment"]')`);
+
+	await browser.click('button[aria-label="Send"]');
+	await browser.wait(`document.querySelectorAll('[data-transcript-user="own"]').length === 2`);
+
+	const sent = await browser.evaluate<string>(
+		`[...document.querySelectorAll('[data-transcript-user="own"]')].at(-1).innerText`,
+	);
+
+	assert.match(sent, /Week one: 10 teams[\s\S]*Comment:\*\* Start with 5\./);
+
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(page?.server.errors, []);
+});
 
 /** Presses `name` on the page, as a key press with the focus outside any field. */
 async function key(name: string): Promise<void> {

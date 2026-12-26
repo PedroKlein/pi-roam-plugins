@@ -44,7 +44,7 @@ const PREFIX = "pedroklein.annotate:";
 export function notesIn(value: ComposerValue): Note[] {
 	const notes: Note[] = [];
 	for (const segment of value) {
-		const note = Composer.isChip(segment) ? noteOf(segment) : undefined;
+		const note = Composer.isChip(segment) ? noteInChip(segment.id) : undefined;
 		if (note !== undefined) {
 			notes.push(note);
 		}
@@ -73,13 +73,14 @@ export function dropNote(actions: ComposerActions, id: string): void {
 	}
 }
 
-function noteOf(chip: ComposerChip): Note | undefined {
-	if (!chip.id.startsWith(PREFIX)) {
+/** The note a chip with id `id` holds, if it holds one. */
+export function noteInChip(id: string): Note | undefined {
+	if (!id.startsWith(PREFIX)) {
 		return undefined;
 	}
 
 	try {
-		const value: unknown = JSON.parse(chip.id.slice(PREFIX.length));
+		const value: unknown = JSON.parse(id.slice(PREFIX.length));
 
 		return checkValue(NoteSchema, value) === undefined ? (value as Note) : undefined;
 	} catch {
@@ -95,7 +96,7 @@ function placeOf(value: ComposerValue, id: string): { start: number; end: number
 			continue;
 		}
 
-		if (noteOf(segment)?.id === id) {
+		if (noteInChip(segment.id)?.id === id) {
 			return { start: offset, end: offset + 1 };
 		}
 

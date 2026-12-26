@@ -2,6 +2,7 @@
 // and the paint on the passages that have a note.
 import {
 	Button,
+	Chip,
 	Composer,
 	type ComposerValue,
 	IconButton,
@@ -25,9 +26,19 @@ import { createPortal } from "react-dom";
 import { messages } from "./messages.ts";
 import { annotatePlugin } from "./plugin.ts";
 import { watchHold } from "./src/hold.ts";
-import { dropNote, NOTE_KINDS, type Note, type NoteKind, notesIn, type Passage, saveNote } from "./src/note.ts";
+import {
+	dropNote,
+	NOTE_KINDS,
+	type Note,
+	type NoteKind,
+	noteInChip,
+	notesIn,
+	type Passage,
+	saveNote,
+} from "./src/note.ts";
+import "./src/chips.css";
 import styles from "./src/notes.module.css";
-import { paintPassages, rangesOf, watchPassages } from "./src/passages.ts";
+import { paintPassages, passageAt, rangesOf, watchPassages } from "./src/passages.ts";
 import { pinpoint } from "./src/pinpoint.ts";
 
 export default defineFacet((_host, self) => {
@@ -162,19 +173,53 @@ function Notes() {
 		[scope, editing],
 	);
 
-	function openSaved(note: Note) {
+	function openSaved(note: Note, from?: Element) {
 		review.onOpenChange(false);
 		const ranges = scope === null ? undefined : rangesOf(scope, note);
 		const first = ranges?.[0];
-		first?.startContainer.parentElement?.scrollIntoView({ block: "center" });
+		if (from === undefined) {
+			first?.startContainer.parentElement?.scrollIntoView({ block: "center" });
+		}
 
 		const anchor: Anchor =
-			first === undefined
+			from ??
+			(first === undefined
 				? (host?.querySelector("button") ?? document.body)
-				: { getBoundingClientRect: () => first.getBoundingClientRect() };
+				: { getBoundingClientRect: () => first.getBoundingClientRect() });
 
 		edit({ note, saved: true, anchor, ranges: ranges ?? [] });
 	}
+
+	const onHighlightClick = useEffectEvent((event: MouseEvent) => {
+		if (scope === null || document.getSelection()?.isCollapsed === false) {
+			return;
+		}
+
+		const note = passageAt(scope, notes, event.clientX, event.clientY);
+		if (note !== undefined) {
+			event.preventDefault();
+			event.stopPropagation();
+			openSaved(note);
+		}
+	});
+
+	useEffect(() => {
+		if (scope === null || pinning) {
+			return undefined;
+		}
+
+		const click = (event: MouseEvent) => {
+			onHighlightClick(event);
+		};
+
+		scope.addEventListener("click", click, true);
+
+		return () => {
+			scope.removeEventListener("click", click, true);
+		};
+	}, [scope, pinning]);
+
+	const chips = useChipHosts(scope);
 
 	return (
 		<>
@@ -205,6 +250,17 @@ function Notes() {
 					popup={review}
 				/>
 			</span>
+			{chips.map(({ host: chip, note }) => (
+				<NoteChip
+					drop={(dropped) => {
+						dropNote(actions, dropped.id);
+					}}
+					host={chip}
+					key={note.id}
+					note={note}
+					open={openSaved}
+				/>
+			))}
 			{pinning && target !== undefined ? <Outline block={target} /> : null}
 			{editing === undefined ? null : (
 				<Editor
@@ -388,6 +444,97 @@ function Review(props: {
 				</Popover.Positioner>
 			</Popover.Portal>
 		</Popover.Root>
+	);
+}
+
+/** A note's chip in the message box and the note it holds. */
+interface ChipHost {
+	readonly host: HTMLElement;
+	readonly note: Note;
+}
+
+/** The chips of the notes in the message box in `scope`, found again whenever the message box changes. */
+function useChipHosts(scope: HTMLElement | null): readonly ChipHost[] {
+	const [hosts, setHosts] = useState<readonly ChipHost[]>([]);
+
+	useEffect(() => {
+		const box = scope?.querySelector("[data-message]");
+		if (box === null || box === undefined) {
+			return undefined;
+		}
+
+		const find = () => {
+			const found: ChipHost[] = [];
+			for (const host of box.querySelectorAll<HTMLElement>("[data-chip-id]")) {
+				const note = noteInChip(host.dataset["chipId"] ?? "");
+				if (note !== undefined) {
+					found.push({ host, note });
+				}
+			}
+
+			setHosts((before) =>
+				before.length === found.length &&
+				before.every((each, index) => each.host === found[index]?.host && each.note === found[index].note)
+					? before
+					: found,
+			);
+		};
+
+		find();
+		const observer = new MutationObserver(find);
+		observer.observe(box, { childList: true, subtree: true });
+
+		return () => {
+			observer.disconnect();
+		};
+	}, [scope]);
+
+	return hosts.filter(({ host }) => host.isConnected);
+}
+
+/** A note's own chip, drawn in place of the paste chip that carries it: what it asks, its passage, Remove. */
+function NoteChip(props: {
+	readonly host: HTMLElement;
+	readonly note: Note;
+	readonly open: (note: Note, from: Element) => void;
+	readonly drop: (note: Note) => void;
+}) {
+	const { host, note } = props;
+	const { t } = useMessages(messages);
+
+	return createPortal(
+		<Chip.Root
+			className={styles["chip"]}
+			data-annotate-chip={note.kind}
+			density="compact"
+			onPointerDown={(event) => {
+				event.preventDefault();
+				event.stopPropagation();
+			}}
+			variant="soft"
+		>
+			<button
+				aria-label={t("edit", preview(note.quote))}
+				className={styles["chipOpen"]}
+				onClick={(event) => {
+					event.stopPropagation();
+					props.open(note, host);
+				}}
+				type="button"
+			>
+				<b>{t(note.kind)}</b>
+				{note.text === "" ? null : <span className={styles["chipText"]}>{note.text}</span>}
+				<q className={styles["chipQuote"]}>{note.quote}</q>
+			</button>
+			<Chip.Remove
+				aria-label={t("drop", preview(note.quote))}
+				onClick={(event) => {
+					event.stopPropagation();
+					props.drop(note);
+				}}
+			/>
+		</Chip.Root>,
+		host,
 	);
 }
 

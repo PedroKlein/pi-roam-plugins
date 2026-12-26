@@ -109,3 +109,38 @@
 	background: rgb(80 140 255 / 16%);
 	color: rgb(40 100 220);
 }
+
+.chip {
+	max-inline-size: min(320px, 100%);
+	margin: 2px;
+	vertical-align: middle;
+}
+
+.chipOpen {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	min-inline-size: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.chipOpen b {
+	font-weight: 600;
+}
+
+.chipText,
+.chipQuote {
+	overflow: hidden;
+	max-inline-size: 140px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chipQuote {
+	color: var(--semantic-color-text-secondary);
+}
