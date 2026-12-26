@@ -21,10 +21,22 @@ now.
 | `wait` | Until a text shows, an element is there, or some milliseconds passed. |
 | `read` | The page's text as Markdown. |
 | `screenshot` | A PNG in the session's uploads folder, answered as an image the agent can look at. |
+| `tab` | List tabs, open a new one, switch to one, close one; the other tools and the pane follow the active tab. |
 | `close` | Closes the session's browser. It also closes itself after an hour without use. |
 
 The session's browser is agent-browser's session `pi-<session id>`, so you can look at it yourself:
 `agent-browser --session pi-<session id> screenshot`.
+
+## The Browser pane
+
+A session's **Browser** pane (its "+" menu) shows the session's browser live, and opens by itself beside the chat
+when an agent opens a page. **Take control** (it needs Use on This device) lets your mouse, wheel and keys reach the
+page while the agents' browser calls wait; **Hand back**, or closing the pane, lets them go on. Anyone present in the
+session can watch.
+
+The pane gets the picture from agent-browser's stream (`agent-browser stream status`), which only accepts local
+connections, so the plugin's server relays it over its own socket (`/x/pedroklein.browser/view/<session>`), signed in
+once per connection.
 
 ## Settings
 
@@ -33,5 +45,7 @@ any place below.
 
 ## Develop
 
-`test/tools.test.ts` runs the tools through an agent on a fake model against the real `agent-browser`, and is skipped
-when it isn't installed.
+`test/tools.test.ts` runs the tools through an agent on a fake model against the real `agent-browser` (and checks that
+they wait while a person has control); `test/pane-page.test.ts` has such an agent open a page and a tab in a real
+session and checks that the watching page's Browser pane opens by itself, live, and is skipped when it isn't installed. Try the pane in a lab Pi
+(`scripts/lab.sh`).

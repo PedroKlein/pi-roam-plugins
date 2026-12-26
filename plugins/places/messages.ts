@@ -58,7 +58,6 @@ export const messages = placesPlugin.messages({
 		instructionsTitle: "System prompt (instructions.md, appended after the levels above)",
 		noInstructions: "No instructions.md.",
 		skillsTitle: (n: string) => `Skills (${n})`,
-		askOnly: "only when asked",
 		place: "Place",
 		overview: "Overview",
 		noIndex: "The Workstreams index isn't reachable here.",
