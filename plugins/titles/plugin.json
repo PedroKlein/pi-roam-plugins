@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.titles",
+	"version": "0.1.0",
+	"title": "Titles",
+	"description": "Gives each session a short written title and keeps it in sight above the chat.",
+	"requires": ["pi.chrome", "pi.coding", "pi.sessions"]
+}

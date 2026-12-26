@@ -27,6 +27,7 @@ for, how to use it, and pictures of it.
 | --- | --- |
 | [Places](plugins/places/README.md) | Profiles and Workstreams: places for work that spans repos, with a memory and shared settings. |
 | [Gateway](plugins/gateway/README.md) | Stable model names that run on whichever of your providers can answer. |
+| [Titles](plugins/titles/README.md) | Short written session titles, always in sight above the chat. |
 | [Themes](plugins/themes/README.md) | Draws Pi in the colours of your terminal's theme. |
 
 They are tested on Pi Roam 1.12.0. Each works without the others.
