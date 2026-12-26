@@ -161,7 +161,6 @@ export default defineFacet((host) => {
 						things.release();
 					}
 				},
-				layers: async (ctx) => configLayers(store, current.value?.workspace ?? "", ctx),
 				prompt: async (ctx) => {
 					const folder = current.value?.folder ?? "";
 
@@ -348,6 +347,7 @@ export default defineFacet((host) => {
 						repos: at.repos,
 					};
 				},
+				layers: async ({ workspace }, ctx) => configLayers(store, workspace, ctx),
 				importFolder: async ({ folder, parent }, ctx) => {
 					const things = await ctx.get(Things, {});
 
@@ -482,9 +482,6 @@ async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamP
 		at = rows.find((r) => r.workspace === parent);
 	}
 
-	const local = await localRepos().catch(() => []);
-	const pathOf = (repo: string): string => local.find((l) => l.identity === repo)?.path ?? "";
-
 	return Promise.all(
 		chain
 			.filter((row) => row.configFolder !== "")
@@ -506,12 +503,10 @@ async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamP
 					name: row.name,
 					kind: row.kind,
 					here: row.workspace === workspace,
-					folder,
 					instructions: await read(async () => readInstructions(folder), ""),
 					skills: await read(async () => readSkills(folder), []),
-					references: links.references.map((r) => ({ ...r, path: pathOf(r.repo) })),
+					references: [...links.references],
 					connections: [...links.connections],
-					placeJson,
 				};
 			}),
 	);

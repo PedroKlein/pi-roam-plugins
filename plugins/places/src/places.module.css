@@ -1,0 +1,367 @@
+.screen {
+	container-type: inline-size;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.screen p,
+.lead,
+.sectionHead h2,
+.picked h3,
+.layerHead h3 {
+	margin: 0;
+}
+
+.page {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+	max-inline-size: 1060px;
+	margin-inline: auto;
+	padding: 12px 40px 40px;
+}
+
+.header {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+}
+
+.grow {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.quiet,
+.itemNote,
+.hitDetail,
+.foot,
+.groupTitle {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.itemNote,
+.hitDetail {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+/* Roam's composer, as wide as the page, with where it starts below it instead of the mark and question above. */
+.start [data-coding-start-composer] {
+	padding-block: 0;
+}
+
+.start :has(> [data-coding-start-composer]) {
+	max-inline-size: none;
+	padding-inline: var(--semantic-dimension-space-padding-x-large);
+}
+
+.start [data-coding-start-composer] > :has(> [data-coding-start-places]) {
+	order: 1;
+	align-items: flex-start;
+	text-align: start;
+}
+
+.start :has(> [data-coding-start-places]) > :is(svg, h2) {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+/* Roam's tour link has its own tile on Home. */
+.start [data-onboarding-show-around],
+.start :has(> [data-onboarding-show-around]:only-child) {
+	display: none;
+}
+
+.start [data-coding-start-places] {
+	justify-content: flex-start;
+	margin-block-start: 0;
+}
+
+.columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+	align-items: start;
+	gap: 40px;
+}
+
+.column {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+}
+
+.sectionHead,
+.layerHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-block-size: 32px;
+	margin-block-end: 4px;
+}
+
+.sectionActions {
+	display: flex;
+	gap: 4px;
+}
+
+.list {
+	margin: 0;
+	padding: 0;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	list-style: none;
+}
+
+.list > li {
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: 44px;
+	padding: 9px 8px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.row:hover,
+.row[aria-expanded="true"] {
+	background: var(--semantic-color-background-fill-ghost-hover);
+}
+
+.row:focus-visible,
+.node:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.row > svg {
+	flex: none;
+	inline-size: 18px;
+	block-size: 18px;
+}
+
+.chevron {
+	color: var(--semantic-color-text-secondary);
+}
+
+.row[aria-expanded="true"] > .chevron {
+	rotate: 90deg;
+}
+
+.label {
+	flex: none;
+	inline-size: 92px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.foot {
+	padding: 8px 8px 0;
+	overflow-wrap: anywhere;
+}
+
+.empty {
+	padding-block: 12px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+
+.detail {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 6px 8px 12px;
+}
+
+.link {
+	display: flex;
+	align-items: flex-start;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.removeLink {
+	margin-block: -6px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.flush {
+	align-self: flex-start;
+	margin-inline-start: calc(-1 * var(--semantic-dimension-space-padding-medium));
+}
+
+.memory {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding-block-start: 12px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+/* A memory's or an instructions file's own titles stay below the page's. */
+.markdown > * {
+	--semantic-typography-primary-font-family: var(--semantic-typography-ui-primary-font-family);
+	--semantic-typography-primary-font-size: var(--semantic-typography-ui-primary-font-size);
+	--semantic-typography-primary-line-height: var(--semantic-typography-ui-primary-line-height);
+}
+
+.markdown > * > * {
+	margin-block: 0 6px;
+}
+
+.markdown > * > :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
+	margin-block-start: 14px;
+}
+
+.markdown :is(h1, h2, h3, h4, h5, h6),
+.sectionHead h2,
+.picked h3,
+.layerHead h3 {
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.results {
+	display: block;
+}
+
+.item,
+.hit {
+	padding: 8px;
+}
+
+.hit {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.itemNote {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+}
+
+.groupTitle {
+	margin: 0 0 4px;
+}
+
+.ownWidth {
+	align-self: flex-start;
+}
+
+.problems {
+	align-self: flex-start;
+}
+
+.mapped {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 260px;
+	align-items: start;
+	gap: 24px;
+}
+
+.mapFrame {
+	overflow-x: auto;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-surface);
+}
+
+.map {
+	position: relative;
+}
+
+.map svg {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.map path {
+	fill: none;
+	stroke: var(--semantic-color-text-secondary);
+	vector-effect: non-scaling-stroke;
+}
+
+.map path[data-on="true"] {
+	stroke: var(--semantic-color-text-link);
+	stroke-width: 2;
+}
+
+.node {
+	position: absolute;
+	box-sizing: border-box;
+	overflow: hidden;
+	padding-inline: 12px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-canvas);
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.node[aria-pressed="true"] {
+	border-color: var(--semantic-color-text-link);
+	background:
+		linear-gradient(var(--semantic-color-background-fill-ghost-active) 0 0), var(--semantic-color-background-canvas);
+}
+
+.picked .detail {
+	padding-inline: 0;
+}
+
+@container (inline-size <= 1050px) {
+	.mapped {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Roam's phone layout: the app pads the page itself, and the composer's box no longer reaches out of its column. */
+@media (width < 48rem) {
+	.start :has(> [data-coding-start-composer]) {
+		padding-inline: 0;
+	}
+
+	.page {
+		padding: 4px 0 24px;
+	}
+}
+
+@container (inline-size <= 720px) {
+	.columns {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 28px;
+	}
+
+	.wideOnly {
+		display: none;
+	}
+}
+
+@container (inline-size > 720px) {
+	.narrowOnly {
+		display: none;
+	}
+}

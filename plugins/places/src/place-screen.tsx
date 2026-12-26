@@ -1,34 +1,47 @@
-import { Button, Heading, Input, Stack, Tabs, Text } from "@earendil-works/elanor-react";
-import { type IdOf, idOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { Button, Heading, Text } from "@earendil-works/elanor-react";
+import { type IdOf, idOf, type Static, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	ErrorLine,
 	type Held,
-	useAction,
+	SheetFrame,
 	useMessages,
+	useSheet,
 	useThing,
 	useThings,
+	useWorkspace,
+	WarningIcon,
 	type WorkspaceViewProps,
 } from "@earendil-works/pi-roam/v1/web";
-import { type JSX, useEffect, useRef, useState } from "react";
-import { ConfigKind, IndexKind, MemoryKind, ReposKind } from "../contract.ts";
+import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
+import { type JSX, useEffect, useState } from "react";
+import {
+	ConfigKind,
+	IndexKind,
+	type MemoryKind,
+	type PlaceDetail,
+	Profile,
+	type ReposKind,
+	Workstream,
+} from "../contract.ts";
 import { messages } from "../messages.ts";
-import { ConfigScreen } from "./config-screen.tsx";
-import { MemoryScreen } from "./memory-screen.tsx";
-import { ReposScreen } from "./repos-screen.tsx";
+import { MemorySection } from "./memory-section.tsx";
+import { useOverlap } from "./overlap.ts";
+import { PlaceMenu, Report } from "./place-menu.tsx";
+import styles from "./places.module.css";
+import { PlacesSection } from "./places-section.tsx";
+import { MapSection, ReposSection, useRepos } from "./repos-section.tsx";
+import { SessionGets } from "./session-gets.tsx";
 
-interface Detail {
-	readonly kind: string;
-	readonly path: string;
-	readonly fileId: string;
-	readonly configFolder: string;
-	readonly config: string;
-	readonly memory: string;
-	readonly repos: string;
-}
+type Detail = Static<typeof PlaceDetail>;
 
 const NO_READ = [] as const;
+const INFO = ["info"] as const;
+const CONFIG = ["folder", "report"] as const;
 
-/** A profile's or workstream's one screen: Overview (with import and export), Memory, Repos and Config tabs. */
+export type IndexHeld = Held<(typeof IndexKind)["contract"]>;
+export type ConfigHeld = Held<(typeof ConfigKind)["contract"], typeof CONFIG>;
+
+/** A profile's or workstream's page: a new session's message box, what the place holds, what its sessions get. */
 export function PlaceScreen({ workspace }: WorkspaceViewProps): JSX.Element {
 	const { t } = useMessages(messages);
 	const listed = useThings(workspace, { kind: IndexKind });
@@ -44,193 +57,160 @@ export function PlaceScreen({ workspace }: WorkspaceViewProps): JSX.Element {
 		return <Text>{held.kind === "loading" ? "…" : t("noIndex")}</Text>;
 	}
 
-	return <PlaceBody workspace={workspace} index={held.held} />;
+	return <PlaceBody key={workspace} workspace={workspace} index={held.held} />;
 }
 
-type IndexHeld = Held<(typeof IndexKind)["contract"]>;
-
 function PlaceBody({ workspace, index }: { readonly workspace: WorkspaceId; readonly index: IndexHeld }): JSX.Element {
-	const { t } = useMessages(messages);
-	const action = useAction(index);
+	const { overlap, error } = useOverlap(index);
 	const [detail, setDetail] = useState<Detail | undefined>(undefined);
 	const read = index.can.read;
 
-	const asked = useRef<WorkspaceId | undefined>(undefined);
-
 	useEffect(() => {
-		// The place's things are made with it: one read per place.
-		if (read === undefined || asked.current === workspace) {
-			return;
-		}
+		let live = true;
 
-		asked.current = workspace;
-
-		void action
-			.run(async (ctx) => read.place({ workspace }, ctx))
-			.then((result) => {
-				if (result.kind === "done") {
+		if (read !== undefined) {
+			void overlap(async (ctx) => read.place({ workspace }, ctx)).then((result) => {
+				if (live && result.kind === "done") {
 					setDetail(result.value);
 				}
 			});
-	}, [workspace, read, action]);
+		}
+
+		return () => {
+			live = false;
+		};
+	}, [workspace, read, overlap]);
 
 	if (detail === undefined) {
-		return action.error === undefined ? <Text>…</Text> : <ErrorLine text={action.error} />;
+		return error === undefined ? <Text>…</Text> : <ErrorLine text={error} />;
+	}
+
+	return <Place workspace={workspace} index={index} detail={detail} />;
+}
+
+function Place({
+	workspace,
+	index,
+	detail,
+}: {
+	readonly workspace: WorkspaceId;
+	readonly index: IndexHeld;
+	readonly detail: Detail;
+}): JSX.Element {
+	const [mapped, setMapped] = useState(false);
+
+	const config = useThing(
+		ConfigKind,
+		workspace,
+		detail.config === "" ? undefined : (detail.config as IdOf<typeof ConfigKind>),
+		CONFIG,
+	);
+
+	const configHeld = config.kind === "ready" ? config.held : undefined;
+	const repos = useRepos(workspace, detail.repos === "" ? undefined : (detail.repos as IdOf<typeof ReposKind>));
+	const profile = detail.kind === "profile";
+
+	return (
+		<div className={styles["screen"]}>
+			<div className={styles["page"]}>
+				<header className={styles["header"]}>
+					<PlaceTitle workspace={workspace} profile={profile} />
+					<PlaceMenu workspace={workspace} index={index} config={configHeld} />
+				</header>
+				<div className={styles["start"]}>
+					<StartComposer place={workspace} />
+				</div>
+				{configHeld !== undefined && <Problems config={configHeld} />}
+				{mapped && repos !== undefined && (
+					<MapSection
+						held={repos}
+						onList={() => {
+							setMapped(false);
+						}}
+					/>
+				)}
+				<div className={styles["columns"]}>
+					<div className={styles["column"]}>
+						{detail.memory !== "" && (
+							<MemorySection workspace={workspace} thing={detail.memory as IdOf<typeof MemoryKind>} />
+						)}
+						<PlacesSection workspace={workspace} profile={profile} />
+					</div>
+					<div className={styles["column"]}>
+						{repos !== undefined && (
+							<ReposSection
+								held={repos}
+								mapped={mapped}
+								onMap={() => {
+									setMapped(true);
+								}}
+							/>
+						)}
+						<SessionGets workspace={workspace} index={index} config={configHeld} />
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+function PlaceTitle({
+	workspace,
+	profile,
+}: {
+	readonly workspace: WorkspaceId;
+	readonly profile: boolean;
+}): JSX.Element {
+	const { t } = useMessages(messages);
+	const own = useWorkspace(workspace, INFO);
+	const info = own.kind === "ready" ? own.held.data.info : undefined;
+	const above = useWorkspace(info?.parent ?? undefined, INFO);
+	const parent = above.kind === "ready" ? above.held.data.info : undefined;
+	const kind = profile ? t("profile") : t("workstream");
+	const nested = parent?.kind === Profile.name || parent?.kind === Workstream.name;
+
+	return (
+		<div className={styles["grow"]}>
+			<Heading level={1} size={4}>
+				{info?.name}
+			</Heading>
+			<div className={styles["quiet"]}>{nested ? t("kindIn", kind, parent.name) : kind}</div>
+		</div>
+	);
+}
+
+/** Says that the last apply of `place.json` left something out, and opens what. */
+function Problems({ config }: { readonly config: ConfigHeld }): JSX.Element | null {
+	const { t } = useMessages(messages);
+	const sheet = useSheet();
+	const count = config.data.report.problems.length;
+
+	if (count === 0) {
+		return null;
 	}
 
 	return (
-		<Tabs.Root defaultValue="overview">
-			<Tabs.List aria-label={detail.path}>
-				<Tabs.Tab value="overview">{t("overview")}</Tabs.Tab>
-				{detail.memory !== "" && <Tabs.Tab value="memory">{t("memory")}</Tabs.Tab>}
-				{detail.repos !== "" && <Tabs.Tab value="repos">{t("repos")}</Tabs.Tab>}
-				<Tabs.Tab value="config">{t("config")}</Tabs.Tab>
-				<Tabs.Indicator />
-			</Tabs.List>
-			<Tabs.Panel value="overview">
-				<Overview workspace={workspace} detail={detail} index={index} />
-			</Tabs.Panel>
-			{detail.memory !== "" && (
-				<Tabs.Panel value="memory">
-					<MemoryTab workspace={workspace} thing={detail.memory as IdOf<typeof MemoryKind>} />
-				</Tabs.Panel>
+		<>
+			<Button
+				className={styles["problems"]}
+				hierarchy="tertiary"
+				iconStart={<WarningIcon />}
+				onClick={() => {
+					sheet.open("problems");
+				}}
+			>
+				{t("problemCount", count)}
+			</Button>
+			{sheet.isOpen("problems") && (
+				<SheetFrame
+					title="place.json"
+					onClose={() => {
+						sheet.close();
+					}}
+				>
+					<Report config={config} />
+				</SheetFrame>
 			)}
-			{detail.repos !== "" && (
-				<Tabs.Panel value="repos">
-					<ReposTab workspace={workspace} thing={detail.repos as IdOf<typeof ReposKind>} />
-				</Tabs.Panel>
-			)}
-			<Tabs.Panel value="config">
-				{detail.config === "" ? (
-					<Text>{t("noFolder")}</Text>
-				) : (
-					<ConfigTab workspace={workspace} thing={detail.config as IdOf<typeof ConfigKind>} />
-				)}
-			</Tabs.Panel>
-		</Tabs.Root>
+		</>
 	);
-}
-
-/** Where the place is, its `place.json` id, and import into it or export it, for those who may. */
-function Overview({
-	workspace,
-	detail,
-	index,
-}: {
-	readonly workspace: WorkspaceId;
-	readonly detail: Detail;
-	readonly index: IndexHeld;
-}): JSX.Element {
-	const { t } = useMessages(messages);
-	const action = useAction(index);
-	const files = index.can.files;
-	const [exportTo, setExportTo] = useState("");
-	const [importFrom, setImportFrom] = useState("");
-	const [lines, setLines] = useState<readonly string[]>([]);
-
-	const runExport = async (memory: boolean): Promise<void> => {
-		if (files === undefined || exportTo.trim() === "") {
-			return;
-		}
-
-		const result = await action.run(async (ctx) =>
-			files.exportPlace({ workspace, folder: exportTo.trim(), memory }, ctx),
-		);
-
-		if (result.kind === "done") {
-			setLines(result.value.folders.map((f) => `✓ ${f}`));
-		}
-	};
-
-	const runImport = async (): Promise<void> => {
-		if (files === undefined || importFrom.trim() === "") {
-			return;
-		}
-
-		const result = await action.run(async (ctx) =>
-			files.importFolder({ folder: importFrom.trim(), parent: workspace }, ctx),
-		);
-
-		if (result.kind === "done") {
-			const { made, updated, problems } = result.value;
-
-			setLines([
-				...made.map((p) => `${t("made")}: ${p}`),
-				...updated.map((p) => `${t("updated")}: ${p}`),
-				...problems.map((p) => `⚠ ${p}`),
-			]);
-		}
-	};
-
-	return (
-		<Stack gap="medium">
-			<Text>{detail.path}</Text>
-			<Text>
-				{detail.kind === "profile" ? t("profile") : t("workstream")}
-				{detail.fileId === "" ? "" : ` · place.json id ${detail.fileId}`}
-			</Text>
-			<Text>
-				{t("folder")}: {detail.configFolder === "" ? "—" : detail.configFolder}
-			</Text>
-			{files !== undefined && (
-				<Stack gap="small">
-					<Heading level={3}>{t("export")}</Heading>
-					<Input placeholder={t("exportTo")} value={exportTo} onValueChange={setExportTo} />
-					<Stack direction="row" gap="small">
-						<Button pending={action.pending} onClick={() => void runExport(false)}>
-							{t("export")}
-						</Button>
-						<Button hierarchy="secondary" pending={action.pending} onClick={() => void runExport(true)}>
-							{t("exportMemory")}
-						</Button>
-					</Stack>
-					<Heading level={3}>{t("import")}</Heading>
-					<Input placeholder={t("importFrom")} value={importFrom} onValueChange={setImportFrom} />
-					<Button pending={action.pending} onClick={() => void runImport()}>
-						{t("import")}
-					</Button>
-				</Stack>
-			)}
-			{lines.map((line) => (
-				<Text key={line}>{line}</Text>
-			))}
-			{action.error !== undefined && <ErrorLine text={action.error} />}
-		</Stack>
-	);
-}
-
-function MemoryTab({
-	workspace,
-	thing,
-}: {
-	readonly workspace: WorkspaceId;
-	readonly thing: IdOf<typeof MemoryKind>;
-}): JSX.Element {
-	const held = useThing(MemoryKind, workspace, thing, ["text"] as const);
-
-	return held.kind === "ready" ? <MemoryScreen held={held.held} /> : <Text>…</Text>;
-}
-
-function ReposTab({
-	workspace,
-	thing,
-}: {
-	readonly workspace: WorkspaceId;
-	readonly thing: IdOf<typeof ReposKind>;
-}): JSX.Element {
-	const held = useThing(ReposKind, workspace, thing, ["repos", "references", "connections"] as const);
-
-	return held.kind === "ready" ? <ReposScreen held={held.held} /> : <Text>…</Text>;
-}
-
-function ConfigTab({
-	workspace,
-	thing,
-}: {
-	readonly workspace: WorkspaceId;
-	readonly thing: IdOf<typeof ConfigKind>;
-}): JSX.Element {
-	const held = useThing(ConfigKind, workspace, thing, ["folder", "report"] as const);
-
-	return held.kind === "ready" ? <ConfigScreen held={held.held} /> : <Text>…</Text>;
 }
