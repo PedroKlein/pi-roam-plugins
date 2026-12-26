@@ -18,7 +18,7 @@ export async function agentBrowser(
 	let stderr = "";
 
 	const ran = await env.exec(
-		["agent-browser", "--session", `pi-${session}`, "--json", ...args],
+		["agent-browser", "--session", browserSession(session), "--json", ...args],
 		{
 			onOutput: (text, _context, { stream }) => {
 				if (stream === "stdout") {
@@ -48,6 +48,11 @@ export async function agentBrowser(
 	const { lifecycle: _lifecycle, ...data } = (answer.data ?? {}) as Record<string, unknown>;
 
 	return data;
+}
+
+/** agent-browser's session of Pi session `session`. */
+export function browserSession(session: string): string {
+	return `pi-${session}`;
 }
 
 function parsed(stdout: string): { success?: unknown; data?: unknown; error?: unknown } | undefined {

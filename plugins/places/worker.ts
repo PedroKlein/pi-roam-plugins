@@ -27,11 +27,11 @@ import {
 	Workstream,
 } from "./contract.ts";
 import { held } from "./src/held.ts";
-import { configSection, memorySection, reposSection } from "./src/sections.ts";
+import { configSection, memorySection, reposSection, skillsSection } from "./src/sections.ts";
 import { placesTools, TOOLS_DESCRIPTION } from "./src/tools.ts";
 
 export default defineFacet((_host, self) => {
-	thingHarness(self, ConfigKind, (things) => ({ prompt: [configSection(things)] }));
+	thingHarness(self, ConfigKind, (things) => ({ prompt: [skillsSection(things), configSection(things)] }));
 
 	thingHarness(self, MemoryKind, (things) => {
 		held.memory = things.at(-1)?.thing;

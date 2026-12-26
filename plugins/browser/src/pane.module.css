@@ -1,0 +1,60 @@
+/*
+ * The Browser pane: a bar with the page's address, who has control and the control button, over the live view
+ * filling the rest. The view keeps the page's aspect; it scrolls when the pane is narrower than the page is tall.
+ */
+
+.pane {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
+.bar {
+	align-items: center;
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	min-inline-size: 0;
+}
+
+.address {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.keys {
+	block-size: 1px;
+	inline-size: 1px;
+	opacity: 0;
+	position: absolute;
+}
+
+.view {
+	position: relative;
+	flex: 1;
+	min-block-size: 0;
+	outline: none;
+	overflow: hidden;
+}
+
+.view[data-driving] {
+	box-shadow: inset 0 0 0 2px var(--semantic-color-border-focus, currentcolor);
+}
+
+.frame {
+	block-size: 100%;
+	display: block;
+	inline-size: 100%;
+	object-fit: contain;
+	object-position: top left;
+	user-select: none;
+}
+
+.faded {
+	opacity: 0.7;
+}

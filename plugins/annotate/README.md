@@ -9,9 +9,21 @@ out with my next message.
 1. Select words in a message. The note editor opens under them.
 2. Pick what the note asks for: **Comment**, **Replace**, **Remove** or **Question**, and write it. Remove needs no
    text. **Cmd/Ctrl+Enter** saves, **Escape** cancels.
-3. The passage stays highlighted and the note waits in the message box as a chip. Select the same passage again, or
-   open the **Notes** button under the message box, to edit or delete a note.
+3. The passage stays highlighted and the note waits in the message box as a chip that says what it asks. Click the
+   highlight or the chip, or open the **Notes** button under the message box, to edit a note; the chip's × deletes it.
 4. Send. Whatever I typed goes with the notes.
+
+## Pinpoint: notes on whole blocks
+
+Pinpoint picks a whole block (a paragraph, list item, heading, quote, code block or table cell of an answer, a
+paragraph of a message) without a drag:
+
+- **Hold Cmd+Shift** (Ctrl+Shift off a Mac): the block under the pointer is framed; click it to note it. Pinpoint ends
+  when I let go, or at any other key, so shortcuts such as Cmd+Shift+P still work.
+- **The Pinpoint button** (stacked blocks, next to Notes) keeps it on. Then **j**/**k** (or the arrows) move from block
+  to block, **Enter** notes the framed one, **Escape** or the button again ends it.
+
+A code block is sent as code inside the quote.
 
 Notes live in the conversation's draft: they survive a reload on this device and are gone once sent.
 
@@ -39,5 +51,6 @@ No ids or offsets are sent.
 ## Limits
 
 - Only messages: tool calls, their output and thinking can't be annotated.
+- On a phone, dragging a selection is up to the browser; Pinpoint's tap on a block is the reliable way there.
 - Highlights need the browser's CSS Custom Highlight API; without it notes still work, unpainted.
 - A note's highlight comes back only while its message is loaded in the transcript.

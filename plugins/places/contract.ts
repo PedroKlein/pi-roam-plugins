@@ -78,7 +78,7 @@ export const FolderPrompt = obj({
 	references: opt(arr(LocalReference)),
 	connections: opt(arr(RepoConnection)),
 	instructions: str(),
-	skills: arr(obj({ name: str(), description: str(), path: str(), manual: opt(bool()) })),
+	skills: arr(obj({ name: str(), description: str(), path: str() })),
 });
 
 /**
@@ -93,7 +93,7 @@ export const ConfigLayer = obj({
 	here: bool(),
 	folder: str(),
 	instructions: str(),
-	skills: arr(obj({ name: str(), description: str(), path: str(), manual: opt(bool()) })),
+	skills: arr(obj({ name: str(), description: str(), path: str() })),
 	references: arr(LocalReference),
 	connections: arr(RepoConnection),
 	placeJson: str(),

@@ -96,6 +96,12 @@ describe("notes in the composer", () => {
 		assert.equal(box.sent().trim(), "> first\n> second\n\n**Comment:** Start smaller.");
 	});
 
+	it("quotes a code block as code", () => {
+		const box = composer();
+		saveNote(box.actions, note({ quote: "const a = 1;\nconst b = 2;", code: true }), "label");
+		assert.equal(box.sent().trim(), "> ```\n> const a = 1;\n> const b = 2;\n> ```\n\n**Comment:** Start smaller.");
+	});
+
 	it("reads back the notes it saved, and only those", () => {
 		const box = composer([
 			"Look at these: ",

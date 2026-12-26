@@ -1,5 +1,5 @@
-// The prompt sections: every config folder above the session (its skills, references and connections; its
-// instructions.md reaches the prompt as a native Instructions item the plugin keeps), outermost first; the nearest
+// The prompt sections: every config folder above the session (its skills, in Roam's own skills format; its references
+// and connections; its instructions.md reaches the prompt as a native Instructions item the plugin keeps), outermost first; the nearest
 // workstream's memory, with the workstreams it sits in; its repos with their local folders.
 import { withTicks } from "@earendil-works/pi-roam/v1";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
@@ -8,7 +8,68 @@ import type { ConfigKind, MemoryKind, ReposKind } from "../contract.ts";
 
 const REPOS_TTL_MS = 60_000;
 
-/** Each config folder above, outermost first: its instructions and its skills. */
+/** Every config folder's skills, outermost first (of one name the nearest folder's), as Roam's own skills section. */
+export function skillsSection(things: readonly HeldThing<typeof ConfigKind>[]): PromptSection {
+	return {
+		key: "pedroklein-places-skills",
+		tag: false,
+		render: async (_input, context) => {
+			const byName = new Map<
+				string,
+				{ readonly name: string; readonly description: string; readonly path: string }
+			>();
+
+			for (const { ref } of things) {
+				const read = withTicks(ref, "read");
+
+				if (read === undefined || read.folder.value === "") {
+					continue;
+				}
+
+				const { skills } = await chord(async (ctx) => read.prompt(ctx), context);
+
+				for (const skill of skills.filter((s) => s.description !== "")) {
+					byName.delete(skill.name);
+					byName.set(skill.name, skill);
+				}
+			}
+
+			return byName.size === 0 ? undefined : skillsText([...byName.values()]);
+		},
+	};
+}
+
+/** `skills` as pi lists them for a model with the read tool (`formatSkillsForPrompt`). */
+function skillsText(
+	skills: readonly { readonly name: string; readonly description: string; readonly path: string }[],
+): string {
+	return [
+		"The following skills provide specialized instructions for specific tasks.",
+		"Use the read tool to load a skill's file when the task matches its description.",
+		"Resolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.",
+		"",
+		"<available_skills>",
+		...skills.flatMap((skill) => [
+			"  <skill>",
+			`    <name>${escapeXml(skill.name)}</name>`,
+			`    <description>${escapeXml(skill.description)}</description>`,
+			`    <location>${escapeXml(skill.path)}</location>`,
+			"  </skill>",
+		]),
+		"</available_skills>",
+	].join("\n");
+}
+
+function escapeXml(text: string): string {
+	return text
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&apos;");
+}
+
+/** Each config folder above, outermost first: its references and connections. */
 export function configSection(things: readonly HeldThing<typeof ConfigKind>[]): PromptSection {
 	return {
 		key: "pedroklein-places-config",
@@ -22,34 +83,13 @@ export function configSection(things: readonly HeldThing<typeof ConfigKind>[]): 
 					continue;
 				}
 
-				const { skills, references, connections } = await chord(async (ctx) => read.prompt(ctx), context);
+				const { references = [], connections = [] } = await chord(async (ctx) => read.prompt(ctx), context);
 
-				if (skills.length === 0 && (references ?? []).length === 0 && (connections ?? []).length === 0) {
+				if (references.length === 0 && connections.length === 0) {
 					continue;
 				}
 
-				parts.push(`# From config folder ${read.folder.value}`);
-
-				const offered = skills.filter((s) => s.manual !== true);
-				const manual = skills.filter((s) => s.manual === true);
-
-				if (offered.length > 0) {
-					parts.push(
-						"",
-						"Skills (read a skill's file with the read tool when a task matches its description):",
-						...offered.map((s) => `- ${s.name}: ${s.description} (${s.path})`),
-					);
-				}
-
-				if (manual.length > 0) {
-					parts.push(
-						"",
-						"Skills only for when the person asks for one by name (never pick these yourself):",
-						...manual.map((s) => `- ${s.name} (${s.path})`),
-					);
-				}
-
-				parts.push(...linkLines(references ?? [], connections ?? []), "");
+				parts.push(`# From config folder ${read.folder.value}`, ...linkLines(references, connections), "");
 			}
 
 			return parts.length === 0 ? undefined : parts.join("\n").trim();
