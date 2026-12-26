@@ -1,0 +1,9 @@
+# Changelog
+
+## [0.1.0]
+
+- A tab beside the chat shows every message of every branch, with search, names and a fold for the branches I am not on.
+- From any message I can edit and send it again, continue after its answer, or open the chat up to there as a new
+  session, with a git worktree of its own if I want one.
+- A button under each answer starts a branch there, and arrows switch between the branches that part there.
+- A new branch can take a summary of the one I leave.
