@@ -24,4 +24,18 @@ npm run verify         # format check, lint (Biome + ESLint), typecheck, plugin 
 
 Load a change into a running Pi: Apply on the Plugins page, or `pi-roam apply`.
 
+### Try it in a lab Pi
+
+A lab Pi is a second, throwaway Pi with these plugins, apart from the one you work in. Use it to click through a
+change, or let an agent drive it with a browser (Playwright) and take screenshots:
+
+```sh
+scripts/lab.sh up      # start it in /tmp/pi-lab on port 8800, install plugins/*, print an owner sign-in link
+scripts/lab.sh apply   # load your changes into it
+scripts/lab.sh link    # a new sign-in link
+scripts/lab.sh down    # stop it and delete its folder
+```
+
+`PI_LAB_DIR` and `PI_LAB_PORT` change where it lives and listens. It has no model provider, so its agents don't run.
+
 See [AGENTS.md](AGENTS.md) for the conventions.
