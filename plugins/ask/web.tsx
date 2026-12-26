@@ -1,0 +1,35 @@
+// The plugin on the page: the form of an agent's questions, the answers as the conversation shows them, the tool's call
+// line, and the tool switch's Settings.
+import { agentTool, defineFacet, Translations } from "@earendil-works/pi-roam/v1";
+import { ChatBubbleIcon, CheckRow, requestForm } from "@earendil-works/pi-roam/v1/web";
+import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
+import { entryRenderer, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { AnswersEntry, Questions, TOOL_SWITCHES, ToolsKind } from "./contract.ts";
+import { messages } from "./messages.ts";
+import { AnswersCard } from "./src/answers-card.tsx";
+import { AskForm } from "./src/ask-form.tsx";
+
+export default defineFacet((_host, self) => {
+	requestForm(self, Questions, AskForm, { icon: ChatBubbleIcon, keepDraft: true });
+	entryRenderer(self, AnswersEntry, AnswersCard);
+
+	toolCard(self, agentTool(ToolsKind.name, "ask"), {
+		describe: () => ({ kind: "tool", verb: messages.message("asked") }),
+		running: () => ({ kind: "tool", verb: messages.message("asking") }),
+		input: () => null,
+		detail: () => null,
+		callDetail: () => null,
+	});
+
+	switchesPage(self, ToolsKind, {
+		makeRow: CheckRow,
+		title: messages.message("tools"),
+		icon: ChatBubbleIcon,
+		switches: TOOL_SWITCHES,
+		note: messages.message("toolsNote"),
+		hiddenLine: messages.message("toolsHidden"),
+		labels: { ask: { label: messages.message("toolAsk") } },
+	});
+
+	self.contribute(Translations, messages.translations);
+});

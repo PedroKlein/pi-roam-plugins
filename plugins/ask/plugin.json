@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.ask",
+	"version": "0.1.0",
+	"title": "Ask",
+	"description": "Agents ask with a form (single, multiple choice, text; recommended options, notes, several questions at once) and keep working until you answer. Explain any question or option in private first.",
+	"requires": ["pi.transcript"]
+}

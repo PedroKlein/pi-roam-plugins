@@ -6,6 +6,7 @@ as a folder source.
 | Plugin | What it does |
 | --- | --- |
 | `pedroklein.places` (coming) | **Profiles** and **Workstreams**: places with no folder of their own, configured from a folder you can share (instructions, skills, MCP servers, model defaults), with a project memory and the repos a workstream works on |
+| [`pedroklein.ask`](plugins/ask) | Agents ask with a form (options, notes, several questions at once) and keep working until you answer; explain any question or option in private first |
 
 ## Install a plugin
 

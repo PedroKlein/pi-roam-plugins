@@ -1,0 +1,97 @@
+.answers {
+	padding: var(--semantic-dimension-space-padding-x-large);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+.row {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.quiet,
+.description,
+.rowNote {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.rowNote {
+	padding-inline-start: 8px;
+	border-inline-start: 2px solid var(--semantic-color-border-secondary);
+}
+
+.words {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.prompt {
+	overflow-wrap: anywhere;
+	font-weight: var(--semantic-font-weight-ui-selected);
+}
+
+.tabs {
+	flex-wrap: wrap;
+}
+
+.optionHead,
+.explainHead {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.optionLabel {
+	flex: 1;
+	min-width: 0;
+}
+
+.optionTitle {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.description {
+	display: block;
+}
+
+.optionNote {
+	margin-inline-start: 28px;
+}
+
+.start {
+	align-self: flex-start;
+}
+
+.explain {
+	padding: 12px;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-secondary);
+}
+
+.follow {
+	display: flex;
+	gap: 8px;
+}
+
+.follow > :first-child {
+	flex: 1;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.actions > :first-child {
+	margin-inline-end: auto;
+}
