@@ -50,6 +50,7 @@ const groups = [
 		text: "Set up Pi your way",
 		items: [
 			{ text: "Places", link: "/places", items: [{ text: "place.json", link: "/places/place-json" }] },
+			{ text: "Repos", link: "/repos" },
 			{ text: "Gateway", link: "/gateway" },
 			{ text: "Titles", link: "/titles" },
 			{ text: "Themes", link: "/themes" },
