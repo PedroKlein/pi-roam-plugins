@@ -56,7 +56,7 @@ export const Waiting = defineTask<Asked, State, null>({
 
 			try {
 				({ request } = await raise(task.input, runtime, context));
-				await tellAsked(task.input.session, request, context);
+				await tellAsked(task.input, request, context);
 			} catch (error) {
 				runtime.signal.throwIfAborted();
 				const { attempt } = task.state.checkpoint;
@@ -83,7 +83,7 @@ export const Waiting = defineTask<Asked, State, null>({
 			const signal = await runtime.readSignal(RequestSettled, task.state.checkpoint.request, context);
 			const ended = signal?.kind === "value" ? endOf(signal.value) : undefined;
 			const conversation = await runtime.conversation(runtime.conversationId, context);
-			await tellAsked(task.input.session, null, context);
+			await tellAsked(task.input, null, context);
 
 			await runtime.commit(async (tx) => {
 				if (ended !== undefined) {
@@ -105,8 +105,9 @@ export const Waiting = defineTask<Asked, State, null>({
 });
 
 /** Tells the Browser pane which request handing back answers, if any. */
-async function tellAsked(session: SessionId, request: RequestId | null, context: Context): Promise<void> {
-	await chord(async (ctx) => (await ctx.get(BrowserView, { session })).asks({ request }, ctx), context);
+async function tellAsked({ session, input }: Asked, request: RequestId | null, context: Context): Promise<void> {
+	const { conversation } = input;
+	await chord(async (ctx) => (await ctx.get(BrowserView, { session, conversation })).asks({ request }, ctx), context);
 }
 
 /** How the request ended, for the agent; nothing for one that was withdrawn. */

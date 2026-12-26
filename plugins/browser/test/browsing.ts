@@ -40,6 +40,8 @@ export const TOOLS = "tools.pedroklein__browser__tools";
 export interface Browsing extends AsyncDisposable {
 	readonly page: OpenedPage;
 	readonly browser: OpenedPage["browser"];
+	/** The name of the main conversation's browser. */
+	readonly name: string;
 	/** Runs agent-browser itself in the session's browser. */
 	readonly look: (...args: string[]) => Record<string, unknown>;
 	/** Sends `text` and waits for the agent's answer `until`. */
@@ -99,6 +101,7 @@ export async function browsing(
 	return {
 		page,
 		browser,
+		name,
 		look,
 		say: async (text, answer) => {
 			await browser.wait(`document.querySelector('[contenteditable="true"]')`);

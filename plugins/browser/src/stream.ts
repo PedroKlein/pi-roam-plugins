@@ -32,8 +32,8 @@ const ERROR_AFTER_MS = 300;
 const TITLE_AFTER_MS = 300;
 const TITLE_AGAIN_MS = 1500;
 
-/** Relays session `session`'s stream to `page` until either closes; input passes only while `driving()`. */
-export async function relay(page: PageSocket, session: string, driving: () => boolean): Promise<void> {
+/** Relays browser `browser`'s stream to `page` until either closes; input passes only while `driving()`. */
+export async function relay(page: PageSocket, browser: string, driving: () => boolean): Promise<void> {
 	let port: number;
 	const left = new AbortController();
 
@@ -42,7 +42,7 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 	});
 
 	try {
-		port = await streamPort(session);
+		port = await streamPort(browser);
 	} catch (error) {
 		page.close(error instanceof NotInstalled ? CLOSE_NOT_INSTALLED : CLOSE_AGAIN, "no stream");
 
@@ -70,13 +70,13 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 		titles.forEach(clearTimeout);
 
 		titles = [TITLE_AFTER_MS, TITLE_AGAIN_MS].map((after) =>
-			setTimeout(() => void readTitle(session).catch(() => undefined), after),
+			setTimeout(() => void readTitle(browser).catch(() => undefined), after),
 		);
 	};
 
 	const lookForDialog = (after: number) => {
 		clearTimeout(looking);
-		looking = setTimeout(() => void readDialog(session).catch(() => undefined), after);
+		looking = setTimeout(() => void readDialog(browser).catch(() => undefined), after);
 	};
 
 	const end = () => {
@@ -110,8 +110,8 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 				const now = message["connected"] === true;
 
 				if (now) {
-					const size = sizeOfWidth(message["viewportWidth"]) ?? browserState(session).size;
-					changeBrowser(session, { size, closed: null });
+					const size = sizeOfWidth(message["viewportWidth"]) ?? browserState(browser).size;
+					changeBrowser(browser, { size, closed: null });
 				}
 
 				if (now && !running) {
@@ -121,7 +121,7 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 
 				if (!now && running) {
 					stopLooking();
-					browserClosed(session, false);
+					browserClosed(browser, false);
 				}
 
 				running = now;
@@ -134,7 +134,7 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 
 				if (running && now !== pages) {
 					pages = now;
-					setTabs(session, told);
+					setTabs(browser, told);
 					lookForTitle();
 				}
 
@@ -147,7 +147,7 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 			case "page_error":
 				// The click that made an error is told after it: let that step come first.
 				setTimeout(() => {
-					addStep(session, { kind: "error", label: firstLine(asText(message["text"])) });
+					addStep(browser, { kind: "error", label: firstLine(asText(message["text"])) });
 				}, ERROR_AFTER_MS);
 
 				break;
@@ -183,8 +183,8 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 	});
 }
 
-async function streamPort(session: string): Promise<number> {
-	const { port } = await localBrowser(session, ["stream", "status"]);
+async function streamPort(browser: string): Promise<number> {
+	const { port } = await localBrowser(browser, ["stream", "status"]);
 
 	if (typeof port !== "number" || port <= 0) {
 		throw new Error("agent-browser stream status: no port");

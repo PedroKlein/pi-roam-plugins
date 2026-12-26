@@ -8,7 +8,7 @@ const CLOCK: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", 
 export const messages = browserPlugin.messages({
 	en: {
 		tools: "Browser",
-		toolsNote: "Agents can browse with a headless browser of their own, one per session.",
+		toolsNote: "Agents can browse with a headless browser of their own, one per conversation.",
 		toolsHidden: "Disabled here: agents here and below get no Browser tools.",
 		toolOpen: "Open a page",
 		toolSnapshot: "Snapshot the page",
@@ -28,6 +28,9 @@ export const messages = browserPlugin.messages({
 		toolLogs: "Read the page's errors and console",
 		toolRequests: "Read the page's network requests",
 		toolClose: "Close the browser",
+		signOut: "Sign out when the browser closes",
+		signOutLine:
+			"Off: the next browser here is still signed in. The sign-ins are kept unencrypted on this device, and every agent here can use them.",
 		pane: "Browser",
 		loading: "Loading…",
 		connecting: "Connecting to the browser…",

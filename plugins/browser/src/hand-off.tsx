@@ -34,16 +34,20 @@ export function HandOffForm(props: FormProps): JSX.Element | null {
 	);
 }
 
-function Choices({ session, ...form }: FormProps & { readonly session: SessionId }): JSX.Element {
+function Choices({
+	session,
+	input: { conversation },
+	...form
+}: FormProps & { readonly session: SessionId }): JSX.Element {
 	const { t } = useMessages(messages);
-	const hold = useHeld(BrowserView, { session }, ["driver"]);
+	const hold = useHeld(BrowserView, { session, conversation }, ["driver"]);
 	const held = hold.kind === "ready" ? hold.held : undefined;
 	const action = useAction(held);
 	const side = useSessionSide();
 	const driving = held?.data.driver?.you === true;
 
 	const openPane = () => {
-		side?.open(BrowserPane, undefined);
+		side?.open(BrowserPane, conversation);
 	};
 
 	return (

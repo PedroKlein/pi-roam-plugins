@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Each subagent has a browser of its own, chosen from a menu in the pane. The pane opens by itself when a browser starts,
+  not at each page.
+- **Sign out when the browser closes** can be turned off to keep sign-ins for the next browser (a new switch, on; the
+  stored switches go to version 6).
 - More tools for agents: `logs` and `requests` to see why a page fails, and `hover`, `select`, `scroll` and `upload`
   (new switches; the stored switches go to version 5).
 - Agents can ask a person to take over with `handoff` (a new switch; the stored switches go to version 4): a card in the

@@ -3,15 +3,21 @@ import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { CheckRow, PublicIcon, requestForm } from "@earendil-works/pi-roam/v1/web";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
 import { entryRenderer, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { HandedBackEntry, HandOff, TOOL_SWITCHES, ToolsKind } from "./contract.ts";
+import { HandedBackEntry, HandOff, SWITCHES, ToolsKind } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { HandedBackCard, HandOffForm, HandOffTitle } from "./src/hand-off.tsx";
 import { BrowserPane as BrowserPaneView } from "./src/pane.tsx";
-import { BrowserPane } from "./src/pane-part.ts";
+import { BrowserPane, paneRoute } from "./src/pane-part.ts";
 
 export default defineFacet((_host, self) => {
 	self.contribute(SessionParts, [
-		sidePart({ token: BrowserPane, title: messages.message("pane"), icon: PublicIcon, component: BrowserPaneView }),
+		sidePart({
+			token: BrowserPane,
+			title: messages.message("pane"),
+			icon: PublicIcon,
+			component: BrowserPaneView,
+			route: paneRoute,
+		}),
 	]);
 
 	requestForm(self, HandOff, HandOffForm, { icon: PublicIcon, description: HandOffTitle });
@@ -21,7 +27,7 @@ export default defineFacet((_host, self) => {
 		makeRow: CheckRow,
 		title: messages.message("tools"),
 		icon: PublicIcon,
-		switches: TOOL_SWITCHES,
+		switches: SWITCHES,
 		note: messages.message("toolsNote"),
 		hiddenLine: messages.message("toolsHidden"),
 		labels: {
@@ -43,6 +49,7 @@ export default defineFacet((_host, self) => {
 			logs: { label: messages.message("toolLogs") },
 			requests: { label: messages.message("toolRequests") },
 			close: { label: messages.message("toolClose") },
+			signout: { label: messages.message("signOut"), line: messages.message("signOutLine") },
 		},
 	});
 

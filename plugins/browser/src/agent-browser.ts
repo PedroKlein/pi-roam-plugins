@@ -1,17 +1,19 @@
-// agent-browser, run where the session works: one browser per session (`--session pi-<session>`), its JSON answer's
-// data, or its error as a plugin error.
-import { type Context, PluginError, type Static } from "@earendil-works/pi-roam/v1";
+// agent-browser, run where the session works: one browser per conversation, by its name (`--session <name>`), its JSON
+// answer's data, or its error as a plugin error.
+import { type Context, PluginError, type SessionId, type Static } from "@earendil-works/pi-roam/v1";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
 import type { TabRow } from "../contract.ts";
 import { browserPlugin } from "../plugin.ts";
+import { type SizeName, sizeArgs } from "./sizes.ts";
 
 /** What agent-browser answered, without its launch details. */
 export type Answer = Readonly<Record<string, unknown>>;
 
-/** Runs `agent-browser <args>` in session `session`'s browser through `env`; its answer's data. */
+/** Runs `agent-browser <args>` in browser `browser` through `env`; its answer's data. */
 export async function agentBrowser(
 	env: ExecutionEnv,
-	session: string,
+	browser: string,
 	args: readonly string[],
 	context: Context,
 ): Promise<Answer> {
@@ -19,7 +21,7 @@ export async function agentBrowser(
 	let stderr = "";
 
 	const ran = await env.exec(
-		["agent-browser", "--session", browserSession(session), "--json", ...args],
+		["agent-browser", "--session", browser, "--json", ...args],
 		{
 			onOutput: (text, _context, { stream }) => {
 				if (stream === "stdout") {
@@ -97,9 +99,47 @@ interface Printed {
 	warning?: unknown;
 }
 
-/** agent-browser's session of Pi session `session`. */
-export function browserSession(session: string): string {
-	return `pi-${session}`;
+/** The conversation a browser belongs to. */
+export interface BrowserOwner {
+	readonly session: SessionId;
+	readonly conversation: ConversationKey;
+}
+
+const MAIN_CONVERSATION = "1";
+
+/** The name of a conversation's browser, agent-browser's `--session`: each subagent has one of its own. */
+export function browserName({ session, conversation }: BrowserOwner): string {
+	return conversation === MAIN_CONVERSATION ? `pi-${session}` : `pi-${session}-${conversation}`;
+}
+
+/** Whether a browser's sign-ins are kept for the next one, and the name they are kept under. */
+export interface SignIns {
+	readonly name: string;
+	readonly keep: boolean;
+}
+
+/** The arguments every command takes: a browser it starts then has the sign-ins kept, and none are saved unless kept. */
+export function signInArgs({ name, keep }: SignIns): string[] {
+	return keep ? ["--restore", name, "--restore-save", "auto"] : ["--restore-save", "never"];
+}
+
+/** Starts the browser that `run` runs commands in, unless it runs; answers whether it started it. */
+export async function startBrowser(
+	run: (args: readonly string[]) => Promise<Answer>,
+	size: SizeName,
+	signIns: SignIns,
+): Promise<boolean> {
+	if ((await run(["stream", "status"]))["connected"] === true) {
+		return false;
+	}
+
+	if (!signIns.keep) {
+		await run(["state", "clear", signIns.name]);
+	}
+
+	await run([...signInArgs(signIns), ...sizeArgs(size)]);
+
+	return true;
 }
 
 function parsed(stdout: string): Printed | undefined {
