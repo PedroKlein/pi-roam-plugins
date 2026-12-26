@@ -140,8 +140,6 @@ export function ConfigScreen({ held }: { readonly held: Held }): JSX.Element {
 /** One level: its name and folder, its instructions (open for this place, folded for those above), skills and links. */
 function LayerCard({ layer }: { readonly layer: Layer }): JSX.Element {
 	const { t } = useMessages(messages);
-	const offered = layer.skills.filter((s) => s.manual !== true);
-	const manual = layer.skills.filter((s) => s.manual === true);
 
 	const instructions =
 		layer.instructions.trim() === "" ? <Text>{t("noInstructions")}</Text> : <Markdown text={layer.instructions} />;
@@ -172,19 +170,10 @@ function LayerCard({ layer }: { readonly layer: Layer }): JSX.Element {
 						</Collapsible.Trigger>
 						<Collapsible.Panel>
 							<Stack gap="small">
-								{offered.map((skill) => (
+								{layer.skills.map((skill) => (
 									<Text key={skill.path}>
 										<Strong>{skill.name}</Strong> — {skill.description}
 									</Text>
-								))}
-								{manual.map((skill) => (
-									<Stack key={skill.path} direction="row" gap="small" align="center" wrap="wrap">
-										<Strong>{skill.name}</Strong>
-										<Chip.Root variant="outline" density="compact" semantic="warning">
-											<Chip.Label>{t("askOnly")}</Chip.Label>
-										</Chip.Root>
-										<Text>{skill.description}</Text>
-									</Stack>
 								))}
 							</Stack>
 						</Collapsible.Panel>
