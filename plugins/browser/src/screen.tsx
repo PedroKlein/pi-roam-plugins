@@ -25,6 +25,12 @@ import { contained, type Placed, pinched, readable, type Size, type Spot } from 
 const MARK_MS = 2500;
 const LABEL_ROOM = 100;
 
+const MARKS: Partial<Record<Static<typeof Step>["kind"], "clicked" | "filled" | "chosen">> = {
+	click: "clicked",
+	fill: "filled",
+	select: "chosen",
+};
+
 interface Point {
 	readonly clientX: number;
 	readonly clientY: number;
@@ -257,8 +263,9 @@ export function Screen({
 function Mark({ step, scale }: { readonly step: Static<typeof Step>; readonly scale: number }): JSX.Element | null {
 	const { t } = useMessages(messages);
 	const recent = useRecent(step.at, MARK_MS);
+	const text = MARKS[step.kind];
 
-	if (!recent || step.box === undefined) {
+	if (!recent || step.box === undefined || text === undefined) {
 		return null;
 	}
 
@@ -271,7 +278,7 @@ function Mark({ step, scale }: { readonly step: Static<typeof Step>; readonly sc
 			data-near-start={(x + width) * scale < LABEL_ROOM ? "" : undefined}
 			style={{ left: x * scale, top: y * scale, inlineSize: width * scale, blockSize: height * scale }}
 		>
-			<span className={styles["markText"]}>{t(step.kind === "fill" ? "filled" : "clicked")}</span>
+			<span className={styles["markText"]}>{t(text)}</span>
 		</div>
 	);
 }

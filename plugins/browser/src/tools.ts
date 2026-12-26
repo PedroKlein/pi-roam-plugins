@@ -23,6 +23,7 @@ import { answered, type CodeModeTool, defineTool, Shows } from "@earendil-works/
 import { BrowserView, type StepInput, TabRow, ToolsKind } from "../contract.ts";
 import { browserPlugin } from "../plugin.ts";
 import { type Answer, agentBrowser, asText, dialogArgs, tabsOf } from "./agent-browser.ts";
+import { ConsoleLine, consoleOf, errorsOf, NetworkRequest, requestsOf } from "./inspecting.ts";
 import { type SizeName, sizeArgs } from "./sizes.ts";
 import { type Asked, raise, Waiting } from "./waiting.ts";
 
@@ -41,6 +42,7 @@ export const TOOLS_DESCRIPTION =
 	"page until you answer it with `dialog`, or another tab is now the active one.";
 
 const LABEL_MAX = 80;
+const REQUESTS_MAX = 100;
 const Target = described(str({ min: 1, max: 1000 }), "A ref from snapshot (`@e3`) or a CSS selector.");
 const Warning = opt(str());
 const ImageBlock = obj({ type: lit("image"), data: str(), mimeType: str({ max: 100 }) });
@@ -295,6 +297,96 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			},
 		}),
 		defineTool({
+			name: name("hover"),
+			description: "Moves the mouse over `target`, for menus and hints that show then. Answers `{ warning? }`.",
+			parameters: obj({ target: Target }),
+			structuredOutputSchema: obj({ warning: Warning }),
+			execute: async ({ target }, api, context) => answered(warned(await run(api.env, ["hover", target], context))),
+		}),
+		defineTool({
+			name: name("select"),
+			description:
+				"Chooses `options` of `target` (a `<select>`), each by its value or its text; several only where the list " +
+				"takes several. Answers `{ warning? }`.",
+			parameters: obj({ target: Target, options: arr(str({ max: 1000 }), { min: 1, max: 100 }) }),
+			structuredOutputSchema: obj({ warning: Warning }),
+			execute: async ({ target, options }, api, context) => {
+				const step = await seen(api.env, target, context);
+				const data = await run(api.env, ["select", target, ...options], context);
+				await did({ kind: "select", ...step }, context);
+
+				return answered(warned(data));
+			},
+		}),
+		defineTool({
+			name: name("scroll"),
+			description:
+				"Scrolls the page until `target` shows, or by `by` pixels (down; up when negative). Give one. Answers `{}`.",
+			parameters: obj({ target: opt(Target), by: opt(int({ min: -100_000, max: 100_000 })) }),
+			structuredOutputSchema: obj({}),
+			execute: async ({ target, by }, api, context) => {
+				await run(api.env, scrollArgs(target, by), context);
+
+				return answered({});
+			},
+		}),
+		defineTool({
+			name: name("upload"),
+			description:
+				"Puts the files at `paths` into `target`, a file input. Only files in the session's folder or its uploads " +
+				"folder. The site gets them once the form is sent, or at once if it sends by itself. Answers `{ warning? }`.",
+			parameters: obj({ target: Target, paths: arr(str({ min: 1, max: 4000 }), { min: 1, max: 20 }) }),
+			structuredOutputSchema: obj({ warning: Warning }),
+			execute: async ({ target, paths }, api, context) => {
+				const env = machine(api.env);
+				const files = await ownFiles(env, paths, [env.cwd, await source.uploads(env, context)], context);
+				const data = await run(env, ["upload", target, ...files], context);
+				const label = files.map((file) => file.split(/[\\/]/).at(-1)).join(", ");
+				await did({ kind: "upload", label: shortened(label) }, context);
+
+				return answered(warned(data));
+			},
+		}),
+		defineTool({
+			name: name("logs"),
+			description:
+				"What went wrong on the page since it opened: `errors`, its uncaught errors, and `console`, its last messages, " +
+				"each `{ type, text }`. `clear` empties both after reading, to see only what the next step causes.",
+			parameters: obj({ clear: opt(bool()) }),
+			structuredOutputSchema: obj({ errors: arr(str()), console: arr(ConsoleLine) }),
+			execute: async ({ clear }, api, context) => {
+				const errors = errorsOf(await run(api.env, ["errors"], context));
+				const lines = consoleOf(await run(api.env, ["console"], context));
+
+				if (clear === true) {
+					await run(api.env, ["errors", "--clear"], context);
+					await run(api.env, ["console", "--clear"], context);
+				}
+
+				return answered({ errors, console: lines });
+			},
+		}),
+		defineTool({
+			name: name("requests"),
+			description:
+				"The page's last network requests, `{ method, url, type, status? }` each, without headers or bodies; no " +
+				"`status` means no answer. `failed` keeps those with no answer or a status of 400 or more; `url` those whose " +
+				"address contains it.",
+			parameters: obj({ failed: opt(bool()), url: opt(str({ min: 1, max: 1000 })) }),
+			structuredOutputSchema: obj({ requests: arr(NetworkRequest) }),
+			replay: "safe",
+			execute: async ({ failed, url }, api, context) => {
+				const all = requestsOf(await run(api.env, ["network", "requests"], context));
+
+				return answered({
+					requests: all
+						.filter((each) => failed !== true || each.status === undefined || each.status >= 400)
+						.filter((each) => url === undefined || each.url.includes(url))
+						.slice(-REQUESTS_MAX),
+				});
+			},
+		}),
+		defineTool({
 			name: name("close"),
 			description: "Closes the session's browser. Answers `{}`.",
 			parameters: obj({}),
@@ -377,6 +469,44 @@ function shortened(text: string): string {
 	const line = text.split("\n")[0] ?? "";
 
 	return line.length > LABEL_MAX ? `${line.slice(0, LABEL_MAX - 1)}…` : line;
+}
+
+function scrollArgs(target: string | undefined, by: number | undefined): string[] {
+	if (target !== undefined) {
+		return ["scrollintoview", target];
+	}
+
+	if (by !== undefined) {
+		return ["scroll", by < 0 ? "up" : "down", String(Math.abs(by))];
+	}
+
+	throw new PluginError(browserPlugin.id("scroll-what"), "browser: scroll needs `target` or `by`");
+}
+
+/** The real paths of `paths`, refused unless each is in one of `folders`: a page could send any file away. */
+async function ownFiles(
+	env: ExecutionEnv,
+	paths: readonly string[],
+	folders: readonly string[],
+	context: Context,
+): Promise<string[]> {
+	const real = async (path: string) => ok(await env.canonicalPath(path, context));
+	const own = await Promise.all(folders.map(real));
+
+	return Promise.all(
+		paths.map(async (path) => {
+			const file = await real(path);
+
+			if (!own.some((folder) => file.startsWith(`${folder}/`) || file.startsWith(`${folder}\\`))) {
+				throw new PluginError(
+					browserPlugin.id("not-own-file"),
+					`browser: ${path} is not in the session's folder or its uploads folder`,
+				);
+			}
+
+			return file;
+		}),
+	);
 }
 
 function waitFor(text: string | undefined, target: string | undefined, ms: number | undefined): string[] {

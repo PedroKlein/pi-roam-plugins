@@ -4,8 +4,10 @@ import {
 	ChatBubbleIcon,
 	CloseIcon,
 	EditIcon,
+	ExpandMoreIcon,
 	KeyboardIcon,
 	LayersIcon,
+	UploadFileIcon,
 	useMessages,
 	WarningIcon,
 } from "@earendil-works/pi-roam/v1/web";
@@ -20,6 +22,8 @@ const ICONS: Record<StepRow["kind"], JSX.Element> = {
 	open: <Drawn path="M5 12h14M13 6l6 6-6 6" />,
 	click: <Drawn path="M6 4l12 8-5 1.5L10 19z" />,
 	fill: <EditIcon />,
+	select: <ExpandMoreIcon />,
+	upload: <UploadFileIcon />,
 	press: <KeyboardIcon />,
 	tab: <LayersIcon />,
 	dialog: <ChatBubbleIcon />,
@@ -47,6 +51,10 @@ export function Steps({ steps }: { readonly steps: readonly StepRow[] }): JSX.El
 				return t("stepClick", label);
 			case "fill":
 				return t("stepFill", label);
+			case "select":
+				return t("stepSelect", label);
+			case "upload":
+				return t("stepUpload", label);
 			case "press":
 				return t("stepPress", label);
 			case "tab":

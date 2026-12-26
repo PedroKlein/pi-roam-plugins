@@ -38,10 +38,11 @@ import { addStep, browserClosed, browserState, changeBrowser, untilFree, watchBr
 import { answerDialog, isRunning } from "./src/local-browser.ts";
 import { CLOSE_GONE, type PageSocket, relay } from "./src/stream.ts";
 
-// Version 2 added the tab switch, version 3 the dialog switch, version 4 the hand-off switch: a stored list of switches off keeps the ones still known.
+// Version 2 added the tab switch, version 3 the dialog switch, version 4 the hand-off switch, version 5 the
+// switches to inspect and to use more of a page: a stored list of switches off keeps the ones still known.
 const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
 	...switchesValue(TOOL_SWITCHES),
-	version: 4,
+	version: 5,
 	migrate: (old) =>
 		Array.isArray(old)
 			? old.filter(

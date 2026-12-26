@@ -35,6 +35,12 @@ export const TOOL_SWITCHES = [
 	"tab",
 	"dialog",
 	"handoff",
+	"hover",
+	"select",
+	"scroll",
+	"upload",
+	"logs",
+	"requests",
 	"close",
 ] as const;
 
@@ -54,7 +60,7 @@ export const TabRow = obj({ tab: str(), title: str(), url: str(), active: bool()
 const Box = obj({ x: num(), y: num(), width: num(), height: num() });
 
 const STEP = {
-	kind: oneOf("open", "click", "fill", "press", "tab", "dialog", "close", "error"),
+	kind: oneOf("open", "click", "fill", "select", "upload", "press", "tab", "dialog", "close", "error"),
 	label: str({ max: 200 }),
 	url: opt(str()),
 	box: opt(Box),
@@ -118,9 +124,9 @@ export const HandedBackEntry = browserPlugin.entry<HandedBack>("handed-back");
  * tells the window's size too), tell what they did (`did`) and which `HandOff` is open (`asks`).
  */
 // Version 2 added `fit`, version 3 `dialog`; version 4 has the tabs, the steps and a size of the window's own, not `fit`; version
-// 5 `asked`.
+// 5 `asked`; version 6 more kinds of steps.
 export const BrowserView = browserPlugin.remote("view", {
-	version: 5,
+	version: 6,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
 	admission: obj({}),

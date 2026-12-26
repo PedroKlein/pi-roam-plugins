@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- More tools for agents: `logs` and `requests` to see why a page fails, and `hover`, `select`, `scroll` and `upload`
+  (new switches; the stored switches go to version 5).
 - Agents can ask a person to take over with `handoff` (a new switch; the stored switches go to version 4): a card in the
   chat, and the person's note when they hand back.
 - The Browser pane has the browser's tabs, address, back, forward and reload, a list of the last steps with the page's
