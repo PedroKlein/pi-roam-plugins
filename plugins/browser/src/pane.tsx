@@ -1,8 +1,8 @@
 // The Browser pane: the session's browser live (`LiveView` over the view socket) with its controls, who has control and
 // the last steps. A person with Use on the machine takes control: then their input reaches the page (`screen.tsx`) and
 // the browser's controls work, and the agents' calls wait until they hand it back (or close the pane).
-import { Button, Text } from "@earendil-works/elanor-react";
-import { BACKGROUND_CONTEXT, type SessionId, type Static } from "@earendil-works/pi-roam/v1";
+import { Button, Input, Text } from "@earendil-works/elanor-react";
+import { BACKGROUND_CONTEXT, Request, type RequestId, type SessionId, type Static } from "@earendil-works/pi-roam/v1";
 import {
 	type Action,
 	type PlainAccess,
@@ -12,7 +12,7 @@ import {
 	useNarrowViewport,
 } from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type JSX, useEffect, useRef, useState } from "react";
+import { type JSX, useEffect, useId, useRef, useState } from "react";
 import {
 	type Act,
 	BrowserView,
@@ -35,7 +35,7 @@ import { NavRow, SizeMenu, TabStrip } from "./toolbar.tsx";
 
 type Plain = PlainAccess<typeof BrowserView>;
 
-const FIELDS = ["driver", "tabs", "size", "steps", "dialog", "closed"] as const;
+const FIELDS = ["driver", "tabs", "size", "steps", "dialog", "closed", "asked"] as const;
 const AGENT_BUSY_MS = 60_000;
 
 /** The Browser pane of `session`. */
@@ -60,7 +60,7 @@ export function BrowserPane({ session }: SidePartProps<undefined>): JSX.Element 
 
 function Live({
 	session,
-	browser: { driver, tabs, size, steps, dialog, closed },
+	browser: { driver, tabs, size, steps, dialog, closed, asked },
 	plain,
 	action,
 }: {
@@ -107,6 +107,20 @@ function Live({
 			live.stop();
 		};
 	}, [live]);
+
+	const request = useHeld(Request, asked === null ? undefined : { request: asked as RequestId }, []);
+	const respond = request.kind === "ready" ? request.held.can.respond : undefined;
+	const [note, setNote] = useState("");
+	const noteField = useId();
+
+	const handOver = async () => {
+		await action.run(async (ctx) => {
+			await plain.handBack({}, ctx);
+			await respond?.answer({ answer: { note: note.trim() } }, ctx);
+		});
+
+		setNote("");
+	};
 
 	// Closing the pane while driving hands the browser back: the agents' calls would wait for no one.
 	const handBack = useRef<(() => void) | undefined>(undefined);
@@ -169,6 +183,9 @@ function Live({
 	} else if (dialog !== null) {
 		line = t("pageWaits");
 		who = "page";
+	} else if (asked !== null) {
+		line = t("needsYou");
+		who = "page";
 	}
 
 	return (
@@ -214,12 +231,26 @@ function Live({
 					disabled={action.pending || elsewhere}
 					hierarchy={driving ? "primary" : "secondary"}
 					onClick={() => {
-						void action.run(async (ctx) => (driving ? plain.handBack({}, ctx) : plain.take({}, ctx)));
+						void (driving ? handOver() : action.run(async (ctx) => plain.take({}, ctx)));
 					}}
 				>
 					{driving ? t("handBack") : t("take")}
 				</Button>
 			</div>
+			{driving && respond !== undefined ? (
+				<div className={styles["note"]}>
+					<label className={styles["noteLabel"]} htmlFor={noteField}>
+						{t("noteForAgent")}
+					</label>
+					<Input
+						id={noteField}
+						maxLength={4000}
+						onValueChange={setNote}
+						placeholder={t("notePlaceholder")}
+						value={note}
+					/>
+				</div>
+			) : null}
 			{driving ? null : <Steps steps={steps} />}
 		</section>
 	);
@@ -233,4 +264,5 @@ interface BrowserNow {
 	readonly steps: Static<typeof Step>[];
 	readonly dialog: Static<typeof PageDialog> | null;
 	readonly closed: Static<typeof ClosedBrowser> | null;
+	readonly asked: string | null;
 }
