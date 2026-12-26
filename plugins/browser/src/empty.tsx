@@ -1,11 +1,13 @@
-// The pane when there is no picture to show: no page yet, a closed browser, agent-browser not installed.
+// The pane when there is no picture to show: no page yet, a closed browser, agent-browser not installed,
+// or hidden from Viewers.
 import { Button, Text } from "@earendil-works/elanor-react";
 import type { Static } from "@earendil-works/pi-roam/v1";
-import { useMessages } from "@earendil-works/pi-roam/v1/web";
+import { PublicIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { JSX, ReactNode } from "react";
-import type { ClosedBrowser } from "../contract.ts";
+import type { ClosedBrowser, Step } from "../contract.ts";
 import { messages } from "../messages.ts";
 import styles from "./pane.module.css";
+import { Steps } from "./steps.tsx";
 import { Address } from "./toolbar.tsx";
 
 const INSTALL = "npm i -g agent-browser\nagent-browser install";
@@ -68,6 +70,21 @@ export function NotInstalled({ onCheck }: { readonly onCheck: () => void }): JSX
 			<pre className={styles["command"]}>{INSTALL}</pre>
 			<Button onClick={onCheck}>{t("checkAgain")}</Button>
 		</Empty>
+	);
+}
+
+/** The live page is hidden from this Viewer, who still sees what was done. */
+export function Hidden({ steps }: { readonly steps: Static<typeof Step>[] }): JSX.Element {
+	const { t } = useMessages(messages);
+
+	return (
+		<section className={styles["pane"]} data-browser-hidden="">
+			<div className={styles["hidden"]}>
+				<PublicIcon />
+				{t("hidden")}
+			</div>
+			<Steps steps={steps} />
+		</section>
 	);
 }
 

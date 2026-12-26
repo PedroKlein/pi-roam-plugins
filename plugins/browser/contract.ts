@@ -1,4 +1,4 @@
-// The Browser switches (one per agent tool and `signout`, seeded on in Global) and `BrowserView`, a conversation's
+// The Browser switches (one per agent tool, `signout` and `viewers`, seeded on in Global) and `BrowserView`, a conversation's
 // browser as its pane and its tools share it: who has taken control, its tabs, what was done in it, and the pane's live view.
 import {
 	arr,
@@ -12,6 +12,7 @@ import {
 	obj,
 	oneOf,
 	opt,
+	PersonId,
 	Server,
 	SessionId,
 	type Static,
@@ -45,15 +46,18 @@ export const TOOL_SWITCHES = [
 	"close",
 ] as const;
 
-/** Every switch of the kind: the tools, and the one that signs out when a browser closes, which only people see. */
-export const SWITCHES = [...TOOL_SWITCHES, "signout"] as const;
+/** Every switch of the kind: the tools, and the two only people see: signing out when a browser closes, and showing it to Viewers. */
+export const SWITCHES = [...TOOL_SWITCHES, "signout", "viewers"] as const;
 
-/** The agents' tools (`pedroklein__browser__tools__<switch>`) and `signout`, switchable per place. */
-// Version 2 has more switches: a page or worker still on version 1 waits until it reloads.
-export const ToolsKind = browserPlugin.thing("tools", { ...toolSwitches(SWITCHES, "Browser"), version: 2 });
+/** The agents' tools (`pedroklein__browser__tools__<switch>`) `signout` and `viewers`, switchable per place. */
+// Versions 2 and 3 have more switches: a page or worker still on an older one waits until it reloads.
+export const ToolsKind = browserPlugin.thing("tools", { ...toolSwitches(SWITCHES, "Browser"), version: 3 });
 
 /** The person driving a session's browser by hand, as the reader sees it: their name, and whether it is them. */
 export const Driver = obj({ name: str(), you: bool() });
+
+/** Someone who asks the driver for control, as the reader sees them. */
+export const Asker = obj({ person: PersonId, name: str(), you: bool() });
 
 /** What the page asks and waits on: `kind` as the browser names it (`confirm`, `prompt`), a prompt's first `value`. */
 export const PageDialog = obj({ kind: str(), message: str(), value: str() });
@@ -136,22 +140,26 @@ export type HandedBack = Static<typeof HandedBack>;
 export const HandedBackEntry = browserPlugin.entry<HandedBack>("handed-back");
 
 /**
- * The browser of a session's conversation (its main one or a subagent's), for the people and agents present in it. Its state: who drives it by hand (`driver`),
+ * The browser of a session's conversation (its main one or a subagent's), for the people and agents present in it. Its state: who drives it by hand (`driver`), who asks
+ * them for control (`askers`),
  * its `tabs`, its window's `size`, the last `steps` taken in it, the `dialog` its page waits on, the open `HandOff`
- * (`asked`) and, once it closed, how (`closed`). `watch` answers the view socket's address, signed in once for the calling sign-in. A person with Use
- * on This device takes control and hands it back, moves the browser while they drive it (`act`; anyone may open a page
+ * (`asked`) and, once it closed, how (`closed`). `watch` answers the view socket's address, signed in once for the calling sign-in, or none to
+ * a Viewer it is hidden from. A person with Use
+ * on This device takes control and hands it back, asks the one who has it (`askControl`), who gives it or not (`answerAsker`), moves the browser while they drive it (`act`; anyone may open a page
  * when none runs), sizes its window and answers its dialogs. The agents wait until no one drives it (`free`, which
  * tells the window's size and the sign-ins to start with too), tell what they did (`did`) and which `HandOff` is open (`asks`).
  */
 // Version 2 added `fit`, version 3 `dialog`; version 4 has the tabs, the steps and a size of the window's own, not `fit`; version
-// 5 `asked`; version 6 more kinds of steps; version 7 has a browser per conversation, and `free` tells the sign-ins.
+// 5 `asked`; version 6 more kinds of steps; version 7 has a browser per conversation, and `free` tells the sign-ins; version 8 has `askers`, and
+// `watch` may answer no address.
 export const BrowserView = browserPlugin.remote("view", {
-	version: 7,
+	version: 8,
 	params: { session: SessionId, conversation: ConversationKey },
 	hostAddress: () => Server(),
 	admission: obj({}),
 	state: {
 		driver: union([nul(), Driver]),
+		askers: arr(Asker),
 		tabs: arr(TabRow),
 		size: oneOf(...SIZE_NAMES),
 		steps: arr(Step),
@@ -160,9 +168,11 @@ export const BrowserView = browserPlugin.remote("view", {
 		asked: union([nul(), Asked]),
 	},
 	methods: {
-		watch: method(obj({}), obj({ url: str() })),
+		watch: method(obj({}), obj({ url: union([str(), nul()]) })),
 		take: method(obj({ asked: opt(Asked) }), nul()),
 		handBack: method(obj({}), nul()),
+		askControl: method(obj({}), nul()),
+		answerAsker: method(obj({ person: PersonId, give: bool() }), nul()),
 		act: method(Act, nul()),
 		resize: method(obj({ size: oneOf(...SIZE_NAMES) }), nul()),
 		answerDialog: method(obj({ accept: bool(), text: opt(str({ max: 10_000 })) }), nul()),

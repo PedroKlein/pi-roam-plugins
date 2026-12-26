@@ -5,14 +5,17 @@ import {
 	type Admission,
 	type AdmitSelf,
 	allow,
+	BACKGROUND_CONTEXT,
 	type Caller,
 	type Ctx,
+	callerKeyOf,
 	checkValue,
 	contribute,
 	defineFacet,
 	deny,
 	type FacetHost,
 	forbidden,
+	type Host,
 	type PiRoamPrincipal,
 	type Reference,
 	SessionId,
@@ -25,6 +28,8 @@ import {
 	givesTo,
 	Http,
 	OneThing,
+	ServerRuntime,
+	SessionAccess,
 	serveRequestTypes,
 	Things,
 } from "@earendil-works/pi-roam/v1/server";
@@ -37,23 +42,27 @@ import { actIn, resize } from "./src/acting.ts";
 import { type BrowserOwner, browserName } from "./src/agent-browser.ts";
 import {
 	addStep,
+	answerAsker,
+	askControl,
 	browserClosed,
 	browserState,
 	changeBrowser,
 	drive,
+	letGo,
 	untilFree,
 	viewBrowser,
 	watchBrowser,
 } from "./src/browsers.ts";
 import { answerDialog, isRunning } from "./src/local-browser.ts";
-import { signInsOf } from "./src/sign-ins.ts";
+import { shownToViewers, signInsOf } from "./src/session-switches.ts";
 import { CLOSE_GONE, type PageSocket, relay } from "./src/stream.ts";
 
 // Version 2 added the tab switch, version 3 the dialog switch, version 4 the hand-off switch, version 5 the
-// switches to inspect and to use more of a page, version 6 `signout`: a stored list of switches off keeps the ones still known.
+// switches to inspect and to use more of a page, version 6 `signout`, version 7 `viewers`: a stored list of switches off keeps
+// the ones still known.
 const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
 	...switchesValue(SWITCHES),
-	version: 6,
+	version: 7,
 	migrate: (old) =>
 		Array.isArray(old)
 			? old.filter(
@@ -62,6 +71,8 @@ const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
 				)
 			: [],
 });
+
+const HIDDEN_CHECK_MS = 5000;
 
 export default defineFacet((host, self) => {
 	serveToolSwitches(host, ToolsKind, SWITCHES, ToolSwitches);
@@ -79,6 +90,7 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 			const things = self.get(Things, {});
 			const device = self.get(OneThing, { kind: ThisDevice.name });
 			const signIns = self.get(SignIns, {});
+			const runtime = self.registry(ServerRuntime);
 			const browser = self.writable(browserState(name));
 
 			self.open(
@@ -99,6 +111,13 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 						? null
 						: { name: driver.name, you: principal.kind === "person" && driver.person === principal.person },
 				),
+				askers: self.derive([browser], ([{ askers }]) =>
+					askers.map(({ person, name: asker }) => ({
+						person,
+						name: asker,
+						you: principal.kind === "person" && person === principal.person,
+					})),
+				),
 				tabs: self.derive([browser], ([{ tabs }]) => tabs),
 				size: self.derive([browser], ([{ size }]) => size),
 				steps: self.derive([browser], ([{ steps }]) => steps),
@@ -110,6 +129,10 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 
 					if (signedIn?.kind !== "person" || signedIn.signIn === undefined) {
 						throw forbidden("browser: watching needs a sign-in");
+					}
+
+					if (await isHidden(runtime.value.host, session, caller)) {
+						return { url: null };
 					}
 
 					return signIns.urlToken({ signIn: signedIn.signIn, path: viewPath({ session, conversation }) }, ctx);
@@ -133,8 +156,29 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 				},
 				handBack: async (_args, ctx) => {
 					if (drives(name, ctx.principal)) {
-						changeBrowser(name, { driver: null });
+						letGo(name);
 					}
+
+					return Promise.resolve(null);
+				},
+				askControl: async (_args, ctx) => {
+					const person = ctx.principal;
+
+					if (person?.kind !== "person") {
+						throw forbidden("browser: only a person asks for control");
+					}
+
+					await checkUse(things, device, session, caller, ctx);
+					askControl(name, { person: person.person, name: person.name });
+
+					return null;
+				},
+				answerAsker: async ({ person, give }, ctx) => {
+					if (!drives(name, ctx.principal)) {
+						throw forbidden("browser: someone else has control");
+					}
+
+					answerAsker(name, person, give);
 
 					return Promise.resolve(null);
 				},
@@ -201,6 +245,8 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 
 function serveViewSocket(host: FacetHost<PiRoamPrincipal>): void {
 	contribute(host, browserPlugin.id("view-socket"), (self) => {
+		const runtime = self.registry(ServerRuntime);
+
 		self.contribute(Http, {
 			sockets: {
 				[`${VIEW_PATH}/:session/:conversation`]: async (socket, request, ctx) => {
@@ -215,8 +261,32 @@ function serveViewSocket(host: FacetHost<PiRoamPrincipal>): void {
 						return;
 					}
 
+					const { session } = owner;
+					const caller = callerOfPrincipal(person);
+
+					if (await isHidden(runtime.value.host, session, caller)) {
+						page.close(CLOSE_GONE, "hidden");
+
+						return;
+					}
+
+					// A Viewer's page stops soon after the switch turns.
+					const checking = setInterval(() => {
+						void isHidden(runtime.value.host, session, caller).then((is) => {
+							if (is) {
+								page.close(CLOSE_GONE, "hidden");
+							}
+						});
+					}, HIDDEN_CHECK_MS);
+
 					const name = browserName(owner);
-					page.once("close", viewBrowser(name, person.person));
+					const stopViewing = viewBrowser(name, person.person);
+
+					page.once("close", () => {
+						clearInterval(checking);
+						stopViewing();
+					});
+
 					await relay(page, name, () => drives(name, person));
 				},
 			},
@@ -242,6 +312,19 @@ function isOwner(owner: { readonly session?: string; readonly conversation?: str
 		checkValue(SessionId, owner.session) === undefined &&
 		checkValue(ConversationKey, owner.conversation) === undefined
 	);
+}
+
+/** Whether the live page is hidden from `caller`: a Viewer, who may not send in `session`, while the switch is off. */
+async function isHidden(
+	host: Pick<Host<PiRoamPrincipal>, "root">,
+	session: SessionId,
+	caller: Caller,
+): Promise<boolean> {
+	return host.root(async (ctx) => {
+		const access = await ctx.get(SessionAccess, { session, callerKey: callerKeyOf(caller) });
+
+		return access.answer.value?.ticks.includes("send") !== true && !(await shownToViewers(session, ctx));
+	}, BACKGROUND_CONTEXT);
 }
 
 /** Refuses `caller` unless the machine rule lets them use This device in `session`. */

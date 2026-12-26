@@ -17,6 +17,7 @@ import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
 import {
 	type Act,
+	type Asker,
 	BrowserView,
 	type ClosedBrowser,
 	type Driver,
@@ -27,7 +28,7 @@ import {
 import { messages } from "../messages.ts";
 import type { BrowserOwner } from "./agent-browser.ts";
 import { DialogSheet } from "./dialog-sheet.tsx";
-import { Closed, NoPage, NotInstalled } from "./empty.tsx";
+import { Closed, Hidden, NoPage, NotInstalled } from "./empty.tsx";
 import { type LiveState, LiveView } from "./live-view.ts";
 import styles from "./pane.module.css";
 import { useRecent } from "./recent.ts";
@@ -38,7 +39,7 @@ import { NavRow, SizeMenu, TabStrip } from "./toolbar.tsx";
 
 type Plain = PlainAccess<typeof BrowserView>;
 
-const FIELDS = ["driver", "tabs", "size", "steps", "dialog", "closed", "asked"] as const;
+const FIELDS = ["driver", "askers", "tabs", "size", "steps", "dialog", "closed", "asked"] as const;
 const AGENT_BUSY_MS = 60_000;
 
 /** The Browser pane of `session`, at the browser of the conversation chosen, else of the one the area shows. */
@@ -76,7 +77,7 @@ function BrowserOf({ session, conversation }: BrowserOwner): JSX.Element {
 
 function Live({
 	session,
-	browser: { driver, tabs, size, steps, dialog, closed, asked },
+	browser: { driver, askers, tabs, size, steps, dialog, closed, asked },
 	plain,
 	action,
 }: {
@@ -167,6 +168,10 @@ function Live({
 		);
 	}
 
+	if (state === "hidden") {
+		return <Hidden steps={steps} />;
+	}
+
 	const act = (what: Static<typeof Act>) => {
 		void action.run(async (ctx) => plain.act(what, ctx));
 	};
@@ -190,12 +195,19 @@ function Live({
 	const url = tabs.find(({ active }) => active)?.url;
 	const elsewhere = driver !== null && !driving;
 	const disabled = !driving || action.pending;
+	const hasAsked = askers.some(({ you }) => you);
+	const [asker] = driving ? askers : [];
+	const mayAsk = elsewhere && !hasAsked;
 	const takeLabel = elsewhere ? "takeOver" : "take";
+	const askLabel = mayAsk ? "askControl" : takeLabel;
 	let line = t(agentBusy ? "agentUses" : "agentIdle");
 	let who = agentBusy ? "agent" : "none";
 
-	if (driver !== null) {
-		line = driver.you ? t("youDrive") : t("otherDrives", driver.name);
+	if (driving) {
+		line = t("youDrive");
+		who = "person";
+	} else if (driver !== null) {
+		line = t(hasAsked ? "youAsked" : "otherDrives", driver.name);
 		who = "person";
 	} else if (dialog !== null) {
 		line = t("pageWaits");
@@ -248,12 +260,34 @@ function Live({
 					disabled={action.pending}
 					hierarchy={driving ? "primary" : "secondary"}
 					onClick={() => {
-						void (driving ? handOver() : action.run(async (ctx) => plain.take({}, ctx)));
+						void (driving
+							? handOver()
+							: action.run(async (ctx) => (mayAsk ? plain.askControl({}, ctx) : plain.take({}, ctx))));
 					}}
 				>
-					{t(driving ? "handBack" : takeLabel)}
+					{t(driving ? "handBack" : askLabel)}
 				</Button>
 			</div>
+			{asker === undefined ? null : (
+				<div className={styles["asker"]} data-browser-asker={asker.name}>
+					<strong className={styles["statusText"]}>{t("wantsControl", asker.name)}</strong>
+					<div className={styles["answers"]}>
+						{([false, true] as const).map((give) => (
+							<Button
+								density={narrow ? "default" : "compact"}
+								disabled={action.pending}
+								hierarchy={give ? "primary" : "tertiary"}
+								key={String(give)}
+								onClick={() => {
+									void action.run(async (ctx) => plain.answerAsker({ person: asker.person, give }, ctx));
+								}}
+							>
+								{give ? t("giveControl", asker.name) : t("keepControl")}
+							</Button>
+						))}
+					</div>
+				</div>
+			)}
 			{driving && respond !== undefined ? (
 				<div className={styles["note"]}>
 					<label className={styles["noteLabel"]} htmlFor={noteField}>
@@ -276,6 +310,7 @@ function Live({
 /** The state of a session's browser, as `BrowserView` tells it. */
 interface BrowserNow {
 	readonly driver: Static<typeof Driver> | null;
+	readonly askers: Static<typeof Asker>[];
 	readonly tabs: Static<typeof TabRow>[];
 	readonly size: SizeName;
 	readonly steps: Static<typeof Step>[];
