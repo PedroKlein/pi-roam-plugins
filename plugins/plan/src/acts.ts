@@ -1,6 +1,14 @@
 // What a person does to a step from the page. A step that was asked for in their Inbox is answered there too, so it
 // never stays open in one place and closed in the other.
-import { type Context, Request, type RequestId, type SessionId, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	type Context,
+	isChordError,
+	Request,
+	type RequestId,
+	type SessionId,
+	uuidv7,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import type { Held, useHost } from "@earendil-works/pi-roam/v1/web";
@@ -13,14 +21,9 @@ type Edit = NonNullable<HeldPlan["can"]["edit"]>;
 type PageHost = ReturnType<typeof useHost>;
 
 export async function doneByPerson(edit: Edit, step: Step, host: PageHost, context: Context): Promise<void> {
-	if (step.status === "todo" && step.request !== undefined) {
-		const { request } = step;
+	const { status, request } = step;
 
-		await host.root(
-			async (ctx) => (await ctx.get(Request, { request })).answer?.({ answer: { did: true } }, ctx),
-			context,
-		);
-
+	if (status === "todo" && request !== undefined && (await replied(request, "did", host, context))) {
 		return;
 	}
 
@@ -33,11 +36,27 @@ export async function skipped(edit: Edit, steps: readonly Step[], host: PageHost
 }
 
 async function withdrawn(requests: readonly RequestId[], host: PageHost, context: Context): Promise<void> {
-	await host.root(async (ctx) => {
-		for (const request of requests) {
-			await (await ctx.get(Request, { request })).decline?.({}, ctx);
+	for (const request of requests) {
+		await replied(request, "decline", host, context);
+	}
+}
+
+/** Answers the question of a step; false when it went to someone else. */
+async function replied(request: RequestId, how: "did" | "decline", host: PageHost, context: Context): Promise<boolean> {
+	try {
+		return await host.root(async (ctx) => {
+			const { answer, decline } = await ctx.get(Request, { request });
+			await (how === "did" ? answer?.({ answer: { did: true } }, ctx) : decline?.({}, ctx));
+
+			return answer !== undefined;
+		}, context);
+	} catch (error) {
+		if (isChordError(error, "forbidden")) {
+			return false;
 		}
-	}, context);
+
+		throw error;
+	}
 }
 
 export async function send(

@@ -16,11 +16,12 @@ import { useOpenConversation } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ReactNode, useId, useState } from "react";
 import type { Step } from "../contract.ts";
 import { doneByPerson, type HeldPlan, skipped } from "./acts.ts";
+import { type Me, useMeHere } from "./me.ts";
 import { useOwnPlan } from "./own-plan.ts";
 import styles from "./plan.module.css";
 import { StepIcon } from "./step-icon.tsx";
 import { freeSteps, heldBy, isClosed, waitsFor } from "./steps.ts";
-import { resultOf, took, useWords } from "./words.ts";
+import { resultOf, took, useWords, type Words } from "./words.ts";
 
 interface StepRowProps {
 	readonly step: Step;
@@ -39,7 +40,8 @@ export function StepRow({ step, held, session, offer }: StepRowProps): ReactNode
 	const host = useHost();
 	const { steps } = held.data;
 	const edit = held.can.edit;
-	const asked = step.yours && freeSteps(steps).includes(step);
+	const me = useMeHere();
+	const asked = step.yours && !me.leaves(step) && freeSteps(steps).includes(step);
 	const live = step.status === "doing" || step.status === "stuck";
 
 	return (
@@ -96,6 +98,7 @@ function toneOf(step: Step, asked: boolean): "now" | "you" | undefined {
 
 function StepNote({ step, steps }: { readonly step: Step; readonly steps: readonly Step[] }): ReactNode {
 	const t = useWords();
+	const me = useMeHere();
 	const waits = waitsFor(step, steps);
 
 	if (step.status === "doing") {
@@ -107,14 +110,26 @@ function StepNote({ step, steps }: { readonly step: Step; readonly steps: readon
 		);
 	}
 
-	const pending = waits.length > 0 ? t("after", waits.map(({ title }) => title).join(", ")) : step.detail;
-	const words = step.status === "todo" ? pending : resultOf(step, t);
+	const words = step.status === "todo" ? pendingOf(step, waits, me, t) : resultOf(step, me, t);
 
 	return words === undefined ? null : <span className={styles["quiet"]}>{words}</span>;
 }
 
+function pendingOf(step: Step, waits: readonly Step[], me: Me, t: Words): string | undefined {
+	if (waits.length > 0) {
+		return t("after", waits.map(({ title }) => title).join(", "));
+	}
+
+	if (step.who !== undefined && me.leaves(step)) {
+		return t("waitingFor", step.who.name);
+	}
+
+	return step.detail ?? (step.yours && step.who === undefined ? t("anyone") : undefined);
+}
+
 function Details({ step, held }: { readonly step: Step; readonly held: HeldPlan }): ReactNode {
 	const t = useWords();
+	const me = useMeHere();
 	const { steps } = held.data;
 
 	const titles = (some: readonly Step[]) =>
@@ -143,9 +158,9 @@ function Details({ step, held }: { readonly step: Step; readonly held: HeldPlan 
 						</div>
 					),
 				)}
-				{step.comments.map(({ text, at }) => (
+				{step.comments.map(({ text, at, by }) => (
 					<div className={styles["fact"]} key={at}>
-						<dt>{t("yourNote")}</dt>
+						<dt>{by === undefined ? t("note") : me.name(by)}</dt>
 						<dd>{text}</dd>
 					</div>
 				))}

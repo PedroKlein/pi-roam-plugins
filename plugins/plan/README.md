@@ -13,11 +13,19 @@ A plan is a thing in the session whose agent made it. It goes where the session 
   stuck, that only my step is left, or that it finished. When the agent stopped before the end, **Continue** sends it on.
 - **The plan** opens beside the chat from that line. A step opens to what counts as done, what it leads to and what came
   out, with a note to the agent, which reads it at its next step. The menus mark a step done, skip it, put it back, or
-  end the plan. I can add steps.
+  end the plan. I can add steps, for the agent or for a person.
 - **My steps** arrive in the Inbox once the steps before them are done, with an answer to give back or **I can't do
   this**. The agent carries on with the rest meanwhile. "Done" in the plan does the same.
 - **The conversation** keeps what happened: a card when the plan is made, changes course (with the reason) and finishes
   (with every result), and a quiet line for each step.
+
+## With several people
+
+A step is for the agent, for anyone here, or for one person. Anyone's step is asked of everyone who may send messages in
+the session, and the first answer counts. A named person's step is asked of them alone; the others see **Waiting for
+Ben**. Notes, answers and finished steps carry the name of who wrote or did them, for the agent too.
+
+A step I give to someone shows in their plan at once. Their Inbox asks for it once the agent next updates the plan.
 
 ## A plan for several sessions
 
@@ -42,6 +50,7 @@ await tools.pedroklein__plan__plan__make({
 	steps: [
 		{ id: "port", title: "Port the tests", doneWhen: "All 14 pass" },
 		{ id: "version", title: "Check the Roam version on your Mac", yours: true },
+		{ id: "keys", title: "Create the API keys", who: "Ben" },
 		{ id: "open", title: "Open the pull request", after: ["port", "version"] },
 	],
 });
@@ -52,6 +61,8 @@ step can't start before the steps it comes after, and there is no "finish": a pl
 
 ## Limits
 
+- Closing a step that someone else was asked for leaves the question in their Inbox. Their answer still reaches the
+  agent.
 - The line follows one plan, the newest of the session.
 - A plan that changed its title or was reopened shows as it is now in older cards too.
 - No phases, time estimates or reordering by drag.

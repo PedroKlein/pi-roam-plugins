@@ -3,10 +3,11 @@ import type { Messages, Translator } from "@earendil-works/pi-roam/v1";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { Step } from "../contract.ts";
 import { messages } from "../messages.ts";
+import type { Me } from "./me.ts";
 
 const MINUTE = 60_000;
 
-type Words = typeof messages extends Messages<infer N, infer M> ? Translator<N, M> : never;
+export type Words = typeof messages extends Messages<infer N, infer M> ? Translator<N, M> : never;
 
 export function useWords(): Words {
 	return useMessages(messages).t;
@@ -26,10 +27,10 @@ export function ended(steps: readonly Step[], t: Words): string {
 }
 
 /** What a closed step came to: its result, a person's answer, or why it was skipped. */
-export function resultOf({ status, note, yours }: Step, t: Words): string | undefined {
+export function resultOf({ status, note, yours, doneBy }: Step, me: Pick<Me, "name">, t: Words): string | undefined {
 	if (status === "skipped") {
 		return note === undefined ? t("skippedPlain") : t("skippedWhy", note);
 	}
 
-	return note !== undefined && yours ? t("youSaid", note) : note;
+	return note !== undefined && yours ? t("saidBy", doneBy === undefined ? t("you") : me.name(doneBy), note) : note;
 }

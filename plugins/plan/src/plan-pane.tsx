@@ -1,10 +1,9 @@
 // The plan beside the chat, live: what is under way, what waits for the person, what comes next and what came out. A
 // plan shared by sessions shows the same steps, each with the session that took it.
-import { Button, IconButton, Input } from "@earendil-works/elanor-react";
+import { Button, IconButton } from "@earendil-works/elanor-react";
 import { sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
-	AddIcon,
 	ErrorLine,
 	Menu,
 	MoreHorizIcon,
@@ -16,9 +15,11 @@ import {
 	useWatch,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import type { PlanId, PlanKind, Step } from "../contract.ts";
 import { type HeldPlan, type PLAN_READ, send, skipped } from "./acts.ts";
+import { AddStep } from "./add-step.tsx";
+import { useMeHere } from "./me.ts";
 import styles from "./plan.module.css";
 import { StepRow } from "./step-row.tsx";
 import { freeSteps, isClosed } from "./steps.ts";
@@ -27,6 +28,7 @@ import { useWords } from "./words.ts";
 export function PlanPane({ workspace, thing, held }: ThingViewProps<typeof PlanKind, typeof PLAN_READ>): ReactNode {
 	const t = useWords();
 	const place = useWorkspace(workspace, ["info"]);
+	const me = useMeHere();
 	const { name, steps } = held.data;
 
 	if (place.kind !== "ready") {
@@ -36,7 +38,8 @@ export function PlanPane({ workspace, thing, held }: ThingViewProps<typeof PlanK
 	const session = place.held.data.info.kind === SessionWorkspace.name ? sessionOf(workspace) : undefined;
 	const free = freeSteps(steps);
 	const closed = steps.filter(isClosed);
-	const yours = free.filter((step) => step.yours);
+	const yours = free.filter((step) => step.yours && !me.leaves(step));
+	const theirs = Map.groupBy(free.filter(me.leaves), ({ who }) => who?.person);
 	const waiting = steps.filter((step) => step.status === "todo" && !free.includes(step));
 	const ready = free.filter((step) => !step.yours);
 	const row = (step: Step) => <StepRow held={held} key={step.id} session={session} step={step} />;
@@ -55,6 +58,11 @@ export function PlanPane({ workspace, thing, held }: ThingViewProps<typeof PlanK
 				{steps.filter((step) => step.status === "doing" || step.status === "stuck").map(row)}
 			</Group>
 			<Group title={t("yourStep")}>{yours.map(row)}</Group>
+			{[...theirs].map(([person, waited]) => (
+				<Group key={person} title={t("theirStep", waited[0]?.who?.name ?? "")}>
+					{waited.map(row)}
+				</Group>
+			))}
 			{session === undefined ? (
 				<>
 					<Group title={t("freeToTake")}>
@@ -80,7 +88,7 @@ export function PlanPane({ workspace, thing, held }: ThingViewProps<typeof PlanK
 			<Group folded={closed.length > FOLD_FROM} title={t("done")}>
 				{closed.map(row)}
 			</Group>
-			{held.can.edit === undefined ? null : <AddStep held={held} />}
+			{held.can.edit === undefined ? null : <AddStep held={held} workspace={workspace} />}
 		</div>
 	);
 }
@@ -162,80 +170,6 @@ function PlanMenu({ held }: { readonly held: HeldPlan }): ReactNode {
 			{action.error === undefined ? null : <ErrorLine text={action.error} />}
 		</>
 	);
-}
-
-function AddStep({ held }: { readonly held: HeldPlan }): ReactNode {
-	const t = useWords();
-	const [title, setTitle] = useState<string>();
-	const action = useAction(held);
-
-	if (title === undefined) {
-		return (
-			<Button
-				className={styles["add"]}
-				data-plan-add=""
-				hierarchy="tertiary"
-				iconStart={<AddIcon />}
-				onClick={() => {
-					setTitle("");
-				}}
-			>
-				{t("addStep")}
-			</Button>
-		);
-	}
-
-	const add = async () => {
-		const step = { id: newId(title, held.data.steps), title: title.trim() };
-		const { kind } = await action.run(async (context) => held.can.edit?.change({ add: [step] }, context));
-
-		if (kind === "done") {
-			setTitle(undefined);
-		}
-	};
-
-	return (
-		<form
-			className={styles["addForm"]}
-			onSubmit={(event) => {
-				event.preventDefault();
-				void add();
-			}}
-		>
-			<Input aria-label={t("newStep")} autoFocus maxLength={200} onValueChange={setTitle} value={title} />
-			<Button disabled={title.trim() === ""} pending={action.pending} type="submit">
-				{t("add")}
-			</Button>
-			<Button
-				hierarchy="tertiary"
-				onClick={() => {
-					setTitle(undefined);
-				}}
-			>
-				{t("cancel")}
-			</Button>
-			{action.error === undefined ? null : <ErrorLine text={action.error} />}
-		</form>
-	);
-}
-
-/** An id an agent can read, from the words of `title`. */
-function newId(title: string, steps: readonly Step[]): string {
-	const words = title
-		.toLowerCase()
-		.replaceAll(/[^a-z0-9]+/g, "-")
-		.slice(0, 32)
-		.replaceAll(/^-+|-+$/g, "");
-
-	const base = words === "" ? "step" : words;
-	const taken = new Set(steps.map(({ id }) => id));
-	let id = base;
-
-	for (let count = 2; taken.has(id); count++) {
-		id = `${base}-${String(count)}`;
-	}
-
-	return id;
 }
 
 interface StartProps {

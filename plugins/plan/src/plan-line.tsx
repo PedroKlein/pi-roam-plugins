@@ -8,6 +8,7 @@ import { type ComposerButtonProps, useSessionSide } from "@earendil-works/pi-roa
 import type { ReactNode } from "react";
 import type { Step } from "../contract.ts";
 import { PLAN_READ, send } from "./acts.ts";
+import { type Me, useMeHere } from "./me.ts";
 import { type OwnPlan, useOwnPlan } from "./own-plan.ts";
 import styles from "./plan.module.css";
 import { StepIcon } from "./step-icon.tsx";
@@ -44,6 +45,7 @@ function Line({ session, conversation, plan, held }: Where & OwnPlan<typeof PLAN
 	const links = useLinks();
 	const host = useHost();
 	const action = useAction();
+	const me = useMeHere();
 	const { name, steps } = held.data;
 
 	if (agent.kind !== "ready") {
@@ -53,7 +55,7 @@ function Line({ session, conversation, plan, held }: Where & OwnPlan<typeof PLAN
 	const { conversations } = agent.held.data;
 	const run = conversations.rows.find((each) => each.conversation === conversation);
 	const running = conversations.rows.some((each) => each.run.kind === "busy");
-	const told = stateOf(steps, running);
+	const told = stateOf(steps, running, me);
 
 	if (told.kind === "done" && run !== undefined && movedOn(run, finishedAt(steps))) {
 		return null;
@@ -61,7 +63,7 @@ function Line({ session, conversation, plan, held }: Where & OwnPlan<typeof PLAN
 
 	const words = {
 		now: t("now"),
-		you: t("yourStep"),
+		you: told.kind === "you" && me.leaves(told.step) ? t("theirStep", told.step.who?.name ?? "") : t("yourStep"),
 		stuck: t("stuck"),
 		stopped: t("stoppedAt"),
 		done: t("done"),
@@ -125,11 +127,11 @@ type LineState =
 	| { readonly kind: "now"; readonly step: Step; readonly next: Step | undefined }
 	| { readonly kind: "you" | "stuck" | "stopped"; readonly step: Step };
 
-function stateOf(steps: readonly Step[], running: boolean): LineState {
+function stateOf(steps: readonly Step[], running: boolean, me: Me): LineState {
 	const free = freeSteps(steps);
 	const doing = steps.find((step) => step.status === "doing");
 	const stuck = steps.find((step) => step.status === "stuck");
-	const step = doing ?? free.find((each) => !each.yours) ?? free[0];
+	const step = doing ?? free.find((each) => !each.yours) ?? free.find((each) => !me.leaves(each)) ?? free[0];
 
 	if (stuck !== undefined && !(running && doing !== undefined)) {
 		return { kind: "stuck", step: stuck };
