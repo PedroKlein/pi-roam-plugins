@@ -258,7 +258,11 @@ export const TOOL_SWITCHES = [
 ] as const;
 
 /** The agents' tools (`pedroklein__places__tools__<switch>`), switchable per place. */
-export const ToolsKind = placesPlugin.thing("tools", toolSwitches(TOOL_SWITCHES, "Profiles and Workstreams"));
+// Version 2 has more switches: a page or worker still on version 1 waits until it reloads.
+export const ToolsKind = placesPlugin.thing("tools", {
+	...toolSwitches(TOOL_SWITCHES, "Profiles and Workstreams"),
+	version: 2,
+});
 
 export const PlaceView = placesPlugin.view("place");
 
