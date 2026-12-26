@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.0]
+## Unreleased
 
 - Pinpoint: note a whole block (paragraph, list item, heading, quote, code block, table cell) with a click, while
   Cmd+Shift is held or with the Pinpoint button on; with the button on, j/k move between blocks, Enter notes one,

@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "pedroklein.annotate",
-	"version": "0.2.0",
+	"version": "0.1.0",
 	"title": "Annotate",
 	"description": "Select a passage of any message in a session, note what to change (comment, replace, remove, question), and send all your notes in one message.",
 	"requires": ["pi.transcript"]
