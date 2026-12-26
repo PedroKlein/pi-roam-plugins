@@ -9,7 +9,18 @@ export type WantedItem =
 	| { readonly kind: "mcp"; readonly name: string; readonly input: { readonly transport: McpTransportInput } }
 	| { readonly kind: "skills" | "agents-files" | "templates"; readonly name: string; readonly input: Switches }
 	| { readonly kind: "defaults"; readonly name: string; readonly input: WantedModel }
-	| { readonly kind: "tools"; readonly name: string; readonly input: WantedTools };
+	| { readonly kind: "tools"; readonly name: string; readonly input: WantedTools }
+	| { readonly kind: "instructions"; readonly name: string; readonly input: { readonly text: string } };
+
+/** The name of the Instructions item a config folder's `instructions.md` becomes. */
+export const INSTRUCTIONS_NAME = "instructions.md";
+
+/** The Instructions item for a config folder's `instructions.md` text; none for an empty one. */
+export function instructionsItem(text: string): WantedItem | undefined {
+	const trimmed = text.trim();
+
+	return trimmed === "" ? undefined : { kind: "instructions", name: INSTRUCTIONS_NAME, input: { text: trimmed } };
+}
 
 /**
  * An agent tools item `place.json` asks for, by its tools' namespace (`pi__tools__coding`): the switches off, sorted,

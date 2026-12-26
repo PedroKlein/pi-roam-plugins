@@ -21,7 +21,7 @@ import { CodemodeKind, type ModelChoice, PlacesToolsKind } from "@earendil-works
 import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
 import { ModelToolsKind } from "@earendil-works/pi-roam/v1/model-tools";
 import { PortsKind } from "@earendil-works/pi-roam/v1/ports";
-import { AgentsFilesKind, SkillsKind, TemplatesKind } from "@earendil-works/pi-roam/v1/prompt";
+import { AgentsFilesKind, InstructionsKind, SkillsKind, TemplatesKind } from "@earendil-works/pi-roam/v1/prompt";
 import { makeThing, type Things } from "@earendil-works/pi-roam/v1/server";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
@@ -31,8 +31,8 @@ import { CodingToolsKind } from "@earendil-works/pi-roam/v1/tools";
 import { ReviewToolsKind } from "@earendil-works/pi-roam/v1/vcs";
 import { ToolsKind } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
-import { readPlaceJson } from "./machine.ts";
-import { fingerprintOf, parsePlaceFile, type WantedItem } from "./place-file.ts";
+import { readInstructions, readPlaceJson } from "./machine.ts";
+import { fingerprintOf, instructionsItem, parsePlaceFile, type WantedItem } from "./place-file.ts";
 import { livePlace, modelChoice, thingAt } from "./roam.ts";
 
 /**
@@ -79,7 +79,14 @@ export async function applyPlaceFile(
 ): Promise<ApplyResult> {
 	const at = Date.now();
 	const text = await readPlaceJson(folder);
-	const wanted = text === undefined ? { items: [], problems: [] } : parsePlaceFile(text);
+	const parsed = text === undefined ? { items: [], problems: [] } : parsePlaceFile(text);
+	const instructions = instructionsItem(await readInstructions(folder).catch(() => ""));
+
+	const wanted = {
+		items: instructions === undefined ? parsed.items : [instructions, ...parsed.items],
+		problems: parsed.problems,
+	};
+
 	const problems = [...wanted.problems];
 	const applied: string[] = [];
 	const made = new Map((await store.managedOf({ workspace }, ctx)).map((row) => [row.key, row]));
@@ -211,6 +218,8 @@ async function makeItem(
 			return (await makeThing(things, AgentsFilesKind, { ...common, input: item.input }, ctx)).thing;
 		case "templates":
 			return (await makeThing(things, TemplatesKind, { ...common, input: item.input }, ctx)).thing;
+		case "instructions":
+			return (await makeThing(things, InstructionsKind, { ...common, input: item.input }, ctx)).thing;
 		case "tools": {
 			const { Kind, name } = toolKind(item.name);
 
@@ -307,6 +316,8 @@ function labelOf(item: WantedItem): string {
 			return `Session defaults (${item.input.model})`;
 		case "tools":
 			return `Tool switches ${item.name}`;
+		case "instructions":
+			return "Instructions from instructions.md";
 		case "skills":
 		case "agents-files":
 		case "templates":

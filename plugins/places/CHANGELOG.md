@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A config folder's `instructions.md` becomes the place's native Instructions item (kept in step with the file), so
+  it shows in Settings and reaches the prompt as Roam's own instructions.
+- The Config view shows what sessions get, level by level: system prompt, skills, references, connections, place.json.
 - References (repos to read, with a reason) and connections between repos: in `place.json` (a profile's reach
   every session below), on a workstream's Repos page, and as the agent tools `reference`, `unreference`, `connect`
   and `disconnect`.

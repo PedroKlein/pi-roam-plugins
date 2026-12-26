@@ -1,4 +1,5 @@
-// The prompt sections: every config folder above the session (instructions, then skills), outermost first; the nearest
+// The prompt sections: every config folder above the session (its skills, references and connections; its
+// instructions.md reaches the prompt as a native Instructions item the plugin keeps), outermost first; the nearest
 // workstream's memory, with the workstreams it sits in; its repos with their local folders.
 import { withTicks } from "@earendil-works/pi-roam/v1";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
@@ -21,16 +22,13 @@ export function configSection(things: readonly HeldThing<typeof ConfigKind>[]): 
 					continue;
 				}
 
-				const { instructions, skills, references, connections } = await chord(
-					async (ctx) => read.prompt(ctx),
-					context,
-				);
+				const { skills, references, connections } = await chord(async (ctx) => read.prompt(ctx), context);
+
+				if (skills.length === 0 && (references ?? []).length === 0 && (connections ?? []).length === 0) {
+					continue;
+				}
 
 				parts.push(`# From config folder ${read.folder.value}`);
-
-				if (instructions.trim() !== "") {
-					parts.push(instructions.trim());
-				}
 
 				const offered = skills.filter((s) => s.manual !== true);
 				const manual = skills.filter((s) => s.manual === true);

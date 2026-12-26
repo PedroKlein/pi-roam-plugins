@@ -16,7 +16,8 @@ Make a place with a config folder and it becomes the place's one source of truth
 on any machine that has the repo):
 
 ```text
-instructions.md            in the prompt of every session below the place
+instructions.md            kept as the place's native Instructions item (named instructions.md): appended to
+                           the prompt of every session below, after the levels above
 skills/<name>/SKILL.md     listed for those sessions (name, description, where to read it); one with
                            `disable-model-invocation: true` is listed apart, for when the person asks for it
 place.json                 Roam items made at the place
@@ -66,6 +67,9 @@ A workstream's own Session defaults exist for its first repo's folder; its model
 `place.json` sets one or someone changed it by hand (setting it back to the model above makes it follow again). An
 apply at a place passes the model down to every workstream below it; a model changed by hand above (not in a
 `place.json`) reaches them at the next apply.
+
+The Instructions item follows the file: an apply makes or updates it, and so does the next prompt after the file
+changes. Edit the file, not the item in Settings: a hand edit is replaced at the next apply.
 
 ## Place view, import and export
 

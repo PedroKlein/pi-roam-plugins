@@ -43,7 +43,7 @@ import { applyPlaceFile } from "./src/apply.ts";
 import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
 import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
-import { parsePlaceFile } from "./src/place-file.ts";
+import { fingerprintOf, INSTRUCTIONS_NAME, instructionsItem, parsePlaceFile } from "./src/place-file.ts";
 import { livePlace, server } from "./src/roam.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
@@ -172,6 +172,7 @@ export default defineFacet((host) => {
 					try {
 						const own = { instructions: await readInstructions(folder), skills: await readSkills(folder) };
 						const workspace = current.value?.workspace ?? "";
+						await keepInstructions(store, workspace as WorkspaceId, own.instructions, ctx);
 
 						// A workstream's references and connections are its Repos thing's (set from the file at import).
 						if ((await store.kindOf({ workspace }, ctx)) !== "profile") {
@@ -445,6 +446,27 @@ async function applyAt(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promi
 			things.release();
 		}
 	});
+}
+
+/**
+ * Applies the place's `place.json` again when its `instructions.md` changed since the last apply (checked each time a
+ * session's prompt is built), so the Instructions item it keeps follows the file. As the server: the item is the plugin's.
+ */
+async function keepInstructions(
+	store: StoreRef,
+	workspace: WorkspaceId,
+	text: string,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<void> {
+	const item = instructionsItem(text);
+	const key = `${workspace}:instructions:${INSTRUCTIONS_NAME}`;
+	const kept = (await store.managedOf({ workspace }, ctx)).find((row) => row.key === key);
+
+	if ((item === undefined ? undefined : fingerprintOf(item)) === kept?.fingerprint || server.host === undefined) {
+		return;
+	}
+
+	await server.host.root(async (root) => applyAt(workspace, root), ctx);
 }
 
 /** Every place with a config folder from the top down to `workspace`, each with what its folder gives. */
