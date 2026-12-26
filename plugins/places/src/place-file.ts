@@ -47,6 +47,12 @@ export interface WantedReference {
 	readonly reason: string;
 }
 
+/** Another workstream to read, by its `place.json` id, and why. */
+export interface WantedWorkstream {
+	readonly id: string;
+	readonly reason: string;
+}
+
 /** How one repo relates to another: `from` `kind` `to`, with a note. */
 export interface WantedConnection {
 	readonly from: string;
@@ -77,6 +83,7 @@ export interface PlaceMeta {
 	readonly repos: readonly string[];
 	readonly references: readonly WantedReference[];
 	readonly connections: readonly WantedConnection[];
+	readonly workstreams: readonly WantedWorkstream[];
 	readonly model?: WantedModel;
 }
 
@@ -87,7 +94,9 @@ export interface PlaceFile {
 	readonly problems: readonly string[];
 }
 
-const META_KEYS = ["$schema", "id", "kind", "name", "repos", "references", "connections", "model"];
+const META_KEYS = ["$schema", "id", "kind", "name", "repos", "references", "connections", "workstreams", "model"];
+
+const FILE_ID = /^[\w.-]{1,100}$/;
 
 const IDENTITY = /^[^/\s]+\/[^/\s]+\/[^/\s]+$/;
 
@@ -142,7 +151,7 @@ export function parsePlaceFile(text: string): PlaceFile {
 	return { meta, items, problems };
 }
 
-const NO_META: PlaceMeta = { repos: [], references: [], connections: [] };
+const NO_META: PlaceMeta = { repos: [], references: [], connections: [], workstreams: [] };
 
 function metaOf(json: Record<string, unknown>, problems: string[]): PlaceMeta {
 	const { id, kind, name, repos, model } = json;
@@ -151,9 +160,10 @@ function metaOf(json: Record<string, unknown>, problems: string[]): PlaceMeta {
 		repos: [],
 		references: referencesOf(json["references"], problems),
 		connections: connectionsOf(json["connections"], problems),
+		workstreams: workstreamsOf(json["workstreams"], problems),
 	};
 
-	if (typeof id === "string" && /^[\w.-]{1,100}$/.test(id)) {
+	if (typeof id === "string" && FILE_ID.test(id)) {
 		meta.id = id;
 	} else if (id !== undefined) {
 		problems.push("place.json: id must be 1 to 100 letters, digits, '.', '_' or '-'");
@@ -214,6 +224,30 @@ function referencesOf(value: unknown, problems: string[]): WantedReference[] {
 	}
 
 	return out;
+}
+
+function workstreamsOf(value: unknown, problems: string[]): WantedWorkstream[] {
+	if (value === undefined) {
+		return [];
+	}
+
+	if (!Array.isArray(value)) {
+		problems.push("place.json: workstreams must be a list");
+
+		return [];
+	}
+
+	return (value as unknown[]).flatMap((entry): WantedWorkstream[] => {
+		if (isRecord(entry) && typeof entry["id"] === "string" && FILE_ID.test(entry["id"])) {
+			const reason = typeof entry["reason"] === "string" ? entry["reason"].slice(0, 500) : "";
+
+			return [{ id: entry["id"], reason }];
+		}
+
+		problems.push('place.json: each workstream needs an "id" (another place.json\'s id) and an optional "reason"');
+
+		return [];
+	});
 }
 
 function connectionsOf(value: unknown, problems: string[]): WantedConnection[] {

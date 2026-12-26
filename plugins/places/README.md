@@ -61,6 +61,10 @@ and **What sessions get** (instructions, skills and the model, each opening to t
 - **Connections**: how two repos relate, `from` `kind` `to` (`depends-on`, `deploys-to`, `configures`, `shared-lib`,
   `imports`, `consumes`, `related`), with a note. A profile's `place.json` connections reach every session below it.
   Notes about a repo belong in the memory.
+- **Workstreams around**: a session's prompt also lists, with their repos, the workstreams its own sits in (their
+  references and connections too, so shared ones are written once, at the outer one), every workstream inside it, and
+  the workstreams it references (`place.json` `workstreams`, or the `reference` tool with a `workstream`), each with
+  a reason. Their memory stays theirs: agents read it with `read`.
 
 ## Config folder
 
@@ -118,7 +122,7 @@ One switchable set, under *Agent tools* in a place's Settings (`pedroklein__plac
 | `read` | Reads one workstream whole |
 | `remember` | Rewrites the session's workstream memory |
 | `track` / `untrack` | Adds (cloning if needed) or removes a repo of the session's workstream |
-| `reference` / `unreference` | Adds (cloning if needed, with a reason) or removes a reference of the session's workstream |
+| `reference` / `unreference` | Adds (cloning if needed, with a reason) or removes a reference of the session's workstream: a repo, or another workstream |
 | `connect` / `disconnect` | Adds or removes a connection between repos of the session's workstream |
 | `import` / `export` | Makes or updates places from a folder of `place.json` files; writes a place as one |
 
@@ -127,7 +131,8 @@ Agents can also make places: `pedroklein__places__profile__make`, `pedroklein__p
 ## Limits
 
 - `repos` (which uses `gh` for GitHub) and the config folder are read on the Pi's own machine (This device).
-- The index answers only places the caller may see, with their current names.
+- The index answers only places the caller may see, with their current names. A session's agents are present only in
+  their session, so for them it answers every place outside a Private one, and the places their session sits in.
 - A model changed by hand on a profile reaches the workstreams below at the next apply, not at once.
 - MCP servers that need a token header (not a sign-in) can't be declared yet: `place.json` takes no secrets.
 - Roam's stdio MCP servers take no environment variables: wrap the command (`env VAR=… cmd`) when one needs them.

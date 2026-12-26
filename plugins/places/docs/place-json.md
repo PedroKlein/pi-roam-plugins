@@ -12,6 +12,7 @@ The settings file of a [profile's or workstream's](../README.md) config folder.
 	"repos": ["github.com/o/r"],                                       // a workstream's repos
 	"references": [{ "repo": "github.com/o/lib", "reason": "its API" }], // repos to read, not change
 	"connections": [{ "from": "github.com/o/r", "kind": "depends-on", "to": "github.com/o/lib", "note": "" }],
+	"workstreams": [{ "id": "work.infra", "reason": "where it runs" }], // a workstream's: others to read, by place.json id
 	"model": { "model": "heavy-1", "thinking": "medium" },             // Session defaults; optional "provider" name
 	"mcp": {
 		"jira": { "url": "https://mcp.example.com/jira" },              // sign in from the item, in the app
@@ -33,6 +34,9 @@ The settings file of a [profile's or workstream's](../README.md) config folder.
 `pi__docs__tools`, `pi__ports__forwards`, `pi__vcs__tools` and `pedroklein__places__tools`. A switch is the last part
 of a tool's name (`bash`), or `manage` for the item's own make, config and switch tools. Since they change what agents
 may do, only people at Editor and agents at Admin of the place apply them.
+
+A workstream's `workstreams` are found by their `place.json` id when it is imported, once every place of the folder is
+in, so one can name a workstream that comes later; an id no other workstream has is a problem of the import.
 
 It is applied when the place is made and by **Apply place.json again** in the place's **⋯** menu. An apply makes what is
 new, remakes what changed and removes what went; items made by hand are never touched. No secrets in the file:

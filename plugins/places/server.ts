@@ -37,6 +37,7 @@ import {
 	TOOL_SWITCHES,
 	ToolsKind,
 	Workstream,
+	type WorkstreamLink as WorkstreamLinkSchema,
 } from "./contract.ts";
 import { placesPlugin } from "./plugin.ts";
 import { applyPlaceFile } from "./src/apply.ts";
@@ -230,6 +231,11 @@ export default defineFacet((host) => {
 			const linkRow = self.liveQuery(store.links.one, { thing }, { first: 1 });
 			const references = self.derive([linkRow], ([{ rows }]) => rows[0]?.references ?? []);
 			const connections = self.derive([linkRow], ([{ rows }]) => rows[0]?.connections ?? []);
+			const workstreamRow = self.liveQuery(store.workstreamLinks.one, { thing }, { first: 1 });
+			const workstreams = self.derive([workstreamRow], ([{ rows }]) => rows[0]?.workstreams ?? []);
+
+			const setWorkstreams = async (all: WorkstreamLink[], ctx: Ctx<PiRoamPrincipal>): Promise<null> =>
+				store.setWorkstreamLinks({ thing, workspace, workstreams: all }, ctx);
 
 			const setLinks = async (
 				change: { references?: RepoReference[]; connections?: RepoConnection[] },
@@ -258,6 +264,24 @@ export default defineFacet((host) => {
 				repos: () => repos,
 				references: () => references,
 				connections: () => connections,
+				workstreams: () => workstreams,
+				referWorkstream: async (link, ctx) => {
+					if (
+						link.workstream === workspace ||
+						(await store.kindOf({ workspace: link.workstream }, ctx)) !== "workstream"
+					) {
+						throw invalid("args", `Not another workstream: ${link.workstream}`);
+					}
+
+					const rest = workstreams.value.filter((w) => w.workstream !== link.workstream);
+
+					return setWorkstreams([...rest, link], ctx);
+				},
+				unreferWorkstream: async ({ workstream }, ctx) =>
+					setWorkstreams(
+						workstreams.value.filter((w) => w.workstream !== workstream),
+						ctx,
+					),
 				refer: async ({ repo: given, reason }, ctx) => {
 					const repo = identityOf(given);
 
@@ -335,6 +359,7 @@ export default defineFacet((host) => {
 
 					return found;
 				},
+				around: async ({ workstream }, ctx) => around(store, workstream, ctx),
 				place: async ({ workspace }, ctx) => {
 					const rows = await visibleRows(store, ctx);
 					const row = rows.find((r) => r.workspace === workspace);
@@ -390,9 +415,21 @@ type RepoReference = Static<typeof RepoReferenceSchema>;
 
 type RepoConnection = Static<typeof RepoConnectionSchema>;
 
-/** Every place the caller is present at, with its live name and parent (renames and moves show at once). */
+type WorkstreamLink = Static<typeof WorkstreamLinkSchema>;
+
+/**
+ * Every place the caller may see, with its live name and parent (renames and moves show at once): where a person is
+ * present; for a session's agents, who are present only in their session, every place outside a Private one and every
+ * place their session sits in.
+ */
 async function visibleRows(store: StoreRef, ctx: Ctx<PiRoamPrincipal>) {
 	const rows = await store.all({}, ctx);
+	const { principal } = ctx;
+
+	if (principal?.kind === "worker" && server.host !== undefined) {
+		return server.host.root(async (root) => agentRows(rows, principal.session, root), ctx);
+	}
+
 	const live = await Promise.all(rows.map(async (row) => livePlace(row.workspace, ctx)));
 
 	return rows.flatMap((row, i) => {
@@ -402,8 +439,111 @@ async function visibleRows(store: StoreRef, ctx: Ctx<PiRoamPrincipal>) {
 	});
 }
 
+/** The places a session's agents may see (read as the server): those outside any Private one, and those above them. */
+async function agentRows<R extends { readonly workspace: string }>(
+	rows: readonly R[],
+	session: string,
+	root: Ctx<PiRoamPrincipal>,
+) {
+	const live = new Map<string, Awaited<ReturnType<typeof livePlace>>>();
+
+	await Promise.all(
+		rows.map(async (row) => {
+			live.set(row.workspace, await livePlace(row.workspace, root));
+		}),
+	);
+
+	const above = new Set<string>();
+
+	for (let at = (await livePlace(session, root))?.parent ?? ""; at !== "" && above.size < 50; ) {
+		above.add(at);
+		at = live.get(at)?.parent ?? (await livePlace(at, root))?.parent ?? "";
+	}
+
+	const open = (workspace: string): boolean => {
+		for (let at = live.get(workspace), n = 0; at !== undefined && n < 50; at = live.get(at.parent), n++) {
+			if (at.private) {
+				return false;
+			}
+		}
+
+		return true;
+	};
+
+	return rows.flatMap((row) => {
+		const now = live.get(row.workspace);
+
+		return now === undefined || !(above.has(row.workspace) || open(row.workspace))
+			? []
+			: [{ ...row, name: now.name, parent: now.parent }];
+	});
+}
+
 async function visibleWorkstreams(store: StoreRef, ctx: Ctx<PiRoamPrincipal>) {
 	return summaries(await visibleRows(store, ctx));
+}
+
+/**
+ * The workstreams around `workstream` the caller may see: those it sits inside (outermost first), every one inside it
+ * (depth first) and those it references, each with its repos, references and connections.
+ */
+async function around(store: StoreRef, workstream: string, ctx: Ctx<PiRoamPrincipal>) {
+	const rows = await visibleRows(store, ctx);
+	const byId = new Map(rows.map((r) => [r.workspace, r]));
+	const linked = new Map((await store.allWorkstreamLinks({}, ctx)).map((l) => [l.workspace, l.workstreams]));
+
+	const neighbour = async (workspace: string, reason: string) => {
+		const row = byId.get(workspace);
+
+		if (row?.kind !== "workstream") {
+			return [];
+		}
+
+		const links = await store.linksAt({ workspace }, ctx);
+
+		return [
+			{
+				workstream: workspace,
+				name: row.name,
+				path: pathIn(rows, workspace),
+				repos: [...row.repos],
+				references: [...links.references],
+				connections: [...links.connections],
+				reason,
+			},
+		];
+	};
+
+	const outerIds: string[] = [];
+
+	for (let at = byId.get(byId.get(workstream)?.parent ?? ""); at !== undefined && outerIds.length < 50; ) {
+		outerIds.unshift(at.workspace);
+		at = byId.get(at.parent);
+	}
+
+	const innerIds: string[] = [];
+
+	const visit = (parent: string): void => {
+		for (const row of rows.filter((r) => r.parent === parent && r.kind === "workstream")) {
+			if (!innerIds.includes(row.workspace) && innerIds.length < 200) {
+				innerIds.push(row.workspace);
+				visit(row.workspace);
+			}
+		}
+	};
+
+	if (byId.has(workstream)) {
+		visit(workstream);
+	}
+
+	const all = async (list: readonly { id: string; reason: string }[]) =>
+		(await Promise.all(list.map(async ({ id, reason }) => neighbour(id, reason)))).flat();
+
+	return {
+		outer: await all(outerIds.map((id) => ({ id, reason: "" }))),
+		inner: await all(innerIds.map((id) => ({ id, reason: "" }))),
+		referenced: await all((linked.get(workstream) ?? []).map((w) => ({ id: w.workstream, reason: w.reason }))),
+	};
 }
 
 /** "Global → Work → kms" for `workspace` among `rows`. */

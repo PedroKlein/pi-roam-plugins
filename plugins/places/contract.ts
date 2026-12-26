@@ -40,6 +40,9 @@ export const RepoConnection = obj({
 	note: str({ max: 500 }),
 });
 
+/** Another workstream (its workspace id) this one reads, and why. */
+export const WorkstreamLink = obj({ workstream: str({ min: 1, max: 100 }), reason: str({ max: 500 }) });
+
 /** A place's stable id in `place.json`: an import again updates the place instead of making another. */
 export const FileId = str({ min: 1, max: 100, pattern: "^[\\w.-]+$" });
 
@@ -154,17 +157,26 @@ export const RemoteRepo = obj({ identity: str(), description: str() });
  * A workstream's repos, by identity (`repos` finds or clones them), the repos it references for reading, and how they
  * connect.
  */
-// Version 2 moved what reaches this machine and the owner's GitHub accounts from `edit` to `find`.
+// Version 2 moved what reaches this machine and the owner's GitHub accounts from `edit` to `find`; version 3 added the
+// workstreams it references.
 export const ReposKind = placesPlugin.thing("repos", {
-	version: 2,
+	version: 3,
 	make: { atLeast: editor },
-	state: { repos: arr(str()), references: arr(RepoReference), connections: arr(RepoConnection) },
+	state: {
+		repos: arr(str()),
+		references: arr(RepoReference),
+		connections: arr(RepoConnection),
+		workstreams: arr(WorkstreamLink),
+	},
 	methods: {
 		add: method(obj({ repo: RepoIdentity }), nul()),
 		remove: method(obj({ repo: RepoIdentity }), nul()),
 		/** Adds or updates a reference, cloning its repo if it isn't local; answers its folder. */
 		refer: method(obj({ repo: str({ min: 3, max: 500 }), reason: str({ max: 500 }) }), str()),
 		unrefer: method(obj({ repo: RepoIdentity }), nul()),
+		/** Adds another workstream to read, or updates its reason. */
+		referWorkstream: method(WorkstreamLink, nul()),
+		unreferWorkstream: method(obj({ workstream: str({ min: 1, max: 100 }) }), nul()),
 		/** Adds a connection, or updates the note of the same `from`, `kind` and `to`. */
 		connect: method(RepoConnection, nul()),
 		disconnect: method(obj({ from: RepoIdentity, to: RepoIdentity, kind: oneOf(...CONNECTION_KINDS) }), nul()),
@@ -178,10 +190,24 @@ export const ReposKind = placesPlugin.thing("repos", {
 		clone: method(obj({ repo: str({ min: 3, max: 500 }) }), str()),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["repos", "references", "connections"], atLeast: viewer },
+		read: {
+			label: messages.message("tickRead"),
+			gives: ["repos", "references", "connections", "workstreams"],
+			atLeast: viewer,
+		},
 		edit: {
 			label: messages.message("tickEdit"),
-			gives: ["read", "add", "remove", "unrefer", "connect", "disconnect", "setLinks"],
+			gives: [
+				"read",
+				"add",
+				"remove",
+				"unrefer",
+				"referWorkstream",
+				"unreferWorkstream",
+				"connect",
+				"disconnect",
+				"setLinks",
+			],
 			atLeast: participant,
 		},
 		find: {
@@ -207,6 +233,23 @@ export const WorkstreamSummary = obj({
 	configFolder: str(),
 });
 
+/**
+ * A workstream next to another: one it sits inside, one inside it, or one it references (`reason`), with its repos,
+ * references and connections.
+ */
+export const Neighbour = obj({
+	workstream: str(),
+	name: str(),
+	path: str(),
+	repos: arr(str()),
+	references: arr(RepoReference),
+	connections: arr(RepoConnection),
+	reason: str(),
+});
+
+/** The workstreams around one: those it sits inside (outermost first), those inside it, and those it references. */
+export const Around = obj({ outer: arr(Neighbour), inner: arr(Neighbour), referenced: arr(Neighbour) });
+
 /** A place as its view reads it: kind, path, `place.json` id and the things it was made with (`""`: none). */
 export const PlaceDetail = obj({
 	kind: str(),
@@ -229,12 +272,15 @@ export const ExportReport = obj({ folders: arr(str()) });
  * reads it. Import makes or updates places from a folder of `place.json` files; export writes a place and the places
  * in it as one (Editor at Global).
  */
+// Version 2 added `around`.
 export const IndexKind = placesPlugin.thing("index", {
-	version: 1,
+	version: 2,
 	state: {},
 	methods: {
 		search: method(obj({ query: str({ min: 1, max: 200 }) }), arr(WorkstreamSummary)),
 		detail: method(obj({ workstream: str() }), WorkstreamSummary),
+		/** The workstreams around `workstream`, those the caller may see. */
+		around: method(obj({ workstream: str() }), Around),
 		place: method(obj({ workspace: str() }), PlaceDetail),
 		/** Every level a session below the place gets, outermost first, this place last if it has a config folder. */
 		layers: method(obj({ workspace: str() }), arr(ConfigLayer)),
@@ -242,7 +288,11 @@ export const IndexKind = placesPlugin.thing("index", {
 		exportPlace: method(obj({ workspace: str(), folder: FolderText, memory: opt(bool()) }), ExportReport),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["search", "detail", "place", "layers"], atLeast: viewer },
+		read: {
+			label: messages.message("tickRead"),
+			gives: ["search", "detail", "around", "place", "layers"],
+			atLeast: viewer,
+		},
 		files: { label: messages.message("tickFiles"), gives: ["read", "importFolder", "exportPlace"], atLeast: editor },
 	},
 	seed: { name: "Workstreams index", input: {} },

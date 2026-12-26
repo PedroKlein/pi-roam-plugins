@@ -140,20 +140,32 @@ function reference(): CodeModeTool {
 		description:
 			"Adds `repo` (a URL or host/owner/repo) to your workstream's references, with `reason`: a repo kept on this " +
 			"machine for reading (an API, a library, docs), not worked on. Clones it with `repos clone` if it isn't " +
-			"here; adding it again updates the reason. Answers `{ path }`, its folder.",
+			"here; adding it again updates the reason. Answers `{ path }`, its folder. Give `workstream` (another " +
+			"workstream's id, from search or your prompt) instead of `repo` to reference that workstream: its repos " +
+			'then show in your prompt. Answers `{ path: "" }` then.',
 		parameters: obj({
-			repo: described(str({ min: 3, max: 500 }), "A repo URL or host/owner/repo."),
+			repo: opt(described(str({ min: 3, max: 500 }), "A repo URL or host/owner/repo.")),
+			workstream: opt(described(str({ min: 1, max: 100 }), "Another workstream's id.")),
 			reason: described(str({ max: 500 }), "Why it's referenced, e.g. 'Roam API and built-in plugins'."),
 		}),
 		structuredOutputSchema: obj({ path: str() }),
-		execute: async ({ repo, reason }, _api, context) =>
-			answered({
-				path: await chord(
-					async (ctx) =>
-						(await getThingWith(ReposKind, need(held.repos), "find", ctx)).refer({ repo, reason }, ctx),
-					context,
-				),
-			}),
+		execute: async ({ repo, workstream, reason }, _api, context) => {
+			const target = oneOfRepoOrWorkstream(repo, workstream);
+
+			return answered({
+				path: await chord(async (ctx) => {
+					const repos = await getThingWith(ReposKind, need(held.repos), "find", ctx);
+
+					if (target.kind === "workstream") {
+						await repos.referWorkstream({ workstream: target.id, reason }, ctx);
+
+						return "";
+					}
+
+					return repos.refer({ repo: target.id, reason }, ctx);
+				}, context),
+			});
+		},
 	});
 }
 
@@ -161,18 +173,36 @@ function unreference(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "unreference"),
 		description:
-			"Removes `repo` (host/owner/repo) from your workstream's references; its folder stays. Answers `{}`.",
-		parameters: obj({ repo: RepoIdentity }),
+			"Removes `repo` (host/owner/repo) from your workstream's references; its folder stays. With `workstream` " +
+			"instead, stops referencing that workstream. Answers `{}`.",
+		parameters: obj({ repo: opt(RepoIdentity), workstream: opt(str({ min: 1, max: 100 })) }),
 		structuredOutputSchema: obj({}),
-		execute: async ({ repo }, _api, context) => {
-			await chord(
-				async (ctx) => (await getThingWith(ReposKind, need(held.repos), "edit", ctx)).unrefer({ repo }, ctx),
-				context,
-			);
+		execute: async ({ repo, workstream }, _api, context) => {
+			const target = oneOfRepoOrWorkstream(repo, workstream);
+
+			await chord(async (ctx) => {
+				const repos = await getThingWith(ReposKind, need(held.repos), "edit", ctx);
+
+				return target.kind === "workstream"
+					? repos.unreferWorkstream({ workstream: target.id }, ctx)
+					: repos.unrefer({ repo: target.id }, ctx);
+			}, context);
 
 			return answered({});
 		},
 	});
+}
+
+/** The one of `repo` and `workstream` given. */
+function oneOfRepoOrWorkstream(
+	repo: string | undefined,
+	workstream: string | undefined,
+): { readonly kind: "repo" | "workstream"; readonly id: string } {
+	if ((repo === undefined) === (workstream === undefined)) {
+		throw new Error("Give either `repo` or `workstream`.");
+	}
+
+	return repo === undefined ? { kind: "workstream", id: workstream ?? "" } : { kind: "repo", id: repo };
 }
 
 function connect(): CodeModeTool {
