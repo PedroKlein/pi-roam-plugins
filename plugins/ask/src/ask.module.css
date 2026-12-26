@@ -227,3 +227,39 @@
 .actions > :first-child {
 	margin-inline-end: auto;
 }
+
+.voteLine {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.voteLine > :last-child {
+	margin-inline-start: auto;
+}
+
+.votedOption {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 12px;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	overflow-wrap: anywhere;
+}
+
+.votedOption[data-picked="true"] {
+	border-color: var(--semantic-color-border-information);
+	background: var(--semantic-color-background-fill-secondary-information);
+}
+
+.pick {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 16px;
+}

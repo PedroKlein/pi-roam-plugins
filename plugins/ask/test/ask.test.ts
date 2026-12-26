@@ -12,7 +12,9 @@ import {
 	type FolderPath,
 	idOf,
 	type PiRoamPrincipal,
+	participant,
 	Request,
+	type RequestId,
 	RequestInbox,
 	type SessionId,
 	sessionOf,
@@ -30,6 +32,7 @@ import {
 	ids,
 	owner as machineOwner,
 	type PagePerson,
+	person,
 	TEST_MODEL_PROVIDER,
 	type TestServer,
 	testModelProvider,
@@ -117,7 +120,7 @@ it("lets the agent go on while the form is open, then brings it every answer", a
 	assert.equal(
 		answersIn(view),
 		[
-			"Answers to your questions:",
+			"Answers to your questions from Root:",
 			"- Store: Postgres",
 			'    → on "Postgres": "no new service"',
 			"- Checks: Lint, E2E, a smoke test",
@@ -134,7 +137,7 @@ it("tells the agent to decide when the person leaves it to them", async () => {
 	const request = await asked();
 	await as(owner, async (ctx) => (await ctx.get(Request, { request })).decline?.({}, ctx));
 	const view = await answerIn(session, "Postgres, then.");
-	assert.match(answersIn(view) ?? "", /^The person left this to you: Where should sessions live\?\n/);
+	assert.match(answersIn(view) ?? "", /^Root left this to you: Where should sessions live\?\n/);
 });
 
 it("brings the answers after the server restarted", async () => {
@@ -195,12 +198,87 @@ it("refuses a form that can't be answered, and an answer the form doesn't have",
 	assert.equal(await inboxCount(), 1);
 });
 
+it("says who answered alone, and who left it to the agent", async () => {
+	const { ana, ben } = await withPeople();
+	const session = await sessionWith([asking([STORE]), "Waiting.", "Thanks.", asking([STORE]), "Again.", "Alone."]);
+	await say(session, "Go.");
+	await vote(ana, await asked(), "Redis");
+
+	assert.match(
+		answersIn(await answerIn(session, "Thanks.")) ?? "",
+		/^Answers to your questions from Ana:\n- Store: Redis/,
+	);
+
+	await say(session, "Ask again.");
+	await answerIn(session, "Again.");
+	await vote(ben, await asked());
+	assert.match(answersIn(await answerIn(session, "Alone.")) ?? "", /^Ben left this to you: /);
+});
+
+it("ends a majority vote once more than half agree", async () => {
+	const { ana, ben, vic } = await withPeople();
+	const session = await sessionWith([asking([STORE], "majority"), "Waiting.", "Thanks."]);
+	await say(session, "Go.");
+	const request = await asked();
+	await vote(ana, request, "Postgres");
+	await vote(ben, request, "Redis");
+	await vote(ben, request, "Postgres");
+	assert.equal(await inboxCount(), 1);
+	await vote(vic, request, "Postgres");
+
+	assert.match(
+		answersIn(await answerIn(session, "Thanks.")) ?? "",
+		/^The vote on your questions:\n- Store: Postgres won\. Votes: Postgres \(Ana, Ben, Vic\)$/,
+	);
+
+	assert.equal(await inboxCount(), 0);
+});
+
+it("waits for everyone, counts who skips, and names no winner in a tie", async () => {
+	const { ana, ben, vic } = await withPeople();
+	const session = await sessionWith([asking([STORE], "everyone"), "Waiting.", "Thanks."]);
+	await say(session, "Go.");
+	const request = await asked();
+	await vote(ana, request, "Postgres");
+	await vote(ben, request, "Redis");
+	await vote(vic, request);
+	assert.equal(await inboxCount(), 1);
+	await vote(owner, request);
+
+	assert.match(
+		answersIn(await answerIn(session, "Thanks.")) ?? "",
+		/- Store: a tie, so weigh the votes yourself\. Votes: Postgres \(Ana\); Redis \(Ben\)$/,
+	);
+});
+
+it("leaves it to the agent when everyone skips the vote", async () => {
+	const session = await sessionWith([asking([STORE], "everyone"), "Waiting.", "Thanks."]);
+	await say(session, "Go.");
+	await vote(owner, await asked());
+	assert.match(answersIn(await answerIn(session, "Thanks.")) ?? "", /left this to you: /);
+});
+
+async function withPeople() {
+	const joined = async (name: string) => person(t, { name, in: [home], role: participant }, context);
+
+	return { ana: await joined("Ana"), ben: await joined("Ben"), vic: await joined("Vic") };
+}
+
+/** Answers with one option, or declines without one. */
+async function vote(who: PagePerson, request: RequestId, picked?: string): Promise<void> {
+	await as(who, async (ctx) => {
+		const { answer, decline } = await ctx.get(Request, { request });
+
+		return picked === undefined ? decline?.({}, ctx) : answer?.({ answer: { answers: [{ picked: [picked] }] } }, ctx);
+	});
+}
+
 function script(code: string): string {
 	return callAnswer("codemode", { code });
 }
 
-function asking(questions: readonly object[]): string {
-	return script(`return await tools.pedroklein__ask__tools__ask(${JSON.stringify({ questions })});`);
+function asking(questions: readonly object[], decide?: "majority" | "everyone"): string {
+	return script(`return await tools.pedroklein__ask__tools__ask(${JSON.stringify({ questions, decide })});`);
 }
 
 async function sessionWith(answers: readonly string[]): Promise<SessionId> {
@@ -288,7 +366,7 @@ async function inboxCount(): Promise<number> {
 
 /** What the agent was told a form came to. */
 function answersIn(view: ConversationView): string | undefined {
-	const entry = view.entries.find(({ kind }) => kind === AnswersEntry.kind);
+	const entry = view.entries.findLast(({ kind }) => kind === AnswersEntry.kind);
 
 	return entry === undefined ? undefined : textOf(entry);
 }

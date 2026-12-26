@@ -2,15 +2,25 @@
 // task, not the asking call, when it settles: the agent goes on meanwhile, and a restart loses nothing.
 import type { Context, PersonId, RequestId } from "@earendil-works/pi-roam/v1";
 import {
+	chord,
 	defineTask,
 	RequestSettled,
 	type RequestSettledValue,
 	raiseAsAgents,
 	withRequestInvocation,
 } from "@earendil-works/pi-roam/v1/worker";
-import { AnswersEntry, type AskAnswer, type AskInput, Questions, type Settled } from "../contract.ts";
+import {
+	type Answerer,
+	AnswersEntry,
+	type AskAnswer,
+	type AskInput,
+	Questions,
+	type Settled,
+	WhoAnswered,
+} from "../contract.ts";
 import { askPlugin } from "../plugin.ts";
 import { questionsTitle, settledRows, settledText } from "./answers.ts";
+import { votedRows, voteOf } from "./votes.ts";
 
 export interface Asked {
 	readonly input: AskInput;
@@ -19,9 +29,9 @@ export interface Asked {
 	readonly callId: string;
 }
 
-type State = { phase: "raise"; attempt: number } | { phase: "answered"; request: RequestId };
+type State = { phase: "raise"; attempt: number } | { phase: "answered"; request: RequestId; attempt?: number };
 
-const RAISE_ATTEMPTS = 5;
+const ATTEMPTS = 5;
 const RETRY_MS = 2000;
 const DONE = { status: "terminal", outcome: { status: "completed", result: null } } as const;
 
@@ -54,7 +64,7 @@ export const Waiting = defineTask<Asked, State, null>({
 				runtime.signal.throwIfAborted();
 				const { attempt } = task.state.checkpoint;
 
-				if (attempt >= RAISE_ATTEMPTS) {
+				if (attempt >= ATTEMPTS) {
 					throw error;
 				}
 
@@ -73,8 +83,31 @@ export const Waiting = defineTask<Asked, State, null>({
 			);
 		},
 		answered: async (task, runtime, context) => {
-			const signal = await runtime.readSignal(RequestSettled, task.state.checkpoint.request, context);
-			const settled = signal?.kind === "value" ? settledOf(task.input.input, signal.value) : undefined;
+			const { request, attempt = 1 } = task.state.checkpoint;
+			const signal = await runtime.readSignal(RequestSettled, request, context);
+			let who: readonly Answerer[] = [];
+
+			try {
+				who = await whoAnswered(request, context);
+			} catch (error) {
+				runtime.signal.throwIfAborted();
+
+				if (attempt < ATTEMPTS) {
+					await runtime.sleepUntil(
+						runtime.now() + RETRY_MS,
+						{ phase: "answered", request, attempt: attempt + 1 },
+						context,
+					);
+
+					return;
+				}
+
+				if (voteOf(task.input.input) !== undefined) {
+					throw error;
+				}
+			}
+
+			const settled = signal?.kind === "value" ? settledOf(task.input.input, signal.value, who) : undefined;
 			const conversation = await runtime.conversation(runtime.conversationId, context);
 
 			await runtime.commit(async (tx) => {
@@ -96,15 +129,41 @@ export const Waiting = defineTask<Asked, State, null>({
 		runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), context),
 });
 
+async function whoAnswered(request: RequestId, context: Context): Promise<readonly Answerer[]> {
+	return chord(async (ctx) => {
+		const { principal } = ctx;
+
+		return principal?.kind === "worker"
+			? (await ctx.get(WhoAnswered, { session: principal.session })).who({ request }, ctx)
+			: [];
+	}, context);
+}
+
 /** How the form ended, for the agent; nothing for one that was withdrawn. */
-function settledOf(input: AskInput, { status, result }: RequestSettledValue): Settled | undefined {
+function settledOf(
+	input: AskInput,
+	{ status, result }: RequestSettledValue,
+	who: readonly Answerer[],
+): Settled | undefined {
+	const [one] = who;
+	const by = one === undefined ? {} : { by: { person: one.person, name: one.name } };
+
 	switch (status) {
 		case "closed":
 			return undefined;
-		case "resolved":
+		case "resolved": {
+			if (voteOf(input) !== undefined) {
+				const voters = who.flatMap(({ name, answer }) => (answer === null ? [] : [{ name, answer }]));
+
+				return voters.length === 0 ? { status: "declined", rows: [] } : { status, rows: votedRows(input, voters) };
+			}
+
 			// The server checked it against the request type's answer.
-			return { status, ...settledRows(input, result as AskAnswer) };
+			return { status, rows: settledRows(input, result as AskAnswer), ...by };
+		}
+
 		case "declined":
+			return { status, rows: [], ...by };
 		case "expired":
 			return { status, rows: [] };
 	}
