@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.away",
+	"version": "0.1.0",
+	"title": "Away",
+	"description": "Mac notifications when an agent asks, finishes or fails while you aren't looking, and a Mac that stays awake while agents work.",
+	"requires": ["pi.chrome", "pi.coding", "pi.preferences", "pi.sessions"]
+}
