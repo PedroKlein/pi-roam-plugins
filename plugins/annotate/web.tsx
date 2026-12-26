@@ -189,11 +189,14 @@ function Notes() {
 			return undefined;
 		}
 
+		const written = editing?.note;
+		const shown = written === undefined ? notes : [...notes.filter((note) => note.id !== written.id), written];
+
 		const stops = NOTE_KINDS.map((kind) =>
 			paintPassages(
 				scope,
 				`pedroklein-annotate-${kind}`,
-				notes.filter((note) => note.kind === kind),
+				shown.filter((note) => note.kind === kind),
 			),
 		);
 
@@ -202,15 +205,7 @@ function Notes() {
 				stop();
 			}
 		};
-	}, [scope, notes]);
-
-	useEffect(
-		() =>
-			scope === null || editing === undefined
-				? undefined
-				: paintPassages(scope, "pedroklein-annotate-picked", [editing.note]),
-		[scope, editing],
-	);
+	}, [scope, notes, editing?.note]);
 
 	function openSaved(note: Note, from?: Element) {
 		review.onOpenChange(false);
@@ -319,6 +314,9 @@ function Notes() {
 						dropNote(actions, editing.note.id);
 						stopEditing();
 					}}
+					onKind={(kind) => {
+						setEditing({ ...editing, note: { ...editing.note, kind } });
+					}}
 					onSave={(note) => {
 						saveNote(
 							actions,
@@ -363,6 +361,7 @@ function SelectionBar(props: {
 					>
 						{NOTE_KINDS.map((kind) => (
 							<Button
+								className={styles["choice"]}
 								data-annotate-ask={kind}
 								density="compact"
 								hierarchy="tertiary"
@@ -371,6 +370,7 @@ function SelectionBar(props: {
 									props.onPick(kind);
 								}}
 							>
+								<span className={`${styles["kind"] ?? ""} ${styles["dot"] ?? ""}`} data-kind={kind} />
 								{t(kind)}
 							</Button>
 						))}
@@ -384,20 +384,21 @@ function SelectionBar(props: {
 function Editor(props: {
 	readonly editing: Editing;
 	readonly popup: Popup;
+	readonly onKind: (kind: NoteKind) => void;
 	readonly onSave: (note: Note) => void;
 	readonly onDrop: () => void;
 	readonly onCancel: () => void;
 }) {
 	const { editing, popup } = props;
 	const { t } = useMessages(messages);
-	const [kind, setKind] = useState<NoteKind>(editing.note.kind);
+	const { kind } = editing.note;
 	const [text, setText] = useState(editing.note.text);
 	const field = useRef<HTMLTextAreaElement>(null);
 	const ready = kind === "remove" || text.trim() !== "";
 
 	const save = () => {
 		if (ready) {
-			props.onSave({ ...editing.note, kind, text: text.trim() });
+			props.onSave({ ...editing.note, text: text.trim() });
 		}
 	};
 
@@ -430,13 +431,19 @@ function Editor(props: {
 							onValueChange={(value) => {
 								const next = value[0];
 								if (next !== undefined) {
-									setKind(next);
+									props.onKind(next);
 								}
 							}}
 							value={[kind]}
 						>
 							{NOTE_KINDS.map((each) => (
-								<SegmentedControl.Item data-annotate-kind={each} key={each} value={each}>
+								<SegmentedControl.Item
+									className={styles["kind"]}
+									data-annotate-kind={each}
+									data-kind={each}
+									key={each}
+									value={each}
+								>
 									{t(each)}
 								</SegmentedControl.Item>
 							))}
@@ -444,6 +451,10 @@ function Editor(props: {
 						<Quoted note={editing.note} />
 						<TextArea
 							aria-label={t("note")}
+							className={styles["field"]}
+							onFocus={(event) => {
+								event.currentTarget.setSelectionRange(text.length, text.length);
+							}}
 							onKeyDown={keys}
 							onValueChange={(value) => {
 								setText(value);
@@ -459,8 +470,8 @@ function Editor(props: {
 									{t("delete")}
 								</Button>
 							) : null}
-							{ready ? <span className={styles["keeps"]}>{t("keeps")}</span> : null}
-							<Button density="compact" hierarchy="secondary" onClick={props.onCancel}>
+							{ready && !editing.saved ? <span className={styles["keeps"]}>{t("keeps")}</span> : null}
+							<Button density="compact" hierarchy="tertiary" onClick={props.onCancel}>
 								{t("cancel")}
 							</Button>
 							<Button
@@ -494,7 +505,7 @@ function Tag({ kind }: { readonly kind: NoteKind }) {
 	const { t } = useMessages(messages);
 
 	return (
-		<b className={styles["tag"]} data-kind={kind}>
+		<b className={`${styles["kind"] ?? ""} ${styles["tag"] ?? ""}`} data-kind={kind}>
 			{t(kind)}
 		</b>
 	);
@@ -527,7 +538,7 @@ function Review(props: {
 			<Popover.Portal>
 				<Popover.Positioner align="start" side="top" sideOffset={6}>
 					<Popover.Popup className={styles["review"]} data-annotate-review="">
-						<Popover.Title className={styles["empty"]}>{t("notesTitle")}</Popover.Title>
+						<Popover.Title className={styles["title"]}>{t("notesTitle")}</Popover.Title>
 						{props.notes.length === 0 ? <p className={styles["empty"]}>{t("noNotes")}</p> : null}
 						{props.notes.map((note) => (
 							<div className={styles["row"]} key={note.id}>
@@ -539,10 +550,10 @@ function Review(props: {
 									}}
 									type="button"
 								>
-									<Quoted note={note} />
-									<span className={styles["ask"]}>
-										<Tag kind={note.kind} />
-										{note.text === "" ? null : ` ${note.text}`}
+									<Tag kind={note.kind} />
+									<span className={styles["said"]}>
+										{note.text === "" ? null : <span className={styles["ask"]}>{note.text}</span>}
+										<Quoted note={note} />
 									</span>
 								</button>
 								<IconButton
@@ -621,14 +632,15 @@ function NoteChip(props: {
 
 	return createPortal(
 		<Chip.Root
-			className={styles["chip"]}
+			className={`${styles["kind"] ?? ""} ${styles["chip"] ?? ""}`}
 			data-annotate-chip={note.kind}
+			data-kind={note.kind}
 			density="compact"
 			onPointerDown={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
 			}}
-			variant="soft"
+			variant="outline"
 		>
 			<button
 				aria-label={t("edit", preview(wordsOf(note)))}
@@ -639,8 +651,8 @@ function NoteChip(props: {
 				}}
 				type="button"
 			>
-				<Tag kind={note.kind} />
-				<span className={styles["chipText"]}>{note.text === "" ? wordsOf(note) : note.text}</span>
+				<Chip.Label className={styles["chipKind"]}>{t(note.kind)}</Chip.Label>
+				<Chip.Label>{note.text === "" ? wordsOf(note) : note.text}</Chip.Label>
 			</button>
 			<Chip.Remove
 				aria-label={t("drop", preview(wordsOf(note)))}

@@ -19,7 +19,7 @@ export const messages = annotatePlugin.messages({
 		keeps: "Click away to keep it",
 		save: "Save",
 		cancel: "Cancel",
-		delete: "Delete note",
+		delete: "Delete",
 		notes: (count: number) => (count === 0 ? "Notes" : `Notes (${String(count)})`),
 		notesTitle: "Notes on this conversation",
 		noNotes: "Select text in any message to add a note. Notes go with your next message.",

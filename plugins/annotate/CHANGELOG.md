@@ -8,6 +8,7 @@
   sentence, the noted ones in brackets.
 - Notes are sent without `**` marks, which Pi showed as typed.
 - Each kind has its own colour, from Pi's theme, in the highlights, chips, list and editor.
+- The chips, the notes list, the editor and the Pinpoint frame are drawn with Pi's own controls and theme colours.
 - The kinds fit in the editor, and the footer buttons line up with the rest of the footer.
 - Pinpoint: note a whole block (paragraph, list item, heading, quote, code block, table cell) with a click, while
   Cmd+Shift is held or with the Pinpoint button on; with the button on, j/k move between blocks, Enter notes one,
