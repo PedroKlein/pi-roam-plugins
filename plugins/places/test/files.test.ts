@@ -93,6 +93,25 @@ async function places(): Promise<{ name: string; kind: string; memory: string; r
 	);
 }
 
+/** What applying `workspace`'s `place.json` did, once it was applied: a new place's is applied after it is made. */
+async function appliedAt(workspace: WorkspaceId): Promise<{ at: number; problems: string[] }> {
+	return withDeps(async ({ store }, ctx) => {
+		for (let i = 0; i < 100; i++) {
+			const [config] = await store.configAt({ workspace }, ctx);
+
+			if (config !== undefined && config.report.at > 0) {
+				return config.report;
+			}
+
+			await new Promise((resolve) => {
+				setTimeout(resolve, 50);
+			});
+		}
+
+		throw new Error("place.json wasn't applied");
+	});
+}
+
 describe("import", () => {
 	it("makes a place per place.json, nested as the folders are, with the file's repos and memory", async () => {
 		const report = await importIt(await writeTree());
@@ -110,6 +129,14 @@ describe("import", () => {
 			},
 			{ name: "Work", kind: "profile", memory: "", repos: [], fileId: "work" },
 		]);
+	});
+
+	it("applies the profile's place.json without a problem while the workstreams below are being made", async () => {
+		const work = await writeTree();
+		const { workspace } = await importIt(work);
+		const report = await appliedAt(workspace as WorkspaceId);
+
+		assert.deepEqual(report.problems, []);
 	});
 
 	it("updates the places it imported before instead of making them again", async () => {
