@@ -3,6 +3,7 @@
 // the browser's controls work, and the agents' calls wait until they hand it back (or close the pane).
 import { Button, Input, Text } from "@earendil-works/elanor-react";
 import { BACKGROUND_CONTEXT, Request, type RequestId, type SessionId, type Static } from "@earendil-works/pi-roam/v1";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import {
 	type Action,
 	type PlainAccess,
@@ -11,6 +12,7 @@ import {
 	useMessages,
 	useNarrowViewport,
 } from "@earendil-works/pi-roam/v1/web";
+import { ConversationPicker } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type JSX, useEffect, useId, useRef, useState } from "react";
 import {
@@ -23,6 +25,7 @@ import {
 	type TabRow,
 } from "../contract.ts";
 import { messages } from "../messages.ts";
+import type { BrowserOwner } from "./agent-browser.ts";
 import { DialogSheet } from "./dialog-sheet.tsx";
 import { Closed, NoPage, NotInstalled } from "./empty.tsx";
 import { type LiveState, LiveView } from "./live-view.ts";
@@ -38,10 +41,25 @@ type Plain = PlainAccess<typeof BrowserView>;
 const FIELDS = ["driver", "tabs", "size", "steps", "dialog", "closed", "asked"] as const;
 const AGENT_BUSY_MS = 60_000;
 
-/** The Browser pane of `session`. */
-export function BrowserPane({ session }: SidePartProps<undefined>): JSX.Element {
+/** The Browser pane of `session`, at the browser of the conversation chosen, else of the one the area shows. */
+export function BrowserPane({
+	session,
+	conversation: own,
+	route,
+}: SidePartProps<ConversationKey | undefined>): JSX.Element {
+	const conversation = route.value ?? own;
+
+	return (
+		<div className={styles["whole"]}>
+			<ConversationPicker onPick={route.go} session={session} value={conversation} />
+			<BrowserOf conversation={conversation} key={`${session}/${conversation}`} session={session} />
+		</div>
+	);
+}
+
+function BrowserOf({ session, conversation }: BrowserOwner): JSX.Element {
 	const { t } = useMessages(messages);
-	const hold = useHeld(BrowserView, { session }, FIELDS);
+	const hold = useHeld(BrowserView, { session, conversation }, FIELDS);
 	const action = useAction(hold.kind === "ready" ? hold.held : undefined);
 
 	switch (hold.kind) {
@@ -52,9 +70,7 @@ export function BrowserPane({ session }: SidePartProps<undefined>): JSX.Element 
 		case "failed":
 			return <Text role="alert">{hold.error}</Text>;
 		case "ready":
-			return (
-				<Live action={action} browser={hold.held.data} key={session} plain={hold.held.plain} session={session} />
-			);
+			return <Live action={action} browser={hold.held.data} plain={hold.held.plain} session={session} />;
 	}
 }
 

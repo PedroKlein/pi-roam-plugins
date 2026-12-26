@@ -3,6 +3,16 @@
  * shape allows, who has control, and the last steps in the room left.
  */
 
+.whole {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8px;
+	min-block-size: 0;
+	min-inline-size: 0;
+}
+
 .pane {
 	display: flex;
 	flex: 1;

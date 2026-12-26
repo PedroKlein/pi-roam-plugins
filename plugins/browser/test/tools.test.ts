@@ -4,8 +4,9 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type SessionId } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, idOf, type SessionId, ThingsList } from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { OneThing } from "@earendil-works/pi-roam/v1/server";
 import {
 	builtInPlugin,
@@ -19,7 +20,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 
-import { BrowserView } from "../contract.ts";
+import { BrowserView, ToolsKind } from "../contract.ts";
 import { site } from "./browsing.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -30,6 +31,8 @@ const PAGE =
 
 const ASKS =
 	"data:text/html,<button onclick=\"document.querySelector('p').textContent='Hi '+prompt('Your name?')\">Ask</button><p></p>";
+
+const MAIN = "1" as ConversationKey;
 
 const NO_AGENT_BROWSER = installed() ? false : "agent-browser isn't installed";
 
@@ -200,7 +203,7 @@ it(
 		const link = await t.client(await owner(t, context), context);
 
 		const driver = await link.root(async (ctx) => {
-			const view = await ctx.get(BrowserView, { session });
+			const view = await ctx.get(BrowserView, { session, conversation: MAIN });
 			await view.take({}, ctx);
 
 			return view.driver.value;
@@ -221,10 +224,74 @@ it(
 		await new Promise((resolve) => setTimeout(resolve, 1500));
 		assert.equal(done, false);
 
-		await link.root(async (ctx) => (await ctx.get(BrowserView, { session })).handBack({}, ctx), context);
+		await link.root(
+			async (ctx) => (await ctx.get(BrowserView, { session, conversation: MAIN })).handBack({}, ctx),
+			context,
+		);
+
 		assert.equal((await browsing)["title"], "Form");
 	},
 );
+
+it(
+	"signs out when the browser closes, unless the switch is off; on again, it forgets what was kept",
+	{ skip: NO_AGENT_BROWSER },
+	async () => {
+		await using pages = await site({
+			"/in": "<script>document.cookie = 'who=ann'; localStorage.setItem('cart', 'tea')</script>",
+			"/": "<p></p><script>document.querySelector('p').textContent = document.cookie + '/' + localStorage.getItem('cart')</script>",
+		});
+
+		const again = async () => {
+			const { content } = await script(`
+				const b = tools.pedroklein__browser__tools;
+				await b.open({ url: "${pages.url}/in" });
+				await b.close({});
+				await b.open({ url: "${pages.url}/" });
+				const { content } = await b.read({});
+				await b.close({});
+				return { content };
+			`);
+
+			return String(content).trim();
+		};
+
+		assert.equal(await again(), "/null");
+		await signsOut(false);
+		assert.equal(await again(), "who=ann/tea");
+		await signsOut(true);
+		assert.equal(await again(), "/null");
+		await signsOut(false);
+
+		const kept = await script(`
+			const b = tools.pedroklein__browser__tools;
+			await b.open({ url: "${pages.url}/" });
+			return await b.read({});
+		`);
+
+		assert.equal(String(kept["content"]).trim(), "/null");
+		await signsOut(true);
+	},
+);
+
+/** Turns the "Sign out when the browser closes" switch, as the owner does in Settings. */
+async function signsOut(on: boolean): Promise<void> {
+	assert.ok(t && h);
+	const workspace = h.workspace;
+	const link = await t.client(await owner(t, context), context);
+
+	await link.root(async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace, kind: ToolsKind.name, from: "" });
+		const listed = await list.watch(ctx);
+		const [row] = listed.value.rows;
+		await listed.stop();
+		assert.ok(row);
+		const thing = idOf(ToolsKind, row);
+		assert.ok(thing);
+		const switches = await ctx.get(ToolsKind.contract, { workspace, thing });
+		await switches.switchTool?.({ tool: "signout", on }, ctx);
+	}, context);
+}
 
 /** Runs `code` as the agent's one script; what it returned. */
 async function script(code: string): Promise<Record<string, unknown>> {
