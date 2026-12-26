@@ -76,6 +76,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+	// The server removes its folder on closing, where the helper may still be being built.
+	await alertsBecome((state) => state !== "starting");
 	await t.close(context);
 	await mac.close();
 	await rm(folder, { recursive: true, force: true });
@@ -255,13 +257,13 @@ describe("the Mac", () => {
 });
 
 it("says when alerts are blocked, and when they can't be built", async () => {
-	await alertsBecome("ready");
+	await alertsBecome((state) => state === "ready");
 	await mac.says({ kind: "denied" });
-	await alertsBecome("denied");
+	await alertsBecome((state) => state === "denied");
 	await t.close(context);
 	await mac.withoutCompiler();
 	await start();
-	await alertsBecome("unavailable");
+	await alertsBecome((state) => state === "unavailable");
 });
 
 async function start(): Promise<void> {
@@ -356,9 +358,9 @@ async function awake<K extends "state" | "working">(
 	});
 }
 
-async function alertsBecome(state: string): Promise<void> {
+async function alertsBecome(is: (state: string) => boolean): Promise<void> {
 	await as(async (ctx) => {
-		await until((await ctx.get(Away, {})).alerts, (value) => value === state, within(state, ctx));
+		await until((await ctx.get(Away, {})).alerts, is, within("the state of alerts", ctx));
 	});
 }
 
