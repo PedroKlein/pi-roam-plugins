@@ -7,6 +7,7 @@ as a folder source.
 | --- | --- |
 | `pedroklein.places` (coming) | **Profiles** and **Workstreams**: places with no folder of their own, configured from a folder you can share (instructions, skills, MCP servers, model defaults), with a project memory and the repos a workstream works on |
 | `pedroklein.browser` | **Browser**: a headless browser for agents through [agent-browser](https://github.com/vercel-labs/agent-browser), one per session: open, snapshot, click, fill, read, screenshot; a switch per tool |
+| `pedroklein.themes` | **Themes**: draws Pi in the colours of the [`themes` CLI](https://github.com/PedroKlein/tools/tree/main/cmd/themes)'s active theme and follows every switch |
 
 ## Install a plugin
 

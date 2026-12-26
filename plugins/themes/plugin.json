@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.themes",
+	"version": "0.1.0",
+	"title": "Themes",
+	"description": "Draws Pi in the colours of the theme the themes CLI has active, and follows it live.",
+	"requires": ["pi.chrome"]
+}
