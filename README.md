@@ -11,6 +11,7 @@ as a folder source.
 | [`pedroklein.away`](plugins/away) | Mac notifications when an agent asks, finishes or fails while you aren't looking (short questions answered from the alert), and a Mac that stays awake while agents work |
 | [`pedroklein.plan`](plugins/plan) | Agents keep a plan of steps you can watch, change and take part in; your steps arrive in the Inbox, and a plan in a place is shared by its sessions |
 | `pedroklein.browser` | **Browser**: a headless browser for agents through [agent-browser](https://github.com/vercel-labs/agent-browser), one per agent: open, snapshot, click, fill, read, screenshot; a switch per tool |
+| [`pedroklein.guard`](plugins/guard/README.md) | **Guard**: risky agent commands (force push, recursive delete, sudo, SQL deletes, secret files) wait until you allow or deny them, in the session or the Inbox; rules per place |
 | `pedroklein.themes` | **Themes**: draws Pi in the colours of the [`themes` CLI](https://github.com/PedroKlein/tools/tree/main/cmd/themes)'s active theme and follows every switch |
 
 ## Install a plugin

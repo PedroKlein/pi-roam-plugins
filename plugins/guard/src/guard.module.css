@@ -1,0 +1,168 @@
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	container-type: inline-size;
+}
+
+.form p {
+	margin: 0;
+}
+
+.command {
+	margin: 0;
+	padding: 10px 14px;
+	max-block-size: 40vh;
+	overflow: auto;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	background: var(--semantic-color-background-fill-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	font: var(--semantic-typography-code-primary);
+}
+
+.command mark {
+	padding-block: 2px;
+	background: oklch(from var(--semantic-color-text-warning) 80% 0.14 h / 0.45);
+	color: inherit;
+	font-weight: 700;
+}
+
+.place,
+.hint {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+.ran {
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	font-family: var(--semantic-typography-code-primary-font-family);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.note {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.actions > :first-child {
+	margin-inline: -8px auto;
+}
+
+@container (max-width: 30rem) {
+	.actions {
+		flex-direction: column-reverse;
+		align-items: stretch;
+	}
+
+	.actions > :first-child {
+		margin-inline: 0;
+	}
+
+	.actions > * {
+		min-block-size: 44px;
+	}
+}
+
+.chip {
+	max-inline-size: 100%;
+	margin-inline-end: auto;
+}
+
+.chipText {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.popup {
+	inline-size: min(26rem, calc(100vw - 2rem));
+	padding: var(--semantic-dimension-space-padding-small);
+}
+
+.settings {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	container-type: inline-size;
+}
+
+.settings p {
+	margin: 0;
+}
+
+.rules {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rule {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 6px;
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.ruleText {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.ruleText code {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-code-secondary);
+	overflow-wrap: anywhere;
+}
+
+.consider {
+	color: var(--semantic-color-text-warning);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.try {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.try input {
+	font-family: var(--semantic-typography-code-primary-font-family);
+}
+
+.try label,
+.verdict {
+	padding-inline: 6px;
+}
+
+.verdict {
+	min-block-size: 1.5em;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.add {
+	align-self: flex-start;
+}
+
+@container (max-width: 30rem) {
+	.rule {
+		flex-wrap: wrap;
+	}
+
+	.ruleText {
+		flex-basis: 100%;
+	}
+}
