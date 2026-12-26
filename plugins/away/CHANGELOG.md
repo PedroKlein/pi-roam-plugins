@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Guests no longer see its settings, which only ever counted for the owner.
+
 ## [0.1.0]
 
 - Mac notifications for open requests (short choices answered from the alert) and for finished or failed runs, quiet

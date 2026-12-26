@@ -154,7 +154,7 @@ it("goes where an alert leads, in the Mac app", { skip: BROWSER_SKIP }, async ()
 	assert.deepEqual(browser.errors, []);
 });
 
-it("has no button for anyone but the owner", { skip: BROWSER_SKIP }, async () => {
+it("has no button and no settings for anyone but the owner", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage(
 		{ plugins: [ROOT], as: async (server) => person(server, { name: "Ada" }, context), viewport: DESKTOP },
 		context,
@@ -168,6 +168,9 @@ it("has no button for anyone but the owner", { skip: BROWSER_SKIP }, async () =>
 		true,
 	);
 
+	await page.open("/?modal=pi.chrome.me/preferences");
+	await page.browser.wait(`document.body.innerText.includes("Theme")`);
+	assert.equal(await page.browser.evaluate<boolean>(`document.body.innerText.includes("Keep awake")`), false);
 	assert.deepEqual(page.browser.errors, []);
 });
 
