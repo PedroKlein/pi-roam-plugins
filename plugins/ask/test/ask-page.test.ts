@@ -19,6 +19,7 @@ import {
 	type OpenedPage,
 	openPage,
 	owner,
+	PHONE,
 	SHOTS,
 	TEST_MODEL_PROVIDER,
 	targetPath,
@@ -80,7 +81,7 @@ afterEach(async () => {
 	}
 });
 
-it("answers several questions, one explained in private first", { skip: BROWSER_SKIP }, async () => {
+it("answers several questions, explained in private first", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await sessionAsking({
 		questions: [STORE, CHECKS, NAME],
 		meanwhile: "I write the tests",
@@ -90,16 +91,24 @@ it("answers several questions, one explained in private first", { skip: BROWSER_
 	await browser.screenshot(join(SHOTS, "ask-form.png"));
 
 	await press(browser, '[data-ask-option="Postgres"] [role="radio"]');
-	await press(browser, '[data-ask-note-on="Postgres"]');
 	await write(browser, '[data-ask-option-note="Postgres"]', "Same database as users");
 
 	await press(browser, '[data-ask-explain="Redis"]');
-
-	await browser.wait(
-		`document.querySelector("[data-ask-explanation]")?.textContent === ${JSON.stringify(EXPLANATION)}`,
-	);
-
+	await explained(browser, 1);
+	await press(browser, '[data-ask-suggestion="When would I regret it?"]');
+	await explained(browser, 2);
 	await browser.screenshot(join(SHOTS, "ask-explain.png"));
+
+	await press(browser, '[data-ask-explain=""]');
+	await explained(browser, 1);
+	await press(browser, '[data-ask-suggestion="Compare the options"]');
+	await explained(browser, 2);
+	await browser.screenshot(join(SHOTS, "ask-explain-question.png"));
+
+	await press(browser, "[data-ask-explain-close]");
+	await browser.wait(`!document.querySelector("[data-ask-explained]")`);
+	await press(browser, '[data-ask-explain="Redis"]');
+	await explained(browser, 2);
 
 	await press(browser, "[data-ask-next]");
 	await press(browser, '[data-ask-option="Lint and types"] [role="checkbox"]');
@@ -107,10 +116,8 @@ it("answers several questions, one explained in private first", { skip: BROWSER_
 	await write(browser, "[data-ask-custom]", "A smoke test after deploy");
 	await browser.screenshot(join(SHOTS, "ask-multi.png"));
 	await press(browser, "[data-ask-next]");
-	await press(browser, "[data-ask-next]");
-	await write(browser, "[data-ask-note]", "Keep it small");
-	await browser.wait(`document.querySelector("[data-ask-form]").innerText.includes("Same database as users")`);
-	await browser.screenshot(join(SHOTS, "ask-review.png"));
+	await browser.wait(`document.querySelector("[data-ask-form]").innerText.includes("1 not answered")`);
+	await browser.screenshot(join(SHOTS, "ask-last.png"));
 	await press(browser, "[data-ask-send]");
 
 	await browser.wait(`document.querySelector('[data-ask-answers="resolved"]')`);
@@ -118,21 +125,54 @@ it("answers several questions, one explained in private first", { skip: BROWSER_
 	assert.equal(
 		await browser.evaluate<string>(`document.querySelector("[data-ask-answers]").innerText.replace(/\\n+/g, "\\n")`),
 		[
+			"You answered",
 			"Store",
 			"Postgres",
-			"On Postgres: Same database as users",
+			"Same database as users",
 			"Checks",
 			"Lint and types, Browser tests, A smoke test after deploy",
 			"Name",
 			"Skipped",
-			"Note",
-			"Keep it small",
 		].join("\n"),
 	);
 
 	await browser.wait(`!document.querySelector("[data-ask-form]")`);
 	await browser.wait(`document.body.innerText.includes("Thanks, going on.")`);
+	assert.equal(await browser.evaluate<boolean>(`document.body.innerText.includes("regret")`), false);
 	await browser.screenshot(join(SHOTS, "ask-answered.png"));
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("leads back to questions that scrolled out of sight", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await sessionAsking(
+		{ questions: [STORE, CHECKS] },
+		Array.from({ length: 40 }, (_, line) => `Step ${String(line)} is done.`).join("\n\n"),
+	);
+
+	await browser.wait(`document.querySelector("[data-ask-waiting]")?.innerText.includes("2 questions are waiting")`);
+	await browser.screenshot(join(SHOTS, "ask-waiting.png"));
+	await press(browser, "[data-ask-waiting]");
+	await browser.wait(`!document.querySelector("[data-ask-waiting]")`);
+	await press(browser, '[data-ask-option="Redis"] [role="radio"]');
+	await browser.wait(`document.querySelector('[data-ask-option="Redis"] [aria-checked="true"]')`);
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("explains in a drawer on a phone", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await sessionAsking({ questions: [STORE, CHECKS] });
+	await browser.size(PHONE);
+	await browser.colorScheme("dark");
+	await press(browser, '[data-ask-option="Redis"] [role="radio"]');
+	await browser.screenshot(join(SHOTS, "ask-phone.png"));
+	await press(browser, '[data-ask-explain="Redis"]');
+	await browser.wait(`document.querySelector('[role="dialog"] [data-ask-explained]')`);
+	await explained(browser, 1);
+	await browser.screenshot(join(SHOTS, "ask-phone-explain.png"));
+	await press(browser, "[data-ask-explain-close]");
+	await browser.wait(`!document.querySelector("[data-ask-explained]")`);
+	await browser.wait(`document.querySelector('[data-ask-option="Redis"] [aria-checked="true"]')`);
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
@@ -161,7 +201,7 @@ it("keeps a half-filled form when I go on in the Inbox", { skip: BROWSER_SKIP },
 	);
 
 	await browser.evaluate(
-		`[...document.querySelectorAll("a, button")].find((e) => e.textContent.includes("Store · Checks")).click()`,
+		`[...document.querySelectorAll("a, button")].find((e) => e.textContent.includes("Store, Checks")).click()`,
 	);
 
 	await browser.wait(`document.querySelector("[data-ask-form]")`);
@@ -171,11 +211,11 @@ it("keeps a half-filled form when I go on in the Inbox", { skip: BROWSER_SKIP },
 	assert.deepEqual(server.errors, []);
 });
 
-/** The page on a session whose agent asked with `args` and then went on. */
-async function sessionAsking(args: object): Promise<OpenedPage> {
+/** The page on a session whose agent asked with `args` and then went on, telling of its `work`. */
+async function sessionAsking(args: object, work = ""): Promise<OpenedPage> {
 	assert.ok(page !== undefined && folder !== undefined);
 	const opened = page;
-	const work = folder;
+	const at = folder;
 	const by = { kind: "person", person: opened.as.person } as const;
 
 	const { pi, home } = await opened.server.host.root(async (ctx) => {
@@ -185,7 +225,7 @@ async function sessionAsking(args: object): Promise<OpenedPage> {
 		const made = await makeWorkspace(
 			things,
 			Project,
-			{ workspace: root, name: "Home", input: { folder: work }, by },
+			{ workspace: root, name: "Home", input: { folder: at }, by },
 			ctx,
 		);
 
@@ -202,7 +242,7 @@ async function sessionAsking(args: object): Promise<OpenedPage> {
 				callAnswer("codemode", {
 					code: `return await tools.pedroklein__ask__tools__ask(${JSON.stringify(args)});`,
 				}),
-				"I asked you about the sign-in. Meanwhile I'm writing its tests.",
+				`${work}\n\nI asked you about the sign-in. Meanwhile I'm writing its tests.`,
 				"Thanks, going on.",
 			],
 		},
@@ -222,6 +262,13 @@ async function sessionAsking(args: object): Promise<OpenedPage> {
 	await say(opened, "Add a sign-in page.", "I asked you about the sign-in. Meanwhile I'm writing its tests.");
 
 	return opened;
+}
+
+/** Waits until the open explanation holds `turns` answers. */
+async function explained(browser: OpenedPage["browser"], turns: number): Promise<void> {
+	await browser.wait(
+		`[...document.querySelectorAll("[data-ask-explanation]")].filter((e) => e.textContent === ${JSON.stringify(EXPLANATION)}).length === ${String(turns)}`,
+	);
 }
 
 /** Sends `text` and waits for the agent's `answer`, its time below it: that row comes last and moves the page. */

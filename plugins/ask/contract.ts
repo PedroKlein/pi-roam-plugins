@@ -59,7 +59,6 @@ const ANSWER_TEXT = str({ max: 20_000 });
 
 const Answer = obj({
 	answers: arr(obj({ picked: arr(str()), custom: opt(ANSWER_TEXT), notes: opt(map(ANSWER_TEXT)) }), { max: 10 }),
-	note: opt(ANSWER_TEXT),
 });
 
 /** The answers to a form's questions, in their order: one left empty is not answered. `notes` are by option label. */
@@ -91,7 +90,6 @@ const AnswerRow = obj({ label: str(), answer: opt(str()), notes: arr(obj({ optio
 export const Settled = obj({
 	status: oneOf("resolved", "declined", "expired"),
 	rows: arr(AnswerRow),
-	note: opt(str()),
 });
 
 /** How a form ended, as its entry in the conversation draws it: a row per question, `answer` absent when skipped. */

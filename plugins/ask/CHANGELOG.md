@@ -3,5 +3,5 @@
 ## [0.1.0]
 
 - Agents ask with a form (one option, several, or a text; descriptions, recommended options, notes, several questions
-  at once) and go on working until the answers arrive as a message.
+  one at a time) and go on working until the answers arrive as a message.
 - Explain a question or an option in private, with follow-ups.

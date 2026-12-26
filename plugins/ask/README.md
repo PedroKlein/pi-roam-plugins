@@ -8,12 +8,14 @@ Agents ask with a form and keep working until you answer. The Pi Roam version of
 The form shows in the conversation, and in the Inbox like any other request.
 
 - A question takes one option, several, or a text. Options carry a description, and the agent marks what it recommends.
-- **Something else…** takes an answer of my own. **Note** adds words to any option, picked or not.
-- Several questions come as tabs, with a review before I send. I can skip some.
-- **You decide** hands the choice back: the agent goes on with what it recommended.
-- **Explain** asks the session's model about a question or an option, with what was said so far as background, and takes
-  follow-ups. It is private: the agent never sees it. It needs the right to send messages in the session, and its cost
-  counts to the session.
+- **Something else…** takes an answer of my own. A picked option takes a note.
+- Several questions come one at a time, under steps that show each answer. I can skip some.
+- **Let the agent decide** hands the choice back: the agent goes on with what it recommended.
+- **Explain**, on a question or an option, asks the session's model, with what was said so far as background. It opens
+  beside the options (a drawer on a phone) and takes follow-ups, some ready-made. It is private: nothing of it enters
+  the conversation. It needs the right to send messages in the session, and its cost counts to the session. Opening one
+  again costs nothing until the page reloads.
+- A button under the composer leads back to questions that scrolled out of sight.
 
 Nothing waits for me. The agent goes on with work that doesn't depend on the answer, or ends its turn, and the form can
 say what it does meanwhile. My answers arrive as a message in the conversation that asked (a subagent's too): between
@@ -48,9 +50,8 @@ And later, as a message:
 ```text
 Answers to your questions:
 - Store: Postgres
-    → on "Redis": "no new service"
+    → on "Postgres": "same database as users"
 - Checks: (skipped: use your best judgment)
-- Note on all of it: Keep it small
 ```
 
 An agent that no longer needs an answer closes the form with `pi__things__workspace__withdraw({ request })`.

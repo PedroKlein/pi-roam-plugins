@@ -102,11 +102,10 @@ it("lets the agent go on while the form is open, then brings it every answer", a
 			{
 				answer: {
 					answers: [
-						{ picked: ["Postgres"], notes: { Redis: "no new service" } },
+						{ picked: ["Postgres"], notes: { Postgres: "no new service" } },
 						{ picked: ["Lint", "E2E"], custom: "a smoke test" },
 						{ picked: [] },
 					],
-					note: "Keep it small",
 				},
 			},
 			ctx,
@@ -120,10 +119,9 @@ it("lets the agent go on while the form is open, then brings it every answer", a
 		[
 			"Answers to your questions:",
 			"- Store: Postgres",
-			'    → on "Redis": "no new service"',
+			'    → on "Postgres": "no new service"',
 			"- Checks: Lint, E2E, a smoke test",
 			"- Name: (skipped: use your best judgment)",
-			"- Note on all of it: Keep it small",
 		].join("\n"),
 	);
 
@@ -181,7 +179,13 @@ it("refuses a form that can't be answered, and an answer the form doesn't have",
 	assert.match(toolResults(view)[0] ?? "", /"Store" needs options/);
 	const request = await asked();
 
-	for (const answers of [[{ picked: ["MySQL"] }], [{ picked: ["Redis", "Postgres"] }], [{ picked: [] }], []]) {
+	for (const answers of [
+		[{ picked: ["MySQL"] }],
+		[{ picked: ["Redis", "Postgres"] }],
+		[{ picked: [] }],
+		[{ picked: ["Postgres"], notes: { Redis: "no" } }],
+		[],
+	]) {
 		await assert.rejects(
 			as(owner, async (ctx) => (await ctx.get(Request, { request })).answer?.({ answer: { answers } }, ctx)),
 			JSON.stringify(answers),

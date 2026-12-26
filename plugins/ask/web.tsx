@@ -3,15 +3,18 @@
 import { agentTool, defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { ChatBubbleIcon, CheckRow, requestForm } from "@earendil-works/pi-roam/v1/web";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
-import { entryRenderer, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { composerPart, entryRenderer, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { AnswersEntry, Questions, TOOL_SWITCHES, ToolsKind } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { askPlugin } from "./plugin.ts";
 import { AnswersCard } from "./src/answers-card.tsx";
 import { AskForm } from "./src/ask-form.tsx";
+import { WaitingChip } from "./src/waiting-chip.tsx";
 
 export default defineFacet((_host, self) => {
 	requestForm(self, Questions, AskForm, { icon: ChatBubbleIcon, keepDraft: true });
 	entryRenderer(self, AnswersEntry, AnswersCard);
+	composerPart(self, { slot: "below", part: askPlugin.id("waiting"), component: WaitingChip });
 
 	toolCard(self, agentTool(ToolsKind.name, "ask"), {
 		describe: () => ({ kind: "tool", verb: messages.message("asked") }),

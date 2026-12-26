@@ -8,7 +8,7 @@ export function questionsTitle(questions: Questions): string {
 
 	return questions.length === 1 && first !== undefined
 		? first.prompt
-		: questions.map(({ label }) => label).join(" · ");
+		: `${String(questions.length)} questions: ${questions.map(({ label }) => label).join(", ")}`;
 }
 
 /** What is wrong with `questions`, in words for the agent. */
@@ -26,7 +26,7 @@ export function questionsProblem(questions: Questions): string | undefined {
 	return undefined;
 }
 
-export function answerProblem(questions: Questions, { answers, note }: AskAnswer): string | undefined {
+export function answerProblem(questions: Questions, { answers }: AskAnswer): string | undefined {
 	if (answers.length !== questions.length) {
 		return "one answer per question is needed";
 	}
@@ -43,19 +43,17 @@ export function answerProblem(questions: Questions, { answers, note }: AskAnswer
 			return `"${question.label}" takes one answer`;
 		}
 
-		if (Object.keys(notes).some((label) => !labels.includes(label))) {
-			return `"${question.label}" has a note on no option of its own`;
+		if (Object.keys(notes).some((label) => !picked.includes(label))) {
+			return `"${question.label}" has a note on an option that isn't picked`;
 		}
 	}
 
-	return isBlank(note) && answers.every((answer) => !isAnswered(answer)) ? "nothing is answered" : undefined;
+	return answers.every(({ picked, custom }) => picked.length === 0 && isBlank(custom))
+		? "nothing is answered"
+		: undefined;
 }
 
-export function isAnswered({ picked, custom, notes = {} }: AskAnswer["answers"][number]): boolean {
-	return picked.length > 0 || !isBlank(custom) || Object.values(notes).some((note) => !isBlank(note));
-}
-
-export function settledRows({ questions }: AskInput, { answers, note }: AskAnswer): Omit<Settled, "status"> {
+export function settledRows({ questions }: AskInput, { answers }: AskAnswer): Omit<Settled, "status"> {
 	return {
 		rows: questions.map(({ label, options = [] }, index) => {
 			const { picked, custom, notes = {} } = answers[index] ?? { picked: [] };
@@ -71,12 +69,11 @@ export function settledRows({ questions }: AskInput, { answers, note }: AskAnswe
 				}),
 			};
 		}),
-		...(isBlank(note) ? {} : { note: note.trim() }),
 	};
 }
 
 /** What the agent reads once the form with `title` ended. */
-export function settledText({ status, rows, note }: Settled, title: string): string {
+export function settledText({ status, rows }: Settled, title: string): string {
 	if (status !== "resolved") {
 		const how = status === "declined" ? "The person left this to you" : "Nobody answered in time";
 
@@ -86,10 +83,9 @@ export function settledText({ status, rows, note }: Settled, title: string): str
 	return [
 		"Answers to your questions:",
 		...rows.flatMap(({ label, answer, notes }) => [
-			`- ${label}: ${answer ?? (notes.length > 0 ? "(nothing picked, see the notes)" : "(skipped: use your best judgment)")}`,
+			`- ${label}: ${answer ?? "(skipped: use your best judgment)"}`,
 			...notes.map((each) => `    → on "${each.option}": "${each.note}"`),
 		]),
-		...(note === undefined ? [] : [`- Note on all of it: ${note}`]),
 	].join("\n");
 }
 

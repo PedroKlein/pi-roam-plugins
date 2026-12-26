@@ -1,15 +1,16 @@
 // The form of an agent's questions, the same in the conversation, the Inbox and the full sheet: one question at a time,
-// and a review of all of them before several are sent.
-import { Button, Notice, Stack, Tabs, TextArea } from "@earendil-works/elanor-react";
+// under steps that show each one's answer.
+import { Button, Notice, Stack, Tabs } from "@earendil-works/elanor-react";
 import type { RequestId } from "@earendil-works/pi-roam/v1";
-import { type RequestFormProps, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { CheckIcon, type RequestFormProps, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
 import type { AskAnswer, AskInput } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { answerProblem, isAnswered, settledRows } from "./answers.ts";
+import { answerProblem, settledRows } from "./answers.ts";
 import { AnswerRows } from "./answers-card.tsx";
 import styles from "./ask.module.css";
 import { QuestionFields } from "./question-fields.tsx";
+import { useWaitingForm } from "./waiting-forms.ts";
 
 /** Forms being filled in: Pi Roam drops a form's draft when the page leaves it. Gone with a reload. */
 const drafts = new Map<RequestId, AskAnswer>();
@@ -19,6 +20,13 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 	const { questions, meanwhile, conversation } = input;
 	const { t } = useMessages(messages);
 	const [step, setStep] = useState(0);
+
+	const form = useWaitingForm(request, {
+		waits: compact && canAnswer,
+		session,
+		conversation,
+		questions: questions.length,
+	});
 
 	if (!canAnswer && !refreshing) {
 		// In the conversation the answers stand right below, in their own card.
@@ -33,12 +41,13 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 	};
 
 	const several = questions.length > 1;
+	const { rows } = settledRows(input, answer);
+	const open = rows.filter((row) => row.answer === undefined).length;
+	const sends = open === 0 || step === questions.length - 1;
 	const question = questions[step];
-	const reviewing = question === undefined;
-	const ready = canAnswer && !pending && answerProblem(questions, answer) === undefined;
 
 	return (
-		<Stack align="stretch" className={styles["form"]} data-ask-form="" gap="medium">
+		<Stack align="stretch" className={styles["form"]} data-ask-form="" gap="medium" ref={form}>
 			{meanwhile === undefined ? null : <span className={styles["quiet"]}>{t("meanwhile", meanwhile)}</span>}
 			{several ? (
 				<Tabs.Root
@@ -47,48 +56,40 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 					}}
 					value={step}
 				>
-					<Tabs.List aria-label={t("questions")} className={styles["tabs"]}>
-						{questions.map(({ label }, index) => (
-							<Tabs.Tab data-ask-tab={index} key={label} value={index}>
-								{isAnswered(answer.answers[index] ?? { picked: [] }) ? `${label} ✓` : label}
+					<Tabs.List aria-label={t("questions")} className={styles["steps"]}>
+						{rows.map((row, index) => (
+							<Tabs.Tab
+								className={styles["step"]}
+								data-answered={row.answer !== undefined}
+								data-ask-step={index}
+								key={row.label}
+								value={index}
+							>
+								<span className={styles["stepLabel"]}>
+									{row.label}
+									{row.answer === undefined ? null : <CheckIcon />}
+								</span>
+								<span className={styles["stepAnswer"]}>{row.answer ?? t("notAnswered")}</span>
 							</Tabs.Tab>
 						))}
-						<Tabs.Tab data-ask-tab="review" value={questions.length}>
-							{t("review")}
-						</Tabs.Tab>
-						<Tabs.Indicator />
 					</Tabs.List>
 				</Tabs.Root>
 			) : null}
-			{reviewing ? (
-				<AnswerRows {...settledRows(input, { answers: answer.answers })} />
-			) : (
+			{question === undefined ? null : (
 				<QuestionFields
 					answer={answer.answers[step] ?? { picked: [] }}
 					conversation={conversation}
 					disabled={pending}
 					key={step}
 					onChange={(next) => {
-						change({ ...answer, answers: answer.answers.with(step, next) });
+						change({ answers: answer.answers.with(step, next) });
 					}}
 					question={question}
+					request={request}
 					session={session}
 					titled={several}
 				/>
 			)}
-			{reviewing || !several ? (
-				<TextArea
-					aria-label={t("overallNote")}
-					data-ask-note=""
-					disabled={pending}
-					onValueChange={(note) => {
-						change({ ...answer, note });
-					}}
-					placeholder={t("overallNote")}
-					rows={1}
-					value={answer.note ?? ""}
-				/>
-			) : null}
 			{failed ? (
 				<Notice.Root live={false} semantic="negative">
 					<Notice.Icon />
@@ -104,17 +105,17 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 				>
 					{t("decide")}
 				</Button>
-				{step > 0 ? (
+				{several && sends && open > 0 ? <span className={styles["quiet"]}>{t("open", open)}</span> : null}
+				{sends ? (
 					<Button
-						hierarchy="secondary"
-						onClick={() => {
-							setStep(step - 1);
-						}}
+						data-ask-send=""
+						disabled={!canAnswer || pending || answerProblem(questions, answer) !== undefined}
+						onClick={() => void props.answer(answer)}
+						pending={pending}
 					>
-						{t("back")}
+						{t(several ? "sendAll" : "send")}
 					</Button>
-				) : null}
-				{several && !reviewing ? (
+				) : (
 					<Button
 						data-ask-next=""
 						onClick={() => {
@@ -122,10 +123,6 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 						}}
 					>
 						{t("next")}
-					</Button>
-				) : (
-					<Button data-ask-send="" disabled={!ready} onClick={() => void props.answer(answer)} pending={pending}>
-						{t(several ? "sendAll" : "send")}
 					</Button>
 				)}
 			</div>
