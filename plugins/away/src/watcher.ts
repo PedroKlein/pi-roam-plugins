@@ -18,6 +18,7 @@ import {
 	type Static,
 	sessionOf,
 	untilAborted,
+	type Watchable,
 	Workspace,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
@@ -42,7 +43,7 @@ import {
 import { Keeper } from "./awake.ts";
 import type { Alert, Helper } from "./helper.ts";
 import { type QuickAnswer, quickAnswers } from "./quick-answers.ts";
-import { type Ended, hasRead, isMuted, Runs, workingIn } from "./runs.ts";
+import { type Ended, isMuted, Runs, workingIn } from "./runs.ts";
 
 /** Time for a page to show an answer or a form before it alerts, and for several to join into one alert. */
 const SETTLE_MS = 3000;
@@ -65,7 +66,7 @@ export interface WatcherOptions {
 	readonly runtime: ServerRuntime;
 	readonly helper: Helper;
 	/** Where the owner's focused windows are: session ids, or `INBOX`. */
-	readonly looking: () => readonly string[];
+	readonly looking: Watchable<readonly string[]>;
 	readonly awake: (next: Awake) => void;
 	readonly opened: (next: Opened) => void;
 }
@@ -87,6 +88,9 @@ class Watcher {
 	readonly #runs = new Runs();
 	readonly #keeper = new Keeper();
 	readonly #shown = new Map<string, Shown>();
+	/** When a focused window last showed a session, for those no window shows now. */
+	readonly #lookedAt = new Map<string, number>();
+	#looking: readonly string[] = [];
 	#rows: readonly SelectionRow[] = [];
 	#open: readonly RequestRow[] = [];
 	#seen: ReadonlySet<string> | undefined;
@@ -113,6 +117,7 @@ class Watcher {
 
 		try {
 			await Promise.all(PREFERENCES.map(async (preference) => this.#followSetting(preference)));
+			await this.#followLooking();
 			await this.#followSessions();
 			await this.#followRequests();
 			await untilAborted(this.#ctx);
@@ -137,6 +142,24 @@ class Watcher {
 		watch.start(async (call) => {
 			if (call.kind === "value") {
 				take(call.value);
+			}
+
+			return Promise.resolve();
+		});
+	}
+
+	async #followLooking(): Promise<void> {
+		const watch = await this.#options.looking.watch(this.#ctx);
+		this.#looking = watch.value;
+
+		watch.start(async (call) => {
+			if (call.kind === "value") {
+				for (const at of this.#looking) {
+					this.#lookedAt.set(at, Date.now());
+				}
+
+				this.#looking = call.value;
+				this.#forget();
 			}
 
 			return Promise.resolve();
@@ -252,32 +275,24 @@ class Watcher {
 	}
 
 	async #alert(): Promise<void> {
-		const ended = this.#finished.splice(0);
+		// A session that ended twice meanwhile alerts for the last time only.
+		const ended = [...new Map(this.#finished.splice(0).map((run) => [run.session, run])).values()];
 		const asked = this.#asked.splice(0);
 
 		if (this.#setting(PausedUntil) > Date.now()) {
 			return;
 		}
 
-		const looking = this.#options.looking();
 		const runs = this.#setting(RunAlerts);
 		const least = runs === "long" ? LONG_RUN_MS : 0;
 
-		const unseen = ended.filter(({ session, failed, ms, answeredAt }) => {
-			const row = this.#rowOf(session);
-
-			return (
-				runs !== "none" &&
-				ms >= least &&
-				!isMuted(row) &&
-				!looking.includes(session) &&
-				(failed !== undefined || !hasRead(row, answeredAt))
-			);
-		});
+		const unseen = ended.filter(
+			(run) => runs !== "none" && run.ms >= least && !isMuted(this.#rowOf(run.session)) && !this.#hasSeen(run),
+		);
 
 		if (this.#setting(AskAlerts)) {
 			for (const row of this.#open) {
-				if (asked.includes(row.request) && !this.#isSeen(row, looking)) {
+				if (asked.includes(row.request) && !this.#isQuiet(row)) {
 					await this.#alertRequest(row);
 				}
 			}
@@ -292,8 +307,16 @@ class Watcher {
 		}
 	}
 
-	#isSeen(row: RequestRow, looking: readonly string[]): boolean {
-		return looking.includes(INBOX) || looking.includes(row.workspace) || isMuted(this.#rowOf(row.workspace));
+	#isQuiet({ workspace }: RequestRow): boolean {
+		return this.#looking.includes(INBOX) || this.#looking.includes(workspace) || isMuted(this.#rowOf(workspace));
+	}
+
+	/**
+	 * Whether a focused window showed the session since the run ended. Roam's own read mark won't do: it is also set by a
+	 * window left open behind another app.
+	 */
+	#hasSeen({ session, endedAt }: Ended): boolean {
+		return this.#looking.includes(session) || (this.#lookedAt.get(session) ?? 0) >= endedAt;
 	}
 
 	async #alertRequest(row: RequestRow): Promise<void> {
@@ -334,7 +357,7 @@ class Watcher {
 
 		this.#show(
 			{
-				id: `runs:${first.session}:${String(first.answeredAt)}`,
+				id: `runs:${first.session}:${String(first.endedAt)}`,
 				title: `${String(runs.length)} sessions finished${failed === 0 ? "" : `, ${String(failed)} with an error`}`,
 				subtitle: [...places].join(", "),
 				body: cut(runs.map(({ name }) => name).join(" · ")),
@@ -390,13 +413,13 @@ class Watcher {
 		this.#options.helper.show(alert);
 	}
 
-	/** Takes back the alerts whose answers were read or whose requests are settled. */
+	/** Takes back the alerts whose sessions were seen or whose requests are settled. */
 	#forget(): void {
 		const gone = [...this.#shown]
 			.filter(([, { place, about }]) =>
 				place.request !== null
 					? !this.#open.some(({ request }) => request === place.request)
-					: about.every((run) => run.failed === undefined && hasRead(this.#rowOf(run.session), run.answeredAt)),
+					: about.every((run) => this.#hasSeen(run)),
 			)
 			.map(([id]) => id);
 
@@ -429,9 +452,9 @@ class Watcher {
 		this.#options.opened({ place: this.#unreadOf(shown), at: Date.now() });
 	}
 
-	/** Several finished sessions open at the first one still unread. */
+	/** Several finished sessions open at the first one still unseen. */
 	#unreadOf({ place, about }: Shown): Place {
-		const unread = about.find((run) => !hasRead(this.#rowOf(run.session), run.answeredAt));
+		const unread = about.find((run) => !this.#hasSeen(run));
 
 		return unread === undefined ? place : { session: unread.session, request: null };
 	}

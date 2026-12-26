@@ -10,10 +10,12 @@ import {
 	BACKGROUND_CONTEXT as context,
 	type FolderPath,
 	Question,
+	type SessionId,
 	sessionOf,
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { makeWorkspace, raiseAsServer, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -31,13 +33,14 @@ import {
 	targetPath,
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
+import { RunAlerts } from "../contract.ts";
 import { type FakeMac, fakeMac } from "./fake-mac.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BUTTON = "[data-away]";
 
 /** The test model repeats its last answer: a session that never ends its run. */
-const WORK = callAnswer("codemode", { code: "return 1;" });
+const STEP = callAnswer("codemode", { code: "return 1;" });
 
 /** What the Mac app's web view gives a page: the channel by which Pi's page knows it is in the app. */
 const APP = "window.webkit = { messageHandlers: { piHost: { postMessage: () => {} } } }";
@@ -114,8 +117,27 @@ it("says when macOS blocks alerts, on a phone too", { skip: BROWSER_SKIP }, asyn
 	assert.deepEqual(browser.errors, []);
 });
 
+it("alerts for the session on screen behind another app", { skip: BROWSER_SKIP }, async () => {
+	const opened = await openedAtSession({ before: "document.hasFocus = () => false", script: ["First.", "All done."] });
+	const { browser, server, session } = opened;
+	await browser.wait(`document.body.innerText.includes("First.")`);
+
+	await (await server.client(opened.as, context)).root(async (ctx) => {
+		const mine = await ctx.get(MyPreferences, { key: RunAlerts.name });
+		await mine.set({ version: RunAlerts.version, value: "all" }, ctx);
+	}, context);
+
+	await send(opened, session);
+	await browser.wait(`document.body.innerText.includes("All done.")`);
+	await until(async () => (await mac.shown()).at(-1)?.body === "All done.");
+	assert.deepEqual(await mac.removed(), []);
+	await browser.evaluate(`document.hasFocus = () => true, window.dispatchEvent(new Event("focus")), null`);
+	await until(async () => (await mac.removed()).length === 1);
+	assert.deepEqual(browser.errors, []);
+});
+
 it("goes where an alert leads, in the Mac app", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await openedAtSession(APP);
+	const { browser, server } = await openedAtSession({ before: APP });
 	await browser.wait(`document.querySelector(${JSON.stringify(BUTTON)})`);
 
 	await server.host.root(async (ctx) => {
@@ -150,7 +172,13 @@ it("has no button for anyone but the owner", { skip: BROWSER_SKIP }, async () =>
 });
 
 /** The owner's page on a session whose agent works, in a place with one more session. */
-async function openedAtSession(before?: string): Promise<OpenedPage> {
+async function openedAtSession({
+	before,
+	script = [STEP],
+}: {
+	readonly before?: string;
+	readonly script?: readonly string[];
+} = {}): Promise<OpenedPage & { readonly session: SessionId }> {
 	page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
 	const opened = page;
 	const by = { kind: "person", person: opened.as.person } as const;
@@ -169,7 +197,7 @@ async function openedAtSession(before?: string): Promise<OpenedPage> {
 		return { pi: root, home: made.workspace };
 	}, context);
 
-	const provider = await testModelProvider(opened.server, { workspace: home, by: opened.as, script: [WORK] }, context);
+	const provider = await testModelProvider(opened.server, { workspace: home, by: opened.as, script }, context);
 
 	const session = await opened.server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
@@ -185,15 +213,6 @@ async function openedAtSession(before?: string): Promise<OpenedPage> {
 
 		const id = sessionOf(made.workspace);
 
-		await (await ctx.get(SessionControl, { session: id })).send(
-			{
-				text: "Move the login sessions out of memory.",
-				author: { ...by, name: opened.as.name },
-				requestId: uuidv7(),
-			},
-			ctx,
-		);
-
 		return id;
 	}, context);
 
@@ -201,9 +220,23 @@ async function openedAtSession(before?: string): Promise<OpenedPage> {
 		await opened.browser.call("Page.addScriptToEvaluateOnNewDocument", { source: before });
 	}
 
+	await send(opened, session);
 	await opened.open(targetPath([pi, home, session], { kind: "workspace", workspace: session }));
 
-	return opened;
+	return { ...opened, session };
+}
+
+async function send({ server, as }: OpenedPage, session: SessionId): Promise<void> {
+	await server.host.root(async (ctx) => {
+		await (await ctx.get(SessionControl, { session })).send(
+			{
+				text: "Move the login sessions out of memory.",
+				author: { kind: "person", person: as.person, name: as.name },
+				requestId: uuidv7(),
+			},
+			ctx,
+		);
+	}, context);
 }
 
 async function until(done: () => Promise<boolean>): Promise<void> {

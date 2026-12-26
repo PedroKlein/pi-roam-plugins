@@ -35,7 +35,7 @@ export default defineFacet((host, facet) => {
 		const awake = self.writable<Awake>({ state: "may-sleep", working: 0 });
 		const alerts = self.writable<AlertsState>("starting");
 		const opened = self.writable<Opened | null>(null);
-		const pages = host.references(Looking);
+		const looking = self.derive([host.references(Looking)], ([pages]) => pages.map(({ params }) => params.at));
 
 		self.onLive(async (ctx) => {
 			const helper = startHelper(
@@ -51,7 +51,7 @@ export default defineFacet((host, facet) => {
 					{
 						runtime: runtime.value,
 						helper,
-						looking: () => pages.value.map(({ params }) => params.at),
+						looking,
 						awake: (next) => {
 							awake.set(next);
 						},
