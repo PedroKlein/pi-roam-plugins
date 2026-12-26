@@ -7,6 +7,7 @@ import {
 	ErrorLine,
 	FolderOpenIcon,
 	type Held,
+	LanIcon,
 	LayersIcon,
 	SheetFrame,
 	useAction,
@@ -26,27 +27,33 @@ import { Section } from "./section.tsx";
 
 const CHILDREN = ["children"] as const;
 const REPOS = ["repos"] as const;
+const NO_READ = [] as const;
 
-/** The places right inside `workspace`; a profile offers New workstream, a workstream shows this only once it has some. */
+/**
+ * The places right inside `workspace`; a profile offers New workstream, a workstream shows this only once it has some.
+ * `onMap` shows how they connect on a map, when they do.
+ */
 export function PlacesSection({
 	workspace,
 	profile,
+	mapped,
+	onMap,
 }: {
 	readonly workspace: WorkspaceId;
 	readonly profile: boolean;
+	readonly mapped: boolean;
+	readonly onMap: (() => void) | undefined;
 }): JSX.Element | null {
 	const { t } = useMessages(messages);
-	const sheet = useSheet();
 	const hold = useWorkspace(workspace, CHILDREN);
-	const held = hold.kind === "ready" ? hold.held : undefined;
-	const makes = useWatch(held?.can.present?.makes);
 
-	if (held === undefined) {
+	if (hold.kind !== "ready") {
 		return null;
 	}
 
-	const make = held.can.make;
-	const inside = held.data.children.rows.filter((row) => row.kind === Profile.name || row.kind === Workstream.name);
+	const inside = hold.held.data.children.rows.filter(
+		(row) => row.kind === Profile.name || row.kind === Workstream.name,
+	);
 
 	if (!profile && inside.length === 0) {
 		return null;
@@ -54,20 +61,17 @@ export function PlacesSection({
 
 	return (
 		<Section
+			className={mapped ? styles["narrowOnly"] : undefined}
 			title={t("workstreams")}
 			actions={
-				make !== undefined &&
-				makes?.includes(Workstream.name) === true && (
-					<Button
-						hierarchy="tertiary"
-						iconStart={<AddIcon />}
-						onClick={() => {
-							sheet.open("new");
-						}}
-					>
-						{t("newWorkstream")}
-					</Button>
-				)
+				<>
+					{onMap !== undefined && (
+						<Button className={styles["wideOnly"]} hierarchy="tertiary" iconStart={<LanIcon />} onClick={onMap}>
+							{t("map")}
+						</Button>
+					)}
+					<NewWorkstreamButton workspace={workspace} />
+				</>
 			}
 		>
 			{inside.length === 0 ? (
@@ -84,7 +88,34 @@ export function PlacesSection({
 					))}
 				</ul>
 			)}
-			{sheet.isOpen("new") && make !== undefined && (
+		</Section>
+	);
+}
+
+export function NewWorkstreamButton({ workspace }: { readonly workspace: WorkspaceId }): JSX.Element | null {
+	const { t } = useMessages(messages);
+	const sheet = useSheet();
+	const hold = useWorkspace(workspace, NO_READ);
+	const held = hold.kind === "ready" ? hold.held : undefined;
+	const makes = useWatch(held?.can.present?.makes);
+	const make = held?.can.make;
+
+	if (held === undefined || make === undefined || makes?.includes(Workstream.name) !== true) {
+		return null;
+	}
+
+	return (
+		<>
+			<Button
+				hierarchy="tertiary"
+				iconStart={<AddIcon />}
+				onClick={() => {
+					sheet.open("new");
+				}}
+			>
+				{t("newWorkstream")}
+			</Button>
+			{sheet.isOpen("new") && (
 				<NewWorkstream
 					held={held}
 					make={make}
@@ -93,11 +124,11 @@ export function PlacesSection({
 					}}
 				/>
 			)}
-		</Section>
+		</>
 	);
 }
 
-type ChildrenHeld = Held<typeof Workspace, typeof CHILDREN>;
+type PlaceHeld = Held<typeof Workspace>;
 
 /** Asks for the name first: Roam's own add sheet makes a workstream called "Workstream" at once. */
 function NewWorkstream({
@@ -105,8 +136,8 @@ function NewWorkstream({
 	make,
 	onClose,
 }: {
-	readonly held: ChildrenHeld;
-	readonly make: NonNullable<ChildrenHeld["can"]["make"]>;
+	readonly held: PlaceHeld;
+	readonly make: NonNullable<PlaceHeld["can"]["make"]>;
 	readonly onClose: () => void;
 }): JSX.Element {
 	const { t } = useMessages(messages);

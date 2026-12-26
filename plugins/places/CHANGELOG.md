@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Workstreams connect with one another through their repos' connections, seen from both sides: listed on a workstream's
+  page and in its sessions' prompt, and drawn as a map on a profile's page. **Connect** adds one by hand. The index goes
+  to version 4.
+- The repo map frames the repos of other workstreams with the name of theirs, points its arrows, and names the
+  unconnected repos below it instead of drawing them.
 - A session's prompt lists the workstreams around its own, with their repos: those it sits in (with their references and
   connections), those inside it, and other workstreams it references with a reason (`place.json` `workstreams` by
   `place.json` id, or the `reference` tool with a `workstream`). The Repos kind goes to version 3, the index to

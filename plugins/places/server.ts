@@ -43,6 +43,7 @@ import { placesPlugin } from "./plugin.ts";
 import { applyPlaceFile } from "./src/apply.ts";
 import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
+import { joinsAt, joinsOf, type PlaceNode } from "./src/joins.ts";
 import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
 import { MemoryTexts } from "./src/memory-text.ts";
 import { fingerprintOf, instructionsItem, parsePlaceFile } from "./src/place-file.ts";
@@ -360,6 +361,7 @@ export default defineFacet((host) => {
 					return found;
 				},
 				around: async ({ repos }, ctx) => around(store, await store.reposPlace({ thing: repos }, ctx), ctx),
+				graph: async (_args, ctx) => graphOf(await visibleRows(store, ctx), store, ctx),
 				place: async ({ workspace }, ctx) => {
 					const rows = await visibleRows(store, ctx);
 					const row = rows.find((r) => r.workspace === workspace);
@@ -485,12 +487,16 @@ async function visibleWorkstreams(store: StoreRef, ctx: Ctx<PiRoamPrincipal>) {
 
 /**
  * The workstreams around `workstream` the caller may see: those it sits inside (outermost first), every one inside it
- * (depth first) and those it references, each with its repos, references and connections.
+ * (depth first), those it references, and any other that connects with it, each with its repos, references and
+ * connections.
  */
 async function around(store: StoreRef, workstream: string, ctx: Ctx<PiRoamPrincipal>) {
 	const rows = await visibleRows(store, ctx);
 	const byId = new Map(rows.map((r) => [r.workspace, r]));
-	const linked = new Map((await store.allWorkstreamLinks({}, ctx)).map((l) => [l.workspace, l.workstreams]));
+	const graph = await graphOf(rows, store, ctx);
+	// A session may hold Repos from a place that is no workstream, which the graph doesn't have.
+	const references = await store.allWorkstreamLinks({}, ctx);
+	const referenced = references.find((l) => l.workspace === workstream)?.workstreams ?? [];
 
 	const neighbour = async (workspace: string, reason: string) => {
 		const row = byId.get(workspace);
@@ -539,11 +545,43 @@ async function around(store: StoreRef, workstream: string, ctx: Ctx<PiRoamPrinci
 	const all = async (list: readonly { id: string; reason: string }[]) =>
 		(await Promise.all(list.map(async ({ id, reason }) => neighbour(id, reason)))).flat();
 
+	const told = new Set([...outerIds, ...innerIds, ...referenced.map((w) => w.workstream)]);
+
+	const connected = joinsAt(workstream, joinsOf(graph))
+		.filter(({ other }) => !told.has(other))
+		.map(async ({ other, joins }) =>
+			(await neighbour(other, joins.find((j) => j.from === other)?.reason ?? "")).map((n) => ({
+				...n,
+				connections: joins.flatMap((j) => j.connections),
+			})),
+		);
+
 	return {
 		outer: await all(outerIds.map((id) => ({ id, reason: "" }))),
 		inner: await all(innerIds.map((id) => ({ id, reason: "" }))),
-		referenced: await all((linked.get(workstream) ?? []).map((w) => ({ id: w.workstream, reason: w.reason }))),
+		referenced: await all(referenced.map((w) => ({ id: w.workstream, reason: w.reason }))),
+		connected: (await Promise.all(connected)).flat(),
 	};
+}
+
+/** `rows` with what connects each to others. */
+async function graphOf(
+	rows: Awaited<ReturnType<typeof visibleRows>>,
+	store: StoreRef,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<PlaceNode[]> {
+	const links = new Map((await store.allLinks({}, ctx)).map((l) => [l.workspace, l.connections]));
+	const referenced = new Map((await store.allWorkstreamLinks({}, ctx)).map((l) => [l.workspace, l.workstreams]));
+
+	return rows.map(({ workspace, kind, parent, name, repos }) => ({
+		workspace,
+		kind,
+		parent,
+		name,
+		repos: [...repos],
+		connections: [...(links.get(workspace) ?? [])],
+		workstreams: [...(referenced.get(workspace) ?? [])],
+	}));
 }
 
 /** "Global → Work → kms" for `workspace` among `rows`. */

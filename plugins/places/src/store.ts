@@ -60,6 +60,11 @@ export const PlacesStore = placesPlugin.local("store", {
 			obj({ workspace: str() }),
 			obj({ references: arr(RepoReference), connections: arr(RepoConnection) }),
 		),
+		/** Every workstream's references and connections, by workspace. */
+		allLinks: method(
+			obj({}),
+			arr(obj({ workspace: str(), references: arr(RepoReference), connections: arr(RepoConnection) })),
+		),
 		/** Replaces a repos thing's references and connections. */
 		setLinks: method(
 			obj({
@@ -261,6 +266,20 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					return { references: [], connections: [] };
+				}, ctx),
+			allLinks: async (_args, ctx) =>
+				self.tx(async (tx) => {
+					const out = [];
+
+					for await (const row of tx.rows(links, query(Links))) {
+						out.push({
+							workspace: row.workspace,
+							references: JSON.parse(row.references) as Static<typeof RepoReference>[],
+							connections: JSON.parse(row.connections) as Static<typeof RepoConnection>[],
+						});
+					}
+
+					return out;
 				}, ctx),
 			setLinks: async ({ thing, workspace, references, connections }, ctx) =>
 				self.tx(async (tx) => {

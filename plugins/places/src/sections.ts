@@ -237,7 +237,7 @@ type AroundValue = Static<typeof Around>;
 
 type Neighbour = AroundValue["outer"][number];
 
-const NOBODY_AROUND: AroundValue = { outer: [], inner: [], referenced: [] };
+const NOBODY_AROUND: AroundValue = { outer: [], inner: [], referenced: [], connected: [] };
 
 /** The workstreams around the one `repos` belongs to, from the index; none while it can't be read. */
 async function aroundOf(repos: string, ctx: Parameters<typeof getThingWith>[3]): Promise<AroundValue> {
@@ -270,14 +270,34 @@ function aroundLines(around: AroundValue, pathOf: (repo: string) => string): str
 		...around.referenced.map((n) => block(n, "referenced", [])),
 	];
 
-	return blocks.length === 0
+	const lines =
+		blocks.length === 0
+			? []
+			: [
+					"",
+					"# Workstreams around this one",
+					"Their repos are yours to work in too when a task reaches them. Read one's memory with " +
+						"pedroklein__places__tools__read({ workstream }); add a workstream to read with " +
+						"pedroklein__places__tools__reference({ workstream, reason }).",
+					...blocks.flat(),
+				];
+
+	return [...lines, ...connectedLines(around.connected)];
+}
+
+/** The other workstreams that connect with this one: only what joins them, as an agent reads the rest when it needs it. */
+function connectedLines(connected: readonly Neighbour[]): string[] {
+	return connected.length === 0
 		? []
 		: [
 				"",
-				"# Workstreams around this one",
-				"Their repos are yours to work in too when a task reaches them. Read one's memory with " +
-					"pedroklein__places__tools__read({ workstream }); add a workstream to read with " +
-					"pedroklein__places__tools__reference({ workstream, reason }).",
-				...blocks.flat(),
+				"# Workstreams connected with this one",
+				"A change here can reach them, or theirs can reach you. Read one's repos and memory with " +
+					"pedroklein__places__tools__read({ workstream }).",
+				...connected.flatMap((n) => [
+					"",
+					`## ${n.name} (${n.workstream})${n.reason === "" ? "" : `: references this one, ${n.reason}`}`,
+					...linkLines([], n.connections),
+				]),
 			];
 }

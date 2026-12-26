@@ -247,8 +247,27 @@ export const Neighbour = obj({
 	reason: str(),
 });
 
-/** The workstreams around one: those it sits inside (outermost first), those inside it, and those it references. */
-export const Around = obj({ outer: arr(Neighbour), inner: arr(Neighbour), referenced: arr(Neighbour) });
+/**
+ * The workstreams around one: those it sits inside (outermost first), those inside it, those it references, and any
+ * other whose repos connect with its own or that references it (`connections`: only those joining the two).
+ */
+export const Around = obj({
+	outer: arr(Neighbour),
+	inner: arr(Neighbour),
+	referenced: arr(Neighbour),
+	connected: arr(Neighbour),
+});
+
+/** A profile or workstream among all, with what connects it to others: its repos, connections and references. */
+export const PlaceNode = obj({
+	workspace: str(),
+	kind: str(),
+	parent: str(),
+	name: str(),
+	repos: arr(str()),
+	connections: arr(RepoConnection),
+	workstreams: arr(WorkstreamLink),
+});
 
 /** A place as its view reads it: kind, path, `place.json` id and the things it was made with (`""`: none). */
 export const PlaceDetail = obj({
@@ -272,15 +291,18 @@ export const ExportReport = obj({ folders: arr(str()) });
  * reads it. Import makes or updates places from a folder of `place.json` files; export writes a place and the places
  * in it as one (Editor at Global).
  */
-// Version 2 added `around`; version 3 asks it by the workstream's Repos thing (a session holds it from its own place).
+// Version 2 added `around`; version 3 asks it by the workstream's Repos thing (a session holds it from its own place);
+// version 4 added `graph` and what `around` answers as `connected`.
 export const IndexKind = placesPlugin.thing("index", {
-	version: 3,
+	version: 4,
 	state: {},
 	methods: {
 		search: method(obj({ query: str({ min: 1, max: 200 }) }), arr(WorkstreamSummary)),
 		detail: method(obj({ workstream: str() }), WorkstreamSummary),
 		/** The workstreams around the one `repos` (its Repos thing) belongs to, those the caller may see. */
 		around: method(obj({ repos: str() }), Around),
+		/** Every place the caller may see, for the lists and maps of how workstreams connect. */
+		graph: method(obj({}), arr(PlaceNode)),
 		place: method(obj({ workspace: str() }), PlaceDetail),
 		/** Every level a session below the place gets, outermost first, this place last if it has a config folder. */
 		layers: method(obj({ workspace: str() }), arr(ConfigLayer)),
@@ -290,7 +312,7 @@ export const IndexKind = placesPlugin.thing("index", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["search", "detail", "around", "place", "layers"],
+			gives: ["search", "detail", "around", "graph", "place", "layers"],
 			atLeast: viewer,
 		},
 		files: { label: messages.message("tickFiles"), gives: ["read", "importFolder", "exportPlace"], atLeast: editor },
