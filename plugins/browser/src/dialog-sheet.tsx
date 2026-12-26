@@ -38,6 +38,7 @@ export function DialogSheet({
 				{prompts ? <Input aria-label={t("dialogAnswer")} onValueChange={setText} value={text} /> : null}
 				<div className={styles["answers"]}>
 					<Button
+						className={styles["plain"]}
 						density="compact"
 						disabled={pending}
 						hierarchy="secondary"

@@ -1,65 +1,80 @@
-// The Browser pane: the session's browser live (`LiveView` over the view socket), with who has control. A person with
-// Use on the machine takes control: then their input reaches the page (`screen.tsx`), and the agents' calls wait until
-// they hand it back (or close the pane).
+// The Browser pane: the session's browser live (`LiveView` over the view socket) with its controls, who has control and
+// the last steps. A person with Use on the machine takes control: then their input reaches the page (`screen.tsx`) and
+// the browser's controls work, and the agents' calls wait until they hand it back (or close the pane).
 import { Button, Text } from "@earendil-works/elanor-react";
 import { BACKGROUND_CONTEXT, type SessionId, type Static } from "@earendil-works/pi-roam/v1";
-import { type Action, type PlainAccess, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	type Action,
+	type PlainAccess,
+	useAction,
+	useHeld,
+	useMessages,
+	useNarrowViewport,
+} from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type JSX, useEffect, useRef, useState } from "react";
-import { BrowserView, type Driver, type PageDialog } from "../contract.ts";
+import {
+	type Act,
+	BrowserView,
+	type ClosedBrowser,
+	type Driver,
+	type PageDialog,
+	type Step,
+	type TabRow,
+} from "../contract.ts";
 import { messages } from "../messages.ts";
 import { DialogSheet } from "./dialog-sheet.tsx";
 import { Closed, NoPage, NotInstalled } from "./empty.tsx";
-import { type LivePage, type LiveState, LiveView } from "./live-view.ts";
+import { type LiveState, LiveView } from "./live-view.ts";
 import styles from "./pane.module.css";
+import { useRecent } from "./recent.ts";
 import { Screen } from "./screen.tsx";
+import { SIZES, type SizeName } from "./sizes.ts";
+import { Steps } from "./steps.tsx";
+import { NavRow, SizeMenu, TabStrip } from "./toolbar.tsx";
 
 type Plain = PlainAccess<typeof BrowserView>;
+
+const FIELDS = ["driver", "tabs", "size", "steps", "dialog", "closed"] as const;
+const AGENT_BUSY_MS = 60_000;
 
 /** The Browser pane of `session`. */
 export function BrowserPane({ session }: SidePartProps<undefined>): JSX.Element {
 	const { t } = useMessages(messages);
-	const hold = useHeld(BrowserView, { session }, ["driver", "dialog"]);
+	const hold = useHeld(BrowserView, { session }, FIELDS);
 	const action = useAction(hold.kind === "ready" ? hold.held : undefined);
 
 	switch (hold.kind) {
 		case "loading":
-			return <Text className={styles["faded"]}>{t("loading")}</Text>;
+			return <Text className={styles["quiet"]}>{t("loading")}</Text>;
 		case "unavailable":
 			return <Text role="alert">{hold.why ?? ""}</Text>;
 		case "failed":
 			return <Text role="alert">{hold.error}</Text>;
 		case "ready":
 			return (
-				<Live
-					action={action}
-					dialog={hold.held.data.dialog}
-					driver={hold.held.data.driver}
-					key={session}
-					plain={hold.held.plain}
-					session={session}
-				/>
+				<Live action={action} browser={hold.held.data} key={session} plain={hold.held.plain} session={session} />
 			);
 	}
 }
 
 function Live({
 	session,
-	driver,
-	dialog,
+	browser: { driver, tabs, size, steps, dialog, closed },
 	plain,
 	action,
 }: {
 	readonly session: SessionId;
-	readonly driver: Static<typeof Driver> | null;
-	readonly dialog: Static<typeof PageDialog> | null;
+	readonly browser: BrowserNow;
 	readonly plain: Plain;
 	readonly action: Action;
 }): JSX.Element {
 	const { t } = useMessages(messages);
+	const narrow = useNarrowViewport();
 	const driving = driver?.you === true;
+	const lastStep = steps.at(-1);
+	const agentBusy = useRecent(lastStep?.at, AGENT_BUSY_MS);
 	const [frame, setFrame] = useState<string>();
-	const [page, setPage] = useState<LivePage>();
 	const [state, setState] = useState<LiveState>("connecting");
 
 	const [live] = useState(
@@ -74,7 +89,6 @@ function Live({
 				},
 				{
 					onFrame: setFrame,
-					onPage: setPage,
 					onState: (now) => {
 						setState(now);
 
@@ -123,43 +137,61 @@ function Live({
 		);
 	}
 
-	if (state === "off" && !driving) {
-		return page === undefined || page.url === "about:blank" ? <NoPage /> : <Closed page={page} />;
+	const act = (what: Static<typeof Act>) => {
+		void action.run(async (ctx) => plain.act(what, ctx));
+	};
+
+	if (state === "off") {
+		const opening = {
+			pending: action.pending,
+			error: action.error,
+			onOpen: (url: string) => {
+				act({ action: "open", url });
+			},
+		};
+
+		return closed === null || closed.url === "" || closed.url === "about:blank" ? (
+			<NoPage {...opening} />
+		) : (
+			<Closed {...opening} closed={closed} />
+		);
 	}
 
-	let line = t("agentDrives");
+	const url = tabs.find(({ active }) => active)?.url;
+	const elsewhere = driver !== null && !driving;
+	const disabled = !driving || action.pending;
+	let line = t(agentBusy ? "agentUses" : "agentIdle");
+	let who = agentBusy ? "agent" : "none";
 
 	if (driver !== null) {
 		line = driver.you ? t("youDrive") : t("otherDrives", driver.name);
+		who = "person";
 	} else if (dialog !== null) {
 		line = t("pageWaits");
+		who = "page";
 	}
 
 	return (
-		<section className={styles["pane"]} data-browser-pane={session}>
-			<div className={styles["bar"]}>
-				<Text className={styles["address"]} title={page?.url}>
-					{page?.url ?? ""}
-				</Text>
-				<Button
-					density="compact"
-					disabled={action.pending || (driver !== null && !driving)}
-					hierarchy={driving ? "primary" : "tertiary"}
-					onClick={() => {
-						void action.run(async (ctx) => (driving ? plain.handBack({}, ctx) : plain.take({}, ctx)));
-					}}
-				>
-					{driving ? t("handBack") : t("take")}
-				</Button>
-			</div>
-			<Text className={styles["faded"]}>{action.error ?? line}</Text>
+		<section className={styles["pane"]} data-browser-pane={session} data-narrow={narrow ? "" : undefined}>
+			{narrow && tabs.length < 2 ? null : <TabStrip disabled={disabled} onAct={act} tabs={tabs} />}
+			<NavRow disabled={disabled} onAct={act} url={url ?? ""}>
+				{narrow ? null : (
+					<SizeMenu
+						disabled={elsewhere || action.pending}
+						onSize={(next) => {
+							void action.run(async (ctx) => plain.resize({ size: next }, ctx));
+						}}
+						size={size}
+					/>
+				)}
+			</NavRow>
 			<Screen
 				driving={driving}
 				frame={frame}
+				lastStep={driving || dialog !== null ? undefined : lastStep}
 				live={live}
-				onShape={(size) => {
-					void plain.fit(size, BACKGROUND_CONTEXT).catch(() => undefined);
-				}}
+				narrow={narrow}
+				size={SIZES[size]}
 			>
 				{dialog === null ? null : (
 					<DialogSheet
@@ -168,11 +200,37 @@ function Live({
 						onAnswer={(answer) => {
 							void action.run(async (ctx) => plain.answerDialog(answer, ctx));
 						}}
-						pending={action.pending || (driver !== null && !driving)}
-						url={page?.url}
+						pending={action.pending || elsewhere}
+						url={url}
 					/>
 				)}
 			</Screen>
+			<div className={styles["status"]} data-narrow={narrow ? "" : undefined}>
+				<span aria-hidden="true" className={styles["dot"]} data-who={who} />
+				<output className={styles["statusText"]}>{action.error ?? line}</output>
+				<Button
+					className={driving ? undefined : styles["plain"]}
+					density={narrow ? "default" : "compact"}
+					disabled={action.pending || elsewhere}
+					hierarchy={driving ? "primary" : "secondary"}
+					onClick={() => {
+						void action.run(async (ctx) => (driving ? plain.handBack({}, ctx) : plain.take({}, ctx)));
+					}}
+				>
+					{driving ? t("handBack") : t("take")}
+				</Button>
+			</div>
+			{driving ? null : <Steps steps={steps} />}
 		</section>
 	);
+}
+
+/** The state of a session's browser, as `BrowserView` tells it. */
+interface BrowserNow {
+	readonly driver: Static<typeof Driver> | null;
+	readonly tabs: Static<typeof TabRow>[];
+	readonly size: SizeName;
+	readonly steps: Static<typeof Step>[];
+	readonly dialog: Static<typeof PageDialog> | null;
+	readonly closed: Static<typeof ClosedBrowser> | null;
 }

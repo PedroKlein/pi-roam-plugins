@@ -1,6 +1,7 @@
 // A session on a real page whose agent (the test model) runs the given scripts with the browser tools, and a small site
 // for it to browse.
-import { execFileSync } from "node:child_process";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -47,6 +48,12 @@ export interface Browsing extends AsyncDisposable {
 	readonly openPane: () => Promise<void>;
 	/** Presses the pane's button named `label`. */
 	readonly press: (label: string) => Promise<void>;
+	/** Opens `url` from the pane's address field. */
+	readonly address: (url: string) => Promise<void>;
+	/** The names of the tabs in the pane. */
+	readonly tabs: () => Promise<string[]>;
+	/** The steps listed in the pane. */
+	readonly steps: () => Promise<string[]>;
 	/** Where `selector` of the agent's page is on the person's screen. */
 	readonly spot: (selector: string) => Promise<{ x: number; y: number }>;
 }
@@ -93,11 +100,11 @@ export async function browsing(
 		page,
 		browser,
 		look,
-		say: async (text, until) => {
+		say: async (text, answer) => {
 			await browser.wait(`document.querySelector('[contenteditable="true"]')`);
 			await browser.type('[contenteditable="true"]', text);
 			await browser.click('button[aria-label="Send"]');
-			await browser.wait(`document.body.innerText.includes(${JSON.stringify(until)})`);
+			await browser.wait(`document.body.innerText.includes(${JSON.stringify(answer)})`);
 		},
 		openPane: async () => {
 			await browser.wait(`document.querySelector('button[aria-label="Add a view"]')`);
@@ -111,6 +118,20 @@ export async function browsing(
 			await browser.wait(button);
 			await browser.evaluate(`${button}.click()`);
 		},
+		address: async (url) => {
+			const field = `[data-browser-pane] input:not([readonly]), [data-browser-empty] input`;
+			await browser.wait(`document.querySelector(${JSON.stringify(field)})`);
+			await browser.type(field, url);
+			await browser.evaluate(`document.querySelector(${JSON.stringify(field)}).form.requestSubmit()`);
+		},
+		tabs: async () =>
+			browser.evaluate(
+				`[...document.querySelectorAll("[data-browser-tab] > button:first-child")].map((b) => b.innerText)`,
+			),
+		steps: async () =>
+			browser.evaluate(
+				`[...document.querySelectorAll("[data-browser-steps] li")].map((li) => li.children[1].innerText)`,
+			),
 		spot: async (selector) => {
 			const { x, y, width, height } = look("get", "box", selector) as Record<string, number>;
 
@@ -123,7 +144,7 @@ export async function browsing(
 		},
 		[Symbol.asyncDispose]: async () => {
 			if (INSTALLED) {
-				execFileSync("agent-browser", ["--session", name, "close"], { stdio: "ignore" });
+				spawnSync("agent-browser", ["--session", name, "close"], { stdio: "ignore" });
 			}
 
 			await page.close(context);
@@ -159,6 +180,19 @@ export async function site(pages: Readonly<Record<string, string>>): Promise<Sit
 				server.closeAllConnections();
 			}),
 	};
+}
+
+/** Waits, up to 5 seconds, until `holds`. */
+export async function until(holds: () => boolean | Promise<boolean>): Promise<void> {
+	for (let tries = 0; tries < 50; tries += 1) {
+		if (await holds()) {
+			return;
+		}
+
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	}
+
+	assert.fail(`never held: ${holds.toString()}`);
 }
 
 function installed(): boolean {

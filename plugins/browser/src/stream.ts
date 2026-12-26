@@ -1,8 +1,13 @@
 // A session's live view on the server: agent-browser's stream for the session's browser (a WebSocket on localhost),
-// relayed to a page's view socket. Only the picture and the page's address go to the page: the stream also carries the
-// agents' commands, with what they type. The page's input reaches the browser only while its person drives it.
-import { changeBrowser } from "./browsers.ts";
-import { localBrowser, NotInstalled, readDialog } from "./local-browser.ts";
+// relayed to a page's view socket. Only the picture goes to the page: the stream also carries the agents' commands,
+// with what they type. What it tells of the tabs, the page's errors and the end of the browser is kept in
+// `browsers.ts`. The page's input reaches the browser only while its person drives it.
+import type { Static } from "@earendil-works/pi-roam/v1";
+import type { TabRow } from "../contract.ts";
+import { asText, tabsOf } from "./agent-browser.ts";
+import { addStep, browserClosed, browserState, changeBrowser, setTabs } from "./browsers.ts";
+import { localBrowser, NotInstalled, readDialog, readTitle } from "./local-browser.ts";
+import { sizeOfWidth } from "./sizes.ts";
 
 /** The view socket as the relay uses it (Chord's `WebSocketHandle`, `ws`'s socket). */
 export interface PageSocket {
@@ -19,10 +24,13 @@ export const CLOSE_GONE = 4001;
 /** agent-browser isn't installed: `live-view.ts` reads this code. */
 const CLOSE_NOT_INSTALLED = 4002;
 
-const VIEW_TYPES = new Set(["frame", "status", "tabs", "url"]);
+const VIEW_TYPES = new Set(["frame", "status"]);
 const PAGE_TYPES = new Set(["config", "ack"]);
 const INPUT_TYPES = new Set(["input_mouse", "input_keyboard", "input_touch"]);
 const INPUT_SETTLES_MS = 200;
+const ERROR_AFTER_MS = 300;
+const TITLE_AFTER_MS = 300;
+const TITLE_AGAIN_MS = 1500;
 
 /** Relays session `session`'s stream to `page` until either closes; input passes only while `driving()`. */
 export async function relay(page: PageSocket, session: string, driving: () => boolean): Promise<void> {
@@ -48,7 +56,23 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 	const stream = new WebSocket(`ws://127.0.0.1:${String(port)}`);
 	let closed = false;
 	let looking: ReturnType<typeof setTimeout> | undefined;
+	let titles: ReturnType<typeof setTimeout>[] = [];
 	let running = false;
+	let pages = "";
+
+	// Asking a browser that just closed would start it again.
+	const stopLooking = () => {
+		clearTimeout(looking);
+		titles.forEach(clearTimeout);
+	};
+
+	const lookForTitle = () => {
+		titles.forEach(clearTimeout);
+
+		titles = [TITLE_AFTER_MS, TITLE_AGAIN_MS].map((after) =>
+			setTimeout(() => void readTitle(session).catch(() => undefined), after),
+		);
+	};
 
 	const lookForDialog = (after: number) => {
 		clearTimeout(looking);
@@ -61,7 +85,7 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 		}
 
 		closed = true;
-		clearTimeout(looking);
+		stopLooking();
 		stream.close();
 		page.close(CLOSE_AGAIN, "stream ended");
 	};
@@ -81,24 +105,60 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 			page.send(event.data);
 		}
 
-		if (message.type === "status") {
-			const now = message["connected"] === true;
+		switch (message.type) {
+			case "status": {
+				const now = message["connected"] === true;
 
-			if (now && !running) {
-				lookForDialog(0);
+				if (now) {
+					const size = sizeOfWidth(message["viewportWidth"]) ?? browserState(session).size;
+					changeBrowser(session, { size, closed: null });
+				}
+
+				if (now && !running) {
+					lookForDialog(0);
+					lookForTitle();
+				}
+
+				if (!now && running) {
+					stopLooking();
+					browserClosed(session, false);
+				}
+
+				running = now;
+				break;
 			}
 
-			running = now;
+			case "tabs": {
+				const told = tabsOf(message["tabs"]);
+				const now = pagesOf(told);
 
-			if (!now) {
-				// Asking a browser that just closed would start it again.
-				clearTimeout(looking);
-				changeBrowser(session, { dialog: null });
+				if (running && now !== pages) {
+					pages = now;
+					setTabs(session, told);
+					lookForTitle();
+				}
+
+				break;
 			}
-		}
 
-		if (message.type === "result" && changesDialog(message["data"])) {
-			lookForDialog(0);
+			case "url":
+				lookForTitle();
+				break;
+			case "page_error":
+				// The click that made an error is told after it: let that step come first.
+				setTimeout(() => {
+					addStep(session, { kind: "error", label: firstLine(asText(message["text"])) });
+				}, ERROR_AFTER_MS);
+
+				break;
+			case "result":
+				if (changesDialog(message["data"])) {
+					lookForDialog(0);
+				}
+
+				break;
+			default:
+				break;
 		}
 	});
 
@@ -131,6 +191,15 @@ async function streamPort(session: string): Promise<number> {
 	}
 
 	return port;
+}
+
+/** Which pages `tabs` show, to tell a change of them from a repeat. */
+function pagesOf(tabs: readonly Static<typeof TabRow>[]): string {
+	return JSON.stringify(tabs.map(({ tab, url, active }) => [tab, url, active]));
+}
+
+function firstLine(text: string): string {
+	return (text.split("\n")[0] ?? "").slice(0, 200);
 }
 
 /** Whether a command opened or answered a dialog; not one that only read it, as `readDialog` does. */
