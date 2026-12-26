@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it, type TestContext } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
@@ -115,4 +117,32 @@ it("leads from its Settings page to the board", { skip: BROWSER_SKIP }, async (t
 	await browser.click("[data-gateway-settings] a");
 	await says(cell("heavy-1", "first"), "Answering");
 	assert.deepEqual(browser.errors, []);
+});
+
+it("keeps the gateway in a file chosen on the board", { skip: BROWSER_SKIP }, async (t) => {
+	const folder = await mkdtemp(join(tmpdir(), "gateway-file-"));
+	t.after(async () => rm(folder, { recursive: true, force: true }));
+	const path = join(folder, "gateway.json");
+	const { page, browser, at, says, sheetClosed, shot } = await board(t, { viewport: DESKTOP });
+	await page.open(at);
+	await says("[data-gateway-file]", "None");
+	await browser.click("[data-gateway-file]");
+	await browser.settled('[role="dialog"]');
+	await browser.type("input[data-gateway-file-path]", path);
+	await shot("file");
+	await browser.enter();
+	await sheetClosed();
+	await says("[data-gateway-file]", path);
+
+	const file = JSON.parse(await readFile(path, "utf8")) as { order: string[] };
+	assert.deepEqual(file.order, ["first", "second"]);
+	await writeFile(path, JSON.stringify({ ...file, order: ["second", "Groq", "first"] }));
+	await says('[data-gateway-provider="second"]', "1. second");
+	await says("[data-gateway-board]", "not on this Pi: Groq");
+	await shot("file-board");
+
+	await writeFile(path, "{");
+	await says("[data-gateway-board]", "The settings file can't be used");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(page.server.errors, []);
 });

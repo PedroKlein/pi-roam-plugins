@@ -6,7 +6,9 @@ import {
 	ArrowDownwardIcon,
 	ArrowUpwardIcon,
 	DeleteIcon,
+	DescriptionIcon,
 	ErrorLine,
+	InputRow,
 	LanIcon,
 	NeurologyIcon,
 	PickRow,
@@ -21,7 +23,7 @@ import {
 import { type ReactNode, useState } from "react";
 import type { Resets, Setup } from "../contract.ts";
 import { messages } from "../messages.ts";
-import type { Configure } from "./board.tsx";
+import type { Configure, KeepInFile } from "./board.tsx";
 
 const RESETS = {
 	"after-hour": "afterHour",
@@ -234,6 +236,68 @@ export function ModelSheet({ alias, provider, name, chosen, models, configure, o
 									onChoose={() => {
 										choose(null);
 									}}
+								/>
+							)}
+						</RowList>
+						<ErrorLine text={action.error} />
+					</>
+				);
+			}}
+		</RowSheet>
+	);
+}
+
+interface FileSheetProps {
+	readonly path: string;
+	readonly keep: KeepInFile;
+	readonly onClose: () => void;
+}
+
+export function FileSheet({ path, keep, onClose }: FileSheetProps): ReactNode {
+	const { t } = useMessages(messages);
+	const action = useAction(keep);
+	const [typed, setTyped] = useState(path);
+
+	return (
+		<RowSheet Icon={DescriptionIcon} line={null} onClose={onClose} title={t("settingsFile")}>
+			{({ close }) => {
+				const keepAt = (next: string) => {
+					void action.run(async (ctx) => keep.keepIn({ path: next }, ctx).then(close));
+				};
+
+				const submit = () => {
+					if (typed.trim() !== "") {
+						keepAt(typed);
+					}
+				};
+
+				return (
+					<>
+						<RowList>
+							<RowNote>{t("fileHint")}</RowNote>
+							<InputRow
+								data={{ "data-gateway-file-path": "" }}
+								label={t("filePath")}
+								onChange={setTyped}
+								onSubmit={submit}
+								placeholder={t("filePlaceholder")}
+								value={typed}
+							/>
+							<RowNote>{`${t("fileExists")} ${t("fileNever")}`}</RowNote>
+							<ActionRow
+								disabled={action.pending || typed.trim() === ""}
+								label={t("keepInFile")}
+								onChoose={submit}
+								plain
+							/>
+							{path === "" ? null : (
+								<ActionRow
+									disabled={action.pending}
+									label={t("stopFile")}
+									onChoose={() => {
+										keepAt("");
+									}}
+									plain
 								/>
 							)}
 						</RowList>

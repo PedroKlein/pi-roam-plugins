@@ -14,6 +14,7 @@ import {
 	useAction,
 	useMessages,
 	useNarrowViewport,
+	ValueRow,
 } from "@earendil-works/pi-roam/v1/web";
 import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
@@ -21,15 +22,17 @@ import type { GatewayKind, Rest, Setup } from "../contract.ts";
 import { messages } from "../messages.ts";
 import styles from "./board.module.css";
 import { attempts, queue, restingAt } from "./setup.ts";
-import { AddProviderSheet, AliasSheet, ModelSheet, ProviderSheet } from "./sheets.tsx";
+import { AddProviderSheet, AliasSheet, FileSheet, ModelSheet, ProviderSheet } from "./sheets.tsx";
 
-export const BOARD_READ = ["setup", "resting"] as const;
+export const BOARD_READ = ["setup", "resting", "file"] as const;
 
 type Props = ThingViewProps<typeof GatewayKind, typeof BOARD_READ>;
 export type Configure = NonNullable<Props["held"]["can"]["configure"]>;
+export type KeepInFile = NonNullable<Props["held"]["can"]["keep"]>;
 
 type Open =
 	| { readonly kind: "add" }
+	| { readonly kind: "file" }
 	| { readonly kind: "provider"; readonly provider: ProviderId }
 	| { readonly kind: "alias"; readonly alias: ModelId }
 	| { readonly kind: "model"; readonly alias: ModelId; readonly provider: ProviderId };
@@ -49,7 +52,7 @@ const CAUSES = { limit: "becauseLimit", transient: "becauseTransient", hand: "be
 export function GatewayBoard({ workspace, thing, held }: Props): ReactNode {
 	const { t } = useMessages(messages);
 	const narrow = useNarrowViewport();
-	const { setup, resting } = held.data;
+	const { setup, resting, file } = held.data;
 	const configure = held.can.configure;
 	const offered = useSessionModels(workspace, "new");
 	const rows = offered.kind === "ready" ? offered.rows.filter(({ provider }) => provider !== thing) : [];
@@ -168,7 +171,22 @@ export function GatewayBoard({ workspace, thing, held }: Props): ReactNode {
 					</Button>
 				)}
 			</div>
-			<ErrorLine text={action.error} />
+			<RowList>
+				<ValueRow
+					data={{ "data-gateway-file": "" }}
+					label={t("settingsFile")}
+					onChoose={
+						held.can.keep === undefined
+							? undefined
+							: () => {
+									setOpen({ kind: "file" });
+								}
+					}
+					value={file.path === "" ? t("noFile") : file.path}
+				/>
+				{file.missing.length === 0 ? null : <RowNote>{t("fileMissing", file.missing.join(", "))}</RowNote>}
+			</RowList>
+			<ErrorLine text={file.problem === "" ? action.error : t("fileProblem", file.problem)} />
 			{narrow ? (
 				<>
 					<div className={styles["heads"]}>{providers}</div>
@@ -207,7 +225,16 @@ export function GatewayBoard({ workspace, thing, held }: Props): ReactNode {
 				</Table.Container>
 			)}
 			<AddAlias configure={configure} empty={setup.aliases.length === 0} />
-			{open === undefined || configure === undefined ? null : (
+			{open?.kind === "file" && held.can.keep !== undefined ? (
+				<FileSheet
+					keep={held.can.keep}
+					onClose={() => {
+						setOpen(undefined);
+					}}
+					path={file.path}
+				/>
+			) : null}
+			{open === undefined || open.kind === "file" || configure === undefined ? null : (
 				<OpenSheet
 					configure={configure}
 					nameOf={nameOf}
@@ -436,7 +463,7 @@ function AddAlias({ configure, empty }: { readonly configure: Configure | undefi
 }
 
 interface OpenSheetProps {
-	readonly open: Open;
+	readonly open: Exclude<Open, { readonly kind: "file" }>;
 	readonly setup: Setup;
 	readonly rows: readonly ProviderRows[];
 	readonly configure: Configure;

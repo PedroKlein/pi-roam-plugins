@@ -7,3 +7,4 @@
 - A board: every alias at every provider, who answers now and why a provider rests. Drag to reorder, pin, rest, and
   search for a model from there.
 - The same actions as tools for agents with Admin on the gateway.
+- A settings file: keeps the gateway in a `gateway.json` to commit, written from the board and followed when it changes.

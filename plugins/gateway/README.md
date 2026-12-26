@@ -38,6 +38,32 @@ that alias now. A resting provider says until when, and why.
 - Press a cell to choose the model an alias runs on there, or to leave that provider out.
 - Press a provider's name for its other settings, and an alias's name to remove it.
 
+## Keep it in a file
+
+Press **Settings file** on the board and give a path on Pi's machine, such as `~/my-setup/gateway.json`. The gateway then
+lives in that file, ready to commit. If the file exists, its settings replace the gateway's; if not, it is made from them.
+
+```json
+{
+  "order": ["Work", "Personal", "OpenRouter"],
+  "reserve": ["OpenRouter"],
+  "resets": { "Work": "utc-day" },
+  "aliases": {
+    "heavy-1": { "Work": "claude-opus-5-6", "Personal": "claude-opus-5-6" }
+  }
+}
+```
+
+- `order` and `aliases` are required. `resets` takes `utc-hour`, `utc-day` or `utc-month`; a provider without one is
+  tried again after an hour.
+- A change on the board is written to the file. A change to the file, such as a `git pull`, shows on the board. The
+  gateway never commits.
+- Providers go by the name they have in Roam. One that isn't on this Pi is skipped and stays in the file, so the same file
+  works on Pis with different sign-ins. Two providers with the same name can't be told apart: rename one.
+- While the file is broken or gone, the last good settings stay in use, the board says why, and changes are refused.
+- Sign-ins, keys, the pin and rests are never in the file. Provider and model names are: mind them in a public repo.
+- Only a person with Admin on the gateway chooses the file. **Stop using this file** keeps the settings and the file.
+
 ## Settings
 
 | Setting | Does |

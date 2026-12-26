@@ -17,12 +17,13 @@ import {
 	type ProviderId,
 	type ProviderTypeId,
 } from "@earendil-works/pi-roam/v1/providers";
-import { Things, thingAs, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { ServerRuntime, Things, thingAs, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { ModelDefinitions, setPromptCache } from "@earendil-works/pi-roam/v1/server/providers";
 import { type Failure, GATEWAY_ENV, type GatewayId, GatewayKind, type NextRoute, Rest } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { gatewayPlugin } from "./plugin.ts";
 import { GatewayModels, SetupValue, serveGatewayModels } from "./src/offered.ts";
+import { changeSetup, FileValue, keepIn, readAgain } from "./src/settings-file.ts";
 import {
 	attempts,
 	resetAt,
@@ -53,7 +54,7 @@ export default defineFacet((host, self) => {
 	serveGatewayModels(host);
 
 	thingServer(host, GatewayKind, {
-		values: [SetupValue, RestingValue, PromptCacheValue],
+		values: [SetupValue, RestingValue, PromptCacheValue, FileValue],
 		implement: ({ thing, workspace, self: object }) => {
 			const setup = SetupValue.at(object, thing);
 			const resting = RestingValue.at(object, thing);
@@ -62,6 +63,10 @@ export default defineFacet((host, self) => {
 			const things = object.get(Things, {});
 			const sources = object.registry(ModelDefinitions);
 			const asProvider = thingAs(object, ModelProvider);
+			const runtime = object.registry(ServerRuntime);
+			const file = FileValue.at(object, thing);
+			const fileNow = object.derive([file.value], ([{ path, missing, problem }]) => ({ path, missing, problem }));
+			const held = { gateway: thing, setup, file, host: () => runtime.value.host };
 
 			const untilOf = (provider: ProviderId, failure: Failure, now: number) => {
 				if (failure.kind === "limit") {
@@ -111,11 +116,17 @@ export default defineFacet((host, self) => {
 					Promise.reject(
 						invalid("args", "gateway: nothing to sign in to", { message: messages.message("noSignIn") }),
 					),
-				refreshModels: async (_args, ctx) => offered.refresh({}, ctx),
+				refreshModels: async (_args, ctx) => {
+					await readAgain(held, ctx);
+
+					return offered.refresh({}, ctx);
+				},
 				promptCache: promptCache.value,
 				setPromptCache: async (change, ctx) => setPromptCache(promptCache, change, ctx),
 				setup: () => setup.value,
 				resting: () => resting.value,
+				file: () => fileNow,
+				keepIn: async ({ path }, ctx) => keepIn(held, path.trim(), workspace, ctx),
 				route: async ({ alias, tried }, ctx): Promise<NextRoute> => {
 					const reasons: string[] = [];
 
@@ -158,37 +169,41 @@ export default defineFacet((host, self) => {
 
 					return null;
 				},
-				addAlias: async ({ alias }, ctx) => setup.update((now) => withAlias(now, alias), ctx),
-				removeAlias: async ({ alias }, ctx) => setup.update((now) => withoutAlias(now, alias), ctx),
+				addAlias: async ({ alias }, ctx) => changeSetup(held, (now) => withAlias(now, alias), ctx),
+				removeAlias: async ({ alias }, ctx) => changeSetup(held, (now) => withoutAlias(now, alias), ctx),
 				setModel: async ({ alias, provider, model }, ctx) => {
 					if (model !== null) {
 						await checkBackend(provider, ctx);
 					}
 
-					return setup.update((now) => withModel(now, alias, provider, model), ctx);
+					return changeSetup(held, (now) => withModel(now, alias, provider, model), ctx);
 				},
 				addProvider: async ({ provider }, ctx) => {
 					await checkBackend(provider, ctx);
 
-					return setup.update((now) => withProvider(now, provider), ctx);
+					return changeSetup(held, (now) => withProvider(now, provider), ctx);
 				},
 				removeProvider: async ({ provider }, ctx) => {
-					await setup.update((now) => withoutProvider(now, provider), ctx);
+					await changeSetup(held, (now) => withoutProvider(now, provider), ctx);
 
 					return resting.update((rests) => rests.filter((rest) => rest.provider !== provider), ctx);
 				},
 				setProvider: async ({ provider, ...fields }, ctx) =>
-					setup.update((now) => withProviderFields(now, provider, fields), ctx),
+					changeSetup(held, (now) => withProviderFields(now, provider, fields), ctx),
 				pin: async ({ provider }, ctx) =>
-					setup.update((now) => {
-						if (provider !== null && !now.providers.some((row) => row.provider === provider)) {
-							throw invalid("args", `gateway: ${provider} is not one of its providers`, {
-								message: messages.message("notAProvider"),
-							});
-						}
+					changeSetup(
+						held,
+						(now) => {
+							if (provider !== null && !now.providers.some((row) => row.provider === provider)) {
+								throw invalid("args", `gateway: ${provider} is not one of its providers`, {
+									message: messages.message("notAProvider"),
+								});
+							}
 
-						return { ...now, pinned: provider };
-					}, ctx),
+							return { ...now, pinned: provider };
+						},
+						ctx,
+					),
 				rest: async ({ provider }, ctx) => {
 					await putToRest(provider, { kind: "limit", reason: "Rested by hand" }, "hand", ctx);
 

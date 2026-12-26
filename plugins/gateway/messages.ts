@@ -14,6 +14,7 @@ export const messages = gatewayPlugin.messages({
 		tickRun: "Run models",
 		tickLook: "See aliases and providers",
 		tickConfigure: "Configure",
+		tickFile: "Choose its settings file",
 		noSignIn: "A gateway has no sign-in of its own. Sign in to its providers instead.",
 		notAProvider: "That provider isn't in this gateway.",
 		unroutable: "This provider can't be behind a gateway: Roam lets only its own requests use it.",
@@ -64,6 +65,22 @@ export const messages = gatewayPlugin.messages({
 		addAlias: "Add an alias",
 		aliasPlaceholder: "medium-1",
 		add: "Add",
+		settingsFile: "Settings file",
+		noFile: "None",
+		fileHint:
+			"Keeps this gateway in a file you can commit. Changes here are written to it, and changes to it show here.",
+		filePath: "Path",
+		filePlaceholder: "~/my-setup/gateway.json",
+		fileExists: "If the file exists already, its settings replace the ones here.",
+		fileNever: "Sign-ins, keys, the pin and rests are never in the file.",
+		keepInFile: "Use this file",
+		stopFile: "Stop using this file",
+		fileProblem: (reason: string) => `The settings file can't be used: ${reason}`,
+		fileMissing: (names: string) =>
+			`In the settings file but not on this Pi: ${names}. Skipped, and left in the file.`,
+		notAPath: "Give the full path of a .json file on Pi's machine, such as ~/my-setup/gateway.json.",
+		sameName: (name: string) =>
+			`Two providers are called ${name}. The settings file tells them apart by name: rename one.`,
 		removeAlias: "Remove this alias",
 	},
 });
