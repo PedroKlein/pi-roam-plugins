@@ -1,0 +1,137 @@
+// A note on a passage of the transcript, kept as a paste chip in the composer: the chip's text is what the agent gets,
+// its id carries the note itself, so the draft keeps notes across reloads and sends them with the message.
+import { Composer, type ComposerActions, type ComposerChip, type ComposerValue } from "@earendil-works/elanor-react";
+import { checkValue, int, lit, obj, type Static, str, union } from "@earendil-works/pi-roam/v1";
+
+/** What a note asks for. */
+export const NOTE_KINDS = ["comment", "replace", "remove", "question"] as const;
+
+/** What a note asks for: a comment, a replacement, a removal or a question. */
+export type NoteKind = (typeof NOTE_KINDS)[number];
+
+const AuthorSchema = union([
+	obj({ kind: lit("agent") }),
+	obj({ kind: lit("me") }),
+	obj({ kind: lit("other"), name: str() }),
+]);
+
+const NoteSchema = obj({
+	id: str(),
+	row: str(),
+	start: int({ min: 0 }),
+	end: int({ min: 0 }),
+	quote: str(),
+	author: AuthorSchema,
+	kind: union(NOTE_KINDS.map((kind) => lit(kind))),
+	text: str(),
+});
+
+/** Who wrote a passage: the agent, the reader, or someone else by name. */
+export type Author = Static<typeof AuthorSchema>;
+
+/** A passage of the transcript: its row, its place in the row's text, its words and who wrote them. */
+export type Passage = Pick<Note, "row" | "start" | "end" | "quote" | "author">;
+
+/** A note on a passage. */
+export type Note = Static<typeof NoteSchema>;
+
+type NoteChip = ComposerChip & { readonly kind: "paste"; readonly label: string; readonly text: string };
+
+const PREFIX = "pedroklein.annotate:";
+
+/** The notes in the composer's value, in order. */
+export function notesIn(value: ComposerValue): Note[] {
+	const notes: Note[] = [];
+	for (const segment of value) {
+		const note = Composer.isChip(segment) ? noteOf(segment) : undefined;
+		if (note !== undefined) {
+			notes.push(note);
+		}
+	}
+
+	return notes;
+}
+
+/** Adds `note` at the end of the message, or replaces the saved note with its id where it is. */
+export function saveNote(actions: ComposerActions, note: Note, label: string): void {
+	const chip: NoteChip = {
+		kind: "paste",
+		id: `${PREFIX}${JSON.stringify(note)}`,
+		label,
+		text: `\n\n${noteText(note)}\n\n`,
+	};
+
+	actions.insert(chip, { at: placeOf(actions.getValue(), note.id) ?? "end" });
+}
+
+/** Removes the note with `id` from the message. */
+export function dropNote(actions: ComposerActions, id: string): void {
+	const at = placeOf(actions.getValue(), id);
+	if (at !== undefined) {
+		actions.insert([], { at });
+	}
+}
+
+function noteOf(chip: ComposerChip): Note | undefined {
+	if (!chip.id.startsWith(PREFIX)) {
+		return undefined;
+	}
+
+	try {
+		const value: unknown = JSON.parse(chip.id.slice(PREFIX.length));
+
+		return checkValue(NoteSchema, value) === undefined ? (value as Note) : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function placeOf(value: ComposerValue, id: string): { start: number; end: number } | undefined {
+	let offset = 0;
+	for (const segment of value) {
+		if (!Composer.isChip(segment)) {
+			offset += segment.length;
+			continue;
+		}
+
+		if (noteOf(segment)?.id === id) {
+			return { start: offset, end: offset + 1 };
+		}
+
+		offset += 1;
+	}
+
+	return undefined;
+}
+
+function noteText(note: Note): string {
+	const quote = note.quote.replace(/^/gm, "> ");
+	const by = byline(note.author);
+
+	return `${quote}${by === undefined ? "" : `\n> — ${by}`}\n\n${ask(note)}`;
+}
+
+function byline(author: Author): string | undefined {
+	switch (author.kind) {
+		case "agent":
+			return undefined;
+		case "me":
+			return "me";
+		case "other":
+			return author.name;
+	}
+}
+
+function ask(note: Note): string {
+	const text = note.text.trim();
+	switch (note.kind) {
+		case "comment":
+			return `**Comment:** ${text}`;
+		case "replace":
+			return `**Replace with:** ${text}`;
+		case "remove":
+			return text === "" ? "**Remove this.**" : `**Remove this:** ${text}`;
+		case "question":
+			return `**Question:** ${text}`;
+	}
+}

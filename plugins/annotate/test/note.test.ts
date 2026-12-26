@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+	Composer,
+	type ComposerActions,
+	type ComposerChip,
+	type ComposerInsertOptions,
+	type ComposerValue,
+} from "@earendil-works/elanor-react";
+import { dropNote, type Note, notesIn, saveNote } from "../src/note.ts";
+
+type Segment = string | ComposerChip;
+
+/** The composer as the notes see it: a value, `getValue` and `insert` at the end or over a chip's range. */
+function composer(initial: readonly Segment[] = []) {
+	let value: Segment[] = [...initial];
+	const length = (segment: Segment) => (typeof segment === "string" ? segment.length : 1);
+
+	const insert = (content: Segment | readonly Segment[], options?: ComposerInsertOptions) => {
+		const parts: readonly Segment[] = isSegments(content) ? content : [content];
+		const at = options?.at;
+
+		if (at === undefined || typeof at === "string") {
+			value = [...value, ...parts];
+
+			return true;
+		}
+
+		const next: Segment[] = [];
+		let offset = 0;
+		for (const segment of value) {
+			const end = offset + length(segment);
+			if (typeof segment !== "string" && offset === at.start && end === at.end) {
+				next.push(...parts);
+			} else {
+				next.push(segment);
+			}
+
+			offset = end;
+		}
+
+		value = next;
+
+		return true;
+	};
+
+	const actions = { getValue: () => value, insert } as unknown as ComposerActions;
+
+	return { actions, value: (): ComposerValue => value, sent: () => Composer.valueToText(value, chipText) };
+}
+
+function isSegments(content: Segment | readonly Segment[]): content is readonly Segment[] {
+	return Array.isArray(content);
+}
+
+function chipText(chip: ComposerChip): string {
+	return (chip as ComposerChip & { text: string }).text;
+}
+
+const passage = { row: "r1", start: 4, end: 12, quote: "50 teams" } as const;
+
+function note(over: Partial<Note> = {}): Note {
+	return { id: "n1", ...passage, author: { kind: "agent" }, kind: "comment", text: "Start smaller.", ...over };
+}
+
+describe("notes in the composer", () => {
+	it("sends each kind as a quote of the passage and a labelled line", () => {
+		const cases: readonly [Partial<Note>, string][] = [
+			[{ kind: "comment", text: "Start smaller." }, "> 50 teams\n\n**Comment:** Start smaller."],
+			[{ kind: "replace", text: "10 teams" }, "> 50 teams\n\n**Replace with:** 10 teams"],
+			[{ kind: "remove", text: "" }, "> 50 teams\n\n**Remove this.**"],
+			[{ kind: "remove", text: "Out of scope." }, "> 50 teams\n\n**Remove this:** Out of scope."],
+			[{ kind: "question", text: "Why 50?" }, "> 50 teams\n\n**Question:** Why 50?"],
+		];
+
+		for (const [over, expected] of cases) {
+			const box = composer();
+			saveNote(box.actions, note(over), "label");
+			assert.equal(box.sent().trim(), expected);
+		}
+	});
+
+	it("names the author of a passage that isn't the agent's", () => {
+		const mine = composer();
+		saveNote(mine.actions, note({ author: { kind: "me" } }), "label");
+		assert.equal(mine.sent().trim(), "> 50 teams\n> — me\n\n**Comment:** Start smaller.");
+
+		const anna = composer();
+		saveNote(anna.actions, note({ author: { kind: "other", name: "Anna" } }), "label");
+		assert.equal(anna.sent().trim(), "> 50 teams\n> — Anna\n\n**Comment:** Start smaller.");
+	});
+
+	it("quotes every line of a passage over several lines", () => {
+		const box = composer();
+		saveNote(box.actions, note({ quote: "first\nsecond" }), "label");
+		assert.equal(box.sent().trim(), "> first\n> second\n\n**Comment:** Start smaller.");
+	});
+
+	it("reads back the notes it saved, and only those", () => {
+		const box = composer([
+			"Look at these: ",
+			{ kind: "paste", id: "other", label: "3 lines", text: "a\nb\nc" } as ComposerChip,
+		]);
+
+		const saved = note({ author: { kind: "other", name: "Anna" }, kind: "replace", text: "10 teams" });
+		saveNote(box.actions, saved, "Replace: 10 teams");
+		assert.deepEqual(notesIn(box.value()), [saved]);
+	});
+
+	it("replaces a saved note in place and drops it", () => {
+		const box = composer(["before "]);
+		saveNote(box.actions, note(), "label");
+		box.actions.insert(" after");
+		saveNote(box.actions, note({ kind: "question", text: "Why?" }), "label");
+		assert.equal(notesIn(box.value()).length, 1);
+		assert.equal(notesIn(box.value())[0]?.kind, "question");
+		assert.equal(box.value()[0], "before ");
+		assert.equal(box.value().at(-1), " after");
+
+		dropNote(box.actions, "n1");
+		assert.deepEqual(notesIn(box.value()), []);
+		assert.deepEqual(box.value(), ["before ", " after"]);
+	});
+
+	it("ignores a chip whose stored note is damaged", () => {
+		const damaged = { kind: "paste", id: 'pedroklein.annotate:{"id":1}', label: "x", text: "x" } as ComposerChip;
+		assert.deepEqual(notesIn([damaged]), []);
+	});
+});
