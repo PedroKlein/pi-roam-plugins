@@ -13,6 +13,7 @@ for, how to use it, and pictures of it.
 | [Plan](plugins/plan/README.md) | Agents keep a plan you can watch and change. Your steps arrive in the Inbox. |
 | [Tree](plugins/tree/README.md) | Go back to any message and send it differently. Keep every way in one tree and switch between them. |
 | [Annotate](plugins/annotate/README.md) | Mark up an agent's answer like a document and send all your notes in one message. |
+| [ADHD](plugins/adhd/README.md) | Ask on the side while the agent works, write anything down and find it on one Desk, and read where you were when you come back. |
 
 **Let agents work, safely**
 

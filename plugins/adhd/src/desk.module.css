@@ -1,0 +1,481 @@
+.page {
+	display: flex;
+	flex-direction: column;
+	gap: 22px;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	margin-block-start: 8px;
+	margin-inline-start: -4px;
+}
+
+.tick {
+	position: relative;
+	display: grid;
+	flex: none;
+	box-sizing: border-box;
+	inline-size: 24px;
+	block-size: 24px;
+	padding: 0;
+	place-items: center;
+	border: 1.5px solid var(--semantic-color-text-information);
+	border-radius: 50%;
+	background: none;
+	color: var(--semantic-color-text-information);
+	cursor: pointer;
+	transition: background-color 140ms ease-out;
+}
+
+.rail {
+	inline-size: 100%;
+}
+
+.railCount {
+	margin-inline-start: auto;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.railNow {
+	display: flex;
+	flex-direction: column;
+	margin: 4px 0 12px 32px;
+	padding: 6px 18px 8px 10px;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-decoration: none;
+	rotate: -0.8deg;
+}
+
+.railNow b {
+	color: var(--faint-ink);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.railNow span {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow-wrap: anywhere;
+}
+
+.railNow:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.desk.desk {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	box-sizing: border-box;
+	inline-size: min(1100px, 100%);
+	max-block-size: 92dvh;
+	padding: 28px 0 0;
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding-inline: 34px;
+}
+
+.head h2 {
+	flex: 1;
+	margin: 0;
+	font-size: 1.625rem;
+	line-height: 2rem;
+}
+
+.head small {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.desk .page {
+	flex: 1;
+	min-block-size: min(30rem, 60vh);
+	padding: 2px 34px 34px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.sides {
+	display: flex;
+	gap: 28px 44px;
+}
+
+.side {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 24px;
+	min-inline-size: 0;
+}
+
+.desk .side + .side {
+	flex: 0 1 390px;
+}
+
+.write {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding-inline: 14px 6px;
+	min-block-size: 44px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-surface);
+}
+
+.write:focus-within {
+	border-color: var(--semantic-color-text-information);
+}
+
+.write input,
+.steps input {
+	flex: 1;
+	min-inline-size: 0;
+	padding: 0;
+	border: 0;
+	outline: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+
+.write input {
+	font-size: 1.0625rem;
+}
+
+.write input::placeholder {
+	color: var(--semantic-color-text-secondary);
+}
+
+.unsorted {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	border: 1px dashed var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	list-style: none;
+}
+
+.unsorted li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 16px;
+	padding: 8px 14px;
+}
+
+.unsorted li + li {
+	border-block-start: 1px dashed var(--semantic-color-border-secondary);
+}
+
+.unsorted p {
+	flex: 1 1 14rem;
+}
+
+.unsorted .acts {
+	margin-block-start: 0;
+}
+
+.wall {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	padding: 14px 2px 12px;
+}
+
+.cut {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.session {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding-block: 12px;
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+	color: inherit;
+	text-decoration: none;
+}
+
+.session svg {
+	flex: none;
+	inline-size: 20px;
+	block-size: 20px;
+}
+
+a.session:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.row time {
+	flex: none;
+	inline-size: 6rem;
+	color: var(--semantic-color-text-secondary);
+}
+
+.steps {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin: 12px 0 4px;
+	padding: 0;
+	list-style: none;
+}
+
+.steps li {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.steps li p {
+	flex: 1;
+	font: inherit;
+}
+
+.steps li[data-step="current"] p {
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.steps li[data-step="done"] p {
+	color: var(--faint-ink, var(--semantic-color-text-secondary));
+	text-decoration: line-through;
+}
+
+.steps li button:last-child:not(.tick) {
+	opacity: 0%;
+}
+
+.steps li:hover button:last-child,
+.steps li button:last-child:focus-visible {
+	opacity: 100%;
+}
+
+.steps form {
+	display: flex;
+	flex: 1;
+	padding-inline-start: 30px;
+}
+
+.steps li:only-child form {
+	padding-inline-start: 0;
+}
+
+.steps input::placeholder {
+	color: var(--faint-ink, var(--semantic-color-text-secondary));
+}
+
+.pick {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.pick input {
+	padding: 10px 12px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-surface);
+	color: inherit;
+	color-scheme: light dark;
+	font: inherit;
+}
+
+.pick small {
+	color: var(--semantic-color-text-secondary);
+}
+
+.pickActs {
+	display: flex;
+	justify-content: flex-end;
+	gap: 12px;
+}
+
+.page p {
+	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+
+.page h2,
+.done summary {
+	margin: 0;
+	font: inherit;
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.page h2 span,
+.done summary span,
+.page small,
+.empty {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.now {
+	display: flex;
+	gap: 14px;
+	padding: 18px 22px 16px 18px;
+	rotate: -0.4deg;
+	animation: land 260ms ease-out;
+}
+
+.page .now small {
+	color: var(--faint-ink);
+}
+
+.now .said > p {
+	font-size: 1.25rem;
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+	line-height: 1.625rem;
+}
+
+.said {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-inline-size: 0;
+}
+
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.row {
+	display: flex;
+	align-items: flex-start;
+	gap: 14px;
+	padding-block: 12px;
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+.row[data-todo="done"] p {
+	color: var(--semantic-color-text-secondary);
+	text-decoration: line-through;
+}
+
+.tick::before {
+	position: absolute;
+	inset: -10px;
+	border: 0;
+	background: none;
+	content: "";
+}
+
+.tick svg {
+	inline-size: 16px;
+	block-size: 16px;
+	opacity: 0%;
+	scale: 0.5;
+	transition:
+		opacity 140ms ease-out,
+		scale 140ms ease-out;
+}
+
+.tick:hover svg {
+	opacity: 55%;
+	scale: 1;
+}
+
+.tick[data-checked],
+.tick:active {
+	background: var(--semantic-color-text-information);
+	color: var(--semantic-color-background-canvas);
+}
+
+.tick[data-checked] svg,
+.tick:active svg {
+	opacity: 100%;
+	scale: 1;
+}
+
+.tick:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.done summary {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--semantic-color-text-secondary);
+	list-style: none;
+	cursor: pointer;
+}
+
+.done summary svg {
+	transition: rotate 140ms ease-out;
+}
+
+.done[open] summary svg {
+	rotate: 90deg;
+}
+
+@keyframes land {
+	from {
+		opacity: 0%;
+		rotate: 1.5deg;
+		scale: 1.03;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.now {
+		animation: none;
+	}
+
+	.tick,
+	.tick svg,
+	.done summary svg {
+		transition: none;
+	}
+}
+
+.page small button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-information);
+	font: inherit;
+	cursor: pointer;
+}
+
+@media (hover: none) {
+	.steps li button:last-child:not(.tick) {
+		opacity: 100%;
+	}
+}
+
+@media (max-width: 767px) {
+	.sides {
+		flex-direction: column;
+	}
+}
+
+.steps .tick {
+	inline-size: 20px;
+	block-size: 20px;
+}
+
+.side:empty {
+	display: none;
+}
