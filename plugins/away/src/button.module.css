@@ -1,10 +1,23 @@
-.icons {
-	display: flex;
-	gap: 8px;
+.button {
+	padding-inline: 6px;
+	color: var(--semantic-color-text-secondary);
 }
 
-.awake {
-	background: var(--semantic-color-background-fill-ghost-information-active);
+.button:hover,
+.button[aria-expanded="true"] {
+	color: var(--semantic-color-text-primary);
+}
+
+.icons {
+	display: flex;
+	gap: 6px;
+}
+
+.icons svg {
+	display: block;
+}
+
+.icons .awake {
 	color: var(--semantic-color-text-information);
 }
 

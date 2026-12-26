@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Guests no longer see its settings, which only ever counted for the owner.
+- The button in the title bar looks like Pi's own: grey line icons, and only the cup is filled while the Mac stays awake.
 
 ## [0.1.0]
 

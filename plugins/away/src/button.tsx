@@ -61,7 +61,7 @@ export function AwayButton(): ReactElement | null {
 					render={
 						<Button
 							aria-label={t(isAwake ? "buttonAwake" : "button")}
-							className={isAwake ? styles["awake"] : undefined}
+							className={styles["button"]}
 							data-away=""
 							density="compact"
 							hierarchy="tertiary"
@@ -69,7 +69,9 @@ export function AwayButton(): ReactElement | null {
 					}
 				>
 					<span className={styles["icons"]}>
-						<CupIcon />
+						<span className={isAwake ? styles["awake"] : undefined}>
+							<CupIcon full={isAwake} />
+						</span>
 						<BellIcon off={paused || alerts === "denied" || alerts === "unavailable"} />
 					</span>
 				</Popover.Trigger>
