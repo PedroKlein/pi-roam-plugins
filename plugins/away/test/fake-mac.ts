@@ -23,6 +23,7 @@ process.stdin.on("end", () => process.exit(0));
 const COMMANDS = {
 	swiftc: `#!/bin/sh\n[ -e "$AWAY_TEST/no-compiler" ] && exit 1\nfor last; do :; done\ncp "$AWAY_TEST/helper" "$last"\n`,
 	codesign: "#!/bin/sh\n",
+	lsregister: "#!/bin/sh\n",
 	caffeinate: `#!/bin/sh\necho "start $*" >> "$AWAY_TEST/caffeinate.log"\ntrap 'echo stop >> "$AWAY_TEST/caffeinate.log"; exit' TERM\nwhile :; do sleep 0.05; done\n`,
 	pmset: `#!/bin/sh\ncat "$AWAY_TEST/battery"\n`,
 	open: `#!/bin/sh\necho "$*" >> "$AWAY_TEST/open.log"\n`,

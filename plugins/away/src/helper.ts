@@ -3,7 +3,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 import {
@@ -26,9 +26,9 @@ const run = promisify(execFile);
 
 const APP = "Pi Alerts.app";
 
-/** Makes a new app known to macOS, which refuses notifications to one it doesn't know. */
-const REGISTER =
-	"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+/** Where macOS keeps `lsregister`, off the usual PATH. */
+const LAUNCH_SERVICES =
+	"/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support";
 
 const PI_ICON = "/Applications/Pi Roam.app/Contents/Resources/AppIcon.icns";
 const BUILD_TIMEOUT_MS = 180_000;
@@ -181,9 +181,10 @@ async function built(cacheDir: string): Promise<string> {
 		await rm(folder, { recursive: true, force: true });
 		await rename(making, folder);
 
-		if (await exists(REGISTER)) {
-			await run(REGISTER, ["-f", join(folder, APP)]);
-		}
+		// macOS refuses notifications to an app it doesn't know.
+		await run("lsregister", ["-f", join(folder, APP)], {
+			env: { ...process.env, PATH: `${process.env["PATH"] ?? ""}${delimiter}${LAUNCH_SERVICES}` },
+		});
 	} catch (error) {
 		await rm(making, { recursive: true, force: true });
 		throw error;
