@@ -139,6 +139,8 @@ it("builds a routine by hand, runs it, turns it off and gives it a memory", { sk
 
 	await press("Starts", "[role=dialog]");
 	await press("Only when I start it");
+	await fill("Only if this prints something", "echo two");
+	await reads("[role=dialog]", "Only when it prints something new");
 	await browser.screenshot(join(SHOTS, "by-hand.png"));
 	await press("Turn on", "[role=dialog]");
 
@@ -146,6 +148,8 @@ it("builds a routine by hand, runs it, turns it off and gives it a memory", { sk
 	await reads("[data-routine-page]", "Only when someone starts it");
 	await press("Run now");
 	await reads("[data-routine-run-state=done]", "Two links are dead.");
+	await reads("[data-routine-check]", "echo two");
+	await reads("[data-routine-checked=go]", "Started a run at");
 
 	await browser.click("[data-routine-switch]");
 	await reads("[data-routine-page] header", "Off");

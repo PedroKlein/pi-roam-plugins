@@ -15,7 +15,8 @@ import {
 	type WorkspaceViewProps,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
-import { Agent, type Draft, Rules, type Run, Schedule } from "../contract.ts";
+import { Agent, Check, type Draft, type Last, Rules, type Run, Schedule } from "../contract.ts";
+import { CheckLine } from "./check-line.tsx";
 import { levelWords } from "./draft-fields.tsx";
 import { blankDraft, DraftSheet } from "./draft-sheet.tsx";
 import { MemorySection } from "./memory-section.tsx";
@@ -25,18 +26,22 @@ import { RunRow } from "./run-row.tsx";
 import { failuresInARow } from "./runs.ts";
 import { Section } from "./section.tsx";
 import { useNow } from "./use-now.ts";
-import { comes, dollars, useWords } from "./words.ts";
+import { checkedWords, comes, dollars, useWords } from "./words.ts";
 
 const INFO = ["info"] as const;
 const RULES = ["status", "setup", "notes", "runs"] as const;
 const TASK = ["task"] as const;
 const TIMES = ["times"] as const;
+const CHECKS = ["checking", "last"] as const;
 const FIRST_RUNS = 8;
 
 export type HeldRules = Held<(typeof Rules)["contract"], typeof RULES>;
 
 /** The first thing of `kind` in `workspace`, held. */
-function useFirst<K extends typeof Agent | typeof Rules | typeof Schedule>(kind: K, workspace: WorkspaceId) {
+function useFirst<K extends typeof Agent | typeof Check | typeof Rules | typeof Schedule>(
+	kind: K,
+	workspace: WorkspaceId,
+) {
 	const listed = useThings(workspace, { kind, from: "here" });
 
 	return listed.kind === "ready"
@@ -49,6 +54,7 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 	const rules = useThing(Rules, workspace, useFirst(Rules, workspace), RULES);
 	const agent = useThing(Agent, workspace, useFirst(Agent, workspace), TASK);
 	const schedule = useThing(Schedule, workspace, useFirst(Schedule, workspace), TIMES);
+	const check = useThing(Check, workspace, useFirst(Check, workspace), CHECKS);
 	const own = useWorkspace(workspace, INFO);
 	const info = own.kind === "ready" ? own.held.data.info : undefined;
 	const above = useWorkspace(info?.parent ?? undefined, INFO);
@@ -59,18 +65,30 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 
 	const times = schedule.kind === "ready" ? schedule.held.data.times : undefined;
 
+	const checked = check.kind === "ready" ? check.held.data : undefined;
+
 	const draft: Draft = {
 		...blankDraft(info.parent),
 		routine: workspace,
 		name: info.name,
 		...times,
+		...(checked === undefined ? {} : { check: checked.checking }),
 		...(agent.kind === "ready" ? agent.held.data.task : {}),
 		...rules.held.data.setup,
 	};
 
 	const place = above.kind === "ready" ? above.held.data.info.name : "";
 
-	return <Body draft={draft} held={rules.held} key={workspace} place={place} workspace={workspace} />;
+	return (
+		<Body
+			{...(checked === undefined ? {} : { last: checked.last })}
+			draft={draft}
+			held={rules.held}
+			key={workspace}
+			place={place}
+			workspace={workspace}
+		/>
+	);
 }
 
 function Body({
@@ -78,11 +96,13 @@ function Body({
 	held,
 	draft,
 	place,
+	last,
 }: {
 	readonly workspace: WorkspaceId;
 	readonly held: HeldRules;
 	readonly draft: Draft;
 	readonly place: string;
+	readonly last?: Last;
 }): ReactNode {
 	const t = useWords();
 	const sheet = useSheet();
@@ -127,6 +147,17 @@ function Body({
 							{status.next > 0 ? (
 								<p className={styles["quiet"]}>{t("next", comes(status.next, now, t))}</p>
 							) : null}
+							{draft.check === undefined ? null : (
+								<>
+									<b>{t("checks")}</b>
+									<CheckLine check={draft.check} />
+									{last === undefined || last.said === "none" ? null : (
+										<p className={styles["quiet"]} data-routine-checked={last.said}>
+											{checkedWords(last, t)}
+										</p>
+									)}
+								</>
+							)}
 						</Section>
 						<Section title={t("does")}>
 							<ul className={styles["list"]}>

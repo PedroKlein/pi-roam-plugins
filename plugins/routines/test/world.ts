@@ -38,7 +38,17 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import { BackendKind } from "../../../testing/gateway-backend/contract.ts";
-import { type Agent, type Draft, LIMITS, Making, Rules, type Run, type Schedule, type Status } from "../contract.ts";
+import {
+	type Agent,
+	type Check,
+	type Draft,
+	LIMITS,
+	Making,
+	Rules,
+	type Run,
+	type Schedule,
+	type Status,
+} from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BACKEND = fileURLToPath(new URL("../../../testing/gateway-backend/", import.meta.url));
@@ -124,7 +134,7 @@ export const draftIn = (w: World, change: Partial<Draft> = {}): Draft => ({
 });
 
 /** The one thing of `kind` held at `workspace`, once it is there. */
-export async function held<K extends typeof Rules | typeof Schedule | typeof Agent>(
+export async function held<K extends typeof Agent | typeof Check | typeof Rules | typeof Schedule>(
 	kind: K,
 	workspace: WorkspaceId,
 	ctx: Client,
@@ -141,7 +151,7 @@ export async function held<K extends typeof Rules | typeof Schedule | typeof Age
 }
 
 /** `wait`, or what it shows when it takes too long. */
-async function soon<T>(wait: Promise<T>, shown: () => string): Promise<T> {
+export async function soon<T>(wait: Promise<T>, shown: () => string): Promise<T> {
 	let timer: NodeJS.Timeout | undefined;
 
 	const late = new Promise<never>((_done, fail) => {

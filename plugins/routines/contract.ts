@@ -31,7 +31,8 @@ import { messages } from "./messages.ts";
 import { routinesPlugin } from "./plugin.ts";
 import { DAYS } from "./src/when-words.ts";
 
-const TEXT_MAX = 8000;
+/** The most a run is told of what started it. */
+export const TEXT_MAX = 8000;
 const PROMPT_MAX = 20_000;
 const Name = str({ min: 1, max: 100 });
 const Thing = str<ThingId>();
@@ -114,6 +115,55 @@ export const Work = routinesPlugin.interface("work", {
 			for: "people",
 		},
 	},
+});
+
+/**
+ * What has to hold before a run starts by itself. The routine asks each one it has when something starts a run; a start
+ * that is held back is gone, until its trigger brings the next. A run a person starts goes in any case, and is told the
+ * same. Only the server calls these: a kind that does something as `person` refuses every other caller.
+ */
+export const Condition = routinesPlugin.interface("condition", {
+	version: 1,
+	state: { label: str() },
+	methods: {
+		/** Whether to go, and what the run is told. One that can't tell throws, and the run counts as failed. */
+		ask: method(obj({ run: RunId, person: PersonId }), obj({ go: bool(), text: str({ max: TEXT_MAX }) })),
+		/** The run went well, so what it was told is dealt with. */
+		settled: method(obj({ run: RunId })),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["label"], atLeast: viewer },
+		work: { label: messages.message("tickWork"), gives: ["read", "ask", "settled"], atLeast: editor, for: "people" },
+	},
+});
+
+export const Checking = obj({
+	/** A run starts only when this prints something. */
+	command: str({ min: 1, max: 2000 }),
+	/** Only when it prints something else than for the last run that went well. */
+	changed: bool(),
+});
+
+/** What a check runs. */
+export type Checking = Static<typeof Checking>;
+
+export const Last = obj({ at: int(), said: oneOf("none", "go", "nothing", "failed"), note: str() });
+
+/** What a check said last, and when. */
+export type Last = Static<typeof Last>;
+
+/** A check: a command on the machine, run before each run. */
+export const Check = routinesPlugin.thing("check", {
+	implements: Condition,
+	version: 1,
+	make: { atLeast: editor, for: "people" },
+	state: { checking: Checking, last: Last },
+	methods: { setChecking: method(Checking) },
+	ticks: {
+		see: { label: messages.message("tickRead"), gives: ["read", "checking", "last"], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["see", "setChecking"], atLeast: editor, for: "people" },
+	},
+	input: Checking,
 });
 
 /** A schedule: every so often, days at a time, a day of the month, or once. */
@@ -322,6 +372,8 @@ const Draft = obj({
 	/** None: only by a press, or by its other triggers. */
 	when: opt(When),
 	zone: Zone,
+	/** None: every start becomes a run. */
+	check: opt(Checking),
 	...TASK,
 	...Allowed,
 	/** Why it needs what it asks for. */
@@ -342,7 +394,7 @@ export type DraftAnswer = Static<typeof DraftAnswer>;
 
 /** An agent's draft: whoever turns it on is who the routine runs as. */
 export const NewRoutine = routinesPlugin.request("new", {
-	version: 1,
+	version: 2,
 	input: Draft,
 	answer: DraftAnswer,
 	answeredBy: { atLeast: editor },
@@ -352,6 +404,8 @@ export const NewRoutine = routinesPlugin.request("new", {
 	notice: false,
 	title: messages.message("draftTitle"),
 	describe: ({ name }) => name,
+	// Version 2 added the check, which a draft may go without.
+	migrate: { input: (old) => old as Draft, answer: (old) => old as DraftAnswer },
 	validateAnswer: (input, { draft }) => {
 		if (draft.place !== input.place || draft.routine !== input.routine) {
 			throw new Error("A draft stays in its place.");
@@ -400,7 +454,7 @@ export type Listed = Static<typeof Listed>;
 
 /** Makes and changes routines from any page. */
 export const Making = routinesPlugin.remote("making", {
-	version: 1,
+	version: 2,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ person: PersonId }),
@@ -414,7 +468,7 @@ export const Making = routinesPlugin.remote("making", {
 
 /** Pi's one desk for routines: agents draft at it, and its view lists them all. */
 export const Desk = routinesPlugin.thing("desk", {
-	version: 1,
+	version: 2,
 	state: {},
 	methods: {
 		times: method(Times, arr(int())),

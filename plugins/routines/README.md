@@ -36,6 +36,23 @@ to read what the agent did, or to carry on with it. The last 20 runs keep their 
 One run goes at a time. When Pi was off or the machine slept through a time, the routine runs once when it is back, not
 once for every time it missed.
 
+## Only if there is something to do
+
+A run costs money even when it finds nothing. Give the routine a check: a command that runs first, on the machine and in
+the folder a run would work in, as the person the routine runs as.
+
+| The command | What happens |
+| --- | --- |
+| prints something | A run starts, and is told what was printed. |
+| prints nothing | No run, no model, no cost. The page says when it was checked last. |
+| ends with an error message, or takes over a minute | The run counts as failed. |
+
+`gh pr list --search review-requested:@me` starts a run while a review waits for you. With **Only when it prints
+something new** it starts one only when the output differs from what the last run that went well was told.
+
+**Run now** starts a run whatever the check says. The check runs even when the routine itself only reads files, and
+banned commands and [Guard](../guard/README.md) don't stop it, so read it on the card before you turn a routine on.
+
 ## What a run may use
 
 | On the machine | |
@@ -100,13 +117,15 @@ await tools.pedroklein__routines__desk__draft({
 	when: { kind: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], at: "08:30" },
 	level: "commands",
 	bans: ["git push", "npm publish"],
+	check: { command: "npm outdated --parseable", changed: true },
 	needs: "It asks npm for the newest versions.",
 });
 ```
 
 ## Add to it from another plugin
 
-A routine is put together from things. What starts it implements `Trigger`, what it does implements `Work`, both from
+A routine is put together from things. What starts it implements `Trigger`, what holds a start back implements
+`Condition`, and what it does implements `Work`, all from
 [contract.ts](https://github.com/PedroKlein/pi-roam-plugins/tree/main/plugins/routines/contract.ts). A thing of yours that implements one can sit in any routine beside the schedule and the
 agent that come with this plugin, and the limits, the history and the Inbox work for it as well.
 [testing/routine-parts](https://github.com/PedroKlein/pi-roam-plugins/tree/main/testing/routine-parts) has a small one of each.

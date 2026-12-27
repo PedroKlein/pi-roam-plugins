@@ -2,6 +2,7 @@
 import { InlineCode } from "@earendil-works/elanor-react";
 import type { ReactNode } from "react";
 import type { Draft } from "../contract.ts";
+import { CheckLine } from "./check-line.tsx";
 import { levelWords } from "./draft-fields.tsx";
 import styles from "./routines.module.css";
 import { NextTimes } from "./starts-field.tsx";
@@ -10,7 +11,7 @@ import { dollars, useWords } from "./words.ts";
 
 export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly runsAs?: string }): ReactNode {
 	const t = useWords();
-	const { when, zone, prompt, rounds, level, bans, tools, memory, needs, minutes, failures } = draft;
+	const { when, zone, prompt, rounds, level, bans, tools, memory, needs, minutes, failures, check } = draft;
 
 	return (
 		<dl className={styles["draft"]}>
@@ -19,6 +20,14 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 				{when === undefined ? t("onlyByHand") : whenWords(when)}
 				<NextTimes {...(when === undefined ? {} : { when })} zone={zone} />
 			</dd>
+			{check === undefined ? null : (
+				<>
+					<dt>{t("checks")}</dt>
+					<dd>
+						<CheckLine check={check} />
+					</dd>
+				</>
+			)}
 			<dt>{t("does")}</dt>
 			<dd>
 				<p className={styles["prompt"]}>{prompt}</p>

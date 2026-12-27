@@ -31,6 +31,7 @@ import {
 	type SessionObjects,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import {
+	Checking,
 	Desk,
 	type Draft,
 	LEAST,
@@ -57,12 +58,18 @@ export const DESK_INSTRUCTIONS =
 	`Draft a routine with ${agentTool(Desk.name, "draft")} when a person wants something done again and again, or later ` +
 	"without this session. They get a card right here in the chat to change and turn on: say in one line that it is there, without repeating what it says or sending them to another page. Never wait for it, you are told. Ask for the least it " +
 	"needs: `read` when it only looks, `commands` only when it has to run some, then with `bans` for what it must never " +
-	"run, and say why in `needs`. Write the prompt for an agent that knows nothing of this chat. To change a routine, " +
+	"run, and say why in `needs`. When a command can tell that there is nothing to do, give it as `check`, so that such " +
+	"a start costs nothing; try it yourself first if you may run commands. Write the prompt for an agent that knows nothing of this chat. To change a routine, " +
 	`take its draft from ${agentTool(Desk.name, "list")}, edit it and draft it again with its \`routine\`. ` +
 	`To look at something again in this same session, use ${LATER} instead.`;
 
 const PROMPT =
 	"What each run is told, whole: what to do, where, what counts as done, and what to do when there is nothing to do.";
+
+const CHECK =
+	"A shell command run before each start, where the run would work, within a minute. Nothing printed: no run, and no " +
+	"cost. What it prints is told to the run. Ended by an error message: a failed run. `changed`: only when it prints " +
+	"something else than for the last run that went well. It must change nothing.";
 
 export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 	return [
@@ -75,6 +82,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				name: described(str({ min: 1, max: 100 }), "What it is for, in a few words."),
 				when: opt(described(When, "When it starts. Omit when only a person starts it.")),
 				zone: opt(described(str({ min: 1, max: 60 }), "The schedule's time zone. Omit for this machine's.")),
+				check: opt(described(Checking, CHECK)),
 				prompt: described(str({ min: 1, max: 20_000 }), PROMPT),
 				rounds: opt(
 					described(
