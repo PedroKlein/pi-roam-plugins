@@ -38,7 +38,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { WebKind } from "../contract.ts";
 import { FIRST_SETTINGS } from "../src/providers.ts";
-import { type Internet, internet } from "./internet.ts";
+import { braveFinds, type Internet, internet } from "./internet.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const BROWSER_PLUGIN = fileURLToPath(new URL("../../browser/", import.meta.url));
@@ -182,6 +182,68 @@ it("opens the passage behind a number in an answer, and drops a page", { skip: B
 	await reads("Under “Orders”", "[data-web-sources]");
 	await press("Drop: Request limits");
 	await reads("Dropped by you", "[data-web-sources]");
+	clean();
+});
+
+it("opens the passage behind a number the agent wrote without its link", { skip: BROWSER_SKIP }, async () => {
+	const urls = ["/orders", "/refunds"].map((path) => `${net.url}${path}`);
+	net.pages.set("/orders", { body: "<title>Orders</title><p>One call accepts up to 200 orders.</p>" });
+	net.pages.set("/refunds", { body: "<title>Refunds</title><p>A refund takes five days.</p>" });
+
+	const passages = [
+		{ url: urls[0], quote: "accepts up to 200 orders" },
+		{ url: urls[1], quote: "A refund takes five days" },
+	];
+
+	await sessionWith([
+		script(
+			`await ${WEB}__read({ urls: ${JSON.stringify(urls)} }); return await ${WEB}__cite({ passages: ${JSON.stringify(passages)} });`,
+		),
+		"- **Orders** [1]: at most 200 [1, 2].\n- **Refunds**[2] take days [7], see `list[1]`.",
+	]);
+
+	await say("How many orders?", "take days");
+	await page.browser.wait(`document.querySelectorAll("a[data-web-cite]").length === 4`);
+
+	assert.equal(
+		await page.browser.evaluate(
+			`[...document.querySelectorAll("[data-transcript-markdown] li")].map((e) => e.textContent.trim()).join("|")`,
+		),
+		"Orders 1: at most 200 12.|Refunds2 take days [7], see list[1].",
+	);
+
+	await press("Show source 2");
+	await reads("A refund takes five days", "[data-web-sources] blockquote");
+	clean();
+});
+
+it("opens a search to what it found, and a reading to its pages", { skip: BROWSER_SKIP }, async () => {
+	net.pages.set("/limits", { body: "<title>Request limits</title><p>One call accepts up to 200 orders.</p>" });
+	net.answers.brave = braveFinds(`${net.url}/limits`, "https://forum.shop.example/orders");
+
+	await sessionWith([
+		script(`await ${WEB}__search({ query: "orders" }); return await ${WEB}__read({ urls: ["${net.url}/limits"] });`),
+		"At most 200 orders.",
+	]);
+
+	await say("How many orders?", "At most 200 orders");
+	const link = (href: string): string => `[data-web-moment] a[href="${href}"]`;
+	const seen = (href: string): string => `document.querySelector(${JSON.stringify(link(href))})?.checkVisibility()`;
+	assert.equal(await page.browser.evaluate(`${seen("https://forum.shop.example/orders")} === true`), false);
+
+	await reads("2 results from Brave", "[data-web-moment] summary");
+	await page.browser.click("[data-web-moment]:has(a[href^='https://forum']) summary");
+	await page.browser.wait(seen("https://forum.shop.example/orders"));
+	await reads("About https://forum.shop.example/orders", link("https://forum.shop.example/orders"));
+
+	await page.browser.evaluate(
+		`[...document.querySelectorAll("[data-web-moment] summary")].find((e) => e.innerText.includes("Read 1 page")).click()`,
+	);
+
+	await page.browser.wait(
+		`[...document.querySelectorAll(${JSON.stringify(link(`${net.url}/limits`))})].filter((e) => e.checkVisibility()).length === 2`,
+	);
+
 	clean();
 });
 

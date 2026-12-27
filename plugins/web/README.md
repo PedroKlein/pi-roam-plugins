@@ -22,6 +22,10 @@ Pages that need clicks or a sign-in go to the [Browser](../browser/README.md) pl
 
 ## Follow the sources
 
+![A search open to the pages it found](images/results.webp)
+
+Press a search in the chat to see the pages it found, or a reading to see the pages it read.
+
 Press a number in an answer, or open **Sources** from the chat's **+** menu. The pane has what the answers quote, what
 was read and not used, what you dropped, and what was found and not read. What you change there reaches the agent with
 your next message.
@@ -64,4 +68,7 @@ The agent goes on with the rest while a card waits for you, and gets a message o
 - Pages read in Browser have no number to cite.
 - SearXNG has no "past week": it searches the past month.
 - Pages on this machine and its network are refused unless you turn on **Read private addresses**.
+- Agents sometimes write only the number, `[1]`. It still opens its source, but an agent that numbers something else that
+  way gets a wrong number linked.
+- A search made before this version opens no results: they weren't kept with it.
 - People who may only read a session see plain links instead of numbers.

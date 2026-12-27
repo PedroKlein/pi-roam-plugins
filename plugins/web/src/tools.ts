@@ -29,9 +29,11 @@ const EACH_OF_SEVERAL = 12_000;
 /** Questions one call may raise: a person answers each. */
 const ASKED_MAX = 3;
 
+// Pi Roam's list of tools shows only its start, about 70 characters.
 export const WEB_DESCRIPTION =
-	"Web: search the web and read pages. Results are only leads: read a page before you rely on it. For each claim that " +
-	`rests on a page, copy the passage from its text into ${named("cite")} and put the link it answers right after the claim.`;
+	"Web: search and read pages; put cite's whole links in the answer. Results are only leads: read a page before you " +
+	`rely on it. For each claim that rests on a page, copy the passage from its text into ${named("cite")} and put the ` +
+	"link it answers, address included, right after the claim.";
 
 export const WEB_INSTRUCTIONS =
 	"Search with short, specific words, several searches at once for several questions. Read the best few pages in one " +
@@ -58,7 +60,10 @@ const Page = union([
 ]);
 
 const Cited = union([
-	obj({ url: str(), link: described(str(), "Put it right after the claim.") }),
+	obj({
+		url: str(),
+		link: described(str(), "Copy it whole right after the claim, address included: not only its number."),
+	}),
 	obj({ url: str(), problem: str() }),
 ]);
 
@@ -85,12 +90,18 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 			structuredOutputSchema: Searched,
 			replay: "safe",
 			subject: ({ query }, outcome) => {
-				const done = outcome?.structuredOutput as { results: unknown[]; provider: string } | undefined;
+				const done = outcome?.structuredOutput as Static<typeof Searched> | undefined;
 				const facts = outcome?.details as { failed?: string } | undefined;
 
 				return {
 					query,
-					...(done === undefined ? {} : { provider: done.provider, count: done.results.length }),
+					...(done === undefined
+						? {}
+						: {
+								provider: done.provider,
+								count: done.results.length,
+								results: done.results.map(({ title, url }) => ({ title, url })),
+							}),
 					...(facts?.failed === undefined ? {} : { failed: facts.failed }),
 				};
 			},
@@ -193,7 +204,8 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 			name: named("cite"),
 			description:
 				"Checks passages against the pages you read, and shows them to people as the sources of your answer. Answers a " +
-				"list, one for each: `{ url, link }` with the numbered link to put right after the claim, or `{ url, problem }`.",
+				"list, one for each: `{ url, link }`, or `{ url, problem }`. Copy each `link` whole " +
+				"right after its claim, such as [1](https://…): a bare [1] is no link.",
 			parameters: obj({
 				passages: arr(
 					obj({

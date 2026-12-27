@@ -108,7 +108,7 @@ button.press:hover {
 	background: var(--semantic-color-background-fill-ghost-hover);
 }
 
-:is(button.press, .select, .link):focus-visible {
+:is(button.press, .select, .link, summary.moment):focus-visible {
 	outline: 2px solid var(--semantic-color-focus-ring);
 	outline-offset: 2px;
 }
@@ -217,6 +217,45 @@ button.press:hover {
 	block-size: 16px;
 	margin-block-start: 2px;
 	color: var(--semantic-color-text-secondary);
+}
+
+summary.moment {
+	border-radius: var(--semantic-dimension-radius-small);
+	cursor: pointer;
+	list-style: none;
+}
+
+summary.moment::-webkit-details-marker {
+	display: none;
+}
+
+details[open] > summary.moment > svg:last-child {
+	rotate: 90deg;
+}
+
+.found {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 4px 0 10px;
+	padding: 0 0 0 26px;
+	font: var(--semantic-typography-ui-secondary);
+	list-style: none;
+}
+
+.found > li {
+	display: flex;
+	flex-direction: column;
+	overflow-wrap: anywhere;
+}
+
+.found a {
+	color: var(--semantic-color-text-primary);
+	text-decoration: none;
+}
+
+.found a:hover {
+	text-decoration: underline;
 }
 
 .title {
