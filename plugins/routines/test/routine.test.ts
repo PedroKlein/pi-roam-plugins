@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, Workspace, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { callAnswer, person } from "@earendil-works/pi-roam/v1/testing";
@@ -32,6 +33,7 @@ import {
 	withRules,
 } from "./world.ts";
 
+const GUARD = fileURLToPath(new URL("../../guard/", import.meta.url));
 const realNow = Date.now;
 let w: World | undefined;
 let http: Server | undefined;
@@ -212,6 +214,35 @@ it("stops a run that works longer than it may", async () => {
 		{ state: run.state, note: run.note },
 		{ state: "failed", note: "Stopped at its limit of 2 minutes" },
 	);
+});
+
+it("waits for an answer without counting it as work, then goes on", async () => {
+	const world = await started([
+		callAnswer("codemode", {
+			code: 'await tools.pi__things__workspace__ask({ question: "Which branch?", why: "To go on" }); return "asked";',
+		}),
+		"I asked.",
+		"On main, then.",
+	]);
+
+	const routine = await save(world, "once", draftIn(world, { minutes: 5 }));
+	await runsWhen(world, routine, ([run]) => run?.state === "asks");
+	sleepFor(50_000);
+	await runsWhen(world, routine, ([run]) => (run?.askedMs ?? 0) >= 50_000);
+	const { request } = await asked(world);
+	await answer(world, request, { text: "main" });
+	const run = await runEnds(world, routine);
+	assert.deepEqual({ state: run.state, note: run.note }, { state: "done", note: "On main, then." });
+	assert.ok(run.workedMs < 50_000);
+});
+
+it("waits for Guard without counting it as work", async () => {
+	w = await newWorld([callAnswer("bash", { command: "git push --force" }), "It said no."], undefined, [GUARD]);
+	const world = w;
+	const routine = await save(world, "once", draftIn(world, { level: "commands" }));
+	await runsWhen(world, routine, ([run]) => run?.state === "asks");
+	await answer(world, (await asked(world)).request, null);
+	assert.equal((await runEnds(world, routine)).note, "It said no.");
 });
 
 it("stops a run when a person says so", async () => {

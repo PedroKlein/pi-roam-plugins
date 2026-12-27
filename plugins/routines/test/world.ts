@@ -53,12 +53,17 @@ export interface World {
 	readonly place: WorkspaceId;
 }
 
-/** A place whose agents say `script`, one answer a turn, the last one again and again, or what the model at `baseUrl` does. */
-export async function newWorld(script: readonly string[] = ["All good."], baseUrl?: string): Promise<World> {
+/** A place whose agents say `script`, one answer a turn, the last one again and again, or what the model at `baseUrl` does,
+ * with `plugins` beside this one. */
+export async function newWorld(
+	script: readonly string[] = ["All good."],
+	baseUrl?: string,
+	plugins: readonly string[] = [],
+): Promise<World> {
 	const folder = ids.folder(await mkdtemp(join(tmpdir(), "routines-")));
 
 	const server = await testServer(
-		{ plugins: [ROOT, PARTS, BACKEND, TEST_MODEL_PROVIDER], bases: "installed" },
+		{ plugins: [ROOT, PARTS, BACKEND, TEST_MODEL_PROVIDER, ...plugins], bases: "installed" },
 		context,
 	);
 
