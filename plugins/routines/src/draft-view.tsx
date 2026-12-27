@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { Draft } from "../contract.ts";
 import { CheckLine } from "./check-line.tsx";
 import { levelWords } from "./draft-fields.tsx";
+import { HappeningLine } from "./happening-field.tsx";
 import styles from "./routines.module.css";
 import { NextTimes } from "./starts-field.tsx";
 import { whenWords } from "./when-words.ts";
@@ -11,13 +12,15 @@ import { dollars, useWords } from "./words.ts";
 
 export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly runsAs?: string }): ReactNode {
 	const t = useWords();
-	const { when, zone, prompt, rounds, level, bans, tools, memory, needs, minutes, failures, check } = draft;
+	const { when, zone, prompt, rounds, level, bans, tools, memory, needs, minutes, failures, check, on } = draft;
 
 	return (
 		<dl className={styles["draft"]}>
 			<dt>{t("starts")}</dt>
 			<dd>
-				{when === undefined ? t("onlyByHand") : whenWords(when)}
+				{on === undefined ? null : <HappeningLine on={on} />}
+				{when === undefined ? null : whenWords(when)}
+				{on === undefined && when === undefined ? t("onlyByHand") : null}
 				<NextTimes {...(when === undefined ? {} : { when })} zone={zone} />
 			</dd>
 			{check === undefined ? null : (

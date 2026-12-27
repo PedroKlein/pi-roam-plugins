@@ -7,13 +7,14 @@ import { serveAgents } from "./src/agent.ts";
 import { serveChecks } from "./src/checks.ts";
 import { serveClock } from "./src/clock.ts";
 import { serveDesk } from "./src/desk.ts";
+import { SessionsHere, serveEvents } from "./src/events.ts";
 import { serveRules } from "./src/rules.ts";
 import { serveSchedules } from "./src/schedules.ts";
 import { serveWakeUps } from "./src/wake-ups.ts";
 
 export default defineFacet((host, facet) => {
 	serveRequestTypes(facet, [NewRoutine, Paused]);
-	serveSelections(host, [AllRoutines]);
+	serveSelections(host, [AllRoutines, SessionsHere]);
 	thingInterface(host, Trigger);
 	thingInterface(host, Work);
 	thingInterface(host, Condition);
@@ -34,6 +35,7 @@ export default defineFacet((host, facet) => {
 	serveRules(host);
 	serveSchedules(host);
 	serveChecks(host);
+	serveEvents(host);
 	serveAgents(host);
 	serveWakeUps(host);
 	serveDesk(host);

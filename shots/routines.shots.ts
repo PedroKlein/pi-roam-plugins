@@ -71,6 +71,15 @@ const SHOP: readonly Given[] = [
 			prompt: "Write what was merged this week, for people who don't read code.",
 		},
 	},
+	{
+		draft: {
+			name: "Explain failures",
+			on: { kind: "session", is: "failed" },
+			prompt: "Read the session that failed and say in two lines why, and what to do about it.",
+		},
+		runs: [["done", "The model's quota ran out; send the message again after 14:00"]],
+		on: true,
+	},
 ];
 
 const PAPERS: readonly Given[] = [

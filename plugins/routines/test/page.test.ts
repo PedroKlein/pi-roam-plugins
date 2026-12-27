@@ -171,6 +171,37 @@ it("builds a routine by hand, runs it, turns it off and gives it a memory", { sk
 	clean();
 });
 
+it("has a routine start after another one", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(["Done."]);
+
+	const make = async (name: string, starts?: string): Promise<void> => {
+		await press("Routines");
+		await press("Build it by hand");
+		await press("In", "[role=dialog]");
+		await press("Shop / Backend");
+		await fill("Name", name);
+		await fill("What it does", "Look.");
+
+		if (starts !== undefined) {
+			await press("Starts", "[role=dialog]");
+			await press(starts);
+		}
+	};
+
+	await make("Link check");
+	await press("Turn on", "[role=dialog]");
+	await reads("[data-routine-page] h1", "Link check");
+
+	await make("Tell the team", "When another routine ends");
+	await press("How it ends", "[role=dialog]");
+	await press("Failed");
+	await browser.screenshot(join(SHOTS, "after-another.png"));
+	await press("Turn on", "[role=dialog]");
+	await reads("[data-routine-page] h1", "Tell the team");
+	await reads("[data-routine-page]", "When Link check fails");
+	clean();
+});
+
 it("says what a routine needs before there is a place for one", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
 	await page.open("/?app=pi.coding.app");

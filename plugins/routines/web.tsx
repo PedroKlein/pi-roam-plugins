@@ -2,6 +2,7 @@
 // session's wake-up.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import {
+	BoltIcon,
 	CalendarMonthIcon,
 	HistoryIcon,
 	requestForm,
@@ -19,6 +20,7 @@ import {
 	Desk,
 	NewRoutine,
 	Paused,
+	RoamEvent,
 	Routine,
 	RoutinesView,
 	RoutineView,
@@ -52,6 +54,7 @@ export default defineFacet((_host, self) => {
 	thingPage(self, Agent, { title: messages.message("agent"), icon: SmartToyIcon, views: [] });
 	thingPage(self, Schedule, { title: messages.message("schedule"), icon: CalendarMonthIcon, views: [] });
 	thingPage(self, Check, { title: messages.message("checks"), icon: TerminalIcon, views: [] });
+	thingPage(self, RoamEvent, { title: messages.message("event"), icon: BoltIcon, views: [] });
 	thingPage(self, WakeUp, { title: messages.message("wakeUp"), icon: HistoryIcon, views: [] });
 
 	requestForm(self, NewRoutine, DraftForm, { icon: HistoryIcon, keepDraft: true });

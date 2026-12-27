@@ -180,6 +180,35 @@ export const Schedule = routinesPlugin.thing("schedule", {
 	input: Times,
 });
 
+export const Happening = union([
+	/** Of the sessions in the routine's place and below, but no run of a routine and nothing private. */
+	obj({ kind: lit("session"), is: oneOf("done", "failed", "asks") }),
+	/** Another routine's run: `ended` is however it went. */
+	obj({ kind: lit("routine"), routine: Place, is: oneOf("ended", "done", "failed") }),
+]);
+
+/** What happens in Roam that starts a routine. */
+export type Happening = Static<typeof Happening>;
+
+/** Something that happens in Roam. */
+export const RoamEvent = routinesPlugin.thing("event", {
+	implements: Trigger,
+	version: 1,
+	make: { atLeast: editor, for: "people" },
+	state: { happening: Happening },
+	methods: {
+		setHappening: method(Happening),
+		/** The server only: sees what happened, for the next look; when to come back. */
+		step: method(obj({}), int()),
+	},
+	ticks: {
+		see: { label: messages.message("tickRead"), gives: ["read", "happening"], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["see", "setHappening"], atLeast: editor, for: "people" },
+		serve: { label: messages.message("tickWork"), gives: ["read", "step"], atLeast: admin, for: "people" },
+	},
+	input: Happening,
+});
+
 const TASK = {
 	prompt: str({ min: 1, max: PROMPT_MAX }),
 	/** How often an agent that stops without saying it is done is told to go on: 1 is once through. */
@@ -372,6 +401,8 @@ const Draft = obj({
 	/** None: only by a press, or by its other triggers. */
 	when: opt(When),
 	zone: Zone,
+	/** Instead of `when`: starts when this happens. */
+	on: opt(Happening),
 	/** None: every start becomes a run. */
 	check: opt(Checking),
 	...TASK,
@@ -404,7 +435,7 @@ export const NewRoutine = routinesPlugin.request("new", {
 	notice: false,
 	title: messages.message("draftTitle"),
 	describe: ({ name }) => name,
-	// Version 2 added the check, which a draft may go without.
+	// Version 2 added `check` and `on`, which a draft may go without.
 	migrate: { input: (old) => old as Draft, answer: (old) => old as DraftAnswer },
 	validateAnswer: (input, { draft }) => {
 		if (draft.place !== input.place || draft.routine !== input.routine) {

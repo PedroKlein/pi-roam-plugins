@@ -15,7 +15,7 @@ import {
 	type WorkspaceViewProps,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
-import { Agent, Check, type Draft, type Last, Rules, type Run, Schedule } from "../contract.ts";
+import { Agent, Check, type Draft, type Last, RoamEvent, Rules, type Run, Schedule } from "../contract.ts";
 import { CheckLine } from "./check-line.tsx";
 import { levelWords } from "./draft-fields.tsx";
 import { blankDraft, DraftSheet } from "./draft-sheet.tsx";
@@ -32,13 +32,14 @@ const INFO = ["info"] as const;
 const RULES = ["status", "setup", "notes", "runs"] as const;
 const TASK = ["task"] as const;
 const TIMES = ["times"] as const;
+const HAPPENING = ["happening"] as const;
 const CHECKS = ["checking", "last"] as const;
 const FIRST_RUNS = 8;
 
 export type HeldRules = Held<(typeof Rules)["contract"], typeof RULES>;
 
 /** The first thing of `kind` in `workspace`, held. */
-function useFirst<K extends typeof Agent | typeof Check | typeof Rules | typeof Schedule>(
+function useFirst<K extends typeof Agent | typeof Check | typeof RoamEvent | typeof Rules | typeof Schedule>(
 	kind: K,
 	workspace: WorkspaceId,
 ) {
@@ -55,6 +56,7 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 	const agent = useThing(Agent, workspace, useFirst(Agent, workspace), TASK);
 	const schedule = useThing(Schedule, workspace, useFirst(Schedule, workspace), TIMES);
 	const check = useThing(Check, workspace, useFirst(Check, workspace), CHECKS);
+	const event = useThing(RoamEvent, workspace, useFirst(RoamEvent, workspace), HAPPENING);
 	const own = useWorkspace(workspace, INFO);
 	const info = own.kind === "ready" ? own.held.data.info : undefined;
 	const above = useWorkspace(info?.parent ?? undefined, INFO);
@@ -72,6 +74,7 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 		routine: workspace,
 		name: info.name,
 		...times,
+		...(event.kind === "ready" ? { on: event.held.data.happening } : {}),
 		...(checked === undefined ? {} : { check: checked.checking }),
 		...(agent.kind === "ready" ? agent.held.data.task : {}),
 		...rules.held.data.setup,
@@ -148,15 +151,17 @@ function Body({
 								<p className={styles["quiet"]}>{t("next", comes(status.next, now, t))}</p>
 							) : null}
 							{draft.check === undefined ? null : (
-								<>
-									<b>{t("checks")}</b>
-									<CheckLine check={draft.check} />
-									{last === undefined || last.said === "none" ? null : (
-										<p className={styles["quiet"]} data-routine-checked={last.said}>
-											{checkedWords(last, t)}
-										</p>
-									)}
-								</>
+								<ul className={styles["list"]}>
+									<li>
+										<b>{t("checks")}</b>
+										<CheckLine check={draft.check} />
+										{last === undefined || last.said === "none" ? null : (
+											<p className={styles["quiet"]} data-routine-checked={last.said}>
+												{checkedWords(last, t)}
+											</p>
+										)}
+									</li>
+								</ul>
 							)}
 						</Section>
 						<Section title={t("does")}>

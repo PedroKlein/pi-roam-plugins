@@ -1,9 +1,10 @@
 // When a routine starts, as a person picks it, with the next times it comes round.
 import { Input } from "@earendil-works/elanor-react";
-import { BACKGROUND_CONTEXT } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { PickRow, RowList, useHeld, useHost } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { type Draft, Making, type When } from "../contract.ts";
+import { HappeningField, type HappeningKind, happeningKind, useRoutinesIn } from "./happening-field.tsx";
 import { NumberField } from "./number-field.tsx";
 import styles from "./routines.module.css";
 import { useNow } from "./use-now.ts";
@@ -11,7 +12,7 @@ import { DAYS } from "./when-words.ts";
 import { comes, dayOf, timeOf, useWords } from "./words.ts";
 
 type Starts = Pick<Draft, "when" | "zone">;
-type Kind = When["kind"] | "hand";
+type Kind = When["kind"] | HappeningKind | "hand";
 
 const NO_READ = [] as const;
 const WORKDAYS = DAYS.slice(0, 5);
@@ -82,20 +83,28 @@ const tomorrow = (): string => {
 	return `${String(day.getFullYear())}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 };
 
-function starting(kind: Kind, before: When | undefined): When | undefined {
+type Starting = Pick<Draft, "on" | "when">;
+
+function starting(kind: Kind, before: When | undefined, other: WorkspaceId | undefined): Starting {
 	const at = before !== undefined && "at" in before ? before.at : "08:00";
 
 	switch (kind) {
 		case "hand":
-			return undefined;
+			return {};
 		case "weekly":
-			return { kind, days: WORKDAYS, at };
+			return { when: { kind, days: WORKDAYS, at } };
 		case "monthly":
-			return { kind, day: 1, at };
+			return { when: { kind, day: 1, at } };
 		case "every":
-			return { kind, minutes: 60 };
+			return { when: { kind, minutes: 60 } };
 		case "once":
-			return { kind, date: tomorrow(), at };
+			return { when: { kind, date: tomorrow(), at } };
+		case "done":
+		case "failed":
+		case "asks":
+			return { on: { kind: "session", is: kind } };
+		case "routine":
+			return other === undefined ? {} : { on: { kind, routine: other, is: "ended" } };
 	}
 }
 
@@ -103,19 +112,22 @@ export function StartsField({
 	value,
 	onChange,
 }: {
-	readonly value: Starts;
-	readonly onChange: (when: When | undefined) => void;
+	readonly value: Draft;
+	readonly onChange: (starts: Starting) => void;
 }): ReactNode {
 	const t = useWords();
-	const { when, zone } = value;
+	const { when, zone, on } = value;
+	const others = useRoutinesIn(value.place).filter(({ routine }) => routine !== value.routine);
+	const [other] = others;
+	const kind = on === undefined ? (when?.kind ?? "hand") : happeningKind(on);
 
 	return (
-		<div className={styles["starts"]} data-routine-starts={when?.kind ?? "hand"}>
+		<div className={styles["starts"]} data-routine-starts={kind}>
 			<RowList>
 				<PickRow<Kind>
 					label={t("starts")}
-					onPick={(kind) => {
-						onChange(starting(kind, when));
+					onPick={(next) => {
+						onChange(starting(next, when, other?.routine));
 					}}
 					options={[
 						{ value: "hand", label: t("startsByHand") },
@@ -123,11 +135,34 @@ export function StartsField({
 						{ value: "every", label: t("startsEvery") },
 						{ value: "monthly", label: t("startsMonthly") },
 						{ value: "once", label: t("startsOnce") },
+						{ value: "done", label: t("startsDone") },
+						{ value: "failed", label: t("startsFailed") },
+						{ value: "asks", label: t("startsAsks") },
+						...(other === undefined && kind !== "routine"
+							? []
+							: [{ value: "routine" as const, label: t("startsRoutine") }]),
 					]}
-					value={when?.kind ?? "hand"}
+					value={kind}
 				/>
 			</RowList>
-			{when === undefined ? null : <Details onChange={onChange} when={when} />}
+			{on?.kind === "routine" ? (
+				<HappeningField
+					on={on}
+					onChange={(next) => {
+						onChange({ on: next });
+					}}
+					routines={others}
+				/>
+			) : null}
+			{on?.kind === "session" ? <p className={styles["quiet"]}>{t("sessionsHint")}</p> : null}
+			{when === undefined ? null : (
+				<Details
+					onChange={(next) => {
+						onChange({ when: next });
+					}}
+					when={when}
+				/>
+			)}
 			<NextTimes when={when} zone={zone} />
 			{when === undefined || when.kind === "every" ? null : <p className={styles["quiet"]}>{t("zoneIs", zone)}</p>}
 		</div>

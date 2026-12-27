@@ -7,8 +7,6 @@ import {
 	deny,
 	type FacetHost,
 	forbidden,
-	type IdOf,
-	idOf,
 	invalid,
 	type JsonValue,
 	obj,
@@ -18,7 +16,6 @@ import {
 	SelectionList,
 	type SessionId,
 	str,
-	ThingsList,
 	until,
 	Workspace,
 	type WorkspaceId,
@@ -41,6 +38,7 @@ import {
 	type DraftAnswer,
 	type Listed,
 	Making,
+	RoamEvent,
 	Routine,
 	Rules,
 	Schedule,
@@ -48,6 +46,7 @@ import {
 	type Who,
 } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
+import { type Part, thingOf } from "./parts.ts";
 import { asPerson, mayMakeIn, type ServerCtx, whoIs } from "./people.ts";
 import { localZone, nextAfter } from "./schedule.ts";
 import { checked } from "./schedules.ts";
@@ -181,7 +180,7 @@ const setupOf = ({ level, tools, bans, memory, minutes, dollars, failures }: Dra
 
 /** Makes the routine for `who`, off. */
 async function made(draft: Draft, who: Who, ctx: ServerCtx): Promise<WorkspaceId> {
-	const { place, name, when, zone, prompt, rounds, check } = draft;
+	const { place, name, when, zone, prompt, rounds, check, on } = draft;
 
 	if (!(await mayMakeIn(place, who.person, ctx))) {
 		throw forbidden("You may not make a routine there.");
@@ -201,6 +200,10 @@ async function made(draft: Draft, who: Who, ctx: ServerCtx): Promise<WorkspaceId
 		await makeThing(things, Schedule, { workspace, name: "Schedule", input: { when, zone }, by }, ctx);
 	}
 
+	if (on !== undefined) {
+		await makeThing(things, RoamEvent, { workspace, name: "Event", input: on, by }, ctx);
+	}
+
 	if (check !== undefined) {
 		await makeThing(things, Check, { workspace, name: "Check", input: check, by }, ctx);
 	}
@@ -216,7 +219,7 @@ async function edited(
 	who: Who,
 	ctx: ServerCtx,
 ): Promise<void> {
-	const { name, when, zone, prompt, rounds, check } = draft;
+	const { name, when, zone, prompt, rounds, check, on } = draft;
 	const own = await ctx.get(Workspace, { workspace: routine });
 	const rules = await rulesOf(routine, ctx);
 
@@ -259,24 +262,16 @@ async function edited(
 		withTicks(held, "edit")?.setTimes(times, ctx),
 	);
 
+	await fit(RoamEvent, on, async (held, happening) => withTicks(held, "edit")?.setHappening(happening, ctx));
 	await fit(Check, check, async (held, checking) => withTicks(held, "edit")?.setChecking(checking, ctx));
 }
-
-type Part = typeof Agent | typeof Check | typeof Rules | typeof Schedule;
 
 const NAMES: Partial<Record<string, string>> = {
 	[Agent.name]: "Agent",
 	[Check.name]: "Check",
+	[RoamEvent.name]: "Event",
 	[Schedule.name]: "Schedule",
 };
-
-/** The first thing of `kind` in `routine`. */
-async function thingOf<K extends Part>(kind: K, routine: WorkspaceId, ctx: ServerCtx): Promise<IdOf<K> | undefined> {
-	const { list } = await ctx.get(ThingsList, { workspace: routine, kind: kind.name, from: "here" });
-	const row = (await until(list, () => true, ctx)).rows[0];
-
-	return row === undefined ? undefined : idOf(kind, row);
-}
 
 /** The rules of `routine` as an Editor there holds them. */
 async function rulesOf(routine: WorkspaceId, ctx: ServerCtx) {
@@ -322,6 +317,7 @@ async function listed(
 	const agentId = await thingOf(Agent, routine, ctx);
 	const scheduleId = await thingOf(Schedule, routine, ctx);
 	const checkId = await thingOf(Check, routine, ctx);
+	const eventId = await thingOf(RoamEvent, routine, ctx);
 
 	if (!info.present || info.private || rulesId === undefined || agentId === undefined) {
 		return undefined;
@@ -339,6 +335,11 @@ async function listed(
 		checkId === undefined
 			? undefined
 			: withTicks(await ctx.get(Check.contract, { workspace: routine, thing: checkId }), "see");
+
+	const event =
+		eventId === undefined
+			? undefined
+			: withTicks(await ctx.get(RoamEvent.contract, { workspace: routine, thing: eventId }), "see");
 
 	if (held === undefined || does === undefined) {
 		return undefined;
@@ -360,6 +361,7 @@ async function listed(
 			name,
 			...(times === undefined ? {} : { when: times.when }),
 			zone: times?.zone ?? localZone(),
+			...(event === undefined ? {} : { on: event.happening.value }),
 			...(checks === undefined ? {} : { check: checks.checking.value }),
 			...does.task.value,
 			...held.setup.value,
