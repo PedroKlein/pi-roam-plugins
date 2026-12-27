@@ -1,0 +1,118 @@
+// A routine's runs as data: what a trigger's starts add, what is next, how one ends.
+import { type SessionId, type ThingId, uuidv7 } from "@earendil-works/pi-roam/v1";
+import type { Followed, Run, Setup, Start } from "../contract.ts";
+
+const KEPT = 50;
+const WAITING_MAX = 20;
+const MINUTE = 60_000;
+
+/** How long a run may wait for a person. */
+const ANSWER_MS = 8 * 60 * MINUTE;
+
+export const isOpen = ({ state }: Run): boolean => state === "starting" || state === "running" || state === "asks";
+
+export const isEnded = (run: Run): boolean => run.state !== "waiting" && !isOpen(run);
+
+function newRun(trigger: ThingId | null, start: Start): Run {
+	return {
+		run: uuidv7(),
+		trigger,
+		key: start.key,
+		why: start.title,
+		text: start.text,
+		state: "waiting",
+		session: null,
+		startedAt: Date.now(),
+		endedAt: 0,
+		workedMs: 0,
+		askedMs: 0,
+		note: "",
+		said: null,
+		cost: 0,
+	};
+}
+
+/** `runs` with one that `why` asks for. */
+export const withAsked = (runs: readonly Run[], why: string): Run[] =>
+	trimmed([newRun(null, { key: "", title: why, text: "" }), ...runs]);
+
+/**
+ * `runs` with what `trigger` started, newest first. A start seen before adds none, and one that says nothing of its own
+ * (a schedule's) none while another of its trigger still waits.
+ */
+export function withStarts(runs: readonly Run[], trigger: ThingId, starts: readonly Start[]): Run[] {
+	let all = [...runs];
+
+	for (const start of starts) {
+		const mine = all.filter((run) => run.trigger === trigger);
+		const seen = mine.some((run) => run.key === start.key);
+		const crowded = start.text === "" && mine.some((run) => run.state === "waiting");
+
+		if (!seen && !crowded && all.filter((run) => run.state === "waiting").length < WAITING_MAX) {
+			all = [newRun(trigger, start), ...all];
+		}
+	}
+
+	return trimmed(all);
+}
+
+function trimmed(runs: readonly Run[]): Run[] {
+	const kept = new Set(runs.filter(isEnded).slice(0, KEPT));
+
+	return runs.filter((run) => !isEnded(run) || kept.has(run));
+}
+
+export const changed = (runs: readonly Run[], id: string, change: (run: Run) => Run): Run[] =>
+	runs.map((run) => (run.run === id ? change(run) : run));
+
+export const startedIn = (run: Run, session: SessionId | null): Run => ({
+	...run,
+	state: "running",
+	session,
+	text: "",
+	startedAt: Date.now(),
+});
+
+/** `run` at its end. What it said of itself stays, unless it was stopped or failed. */
+export function ended(run: Run, state: "done" | "failed" | "stopped", note: string, cost = run.cost): Run {
+	const said = state === "done" ? run.said : null;
+
+	return {
+		...run,
+		state: said ?? state,
+		note: said === null ? note : run.note,
+		text: "",
+		endedAt: Date.now(),
+		cost,
+	};
+}
+
+/** `run` as its work goes on, `ms` after the last look. */
+export const goingOn = (run: Run, { state, cost }: Followed, ms: number): Run => ({
+	...run,
+	state: state === "asks" ? "asks" : "running",
+	workedMs: run.workedMs + (run.state === "asks" ? 0 : ms),
+	askedMs: run.askedMs + (run.state === "asks" ? ms : 0),
+	cost,
+});
+
+/** Why `run` has to stop, in words, or nothing. */
+export function overLimit(run: Run, { minutes, dollars }: Pick<Setup, "minutes" | "dollars">): string | undefined {
+	if (run.cost > dollars) {
+		return `Stopped at its limit of $${String(dollars)}`;
+	}
+
+	if (run.state === "asks") {
+		return run.askedMs > ANSWER_MS ? "Nobody answered its question in 8 hours" : undefined;
+	}
+
+	return run.workedMs > minutes * MINUTE ? `Stopped at its limit of ${String(minutes)} minutes` : undefined;
+}
+
+/** How many of the newest ended runs failed in a row. */
+export function failuresInARow(runs: readonly Run[]): number {
+	const judged = runs.filter((run) => isEnded(run) && run.state !== "stopped");
+	const worked = judged.findIndex((run) => run.state !== "failed");
+
+	return worked === -1 ? judged.length : worked;
+}

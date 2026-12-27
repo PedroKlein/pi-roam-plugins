@@ -1,0 +1,37 @@
+// The plugin on the server: routines and their parts, the clock that runs them, the desk that makes them, and a
+// session's wake-ups.
+import { defineFacet, forbidden } from "@earendil-works/pi-roam/v1";
+import { serveRequestTypes, serveSelections, thingInterface, workspaceServer } from "@earendil-works/pi-roam/v1/server";
+import { AllRoutines, LEAST, NewRoutine, Paused, Routine, Rules, Trigger, Work } from "./contract.ts";
+import { serveAgents } from "./src/agent.ts";
+import { serveClock } from "./src/clock.ts";
+import { serveDesk } from "./src/desk.ts";
+import { serveRules } from "./src/rules.ts";
+import { serveSchedules } from "./src/schedules.ts";
+import { serveWakeUps } from "./src/wake-ups.ts";
+
+export default defineFacet((host, facet) => {
+	serveRequestTypes(facet, [NewRoutine, Paused]);
+	serveSelections(host, [AllRoutines]);
+	thingInterface(host, Trigger);
+	thingInterface(host, Work);
+
+	workspaceServer(host, Routine, {
+		making: async ({ by, input: { setup = LEAST, on = false } }) => {
+			if (by.kind !== "person") {
+				throw forbidden("A person makes a routine: its runs work as them.");
+			}
+
+			return Promise.resolve({
+				things: [{ kind: Rules, name: "Rules", input: { setup, on, person: by.person }, fixed: true }],
+			});
+		},
+	});
+
+	serveClock(host);
+	serveRules(host);
+	serveSchedules(host);
+	serveAgents(host);
+	serveWakeUps(host);
+	serveDesk(host);
+});

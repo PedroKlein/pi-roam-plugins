@@ -1,0 +1,475 @@
+// What the facets share: a routine and its parts, the two interfaces other plugins add kinds of parts through, the
+// card an agent's draft arrives on, and a session's wake-up.
+import {
+	admin,
+	arr,
+	bool,
+	defineSummary,
+	editor,
+	type IdOf,
+	int,
+	lit,
+	method,
+	nul,
+	num,
+	obj,
+	oneOf,
+	opt,
+	PersonId,
+	participant,
+	type RequestId,
+	Server,
+	SessionId,
+	type Static,
+	str,
+	type ThingId,
+	union,
+	viewer,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
+import { messages } from "./messages.ts";
+import { routinesPlugin } from "./plugin.ts";
+import { DAYS } from "./src/when-words.ts";
+
+const TEXT_MAX = 8000;
+const PROMPT_MAX = 20_000;
+const Name = str({ min: 1, max: 100 });
+const Thing = str<ThingId>();
+const Place = str<WorkspaceId>();
+const RunId = str({ min: 1, max: 100 });
+
+const Time = str({ pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" });
+
+const Weekday = oneOf(...DAYS);
+
+export type Day = Static<typeof Weekday>;
+
+export const When = union([
+	obj({ kind: lit("weekly"), days: arr(Weekday, { min: 1, max: 7 }), at: Time }),
+	obj({ kind: lit("monthly"), day: int({ min: 1, max: 31 }), at: Time }),
+	obj({ kind: lit("every"), minutes: int({ min: 5, max: 1440 }) }),
+	obj({ kind: lit("once"), date: str({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }), at: Time }),
+]);
+
+/** When a schedule comes round. A month without the `day` takes its last. */
+export type When = Static<typeof When>;
+
+const Zone = str({ min: 1, max: 60 });
+
+const Times = obj({ when: When, zone: Zone });
+
+const Start = obj({
+	/** Tells it from the trigger's other starts: one seen before starts nothing. */
+	key: str({ min: 1, max: 200 }),
+	title: str({ max: 200 }),
+	/** What happened, for the run. */
+	text: str({ max: TEXT_MAX }),
+});
+
+/** What starts a run. */
+export type Start = Static<typeof Start>;
+
+/** What starts a routine. The routine asks it `look`, at `again` at the latest, and starts a run for each start. */
+export const Trigger = routinesPlugin.interface("trigger", {
+	version: 1,
+	state: { label: str() },
+	methods: {
+		/** What happened after `since` up to `now`, and when to ask again (0: never by itself). */
+		look: method(obj({ since: int(), now: int() }), obj({ starts: arr(Start, { max: 20 }), again: int() })),
+	},
+	ticks: { read: { label: messages.message("tickRead"), gives: ["label", "look"], atLeast: viewer } },
+});
+
+const Followed = obj({
+	state: oneOf("running", "asks", "done", "failed", "stopped"),
+	note: str(),
+	cost: num({ min: 0 }),
+});
+
+/** How a run's work goes; `asks` waits for a person. */
+export type Followed = Static<typeof Followed>;
+
+/**
+ * What a routine does. `begin` may be called again with the same `run` after a crash, and then does nothing twice.
+ * `follow` tells how it goes; `finished` says that the run called its own end.
+ */
+export const Work = routinesPlugin.interface("work", {
+	version: 1,
+	state: { label: str() },
+	methods: {
+		begin: method(
+			obj({ run: RunId, title: str(), text: str(), person: PersonId }),
+			obj({ session: union([SessionId, nul()]) }),
+		),
+		follow: method(obj({ run: RunId, finished: bool() }), Followed),
+		halt: method(obj({ run: RunId })),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["label"], atLeast: viewer },
+		work: {
+			label: messages.message("tickWork"),
+			gives: ["read", "begin", "follow", "halt"],
+			atLeast: editor,
+			for: "people",
+		},
+	},
+});
+
+/** A schedule: every so often, days at a time, a day of the month, or once. */
+export const Schedule = routinesPlugin.thing("schedule", {
+	implements: Trigger,
+	version: 1,
+	make: { atLeast: editor },
+	state: { times: Times },
+	methods: { setTimes: method(Times) },
+	ticks: {
+		see: { label: messages.message("tickRead"), gives: ["read", "times"], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["see", "setTimes"], atLeast: editor, for: "people" },
+	},
+	input: Times,
+});
+
+const TASK = {
+	prompt: str({ min: 1, max: PROMPT_MAX }),
+	/** How often an agent that stops without saying it is done is told to go on: 1 is once through. */
+	rounds: int({ min: 1, max: 50 }),
+};
+
+const Task = obj(TASK);
+
+/** An agent: a run is a new session in the routine that gets the prompt. */
+export const Agent = routinesPlugin.thing("agent", {
+	implements: Work,
+	version: 1,
+	make: { atLeast: editor },
+	state: { task: Task },
+	methods: { setTask: method(Task) },
+	ticks: {
+		see: { label: messages.message("tickRead"), gives: ["read", "task"], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["see", "setTask"], atLeast: editor, for: "people" },
+	},
+	input: Task,
+});
+
+export const Level = oneOf("read", "edit", "commands");
+
+/** What a run may do on the machine: read files, also write them, also run commands. */
+export type Level = Static<typeof Level>;
+
+const Allowed = {
+	level: Level,
+	/** Other tools by name; a name that ends in `*` stands for all that start so. */
+	tools: arr(str({ min: 1, max: 200 }), { max: 100 }),
+	bans: arr(str({ min: 1, max: 200 }), { max: 100 }),
+	memory: bool(),
+};
+
+const Limits = {
+	minutes: int({ min: 1, max: 1440 }),
+	dollars: num({ min: 0.01, max: 1000 }),
+	/** Failures in a row before it pauses itself. */
+	failures: int({ min: 1, max: 20 }),
+};
+
+export const LIMITS = { minutes: 30, dollars: 1, failures: 3 } as const;
+
+export const Setup = obj({ ...Allowed, ...Limits });
+
+/** What a routine's runs may use, and its limits. */
+export type Setup = Static<typeof Setup>;
+
+export const LEAST: Setup = { level: "read", tools: [], bans: [], memory: false, ...LIMITS };
+
+export const Run = obj({
+	run: RunId,
+	/** The trigger that started it; none for one a person started. */
+	trigger: union([Thing, nul()]),
+	key: str(),
+	why: str(),
+	/** What happened, until the run has it. */
+	text: str(),
+	state: oneOf("waiting", "starting", "running", "asks", "done", "nothing", "failed", "stopped"),
+	session: union([SessionId, nul()]),
+	startedAt: int(),
+	endedAt: int(),
+	/** How long it worked, and how long it waited for people. A machine asleep counts for neither. */
+	workedMs: int(),
+	askedMs: int(),
+	note: str(),
+	/** The end the run called itself. */
+	said: union([oneOf("done", "nothing", "failed"), nul()]),
+	cost: num({ min: 0 }),
+});
+
+/** One run of a routine, waiting, under way or ended. */
+export type Run = Static<typeof Run>;
+
+export const PausedWhy = oneOf("failures", "person");
+
+/** Why a routine paused itself: failures in a row, or the person it ran as may no longer. */
+export type PausedWhy = Static<typeof PausedWhy>;
+
+const Who = obj({ person: PersonId, name: str() });
+
+/** A person, with the name they had then. */
+export type Who = Static<typeof Who>;
+
+export const Status = obj({
+	on: bool(),
+	/** Who its runs work as, and with whose access to the machine. */
+	as: Who,
+	paused: union([obj({ why: PausedWhy, request: union([str<RequestId>(), nul()]) }), nul()]),
+	next: int(),
+	starts: arr(obj({ thing: Thing, label: str() })),
+	does: arr(obj({ thing: Thing, label: str() })),
+});
+
+/** Whether a routine is on, whose it is, and its parts in words. */
+export type Status = Static<typeof Status>;
+
+export const RoutineView = routinesPlugin.view("routine");
+
+const RoutineSummary = defineSummary({
+	version: 1,
+	schema: obj({
+		rules: Thing,
+		on: bool(),
+		when: str(),
+		next: int(),
+		/** `paused` is by itself: one a person turned off is only not `on`. */
+		state: oneOf("none", "waiting", "running", "asks", "done", "nothing", "failed", "stopped", "paused"),
+		note: str(),
+		at: int(),
+		person: PersonId,
+		name: str(),
+	}),
+	fields: ["next"],
+});
+
+/** What a list shows of a routine. */
+export type RoutineSummary = Static<typeof RoutineSummary.schema>;
+
+/** Without: off, with the least a run may use. */
+const RoutineInput = obj({ setup: opt(Setup), on: opt(bool()) });
+
+/** A routine: a place whose things say when it starts and what it does, and whose sessions are its runs. */
+export const Routine = routinesPlugin.workspace("routine", {
+	leaf: false,
+	// Its maker is who it runs as, so a person's: an agent drafts one.
+	make: { atLeast: editor, for: "people" },
+	input: RoutineInput,
+	summary: RoutineSummary,
+});
+
+/** Every routine a person may see below a place. */
+export const AllRoutines = routinesPlugin.selection("all", {
+	kinds: [Routine],
+	depth: "below",
+	sort: [{ by: "where", dir: "asc" }],
+});
+
+/** A routine's fixed part: whether it is on, what its runs may use, its notes and its runs. */
+export const Rules = routinesPlugin.thing("rules", {
+	version: 1,
+	state: { status: Status, setup: Setup, notes: str(), runs: arr(Run) },
+	methods: {
+		setSetup: method(Setup),
+		turn: method(obj({ on: bool() })),
+		takeOver: method(obj({})),
+		remember: method(obj({ notes: str({ max: 4000 }) })),
+		/** `trying`: from "Try it once" on a draft. */
+		runNow: method(obj({ trying: opt(bool()) })),
+		halt: method(obj({ run: RunId })),
+		/** A run's own agents only: what it came to. */
+		finish: method(obj({ result: oneOf("done", "nothing", "failed"), note: str({ max: 300 }) })),
+		/** The server only: starts, follows and ends runs; when to come back (0: not by itself). */
+		step: method(obj({}), int()),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["status", "setup", "notes", "runs"], atLeast: viewer },
+		own: {
+			label: messages.message("tickOwn"),
+			gives: ["read", "remember", "finish"],
+			atLeast: participant,
+			for: "agents",
+		},
+		run: {
+			label: messages.message("tickRun"),
+			gives: ["read", "runNow", "halt"],
+			atLeast: participant,
+			for: "people",
+		},
+		edit: {
+			label: messages.message("tickEdit"),
+			gives: ["run", "setSetup", "turn", "takeOver", "remember"],
+			atLeast: editor,
+			for: "people",
+		},
+		serve: { label: messages.message("tickWork"), gives: ["read", "step"], atLeast: admin, for: "people" },
+	},
+	input: obj({ setup: Setup, on: bool(), person: PersonId }),
+});
+
+/** The id of a routine's rules. */
+export type RulesId = IdOf<typeof Rules>;
+
+const Draft = obj({
+	place: Place,
+	/** The routine it changes; none for a new one. */
+	routine: opt(Place),
+	name: Name,
+	/** None: only by a press, or by its other triggers. */
+	when: opt(When),
+	zone: Zone,
+	...TASK,
+	...Allowed,
+	/** Why it needs what it asks for. */
+	needs: str({ max: 500 }),
+	...Limits,
+});
+
+/** A routine as an agent or a person writes it. */
+export type Draft = Static<typeof Draft>;
+
+const DraftAnswer = obj({
+	/** `once` runs it one time and leaves it off; `keep` leaves it on or off as it is. */
+	how: oneOf("on", "once", "keep"),
+	draft: Draft,
+});
+
+export type DraftAnswer = Static<typeof DraftAnswer>;
+
+/** An agent's draft: whoever turns it on is who the routine runs as. */
+export const NewRoutine = routinesPlugin.request("new", {
+	version: 1,
+	input: Draft,
+	answer: DraftAnswer,
+	answeredBy: { atLeast: editor },
+	raisedBy: "agents",
+	workerRaise: true,
+	// The plugin's waiting task makes the routine and tells the agent.
+	notice: false,
+	title: messages.message("draftTitle"),
+	describe: ({ name }) => name,
+	validateAnswer: (input, { draft }) => {
+		if (draft.place !== input.place || draft.routine !== input.routine) {
+			throw new Error("A draft stays in its place.");
+		}
+	},
+});
+
+const Stop = obj({
+	routine: Place,
+	name: str(),
+	why: PausedWhy,
+	/** Who it ran as. */
+	as: str(),
+	/** What its last runs said. */
+	notes: arr(str()),
+});
+
+/** A routine that paused itself. */
+export type Stop = Static<typeof Stop>;
+
+const StopAnswer = oneOf("again", "off");
+
+export type StopAnswer = Static<typeof StopAnswer>;
+
+/** Asks the Editors what becomes of a routine that paused itself. `again` turns it on, as whoever says so when the one it ran as is gone. */
+export const Paused = routinesPlugin.request("paused", {
+	version: 1,
+	input: Stop,
+	answer: StopAnswer,
+	answeredBy: { atLeast: editor },
+	title: messages.message("pausedTitle"),
+	describe: ({ name }) => name,
+});
+
+export const Listed = obj({
+	routine: Place,
+	name: str(),
+	on: bool(),
+	starts: str(),
+	last: str(),
+	draft: Draft,
+});
+
+/** A routine as an agent reads it. */
+export type Listed = Static<typeof Listed>;
+
+/** Makes and changes routines from any page. */
+export const Making = routinesPlugin.remote("making", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({ person: PersonId }),
+	state: {},
+	methods: {
+		save: method(DraftAnswer, Place),
+		/** The next times a schedule comes round. */
+		times: method(Times, arr(int())),
+	},
+});
+
+/** Pi's one desk for routines: agents draft at it, and its view lists them all. */
+export const Desk = routinesPlugin.thing("desk", {
+	version: 1,
+	state: {},
+	methods: {
+		times: method(Times, arr(int())),
+		/** Makes what a person accepted; none when nobody did. */
+		accepted: method(
+			obj({ request: str<RequestId>() }),
+			union([obj({ routine: Place, by: str(), how: str() }), nul()]),
+		),
+		routines: method(obj({}), arr(Listed)),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["times"], atLeast: viewer },
+		draft: {
+			label: messages.message("tickDraft"),
+			gives: ["read", "accepted", "routines"],
+			atLeast: viewer,
+			for: "agents",
+		},
+	},
+	input: obj({}),
+	seed: { name: "Routines", input: {} },
+});
+
+/** The page of all routines. */
+export const RoutinesView = routinesPlugin.view("routines");
+
+export const WAKE_DAYS = 7;
+
+export const Wake = obj({
+	at: int(),
+	text: str({ min: 1, max: 2000 }),
+	/** Minutes between two; 0 for once. */
+	every: int({ min: 0, max: 1440 }),
+	/** When a repeating one ends at the latest. */
+	until: int(),
+});
+
+/** When a session is woken, and what it is told. */
+export type Wake = Static<typeof Wake>;
+
+/** A session's wake-up: a message it gets later. Gone once it came. */
+export const WakeUp = routinesPlugin.thing("wake-up", {
+	version: 1,
+	make: { atLeast: editor },
+	state: { wake: Wake },
+	methods: {
+		now: method(obj({})),
+		later: method(obj({ minutes: int({ min: 1, max: 1440 }) })),
+		end: method(obj({})),
+		/** The server only: wakes the session when it is time; when to come back (0: gone). */
+		step: method(obj({}), int()),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["wake"], atLeast: viewer },
+		change: { label: messages.message("tickEdit"), gives: ["read", "now", "later", "end"], atLeast: participant },
+		serve: { label: messages.message("tickWork"), gives: ["read", "step"], atLeast: admin, for: "people" },
+	},
+	input: Wake,
+});
