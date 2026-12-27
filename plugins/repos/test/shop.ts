@@ -1,6 +1,6 @@
 // A machine with two repos: `shop`, which works, and `lib`, which it reads. `repos` is a stand-in; `git` is the real one.
 import { execFile } from "node:child_process";
-import { appendFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -27,7 +27,8 @@ export interface Shop {
 }
 
 export async function shopMachine(): Promise<Shop> {
-	const folder = await mkdtemp(join(tmpdir(), "repos-"));
+	// git answers with real paths, and a Mac's temporary folder is a link.
+	const folder = await realpath(await mkdtemp(join(tmpdir(), "repos-")));
 	const shop = join(folder, "shop");
 	const lib = (version: string): string => join(folder, `lib-v${version}`);
 
