@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.web",
+	"version": "0.1.0",
+	"title": "Web",
+	"description": "Web search and page reading for agents, with your own search providers in order (Brave, Exa, SearXNG), and a Sources pane with the exact passage behind each number in an answer.",
+	"requires": ["pi.transcript", "pi.harness"]
+}
