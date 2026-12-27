@@ -55,7 +55,7 @@ export const DESK_DESCRIPTION =
 
 export const DESK_INSTRUCTIONS =
 	`Draft a routine with ${agentTool(Desk.name, "draft")} when a person wants something done again and again, or later ` +
-	"without this session. They get a card to change and turn on; never wait for it, you are told. Ask for the least it " +
+	"without this session. They get a card right here in the chat to change and turn on: say in one line that it is there, without repeating what it says or sending them to another page. Never wait for it, you are told. Ask for the least it " +
 	"needs: `read` when it only looks, `commands` only when it has to run some, then with `bans` for what it must never " +
 	"run, and say why in `needs`. Write the prompt for an agent that knows nothing of this chat. To change a routine, " +
 	`take its draft from ${agentTool(Desk.name, "list")}, edit it and draft it again with its \`routine\`. ` +
@@ -211,7 +211,7 @@ export const WAKE_DESCRIPTION = "Wake-ups: this session gets a message later and
 
 export const WAKE_INSTRUCTIONS =
 	`When a person says to check something later, or you wait for something outside, set a wake-up with ${LATER} and end ` +
-	"your turn. Never sleep in a command for it. The person sees it above the message box and can stop it.";
+	"your turn. Never sleep in a command for it. The person sees it under the message box and can stop it.";
 
 export function wakeTools({ here }: SessionObjects): readonly CodeModeTool[] {
 	return [

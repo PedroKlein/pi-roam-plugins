@@ -157,7 +157,7 @@ async function saveAs(
 			if (how === "on") {
 				await rules.turn({ on: true }, mine);
 			} else if (how === "once") {
-				await rules.runNow({}, mine);
+				await rules.runNow({ trying: true }, mine);
 			}
 		},
 		ctx,

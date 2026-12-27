@@ -157,6 +157,13 @@ it("builds a routine by hand, runs it, turns it off and gives it a memory", { sk
 	clean();
 });
 
+it("says what a routine needs before there is a place for one", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
+	await page.open("/?app=pi.coding.app");
+	await press("Routines");
+	await reads("[data-routines-page]", "make one first");
+});
+
 it("has an agent draft a routine, and turns on what the person made of it", { skip: BROWSER_SKIP }, async () => {
 	const draft = {
 		name: "Release check",

@@ -478,14 +478,19 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 
 			return notes.update(() => next, ctx);
 		},
-		runNow: async (_args: object, ctx: ServerCtx) => {
+		runNow: async ({ trying }: { trying?: boolean | undefined }, ctx: ServerCtx) => {
 			const { name } = await me(ctx);
 
 			if (book.value.value.status.paused !== null) {
 				throw invalid("args", "It paused itself. Turn it on first.");
 			}
 
-			return act(({ runs }) => ({ runs: withAsked(runs, `${name} pressed Run now`) }), ctx);
+			return act(
+				({ runs }) => ({
+					runs: withAsked(runs, `${name} ${trying === true ? "tried it once" : "pressed Run now"}`),
+				}),
+				ctx,
+			);
 		},
 		halt: async ({ run: id }: { run: string }, ctx: ServerCtx) => {
 			const { name } = await me(ctx);

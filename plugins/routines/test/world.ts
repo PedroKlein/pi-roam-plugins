@@ -15,6 +15,7 @@ import {
 	RequestInbox,
 	type SessionId,
 	sessionOf,
+	type ThingId,
 	ThingsList,
 	until,
 	Workspace,
@@ -22,7 +23,8 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
-import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import type { ProviderId } from "@earendil-works/pi-roam/v1/providers";
+import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, AgentKind, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ids,
@@ -35,9 +37,11 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
+import { BackendKind } from "../../../testing/gateway-backend/contract.ts";
 import { type Agent, type Draft, LIMITS, Making, Rules, type Run, type Schedule, type Status } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const BACKEND = fileURLToPath(new URL("../../../testing/gateway-backend/", import.meta.url));
 const PARTS = fileURLToPath(new URL("../../../testing/routine-parts/", import.meta.url));
 
 type Client = Ctx<PiRoamPrincipal>;
@@ -49,14 +53,29 @@ export interface World {
 	readonly place: WorkspaceId;
 }
 
-/** A place whose agents say `script`, one answer a turn, the last one again and again. */
-export async function newWorld(script: readonly string[] = ["All good."]): Promise<World> {
+/** A place whose agents say `script`, one answer a turn, the last one again and again, or what the model at `baseUrl` does. */
+export async function newWorld(script: readonly string[] = ["All good."], baseUrl?: string): Promise<World> {
 	const folder = ids.folder(await mkdtemp(join(tmpdir(), "routines-")));
-	const server = await testServer({ plugins: [ROOT, PARTS, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+
+	const server = await testServer(
+		{ plugins: [ROOT, PARTS, BACKEND, TEST_MODEL_PROVIDER], bases: "installed" },
+		context,
+	);
+
 	const owner = await machineOwner(server, context);
 	const by = { kind: "person", person: owner.person } as const;
 	const pi = await server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
-	const provider = await testModelProvider(server, { workspace: pi, by: owner, script }, context);
+
+	const provider =
+		baseUrl === undefined
+			? await testModelProvider(server, { workspace: pi, by: owner, script }, context)
+			: await server.host.root(async (ctx) => {
+					const input = { baseUrl, key: "test", models: [ids.model("faux-1")] };
+					const at = { workspace: pi, name: "Backend", input, by };
+
+					return (await makeThing(await ctx.get(Things, {}), BackendKind, at, ctx)).thing as ThingId as ProviderId;
+				}, context);
+
 	const input = { folder, model: { provider, model: ids.model("faux-1"), thinking: "off" as const } };
 
 	const place = await server.host.root(async (ctx) => {

@@ -38,6 +38,7 @@ export const messages = routinesPlugin.messages({
 		paused: "Paused",
 		noneHere: "None right now.",
 		noneYet: "No routines yet. Say above what should happen, and when.",
+		noPlaceYet: "No routines yet. A routine lives in a project or a workstream: make one first.",
 		onlyByHand: "Only when someone starts it",
 		notRun: "Not run yet",
 		runsAs: (name: string) => `Runs as ${name}`,

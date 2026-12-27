@@ -72,7 +72,8 @@ export function RoutinesPage(): ReactNode {
 	const [tab, setTab] = useState<Tab>("all");
 	const me = useMe();
 	const person = me?.kind === "person" ? me.person : undefined;
-	const places = usePlaces();
+	const known = usePlaces();
+	const places = known ?? [];
 	const sheet = useSheet();
 	const links = useLinks();
 	const more = useAction();
@@ -118,7 +119,9 @@ export function RoutinesPage(): ReactNode {
 				{hold.kind === "loading" ? <Text>{t("loading")}</Text> : null}
 				{hold.kind === "unavailable" ? <Text>{t("notReady")}</Text> : null}
 				{hold.kind === "failed" ? <ErrorLine text={hold.error} /> : null}
-				{hold.kind === "ready" && listed.length === 0 ? <Text>{t("noneYet")}</Text> : null}
+				{hold.kind === "ready" && listed.length === 0 ? (
+					<Text>{t(known?.length === 0 ? "noPlaceYet" : "noneYet")}</Text>
+				) : null}
 				{listed.length === 0 ? null : (
 					<>
 						<Tabs.Root

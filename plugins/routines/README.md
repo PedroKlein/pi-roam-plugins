@@ -56,6 +56,8 @@ count, but a question nobody answers for 8 hours fails the run.
 
 ## When it pauses itself
 
+When the model fails in the middle of a run, the run goes on once by itself; a second failure ends it.
+
 After three failures in a row a routine pauses and asks in the Inbox: try again, or leave it off. The number is yours to
 change.
 

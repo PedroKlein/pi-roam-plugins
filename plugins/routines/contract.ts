@@ -277,7 +277,8 @@ export const Rules = routinesPlugin.thing("rules", {
 		turn: method(obj({ on: bool() })),
 		takeOver: method(obj({})),
 		remember: method(obj({ notes: str({ max: 4000 }) })),
-		runNow: method(obj({})),
+		/** `trying`: from "Try it once" on a draft. */
+		runNow: method(obj({ trying: opt(bool()) })),
 		halt: method(obj({ run: RunId })),
 		/** A run's own agents only: what it came to. */
 		finish: method(obj({ result: oneOf("done", "nothing", "failed"), note: str({ max: 300 }) })),

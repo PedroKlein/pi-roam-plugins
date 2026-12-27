@@ -1,6 +1,9 @@
 // Routines run by the plugin's own clock: what starts them, as whom, within which limits, and what stops them.
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
@@ -31,6 +34,7 @@ import {
 
 const realNow = Date.now;
 let w: World | undefined;
+let http: Server | undefined;
 
 const started = async (script?: readonly string[]): Promise<World> => {
 	w = await newWorld(script);
@@ -50,6 +54,8 @@ beforeEach(() => {
 
 afterEach(async () => {
 	Date.now = realNow;
+	http?.close();
+	http = undefined;
 
 	if (w !== undefined) {
 		await endWorld(w);
@@ -89,7 +95,7 @@ it("runs once for a person and stays off", async () => {
 
 	assert.equal(run.state, "done");
 	assert.equal(run.note, "Version 2 is out.");
-	assert.match(run.why, /pressed Run now/);
+	assert.match(run.why, /tried it once/);
 	const { on, next, does, starts } = await statusWhen(world, routine, () => true);
 	assert.deepEqual({ on, next, starts }, { on: false, next: 0, starts: [] });
 	assert.equal(does[0]?.label, "Check for a new release.");
@@ -145,6 +151,47 @@ it("fails a run that isn't done after its rounds", async () => {
 	const world = await started(["Still not."]);
 	const run = await runEnds(world, await save(world, "once", draftIn(world, { rounds: 2 })));
 	assert.deepEqual({ state: run.state, note: run.note }, { state: "failed", note: "Not done after 2 rounds" });
+});
+
+/** A model that refuses its first `refusals` requests, then answers. */
+async function refusing(refusals: number): Promise<string> {
+	let requests = 0;
+
+	http = createServer((request, response) => {
+		request.resume();
+		requests += 1;
+
+		if (requests <= refusals) {
+			response.writeHead(400, { "content-type": "application/json" });
+			response.end(JSON.stringify({ error: { message: "The reply was malformed" } }));
+
+			return;
+		}
+
+		const choice = { index: 0, delta: { role: "assistant", content: "Here now." }, finish_reason: "stop" };
+		response.writeHead(200, { "content-type": "text/event-stream" });
+		response.write(`data: ${JSON.stringify({ id: "1", object: "chat.completion.chunk", choices: [choice] })}\n\n`);
+		response.end("data: [DONE]\n\n");
+	});
+
+	http.listen(0, "127.0.0.1");
+	await once(http, "listening");
+
+	return `http://127.0.0.1:${String((http.address() as AddressInfo).port)}`;
+}
+
+it("goes on once when its model fails", async () => {
+	w = await newWorld([], await refusing(1));
+	const run = await runEnds(w, await save(w, "once", draftIn(w)));
+	assert.deepEqual({ state: run.state, note: run.note }, { state: "done", note: "Here now." });
+});
+
+it("fails when its model fails again, and says why", async () => {
+	w = await newWorld([], await refusing(100));
+	const run = await runEnds(w, await save(w, "once", draftIn(w)));
+	assert.equal(run.state, "failed");
+	assert.match(run.note, /The reply was malformed/);
+	assert.match(run.why, /tried it once/);
 });
 
 it("stops a run that costs more than it may", async () => {

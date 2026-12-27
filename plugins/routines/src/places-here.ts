@@ -11,12 +11,12 @@ export interface PlaceHere {
 	readonly name: string;
 }
 
-/** Where the person may make a routine, by path; none until known. */
-export function usePlaces(): readonly PlaceHere[] {
+/** Where the person may make a routine, by path; nothing until known. */
+export function usePlaces(): readonly PlaceHere[] | undefined {
 	const hold = useHeld(RolePlaces, UNDER, READ);
 
 	if (hold.kind !== "ready") {
-		return [];
+		return undefined;
 	}
 
 	return hold.held.data.list.rows
