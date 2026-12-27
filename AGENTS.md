@@ -19,6 +19,8 @@ scripts/           runtime.sh, link-runtime.sh, env.sh: the dev setup against th
 - Plugin names are `pedroklein.<plugin>`. Every name a plugin declares goes through its maker (`pedrokleinPlaces.thing(...)`).
 - A plugin imports Pi Roam only through `@earendil-works/pi-roam/v1/*` (and `@earendil-works/elanor-react` on the page),
   never another plugin's files or `../../`. Lint enforces it.
+- To call another plugin's `remote`, declare an exact copy of it: a partial one never connects, and nothing says so. Keep
+  what others call in a small `remote` of its own, as Browser's `PageOpener`.
 - Page code (`*.tsx`) runs in a browser: no `node:*`, nothing of `server.ts` or the store. It reaches the server
   through contracts.
 - Keep exported surfaces narrow. Don't export something only so a test can reach it.
