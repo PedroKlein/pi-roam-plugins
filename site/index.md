@@ -27,6 +27,7 @@ Fifteen plugins for [Pi Roam](https://pi.dev). Take the ones you need: each work
 <a href="./guard"><img src="../plugins/guard/images/card.webp" alt=""><strong>Guard</strong><span>Risky commands wait until you allow or deny them.</span></a>
 <a href="./web"><img src="../plugins/web/images/sources.webp" alt=""><strong>Web</strong><span>Web search with the providers you choose, and the passage behind each answer.</span></a>
 <a href="./browser"><img src="../plugins/browser/images/pane.webp" alt=""><strong>Browser</strong><span>A browser for agents, which you can watch and take over.</span></a>
+<a href="./coordinator"><img src="../plugins/coordinator/images/coordinator.webp" alt=""><strong>Coordinator</strong><span>One long chat that hands work to sessions of their own and gets their results back.</span></a>
 <a href="./routines"><img src="../plugins/routines/images/routines.webp" alt=""><strong>Routines</strong><span>Work that starts by itself, with limits on what each run may do.</span></a>
 <a href="./away"><img src="../plugins/away/images/menu.webp" alt=""><strong>Away</strong><span>Mac notifications when an agent needs you, and a Mac that stays awake.</span></a>
 </div>

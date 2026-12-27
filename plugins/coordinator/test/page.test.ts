@@ -1,0 +1,187 @@
+// A coordinator as a person meets it on the page: made from "New…", its threads beside the chat, a question answered
+// there; and in a Workstream of the Places plugin.
+import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import { afterEach, beforeEach, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+	BACKGROUND_CONTEXT as context,
+	type KindName,
+	type SessionId,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import {
+	BROWSER_SKIP,
+	DESKTOP,
+	type OpenedPage,
+	openPage,
+	owner,
+	SHOTS,
+	targetPath,
+} from "@earendil-works/pi-roam/v1/testing";
+import {
+	addDesk,
+	answersWith,
+	as,
+	callsOf,
+	chat,
+	must,
+	newProject,
+	PLUGINS,
+	piOf,
+	script,
+	sessionCalled,
+} from "./world.ts";
+
+const ASK = fileURLToPath(new URL("../../ask/", import.meta.url));
+const PLACES = fileURLToPath(new URL("../../places/", import.meta.url));
+const FIELD = '[contenteditable="true"]';
+
+let page: OpenedPage;
+let folder = "";
+let place: WorkspaceId;
+
+const STORE = {
+	label: "Reason",
+	prompt: "Show the reason for a refund to the customer?",
+	type: "single",
+	options: [{ label: "Only the amount and date" }, { label: "Also the reason" }],
+};
+
+const ask = script(`tools.pedroklein__ask__tools__ask(${JSON.stringify({ questions: [STORE] })})`);
+
+beforeEach(async () => {
+	if (BROWSER_SKIP !== false) {
+		return;
+	}
+
+	page = await openPage(
+		{ plugins: [...PLUGINS, ASK, PLACES], as: owner, viewport: { ...DESKTOP, width: 1280, height: 760 } },
+		context,
+	);
+
+	({ folder, place } = await newProject(page.server, page.as, [ask, "I asked.", "The order page shows it."]));
+});
+
+afterEach(async () => {
+	if (BROWSER_SKIP === false) {
+		await page.close(context);
+		await rm(folder, { recursive: true, force: true });
+	}
+});
+
+it("is made in a place from the page", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = page;
+	await page.open(`${await pathTo(place)}?modal=pedroklein.coordinator.new/${place}`);
+	await browser.wait('document.querySelector("[data-create]:not(:disabled)") !== null');
+	await shot("new");
+	await browser.click("[data-create]");
+	await browser.wait(shows("No threads yet"));
+	assert.equal(await browser.evaluate('document.querySelectorAll("[data-open-threads]").length'), 1);
+	noErrors();
+});
+
+it("shows its threads beside the chat, and takes the answer to a question there", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = page;
+	const world = { server: page.server, owner: page.as, place };
+	const session = await chat(world, "Coordinator");
+	const call = callsOf(await addDesk(page.server, page.as, session));
+
+	await answersWith(world, session, [
+		script(call("start", { name: "Refunds in the order page", task: "Show refunds in the order page." })),
+		"I started a thread for the order page.",
+		"The thread asks you one thing: should customers see the reason for a refund?",
+		"The order page now shows each refund with its reason.",
+	]);
+
+	await chat(world, "Try the new date picker");
+	await page.open(await pathTo(session));
+	await browser.wait(shows("No threads yet"));
+	await browser.type(FIELD, "Customers should see their refund in the order page.");
+	await browser.click('button[aria-label="Send"]');
+	await browser.wait(`${inGroup("waiting", "[data-asked]")}?.innerText.includes("Also the reason")`);
+	await browser.wait(`${inGroup("others", "button")}?.innerText === "Let it report"`);
+	await browser.wait(shows("The thread asks you one thing"));
+	await shot("asked");
+	await browser.evaluate(`${labelled("Also the reason")}.click()`);
+	await browser.evaluate(`${labelled("Send answer")}.click()`);
+	await browser.wait(shows("The order page now shows each refund"));
+	await browser.wait(`${inGroup("done", "[data-thread]")} !== null`);
+	await browser.evaluate(`${inGroup("others", "button")}.click()`);
+	await browser.wait(`document.querySelectorAll("[data-group=done] [data-thread]").length === 2`);
+	await shot("done");
+	noErrors();
+});
+
+it("is a Workstream's own, made by the first message to it", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = page;
+
+	place = await as(page, page.as, async (ctx) => {
+		const above = must(withTicks(await ctx.get(Workspace, { workspace: place }), "make"));
+		const kind = "pedroklein.places.workstream" as KindName;
+
+		return (await above.makeWorkspace({ kind, name: "New checkout", input: {} }, ctx)).workspace;
+	});
+
+	await page.open(await pathTo(place));
+	await browser.wait('document.querySelector("[data-send-to=session]") !== null');
+	await shot("workstream-before");
+	assert.equal(await browser.evaluate('document.querySelector("[data-place-threads]")'), null);
+	await browser.type(FIELD, "Show the refunds.");
+	await browser.evaluate(`${sendTo("Coordinator")}.click()`);
+	await browser.wait('document.querySelector("[data-send-to=coordinator]") !== null');
+	await browser.wait(`document.querySelector('${FIELD}')?.innerText.includes("Show the refunds.")`);
+	await browser.click('button[aria-label="Send"]');
+	await browser.wait('document.querySelector("[data-threads]") !== null');
+	await browser.wait(shows("I asked."));
+	const world = { server: page.server, owner: page.as, place };
+	const session = await sessionCalled(world, "Coordinator");
+	const mine = await chat(world, "Refunds in the order page");
+	await browser.wait(`${inGroup("others", "button")} !== null`);
+	await browser.evaluate(`${inGroup("others", "button")}.click()`);
+	await browser.wait(`${inGroup("done", "[data-thread]")} !== null`);
+	await page.open(await pathTo(place));
+	await browser.wait(`document.querySelector("[data-place-threads] [data-thread='${mine}']") !== null`);
+	assert.equal(await browser.evaluate('document.querySelector("[data-send-to]").dataset.sendTo'), "coordinator");
+	await shot("workstream-used");
+	await browser.type(FIELD, "And the mails?");
+	await browser.click('button[aria-label="Send"]');
+	await browser.wait(`location.pathname.endsWith("${session}")`);
+	await browser.wait(shows("And the mails?"));
+	noErrors();
+});
+
+const sendTo = (label: string): string =>
+	`[...document.querySelectorAll("[data-send-to] button")].find((b) => b.innerText === ${JSON.stringify(label)})`;
+
+const pathTo = async (workspace: WorkspaceId | SessionId): Promise<string> => {
+	const pi = await piOf(page.server);
+	const last = workspace as string as WorkspaceId;
+
+	const { parent } = await page.server.host.root(
+		async (ctx) => (await ctx.get(Workspace, { workspace: place })).info.value,
+		context,
+	);
+
+	const above = parent === null || parent === pi ? [pi, place] : [pi, parent, place];
+
+	return targetPath(last === place ? above : [...above, last], { kind: "workspace", workspace: last });
+};
+
+const shows = (text: string): string => `document.body.innerText.includes(${JSON.stringify(text)})`;
+
+const inGroup = (group: string, selector: string): string =>
+	`document.querySelector(${JSON.stringify(`[data-group="${group}"] ${selector}`)})`;
+
+const labelled = (text: string): string =>
+	`[...document.querySelectorAll("[data-asked] :is(button, label, [role=radio])")].find((e) => e.innerText.includes(${JSON.stringify(text)}))`;
+
+function noErrors(): void {
+	assert.deepEqual(page.browser.errors, []);
+	assert.deepEqual(page.server.errors, []);
+}
+
+const shot = async (name: string): Promise<unknown> => page.browser.screenshot(join(SHOTS, `coordinator-${name}.png`));
