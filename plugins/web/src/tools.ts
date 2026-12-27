@@ -4,6 +4,7 @@ import {
 	arr,
 	described,
 	int,
+	type JsonObject,
 	obj,
 	opt,
 	type SessionId,
@@ -15,8 +16,19 @@ import {
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { answered, type CodeModeTool, defineTool, type HeldThing } from "@earendil-works/pi-roam/v1/worker/harness";
-import { type Failed, type PageRead, Recent, Result, Sources, WebKind, type WhyUnread } from "../contract.ts";
-import { pageOf } from "./address.ts";
+import {
+	type Failed,
+	type FoundPage,
+	FoundPages,
+	type PageRead,
+	type ReadingLine,
+	Recent,
+	Result,
+	Sources,
+	WebKind,
+	type WhyUnread,
+} from "../contract.ts";
+import { pageOf, shortAddress, siteOf } from "./address.ts";
 import { ask } from "./asking.ts";
 import { PROVIDER_NAMES } from "./providers.ts";
 
@@ -28,6 +40,11 @@ const ONE_PAGE = 20_000;
 const EACH_OF_SEVERAL = 12_000;
 /** Questions one call may raise: a person answers each. */
 const ASKED_MAX = 3;
+/** Pi Roam drops what a call keeps for its line of the chat when it is longer than 1,024 characters of JSON. */
+const QUERY_SHOWN = 300;
+const ADDRESS_SHOWN = 60;
+const SITES_NAMED = 2;
+const UNREAD_NAMED = 4;
 
 // Pi Roam's list of tools shows only its start, about 70 characters.
 export const WEB_DESCRIPTION =
@@ -74,6 +91,17 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 		return [];
 	}
 
+	/** Keeps the pages behind a line of the chat, and answers what finds them there. */
+	const keep = async (
+		pages: readonly FoundPage[],
+		ctx: Parameters<Parameters<typeof chord>[0]>[0],
+	): Promise<string> => {
+		const call = crypto.randomUUID();
+		await (await ctx.get(FoundPages, { session, call })).keep({ pages: [...pages] }, ctx);
+
+		return call;
+	};
+
 	return [
 		defineTool({
 			name: named("search"),
@@ -91,22 +119,30 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 			replay: "safe",
 			subject: ({ query }, outcome) => {
 				const done = outcome?.structuredOutput as Static<typeof Searched> | undefined;
-				const facts = outcome?.details as { failed?: string } | undefined;
 
 				return {
-					query,
-					...(done === undefined
-						? {}
-						: {
-								provider: done.provider,
-								count: done.results.length,
-								results: done.results.map(({ title, url }) => ({ title, url })),
-							}),
-					...(facts?.failed === undefined ? {} : { failed: facts.failed }),
+					query: query.slice(0, QUERY_SHOWN),
+					...(done === undefined ? {} : { provider: done.provider, count: done.results.length }),
+					...(outcome?.details as { failed: string; pages?: string } | undefined),
 				};
 			},
 			execute: async ({ query, recent, sites }, api, context) => {
-				const answer = await chord(async (ctx) => use.search({ query, recent, sites }, ctx), context);
+				const { pages, ...answer } = await chord(async (ctx) => {
+					const found = await use.search({ query, recent, sites }, ctx);
+					const results = found.kind === "found" ? found.results : [];
+
+					return {
+						...found,
+						pages:
+							results.length === 0
+								? undefined
+								: await keep(
+										results.map(({ title, url }) => ({ title, url })),
+										ctx,
+									),
+					};
+				}, context);
+
 				const details = { failed: answer.failed.map(({ provider }) => provider).join(",") };
 
 				if (answer.kind === "found") {
@@ -118,7 +154,7 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 								? {}
 								: { note: `${problemsOf(answer.failed)} This used the next one.` }),
 						}),
-						details,
+						details: { ...details, ...(pages === undefined ? {} : { pages }) },
 					};
 				}
 
@@ -159,11 +195,7 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 			}),
 			structuredOutputSchema: arr(Page),
 			replay: "safe",
-			subject: ({ urls }, outcome) => {
-				const pages = outcome?.details as readonly { url: string; why?: WhyUnread }[] | undefined;
-
-				return { urls, ...(pages === undefined ? {} : { unread: pages.filter(({ why }) => why !== undefined) }) };
-			},
+			subject: ({ urls }, outcome) => (outcome?.details as JsonObject | undefined) ?? { urls },
 			execute: async ({ urls, from, purpose = "" }, api, context) => {
 				const once = [...new Map(urls.map((url) => [pageOf(url), url])).values()];
 				const max = once.length === 1 ? ONE_PAGE : EACH_OF_SEVERAL;
@@ -172,6 +204,22 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 					async (ctx) => Promise.all(once.map(async (url) => use.read({ url, max, from }, ctx))),
 					context,
 				);
+
+				const read = pages.filter((page) => page.kind === "read");
+				const unread = pages.filter((page) => page.kind === "unread");
+				const sites = [...new Set(read.map(({ url }) => siteOf(url)))];
+
+				const kept =
+					read.length === 0
+						? undefined
+						: await chord(
+								async (ctx) =>
+									keep(
+										read.map(({ title, url }) => ({ title: title || shortAddress(url), url })),
+										ctx,
+									),
+								context,
+							);
 
 				const conversation = conversationKey(api.conversationId);
 
@@ -196,7 +244,16 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 							),
 						),
 					),
-					details: pages.map((page) => ({ url: page.url, ...(page.kind === "unread" ? { why: page.why } : {}) })),
+					details: {
+						read: read.length,
+						sites: sites.slice(0, SITES_NAMED).map(cutShort),
+						moreSites: Math.max(0, sites.length - SITES_NAMED),
+						unread: unread.length,
+						notRead: unread
+							.slice(0, UNREAD_NAMED)
+							.map(({ url, why }) => ({ address: cutShort(shortAddress(url)), why })),
+						...(kept === undefined ? {} : { pages: kept }),
+					} satisfies ReadingLine,
 				};
 			},
 		}),
@@ -242,6 +299,9 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 		}),
 	];
 }
+
+const cutShort = (address: string): string =>
+	address.length > ADDRESS_SHOWN ? `${address.slice(0, ADDRESS_SHOWN)}…` : address;
 
 const WHY_UNREAD: Readonly<Record<WhyUnread, string>> = {
 	"sign-in": "It needs a sign-in.",

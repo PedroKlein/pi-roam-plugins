@@ -1,21 +1,27 @@
 // What the chat keeps of the agents' calls: a line for a search, and one for the pages read or not read.
-import { agentTool, type FacetSelf, type JsonValue, type MessageData } from "@earendil-works/pi-roam/v1";
+import {
+	agentTool,
+	type FacetSelf,
+	type JsonValue,
+	type MessageData,
+	type SessionId,
+} from "@earendil-works/pi-roam/v1";
 import {
 	ChevronRightIcon,
 	DescriptionIcon,
+	ErrorLine,
 	SearchIcon,
+	useHeld,
 	useMessages,
 	WarningIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ItemCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
-import type { ReactNode } from "react";
-import { WebKind, type WhyUnread } from "../contract.ts";
+import { type ReactNode, useState } from "react";
+import { FoundPages, type ReadingLine, WebKind, type WhyUnread } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { shortAddress, siteOf } from "./address.ts";
+import { siteOf } from "./address.ts";
 import { isProviderId, PROVIDER_NAMES } from "./providers.ts";
 import styles from "./web.module.css";
-
-const SITES_NAMED = 2;
 
 export function webToolCards(self: FacetSelf): void {
 	const words = (done: MessageData, running: MessageData) => ({
@@ -44,14 +50,18 @@ interface CardProps {
 
 function Searched({ call }: CardProps): ReactNode {
 	const { t } = useMessages(messages);
-	const { query, provider, count, failed, results } = factsOf(call);
+	const { query, provider, count, failed, pages } = factsOf(call);
 
 	if (typeof query !== "string") {
 		return null;
 	}
 
 	if (typeof provider !== "string" || typeof count !== "number") {
-		return <Line icon={<SearchIcon />}>{t(call.status === "running" ? "searching" : "searchFailed", query)}</Line>;
+		// A call that kept nothing for its line still searched, once it is done.
+		const words = { running: "searching", done: "searched" } as const;
+		const key = call.status === "running" || call.status === "done" ? words[call.status] : "searchFailed";
+
+		return <Line icon={<SearchIcon />}>{t(key, query)}</Line>;
 	}
 
 	if (provider === "") {
@@ -73,7 +83,7 @@ function Searched({ call }: CardProps): ReactNode {
 						)
 			}
 			icon={<SearchIcon />}
-			pages={listOf(results).map((result) => result as unknown as Page)}
+			opened={typeof pages === "string" ? <Pages id={pages} session={call.session} /> : undefined}
 		>
 			{t("searched", query)}
 		</Line>
@@ -94,61 +104,86 @@ const WHY = {
 function Read({ call }: CardProps): ReactNode {
 	const { t } = useMessages(messages);
 	const facts = factsOf(call);
-	const urls = listOf(facts["urls"]).filter((url) => typeof url === "string");
-	const unread = listOf(facts["unread"]).map((page) => page as { readonly url: string; readonly why: WhyUnread });
-
-	if (urls.length === 0) {
-		return null;
-	}
+	const urls = listOf(facts["urls"]);
 
 	if (call.status === "running") {
-		return <Line icon={<DescriptionIcon />}>{t("readingPages", urls.length)}</Line>;
+		return urls.length === 0 ? null : <Line icon={<DescriptionIcon />}>{t("readingPages", urls.length)}</Line>;
 	}
 
-	const read = urls.filter((url) => !unread.some((page) => page.url === url));
-	const sites = [...new Set(read.map(siteOf))];
-	const [first] = unread;
+	if (typeof facts["read"] !== "number") {
+		return urls.length === 0 ? null : <Line icon={<DescriptionIcon />}>{t("readPages", urls.length)}</Line>;
+	}
+
+	const { read, sites, moreSites, unread, notRead, pages } = facts as unknown as ReadingLine;
+	const [first] = notRead;
 
 	return (
 		<>
-			{read.length === 0 ? null : (
+			{read === 0 ? null : (
 				<Line
-					below={t("sites", sites.slice(0, SITES_NAMED), Math.max(0, sites.length - SITES_NAMED))}
+					below={t("sites", sites, moreSites)}
 					icon={<DescriptionIcon />}
-					pages={read.map((url) => ({ title: shortAddress(url), url }))}
+					opened={pages === undefined ? undefined : <Pages id={pages} session={call.session} />}
 				>
-					{t("readPages", read.length)}
+					{t("readPages", read)}
 				</Line>
 			)}
 			{first === undefined ? null : (
 				<Line
-					below={unread.length === 1 ? t(WHY[first.why]) : unread.map(({ url }) => shortAddress(url)).join(", ")}
+					below={unread === 1 ? t(WHY[first.why]) : notRead.map(({ address }) => address).join(", ")}
 					icon={<WarningIcon />}
 				>
-					{unread.length === 1 ? t("couldNotRead", shortAddress(first.url)) : t("couldNotReadMany", unread.length)}
+					{unread === 1 ? t("couldNotRead", first.address) : t("couldNotReadMany", unread)}
 				</Line>
 			)}
 		</>
 	);
 }
 
-interface Page {
-	readonly title: string;
-	readonly url: string;
+function Pages({ session, id }: { readonly session: SessionId; readonly id: string }): ReactNode {
+	const { t } = useMessages(messages);
+	const hold = useHeld(FoundPages, { session, call: id }, ["pages"]);
+
+	if (hold.kind !== "ready") {
+		return (
+			<div className={styles["found"]}>
+				{hold.kind === "failed" ? <ErrorLine text={hold.error} /> : t("loading")}
+			</div>
+		);
+	}
+
+	const { pages } = hold.held.data;
+
+	return pages.length === 0 ? (
+		<div className={styles["found"]}>{t("notKept")}</div>
+	) : (
+		<ul className={styles["found"]}>
+			{pages.map(({ title, url }) => (
+				<li key={url}>
+					<a href={url} rel="noreferrer" target="_blank">
+						{title}
+					</a>
+					<span className={styles["quiet"]}>{siteOf(url)}</span>
+				</li>
+			))}
+		</ul>
+	);
 }
 
-/** A line of the chat about something that happened, with an icon. It opens to its `pages`, if it has any. */
+/** A line of the chat about something that happened, with an icon. It opens to `opened`, if given. */
 export function Line({
 	icon,
 	below,
-	pages = [],
+	opened,
 	children,
 }: {
 	readonly icon: ReactNode;
 	readonly below?: string | undefined;
-	readonly pages?: readonly Page[];
+	readonly opened?: ReactNode;
 	readonly children: ReactNode;
 }): ReactNode {
+	const [open, setOpen] = useState(false);
+
 	const line = (
 		<>
 			{icon}
@@ -159,26 +194,22 @@ export function Line({
 		</>
 	);
 
-	return pages.length === 0 ? (
+	return opened === undefined ? (
 		<div className={styles["moment"]} data-web-moment="">
 			{line}
 		</div>
 	) : (
-		<details data-web-moment="">
+		<details
+			data-web-moment=""
+			onToggle={(event) => {
+				setOpen(event.currentTarget.open);
+			}}
+		>
 			<summary className={styles["moment"]}>
 				{line}
 				<ChevronRightIcon />
 			</summary>
-			<ul className={styles["found"]}>
-				{pages.map(({ title, url }) => (
-					<li key={url}>
-						<a href={url} rel="noreferrer" target="_blank">
-							{title}
-						</a>
-						<span className={styles["quiet"]}>{siteOf(url)}</span>
-					</li>
-				))}
-			</ul>
+			{open ? opened : null}
 		</details>
 	);
 }

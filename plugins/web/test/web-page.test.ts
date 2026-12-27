@@ -136,7 +136,7 @@ async function sessionWith(answers: readonly string[]): Promise<SessionId> {
 
 const openSettings = async (): Promise<void> => page.open(targetPath([pi], { kind: "thing", workspace: pi, thing }));
 
-const script = (code: string): string => callAnswer("codemode", { code });
+const script = (...lines: readonly string[]): string => callAnswer("codemode", { code: lines.join("\n") });
 
 const reads = async (text: string, selector = "body"): Promise<unknown> =>
 	page.browser.wait(
@@ -217,33 +217,46 @@ it("opens the passage behind a number the agent wrote without its link", { skip:
 	clean();
 });
 
-it("opens a search to what it found, and a reading to its pages", { skip: BROWSER_SKIP }, async () => {
-	net.pages.set("/limits", { body: "<title>Request limits</title><p>One call accepts up to 200 orders.</p>" });
-	net.answers.brave = braveFinds(`${net.url}/limits`, "https://forum.shop.example/orders");
+it("opens a search to all it found, and a reading to its pages", { skip: BROWSER_SKIP }, async () => {
+	const long = "a-page-with-the-long-address-that-many-real-pages-have/".repeat(2);
+	const urls = Array.from({ length: 9 }, (_, index) => `${net.url}/${long}${String(index)}`);
+	const last = `https://forum.shop.example/${long}last`;
+
+	for (const url of urls) {
+		net.pages.set(new URL(url).pathname, { body: `<title>Limits</title><p>One call accepts up to 200 orders.</p>` });
+	}
+
+	net.answers.brave = braveFinds(...urls, last);
 
 	await sessionWith([
-		script(`await ${WEB}__search({ query: "orders" }); return await ${WEB}__read({ urls: ["${net.url}/limits"] });`),
+		script(
+			`await ${WEB}__search({ query: "orders" });`,
+			`return (await ${WEB}__read({ urls: ${JSON.stringify([...urls, `${net.url}/${long}gone`])} })).length;`,
+		),
 		"At most 200 orders.",
 	]);
 
 	await say("How many orders?", "At most 200 orders");
-	const link = (href: string): string => `[data-web-moment] a[href="${href}"]`;
-	const seen = (href: string): string => `document.querySelector(${JSON.stringify(link(href))})?.checkVisibility()`;
-	assert.equal(await page.browser.evaluate(`${seen("https://forum.shop.example/orders")} === true`), false);
+	await reads("Searched the web for “orders”", "[data-web-moment] summary");
+	await reads("10 results from Brave", "[data-web-moment] summary");
+	await reads("Read 9 pages", "[data-web-moment] summary");
+	await reads("Couldn’t read 127.0.0.1", "[data-web-moment]");
+	await reads("The page doesn’t exist", "[data-web-moment]");
 
-	await reads("2 results from Brave", "[data-web-moment] summary");
-	await page.browser.click("[data-web-moment]:has(a[href^='https://forum']) summary");
-	await page.browser.wait(seen("https://forum.shop.example/orders"));
-	await reads("About https://forum.shop.example/orders", link("https://forum.shop.example/orders"));
+	const links = (inside: string): string =>
+		`[...document.querySelectorAll("[data-web-moment]")].find((e) => e.innerText.includes(${JSON.stringify(inside)})).querySelectorAll("a")`;
 
-	await page.browser.evaluate(
-		`[...document.querySelectorAll("[data-web-moment] summary")].find((e) => e.innerText.includes("Read 1 page")).click()`,
-	);
+	const open = async (inside: string): Promise<unknown> =>
+		page.browser.evaluate(
+			`[...document.querySelectorAll("[data-web-moment] summary")].find((e) => e.innerText.includes(${JSON.stringify(inside)})).click()`,
+		);
 
-	await page.browser.wait(
-		`[...document.querySelectorAll(${JSON.stringify(link(`${net.url}/limits`))})].filter((e) => e.checkVisibility()).length === 2`,
-	);
-
+	await open("10 results");
+	await page.browser.wait(`${links("10 results")}.length === 10`);
+	assert.equal(await page.browser.evaluate(`${links("10 results")}[9].href`), last);
+	await open("Read 9 pages");
+	await page.browser.wait(`${links("Read 9 pages")}.length === 9`);
+	assert.equal(await page.browser.evaluate(`${links("Read 9 pages")}[0].innerText`), "Limits");
 	clean();
 });
 

@@ -65,6 +65,7 @@ export const messages = webPlugin.messages({
 		resultsFrom: (count: number, provider: string) => `${results(count)} from ${provider}`,
 		usedInstead: (failed: readonly string[], provider: string, count: number) =>
 			`${listed(failed)} didn’t answer, so this used ${provider}. ${results(count)}`,
+		notKept: "Its pages aren’t kept in this session",
 		readingPages: (count: number) => (count === 1 ? "Reading a page" : `Reading ${String(count)} pages`),
 		readPages: (count: number) => (count === 1 ? "Read 1 page" : `Read ${String(count)} pages`),
 		couldNotRead: (address: string) => `Couldn’t read ${address}`,

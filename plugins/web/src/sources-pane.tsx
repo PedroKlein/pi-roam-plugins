@@ -3,7 +3,15 @@
 import { Button, ButtonLink, Input, Text } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { ErrorLine, type PlainAccess, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	ErrorLine,
+	OpenInNewIcon,
+	type PlainAccess,
+	PublicIcon,
+	useAction,
+	useHeld,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ReactNode, type SubmitEvent, useEffect, useId, useState } from "react";
 import { type Source, Sources } from "../contract.ts";
@@ -232,8 +240,8 @@ function SourceRow({
 			<ErrorLine text={action.error} />
 			{open ? (
 				<div className={styles["passages"]} id={details}>
-					<Passages source={source} />
 					<PageLinks {...place} url={url} />
+					<Passages source={source} />
 				</div>
 			) : null}
 		</li>
@@ -295,7 +303,7 @@ function PageLinks({ url, ...place }: Place & { readonly url: string }): ReactNo
 
 	return (
 		<div className={styles["links"]}>
-			<ButtonLink density="compact" hierarchy="tertiary" href={url} rel="noreferrer" target="_blank">
+			<ButtonLink hierarchy="secondary" href={url} iconStart={<OpenInNewIcon />} rel="noreferrer" target="_blank">
 				{t("openPage")}
 			</ButtonLink>
 			{hasBrowser ? <ShowInBrowser {...place} url={url} /> : null}
@@ -310,9 +318,9 @@ function ShowInBrowser({ session, conversation, url }: Place & { readonly url: s
 	return (
 		<>
 			<Button
-				density="compact"
 				disabled={!ready}
-				hierarchy="tertiary"
+				hierarchy="secondary"
+				iconStart={<PublicIcon />}
 				onClick={() => void open(url)}
 				pending={pending}
 			>
