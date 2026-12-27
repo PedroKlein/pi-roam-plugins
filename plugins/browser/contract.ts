@@ -182,5 +182,18 @@ export const BrowserView = browserPlugin.remote("view", {
 	},
 });
 
+/**
+ * Opens a page in a conversation's browser for the person who asks, who then has control, as when a site needs them to
+ * sign in. Other plugins declare the same: they can't follow `BrowserView`, which changes with the pane.
+ */
+export const PageOpener = browserPlugin.remote("page-opener", {
+	version: 1,
+	params: { session: SessionId, conversation: ConversationKey },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: {},
+	methods: { open: method(obj({ url: str({ min: 1, max: 8000 }) }), nul()) },
+});
+
 /** The view socket's path: below it, the session and the conversation. */
 export const VIEW_PATH = browserPlugin.route("view");

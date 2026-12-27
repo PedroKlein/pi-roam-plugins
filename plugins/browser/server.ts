@@ -36,7 +36,7 @@ import {
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { BrowserView, HandOff, SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
+import { BrowserView, HandOff, PageOpener, SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
 import { actIn, resize } from "./src/acting.ts";
 import { type BrowserOwner, browserName } from "./src/agent-browser.ts";
@@ -78,6 +78,7 @@ export default defineFacet((host, self) => {
 	serveToolSwitches(host, ToolsKind, SWITCHES, ToolSwitches);
 	serveRequestTypes(self, [HandOff]);
 	serveView(host);
+	servePageOpener(host);
 	serveViewSocket(host);
 });
 
@@ -236,6 +237,39 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 					changeBrowser(name, { asked: request });
 
 					return Promise.resolve(null);
+				},
+			};
+		},
+		{ admit: admitPresent },
+	);
+}
+
+function servePageOpener(host: FacetHost<PiRoamPrincipal>): void {
+	host.serve(
+		PageOpener,
+		({ session, conversation }, principal, _admitted, self) => {
+			const name = browserName({ session, conversation });
+			const things = self.get(Things, {});
+			const device = self.get(OneThing, { kind: ThisDevice.name });
+
+			return {
+				open: async ({ url }, ctx) => {
+					const person = ctx.principal;
+
+					if (person?.kind !== "person") {
+						throw forbidden("browser: only a person opens a page for themself");
+					}
+
+					await checkUse(things, device, session, callerOfPrincipal(principal), ctx);
+
+					if (browserState(name).driver !== null && !drives(name, person)) {
+						throw forbidden("browser: someone else has control");
+					}
+
+					drive(name, { person: person.person, name: person.name });
+					await actIn(name, { action: "open", url }, await signInsOf(session, ctx));
+
+					return null;
 				},
 			};
 		},

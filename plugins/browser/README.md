@@ -56,6 +56,13 @@ all of them say they can't. The request also shows in the Inbox and survives a r
 
 ![You have control; your note goes back with the browser](images/control.webp)
 
+## When a page Web can't read needs you
+
+With the [Web](../web/README.md) plugin, an agent that meets a page behind a sign-in asks you in the chat. **Open in
+Browser** opens the page here with you in control. Sign in and hand the browser back, and the agent reads the page.
+**Show in Browser** in Web's Sources pane opens a source the same way. Both need Use on This device, and neither takes
+control from someone else who has it.
+
 ## Subagents
 
 In a session with subagents the pane has a menu on top to choose whose browser it shows. It opens at a browser when that
