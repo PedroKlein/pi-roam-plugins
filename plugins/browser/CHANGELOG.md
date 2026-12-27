@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Other plugins can open a page in a session's browser for a person, who then has control (`PageOpener`). Web uses it for
+  pages that need a sign-in.
 - **Ask for control** while someone else drives the browser: they give it or keep it, and **Take over now** doesn't wait.
 - **Show the live page to Viewers** can be turned off (a new switch, on; the stored switches go to version 7).
 - With several people in a session: control is given back when the page of the person who has it goes away, another
