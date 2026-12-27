@@ -49,6 +49,7 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 				}}
 				value={draft}
 			/>
+			<CheckField draft={draft} onChange={onChange} />
 			<MayUseFields draft={draft} onChange={onChange} />
 			<RowList>
 				<SwitchRow
@@ -61,6 +62,42 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 				/>
 			</RowList>
 			<LimitFields draft={draft} onChange={onChange} />
+		</div>
+	);
+}
+
+function CheckField({ draft, onChange }: FieldsProps): ReactNode {
+	const t = useWords();
+	const { check, ...rest } = draft;
+
+	return (
+		<div className={styles["fields"]}>
+			<Labelled hint={t("onlyIfHint")} label={t("onlyIf")}>
+				{(id) => (
+					<Input
+						id={id}
+						onValueChange={(command) => {
+							onChange(
+								command === "" ? rest : { ...rest, check: { command, changed: check?.changed ?? false } },
+							);
+						}}
+						placeholder="gh pr list --search review-requested:@me"
+						value={check?.command ?? ""}
+					/>
+				)}
+			</Labelled>
+			{check === undefined ? null : (
+				<RowList>
+					<SwitchRow
+						checked={check.changed}
+						description={t("onlyIfNewNote")}
+						label={t("onlyIfNew")}
+						onChange={(changed) => {
+							onChange({ ...rest, check: { ...check, changed } });
+						}}
+					/>
+				</RowList>
+			)}
 		</div>
 	);
 }

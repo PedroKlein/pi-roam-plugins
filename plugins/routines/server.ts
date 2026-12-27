@@ -2,8 +2,9 @@
 // session's wake-ups.
 import { defineFacet, forbidden } from "@earendil-works/pi-roam/v1";
 import { serveRequestTypes, serveSelections, thingInterface, workspaceServer } from "@earendil-works/pi-roam/v1/server";
-import { AllRoutines, LEAST, NewRoutine, Paused, Routine, Rules, Trigger, Work } from "./contract.ts";
+import { AllRoutines, Condition, LEAST, NewRoutine, Paused, Routine, Rules, Trigger, Work } from "./contract.ts";
 import { serveAgents } from "./src/agent.ts";
+import { serveChecks } from "./src/checks.ts";
 import { serveClock } from "./src/clock.ts";
 import { serveDesk } from "./src/desk.ts";
 import { serveRules } from "./src/rules.ts";
@@ -15,6 +16,7 @@ export default defineFacet((host, facet) => {
 	serveSelections(host, [AllRoutines]);
 	thingInterface(host, Trigger);
 	thingInterface(host, Work);
+	thingInterface(host, Condition);
 
 	workspaceServer(host, Routine, {
 		making: async ({ by, input: { setup = LEAST, on = false } }) => {
@@ -31,6 +33,7 @@ export default defineFacet((host, facet) => {
 	serveClock(host);
 	serveRules(host);
 	serveSchedules(host);
+	serveChecks(host);
 	serveAgents(host);
 	serveWakeUps(host);
 	serveDesk(host);

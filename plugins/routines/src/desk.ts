@@ -7,15 +7,17 @@ import {
 	deny,
 	type FacetHost,
 	forbidden,
+	type IdOf,
 	idOf,
 	invalid,
+	type JsonValue,
 	obj,
 	type PiRoamPrincipal,
+	type Reference,
 	type RequestId,
 	SelectionList,
 	type SessionId,
 	str,
-	type ThingId,
 	ThingsList,
 	until,
 	Workspace,
@@ -33,6 +35,7 @@ import {
 import {
 	Agent,
 	AllRoutines,
+	Check,
 	Desk,
 	type Draft,
 	type DraftAnswer,
@@ -178,7 +181,7 @@ const setupOf = ({ level, tools, bans, memory, minutes, dollars, failures }: Dra
 
 /** Makes the routine for `who`, off. */
 async function made(draft: Draft, who: Who, ctx: ServerCtx): Promise<WorkspaceId> {
-	const { place, name, when, zone, prompt, rounds } = draft;
+	const { place, name, when, zone, prompt, rounds, check } = draft;
 
 	if (!(await mayMakeIn(place, who.person, ctx))) {
 		throw forbidden("You may not make a routine there.");
@@ -198,71 +201,86 @@ async function made(draft: Draft, who: Who, ctx: ServerCtx): Promise<WorkspaceId
 		await makeThing(things, Schedule, { workspace, name: "Schedule", input: { when, zone }, by }, ctx);
 	}
 
+	if (check !== undefined) {
+		await makeThing(things, Check, { workspace, name: "Check", input: check, by }, ctx);
+	}
+
 	return workspace;
 }
 
 /** Changes the routine as the person whose context `ctx` is. */
 async function edited(
 	routine: WorkspaceId,
-	{ name, when, zone, prompt, rounds, ...draft }: Draft,
+	draft: Draft,
 	runtime: ServerRuntime,
 	who: Who,
 	ctx: ServerCtx,
 ): Promise<void> {
+	const { name, when, zone, prompt, rounds, check } = draft;
 	const own = await ctx.get(Workspace, { workspace: routine });
 	const rules = await rulesOf(routine, ctx);
-	const agent = await agentOf(routine, ctx);
-	const schedule = await scheduleOf(routine, ctx);
 
 	if (when !== undefined) {
 		checked({ when, zone });
 	}
 
-	await rules.setSetup(setupOf({ name, when, zone, prompt, rounds, ...draft }), ctx);
-	const by = { kind: "person", person: who.person } as const;
-	const root = async (work: (root: ServerCtx) => Promise<unknown>): Promise<unknown> => runtime.host.root(work, ctx);
-
-	await (agent === undefined
-		? root(async (as) =>
-				makeThing(
-					await as.get(Things, {}),
-					Agent,
-					{ workspace: routine, name: "Agent", input: { prompt, rounds }, by },
-					as,
-				),
-			)
-		: agent.edit.setTask({ prompt, rounds }, ctx));
+	await rules.setSetup(setupOf(draft), ctx);
 
 	if (own.info.value.name !== name) {
 		await withTicks(own, "rename")?.setName({ name }, ctx);
 	}
 
-	if (when === undefined) {
-		await (schedule === undefined ? undefined : withTicks(own, "move")?.removeThing({ thing: schedule.thing }, ctx));
-	} else if (schedule === undefined) {
-		await root(async (as) =>
-			makeThing(
-				await as.get(Things, {}),
-				Schedule,
-				{ workspace: routine, name: "Schedule", input: { when, zone }, by },
-				as,
-			),
-		);
-	} else {
-		await schedule.edit.setTimes({ when, zone }, ctx);
-	}
+	/** Leaves the one thing of `kind` in the routine with `input`, and none without. */
+	const fit = async <K extends Part, I extends JsonValue>(
+		kind: K,
+		input: I | undefined,
+		change: (held: Reference<K["contract"]>, input: I) => Promise<unknown>,
+	): Promise<void> => {
+		const thing = await thingOf(kind, routine, ctx);
+
+		if (input === undefined) {
+			await (thing === undefined ? undefined : withTicks(own, "move")?.removeThing({ thing }, ctx));
+		} else if (thing === undefined) {
+			const by = { kind: "person", person: who.person } as const;
+			const at = { workspace: routine, name: NAMES[kind.name] ?? "", input, by };
+
+			await runtime.host.root(
+				async (as) => makeThing(await as.get(Things, {}), kind as typeof Check, at as never, as),
+				ctx,
+			);
+		} else {
+			await change(await ctx.get(kind.contract as K["contract"], { workspace: routine, thing } as never), input);
+		}
+	};
+
+	await fit(Agent, { prompt, rounds }, async (held, task) => withTicks(held, "edit")?.setTask(task, ctx));
+
+	await fit(Schedule, when === undefined ? undefined : { when, zone }, async (held, times) =>
+		withTicks(held, "edit")?.setTimes(times, ctx),
+	);
+
+	await fit(Check, check, async (held, checking) => withTicks(held, "edit")?.setChecking(checking, ctx));
 }
 
-async function firstOf(kind: { readonly name: typeof Rules.name }, routine: WorkspaceId, ctx: ServerCtx) {
-	const { list } = await ctx.get(ThingsList, { workspace: routine, kind: kind.name, from: "here" });
+type Part = typeof Agent | typeof Check | typeof Rules | typeof Schedule;
 
-	return (await until(list, () => true, ctx)).rows[0];
+const NAMES: Partial<Record<string, string>> = {
+	[Agent.name]: "Agent",
+	[Check.name]: "Check",
+	[Schedule.name]: "Schedule",
+};
+
+/** The first thing of `kind` in `routine`. */
+async function thingOf<K extends Part>(kind: K, routine: WorkspaceId, ctx: ServerCtx): Promise<IdOf<K> | undefined> {
+	const { list } = await ctx.get(ThingsList, { workspace: routine, kind: kind.name, from: "here" });
+	const row = (await until(list, () => true, ctx)).rows[0];
+
+	return row === undefined ? undefined : idOf(kind, row);
 }
 
 /** The rules of `routine` as an Editor there holds them. */
 async function rulesOf(routine: WorkspaceId, ctx: ServerCtx) {
-	const row = await firstOf(Rules, routine, ctx);
-	const thing = row === undefined ? undefined : idOf(Rules, row);
+	const thing = await thingOf(Rules, routine, ctx);
 	const held = thing === undefined ? undefined : await ctx.get(Rules.contract, { workspace: routine, thing });
 	const rules = held === undefined ? undefined : withTicks(held, "edit");
 
@@ -271,28 +289,6 @@ async function rulesOf(routine: WorkspaceId, ctx: ServerCtx) {
 	}
 
 	return rules;
-}
-
-async function agentOf(routine: WorkspaceId, ctx: ServerCtx) {
-	const row = await firstOf(Agent, routine, ctx);
-	const thing = row === undefined ? undefined : idOf(Agent, row);
-
-	const edit =
-		thing === undefined ? undefined : withTicks(await ctx.get(Agent.contract, { workspace: routine, thing }), "edit");
-
-	return thing === undefined || edit === undefined ? undefined : { thing: thing as ThingId, edit };
-}
-
-async function scheduleOf(routine: WorkspaceId, ctx: ServerCtx) {
-	const row = await firstOf(Schedule, routine, ctx);
-	const thing = row === undefined ? undefined : idOf(Schedule, row);
-
-	const edit =
-		thing === undefined
-			? undefined
-			: withTicks(await ctx.get(Schedule.contract, { workspace: routine, thing }), "edit");
-
-	return thing === undefined || edit === undefined ? undefined : { thing: thing as ThingId, edit };
 }
 
 /** The routines in the place of `session` and below it, which its agents reach through that place. */
@@ -322,12 +318,10 @@ async function listed(
 	ctx: ServerCtx,
 ): Promise<Listed | undefined> {
 	const info = (await ctx.get(Workspace, { workspace: routine })).info.value;
-	const rules = await firstOf(Rules, routine, ctx);
-	const agent = await firstOf(Agent, routine, ctx);
-	const schedule = await firstOf(Schedule, routine, ctx);
-	const rulesId = rules === undefined ? undefined : idOf(Rules, rules);
-	const agentId = agent === undefined ? undefined : idOf(Agent, agent);
-	const scheduleId = schedule === undefined ? undefined : idOf(Schedule, schedule);
+	const rulesId = await thingOf(Rules, routine, ctx);
+	const agentId = await thingOf(Agent, routine, ctx);
+	const scheduleId = await thingOf(Schedule, routine, ctx);
+	const checkId = await thingOf(Check, routine, ctx);
 
 	if (!info.present || info.private || rulesId === undefined || agentId === undefined) {
 		return undefined;
@@ -340,6 +334,11 @@ async function listed(
 		scheduleId === undefined
 			? undefined
 			: withTicks(await ctx.get(Schedule.contract, { workspace: routine, thing: scheduleId }), "see");
+
+	const checks =
+		checkId === undefined
+			? undefined
+			: withTicks(await ctx.get(Check.contract, { workspace: routine, thing: checkId }), "see");
 
 	if (held === undefined || does === undefined) {
 		return undefined;
@@ -361,6 +360,7 @@ async function listed(
 			name,
 			...(times === undefined ? {} : { when: times.when }),
 			zone: times?.zone ?? localZone(),
+			...(checks === undefined ? {} : { check: checks.checking.value }),
 			...does.task.value,
 			...held.setup.value,
 			needs: "",

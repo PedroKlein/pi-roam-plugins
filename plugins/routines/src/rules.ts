@@ -31,6 +31,7 @@ import {
 	thingServer,
 } from "@earendil-works/pi-roam/v1/server";
 import {
+	Condition,
 	LEAST,
 	Paused,
 	type PausedWhy,
@@ -130,6 +131,7 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 	const runtime = self.registry(ServerRuntime);
 	const asTrigger = thingAs(self, Trigger);
 	const asWork = thingAs(self, Work);
+	const asCondition = thingAs(self, Condition);
 
 	const asServer = async <T>(work: (ctx: ServerCtx) => Promise<T>, ctx: ServerCtx): Promise<T> =>
 		runtime.value.host.root(work, ctx);
@@ -233,6 +235,35 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		}, ctx);
 	};
 
+	/** What the run is told, or nothing when a condition holds it back. */
+	const askedOf = async (run: Run, person: Who["person"], ctx: ServerCtx): Promise<string | undefined> => {
+		const told = [run.text];
+
+		for (const each of await kindsOf(Condition.name, ctx)) {
+			const held = withTicks(await asCondition({ workspace, thing: each as never }, ctx), "work");
+
+			if (held === undefined) {
+				throw new Error("it isn't there now");
+			}
+
+			const { go, text } = await held.ask({ run: run.run, person }, ctx);
+
+			if (!go && run.trigger !== null) {
+				return undefined;
+			}
+
+			told.push(text);
+		}
+
+		return told.filter((text) => text !== "").join("\n\n");
+	};
+
+	const settled = async (run: string, ctx: ServerCtx): Promise<void> => {
+		for (const each of await kindsOf(Condition.name, ctx)) {
+			await withTicks(await asCondition({ workspace, thing: each as never }, ctx), "work")?.settled({ run }, ctx);
+		}
+	};
+
 	const begin = async (run: Run, ctx: ServerCtx): Promise<void> => {
 		const { as, does } = book.value.value.status;
 		const { parent } = (await ctx.get(Workspace, { workspace })).info.value;
@@ -250,11 +281,31 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 			return;
 		}
 
-		await writeRun(run.run, (now) => ({ ...now, state: "starting" }), ctx);
+		let text: string | undefined;
+
+		try {
+			text = run.state === "starting" ? run.text : await askedOf(run, as.person, ctx);
+		} catch (error) {
+			await close(run, "failed", `The check failed: ${words(error)}`, 0, ctx);
+
+			return;
+		}
+
+		if (text === undefined) {
+			await write(({ runs }) => ({ runs: runs.filter((each) => each.run !== run.run || isEnded(each)) }), ctx);
+
+			return;
+		}
+
+		await writeRun(run.run, (now) => (now.state === "waiting" ? { ...now, text, state: "starting" } : now), ctx);
+
+		if (book.value.value.runs.find((each) => each.run === run.run)?.state !== "starting") {
+			return;
+		}
 
 		try {
 			const held = await workOf(work.thing, ctx);
-			const started = { run: run.run, title: run.why, text: run.text, person: as.person };
+			const started = { run: run.run, title: run.why, text, person: as.person };
 			const { session } = await held.begin(started, ctx);
 
 			await write(
@@ -316,6 +367,11 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 	): Promise<void> => {
 		await writeRun(run, (now) => (isEnded(now) ? now : ended(now, state, note, cost)), ctx);
 		const { runs, status } = book.value.value;
+		const ending = runs.find((each) => each.run === run)?.state;
+
+		if (ending === "done" || ending === "nothing") {
+			await settled(run, ctx);
+		}
 
 		if (status.on && failuresInARow(runs) >= setup.value.value.failures) {
 			await pause("failures", ctx);

@@ -37,6 +37,7 @@ const CHECK: Given = {
 		when: { kind: "weekly", days: [...WEEK], at: "08:30" },
 		prompt:
 			"See if one of our main dependencies has a new major version. Read its changelog and say what it breaks here.",
+		check: { command: "npm outdated --parseable", changed: true },
 		level: "commands",
 		tools: ["web__search", "web__fetch"],
 		bans: ["git push", "npm publish"],

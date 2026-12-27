@@ -1,6 +1,7 @@
 // The page's texts made of several, and times as a person says them.
 import type { Messages, Translator } from "@earendil-works/pi-roam/v1";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
+import type { Last } from "../contract.ts";
 import { messages } from "../messages.ts";
 
 const MINUTE = 60_000;
@@ -41,6 +42,17 @@ export const timeOf = (at: number): string =>
 	new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 const startOfDay = (at: number): number => new Date(at).setHours(0, 0, 0, 0);
+
+/** What a check said last. */
+export function checkedWords({ at, said, note }: Last, t: Words): string {
+	const time = `${timeOf(at)}, ${dayOf(at)}`;
+
+	if (said === "failed") {
+		return t("checkedFailed", time, note);
+	}
+
+	return said === "go" ? t("checkedGo", time) : t("checkedNothing", time);
+}
 
 const STATES = {
 	none: "stateNone",

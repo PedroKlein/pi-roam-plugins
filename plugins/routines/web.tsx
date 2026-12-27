@@ -7,6 +7,7 @@ import {
 	requestForm,
 	SettingsIcon,
 	SmartToyIcon,
+	TerminalIcon,
 	thingPage,
 	workspacePage,
 } from "@earendil-works/pi-roam/v1/web";
@@ -14,6 +15,7 @@ import { CodingRailRows } from "@earendil-works/pi-roam/v1/web/coding";
 import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import {
 	Agent,
+	Check,
 	Desk,
 	NewRoutine,
 	Paused,
@@ -49,6 +51,7 @@ export default defineFacet((_host, self) => {
 	thingPage(self, Rules, { title: messages.message("rules"), icon: SettingsIcon, views: [] });
 	thingPage(self, Agent, { title: messages.message("agent"), icon: SmartToyIcon, views: [] });
 	thingPage(self, Schedule, { title: messages.message("schedule"), icon: CalendarMonthIcon, views: [] });
+	thingPage(self, Check, { title: messages.message("checks"), icon: TerminalIcon, views: [] });
 	thingPage(self, WakeUp, { title: messages.message("wakeUp"), icon: HistoryIcon, views: [] });
 
 	requestForm(self, NewRoutine, DraftForm, { icon: HistoryIcon, keepDraft: true });
