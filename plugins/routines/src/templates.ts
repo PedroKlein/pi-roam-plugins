@@ -10,7 +10,6 @@ const BASE = {
 	starts: [],
 	prompt: "",
 	rounds: 1,
-	needs: "",
 	...LEAST,
 	tells: { to: "inbox", when: "news" },
 } satisfies Omit<Template, "name">;

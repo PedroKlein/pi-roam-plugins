@@ -73,7 +73,7 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 				{callable ? <p>{t("callableLine")}</p> : null}
 			</div>
 			<dt>{t("limits")}</dt>
-			<dd>{t("limitsLine", minutes, dollars(draft.dollars), failures)}</dd>
+			<dd>{t("limitsLine", minutes, command === undefined ? dollars(draft.dollars) : undefined, failures)}</dd>
 			{runsAs === undefined ? null : (
 				<>
 					<dt>{t("runsAsLabel")}</dt>

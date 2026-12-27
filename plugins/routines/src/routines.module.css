@@ -225,6 +225,7 @@ a.row:hover {
 }
 
 .tabs .tab {
+	flex: none;
 	margin-inline-end: 6px;
 	color: var(--semantic-color-text-secondary);
 	white-space: nowrap;
@@ -304,11 +305,6 @@ a.row:hover {
 .template svg {
 	inline-size: 16px;
 	block-size: 16px;
-}
-
-.file {
-	max-inline-size: 100%;
-	font: var(--semantic-typography-ui-secondary);
 }
 
 .printed {
@@ -460,6 +456,12 @@ a.row:hover {
 }
 
 @container (max-width: 720px) {
+	/* The row scrolls here, and what starts a routine is not to be out of sight. */
+	.tabs [data-routine-tab="all"],
+	.tabs [data-routine-tab="templates"] {
+		order: -1;
+	}
+
 	.page {
 		padding-inline: 16px;
 	}
@@ -500,6 +502,12 @@ a.row:hover {
 	.askPlace {
 		flex: 1;
 	}
+}
+
+/* The result's own title is the biggest. */
+.report :is(h1, h2, h3, h4, h5, h6) {
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
 }
 
 .report > * {

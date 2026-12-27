@@ -123,7 +123,7 @@ function wentWell(run: string, stdout: string): Printed {
 
 	return {
 		run,
-		state: stdout === "" ? "nothing" : "done",
+		state: "done",
 		note: last.length > NOTE_MAX ? `${last.slice(0, NOTE_MAX - 1)}…` : last,
 		text: stdout.slice(-REPORT_MAX),
 	};

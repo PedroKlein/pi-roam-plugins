@@ -14,8 +14,15 @@ export const isOpen = ({ state }: Run): boolean => state === "starting" || state
 export const isEnded = (run: Run): boolean => run.state !== "waiting" && !isOpen(run);
 
 /** Whether whoever `when` means hears of `run`. */
-export const isNews = ({ state }: Run, when: Setup["tells"]["when"]): boolean =>
-	state === "failed" || (when !== "failed" && state === "done") || (when === "always" && state === "nothing");
+export function isNews({ state, note, report }: Run, when: Setup["tells"]["when"]): boolean {
+	if (state === "failed") {
+		return true;
+	}
+
+	const said = note !== "" || report !== "";
+
+	return when === "always" ? state !== "stopped" : when === "news" && state === "done" && said;
+}
 
 function newRun(trigger: ThingId | null, start: Start, values: Values = [], asker: SessionId | null = null): Run {
 	return {

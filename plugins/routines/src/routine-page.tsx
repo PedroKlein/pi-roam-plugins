@@ -253,7 +253,12 @@ function Body({
 							)}
 							{draft.rounds > 1 ? <p className={styles["quiet"]}>{t("roundsLine", draft.rounds)}</p> : null}
 							<p className={styles["quiet"]}>
-								{t("limitsLine", setup.minutes, dollars(setup.dollars), setup.failures)}
+								{t(
+									"limitsLine",
+									setup.minutes,
+									draft.command === undefined ? dollars(setup.dollars) : undefined,
+									setup.failures,
+								)}
 							</p>
 						</Section>
 						{setup.blanks.length === 0 ? null : (
@@ -294,6 +299,7 @@ function Body({
 												: levelWords(setup.level, t).note}
 										</p>
 										{setup.level === "commands" ? <Names names={setup.bans} /> : null}
+										{setup.needs === "" ? null : <p className={styles["quiet"]}>{setup.needs}</p>}
 									</li>
 									<li>
 										{setup.tools.length === 0 ? (

@@ -132,7 +132,6 @@ export const draftIn = (w: World, change: Partial<Draft> = {}): Draft => ({
 	tools: [],
 	bans: [],
 	memory: false,
-	needs: "",
 	...LIMITS,
 	...UNUSED,
 	...change,

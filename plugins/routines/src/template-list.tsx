@@ -1,7 +1,7 @@
 // The templates a person can start from: their own, the ones that come with the plugin, and one from a file.
 import { Button, IconButton, TextArea } from "@earendil-works/elanor-react";
 import { DeleteIcon, DraftIcon, ErrorLine, SheetFrame, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Making, type Template } from "../contract.ts";
 import { levelWords } from "./draft-fields.tsx";
 import { Labelled } from "./labelled.tsx";
@@ -104,7 +104,7 @@ export function ImportSheet({ onUse, onClose }: { readonly onUse: Use; readonly 
 	const t = useWords();
 	const [text, setText] = useState("");
 	const [problem, setProblem] = useState<string>();
-	const file = useId();
+	const file = useRef<HTMLInputElement>(null);
 
 	const use = (): void => {
 		try {
@@ -136,14 +136,17 @@ export function ImportSheet({ onUse, onClose }: { readonly onUse: Use; readonly 
 					<Button data-routine-import="" disabled={text.trim() === ""} onClick={use}>
 						{t("useIt")}
 					</Button>
+					<Button hierarchy="tertiary" onClick={() => file.current?.click()}>
+						{t("openFile")}
+					</Button>
 					<input
 						accept=".json,application/json"
 						aria-label={t("openFile")}
-						className={styles["file"]}
-						id={file}
+						hidden
 						onChange={(event) => {
 							void event.target.files?.[0]?.text().then(setText);
 						}}
+						ref={file}
 						type="file"
 					/>
 				</div>

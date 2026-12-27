@@ -67,7 +67,7 @@ model, no session, no cost.
 | The command | What the run says |
 | --- | --- |
 | prints something | Done. The last line is what the list shows, all of it is the result. |
-| prints nothing | There was nothing to do. |
+| prints nothing | Done, with nothing to say. End it with an `echo` to have a line in the list. |
 | ends with an error code, or goes past the time limit | Failed. |
 
 Banned commands and [Guard](../guard/README.md) don't look at it, since you see the whole command before you turn it on.

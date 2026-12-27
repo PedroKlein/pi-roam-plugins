@@ -135,7 +135,7 @@ function must<T>(value: T | null | undefined): T {
 /** Makes the routine in `place` as Ana and has its runs happen; `runs` has the newest first. */
 async function routineIn({ page }: Stage, place: WorkspaceId, { draft, runs = [], on = false }: Given) {
 	const by = { kind: "person", person: page.as.person } as const;
-	const whole: Draft = { ...LEAST, place, starts: [], zone: "UTC", rounds: 1, needs: "", ...draft };
+	const whole: Draft = { ...LEAST, place, starts: [], zone: "UTC", rounds: 1, ...draft };
 	const client = await page.server.client(page.as, context);
 
 	const made = await client.root(
@@ -216,7 +216,7 @@ it("one that paused itself", async (t: TestContext) => {
 
 it("a draft", async (t: TestContext) => {
 	const at = await stage(t, "routines", { viewport: VIEW });
-	const { place: _place, ...asked } = { place: "", ...CHECK.draft };
+	const asked = { ...CHECK.draft, tells: { to: "inbox", when: "news" } };
 
 	const shop = await place(at, "Webshop", [
 		script(`await tools.pedroklein__routines__desk__draft(${JSON.stringify(asked)}); return "ok";`),

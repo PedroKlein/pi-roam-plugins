@@ -269,7 +269,7 @@ const Command = str({ min: 1, max: 4000 });
 
 export const Printed = obj({
 	run: str(),
-	state: oneOf("none", "running", "done", "nothing", "failed"),
+	state: oneOf("none", "running", "done", "failed"),
 	note: str(),
 	text: str(),
 });
@@ -320,7 +320,7 @@ export const Tells = obj({
 		obj({ kind: lit("inbox") }),
 		obj({ kind: lit("session"), session: SessionId }),
 	]),
-	/** `news`: whenever there was something to do. */
+	/** `news`: whenever there was something to do, and something to say about it. */
 	when: News,
 });
 
@@ -332,6 +332,8 @@ const Used = {
 	tells: Tells,
 	/** Agents of its place may start a run, as whom it runs as. */
 	callable: bool(),
+	/** Why it needs what it may use. */
+	needs: str({ max: 500 }),
 };
 
 export const LIMITS = { minutes: 30, dollars: 1, failures: 3 } as const;
@@ -345,6 +347,7 @@ export const UNUSED = {
 	blanks: [],
 	tells: { to: { kind: "nobody" }, when: "news" },
 	callable: false,
+	needs: "",
 } satisfies Partial<Setup>;
 
 export const LEAST: Setup = { level: "read", tools: [], bans: [], memory: false, ...LIMITS, ...UNUSED };
@@ -529,8 +532,6 @@ const Draft = obj({
 	/** Instead of an agent. */
 	command: opt(Command),
 	...Allowed,
-	/** Why it needs what it asks for. */
-	needs: str({ max: 500 }),
 	...Limits,
 	...Used,
 });
@@ -630,7 +631,7 @@ export const Told = routinesPlugin.request("told", {
 	answer: lit("seen"),
 	answeredBy: { atLeast: viewer },
 	title: messages.message("toldTitle"),
-	describe: ({ name, note }) => (note === "" ? name : note),
+	describe: ({ name, state, note }) => `${state === "failed" ? "Failed: " : ""}${note === "" ? name : note}`,
 });
 
 /** What a routine is made from, without what belongs to one person or place. Written to files, so `format` stays. */
@@ -645,8 +646,8 @@ export const Template = obj({
 	rounds: TASK.rounds,
 	command: opt(Command),
 	...Allowed,
-	needs: str({ max: 500 }),
 	...Limits,
+	needs: Used.needs,
 	blanks: Used.blanks,
 	tells: obj({ to: oneOf("nobody", "inbox"), when: News }),
 	callable: bool(),

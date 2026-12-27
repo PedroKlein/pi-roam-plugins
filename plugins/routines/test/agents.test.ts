@@ -205,7 +205,13 @@ it("refuses a draft whose time has passed or is none", async () => {
 
 it("lists the routines of the place to its agents, with the draft to change", async () => {
 	const world = await started([script(call("desk__list", {})), "Bye."]);
-	const routine = await save(world, "once", draftIn(world, { starts: [{ kind: "every", minutes: 60 }] }));
+
+	const routine = await save(
+		world,
+		"once",
+		draftIn(world, { starts: [{ kind: "every", minutes: 60 }], needs: "It asks npm." }),
+	);
+
 	await runEnds(world, routine);
 	const talk = await talkWith(world, await chat(world), "Bye.");
 	const line = /ok (\[.*\])/.exec(talk)?.[1] ?? "[]";
@@ -217,7 +223,7 @@ it("lists the routines of the place to its agents, with the draft to change", as
 		on: false,
 		starts: "Every hour",
 		last: "done: Bye.",
-		draft: draftIn(world, { routine, starts: [{ kind: "every", minutes: 60 }] }),
+		draft: draftIn(world, { routine, starts: [{ kind: "every", minutes: 60 }], needs: "It asks npm." }),
 	});
 });
 

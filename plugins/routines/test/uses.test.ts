@@ -101,7 +101,7 @@ it("runs a command without a model, with its blanks as variables and never as co
 });
 
 for (const [name, command, state, note] of [
-	["prints nothing", "true", "nothing", ""],
+	["prints nothing", "true", "done", ""],
 	["ends with an error", "echo half; echo no space left >&2; exit 3", "failed", "no space left"],
 	["ends with a code alone", "exit 1", "failed", "It ended with code 1"],
 ] as const) {
@@ -186,7 +186,7 @@ it("puts what came out in the Inbox of the person it runs as, when there is some
 	};
 
 	const routine = await save(world, "once", draftIn(world, change));
-	assert.equal((await runEnds(world, routine)).state, "nothing");
+	assert.equal((await runEnds(world, routine)).note, "");
 
 	await writeFile(file, "Two wait.\nStart with 41.");
 	await runWith(world, routine, []);

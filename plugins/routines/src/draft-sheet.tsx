@@ -21,7 +21,6 @@ export const blankDraft = (place: WorkspaceId): Draft => ({
 	starts: [],
 	prompt: "",
 	rounds: 1,
-	needs: "",
 	...LEAST,
 	tells: { to: { kind: "inbox" }, when: "news" },
 });

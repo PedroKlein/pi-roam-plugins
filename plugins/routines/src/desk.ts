@@ -253,7 +253,8 @@ const setupOf = ({
 	blanks,
 	tells,
 	callable,
-}: Draft): Setup => ({ level, tools, bans, memory, minutes, dollars, failures, blanks, tells, callable });
+	needs,
+}: Draft): Setup => ({ level, tools, bans, memory, minutes, dollars, failures, blanks, tells, callable, needs });
 
 const isTime = (start: Starting): start is When => start.kind !== "session" && start.kind !== "routine";
 
@@ -465,7 +466,6 @@ async function listed(
 			...(task ?? { prompt: "", rounds: 1 }),
 			...(command === undefined ? {} : { command }),
 			...rules.setup.value,
-			needs: "",
 		},
 	};
 }

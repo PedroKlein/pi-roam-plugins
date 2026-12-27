@@ -70,7 +70,7 @@ export const DESK_INSTRUCTIONS =
 	`take its draft from ${agentTool(Desk.name, "list")}, edit it and draft it again with its \`routine\`. ` +
 	"What differs from use to use, such as a repository, is a blank the person fills in on the card: never ask for it, " +
 	"and give what you know as its value. Work that a script does whole is a `command`, which costs nothing. A template " +
-	`file has the fields of a draft. When a routine listed as \`callable\` does what you need, start it with ${agentTool(Desk.name, "run")}. ` +
+	`file has the fields of a draft. When a person asks for something a routine here may do, look in that list, not in files: start a \`callable\` one with ${agentTool(Desk.name, "run")}. ` +
 	`To look at something again in this same session, use ${LATER} instead.`;
 
 const PROMPT =
@@ -78,12 +78,20 @@ const PROMPT =
 
 const COMMAND =
 	"Instead of `prompt`, for work that needs no model: a shell command each run is, as the person who turns it on, for " +
-	"at most `minutes`. What it prints is the result, its last line the note; nothing printed: nothing to do; an error " +
-	"code: a failed run. It has each blank as `$key`, so quote them, and what started it as `$ROUTINE_TEXT`.";
+	"at most `minutes`. What it prints is the result, its last line the note, so end one that prints nothing with an " +
+	"`echo` of what it did. An error code: a failed run. It has each blank as `$key`, so quote them, and what started it as `$ROUTINE_TEXT`.";
 
 const BLANKS =
 	"What a person fills in: `{{key}}` in the prompt, `$key` in `check` and `command`. `value`: empty when you don't " +
 	"know it. `choices`: none for any text. `ask`: said at each run that a person or an agent starts, instead of once.";
+
+const SHOWN =
+	"The card is in this chat and waits for a person. You are told what they do with it; until then the routine is in no " +
+	"list. Don't draft it again.";
+
+const STARTED =
+	"It runs now, and how it ends comes to you as a message. Don't look for it in the list: do what else there is to do, " +
+	"then end your turn.";
 
 const CHECK =
 	"A shell command run before each start, where the run would work, within a minute. Nothing printed: no run, and no " +
@@ -144,7 +152,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 					described(num({ min: 0.01, max: 1000 }), `The most a run may cost. ${String(LIMITS.dollars)} without.`),
 				),
 			}),
-			structuredOutputSchema: obj({ next: arr(str()) }),
+			structuredOutputSchema: obj({ next: arr(str()), shown: str() }),
 			execute: async ({ routine, starts = [], zone, tells, blanks = [], prompt = "", ...asked }, api, context) => {
 				if ((prompt === "") === (asked.command === undefined)) {
 					throw invalid("args", "Give `prompt` or `command`, one of them.");
@@ -206,7 +214,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 					context,
 				);
 
-				return answered({ next: next.map((at) => new Date(at).toISOString()) });
+				return answered({ next: next.map((at) => new Date(at).toISOString()), shown: SHOWN });
 			},
 		}),
 		defineTool({
@@ -217,9 +225,12 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				routine: described(WorkspaceId, "Its id, from the list."),
 				values: opt(described(Values, "For each of its blanks with `ask`.")),
 			}),
-			structuredOutputSchema: nul(),
-			execute: async ({ routine, values = [] }, _api, context) =>
-				answered(await chord(async (ctx) => (await theDesk(ctx)).run({ routine, values }, ctx), context)),
+			structuredOutputSchema: str(),
+			execute: async ({ routine, values = [] }, _api, context) => {
+				await chord(async (ctx) => (await theDesk(ctx)).run({ routine, values }, ctx), context);
+
+				return answered(STARTED);
+			},
 		}),
 		defineTool({
 			name: "list",

@@ -93,8 +93,8 @@ export const messages = routinesPlugin.messages({
 		memoryNote: "A note each run can change, and the next one reads.",
 		noNotes: "Nothing noted yet.",
 		limits: "Limits",
-		limitsLine: (minutes: number, dollars: string, failures: number) =>
-			`${String(minutes)} min and ${dollars} a run. ${failures === 1 ? "Pauses when one fails" : `Pauses after ${String(failures)} failures in a row`}.`,
+		limitsLine: (minutes: number, dollars: string | undefined, failures: number) =>
+			`${String(minutes)} min${dollars === undefined ? "" : ` and ${dollars}`} a run. ${failures === 1 ? "Pauses when one fails" : `Pauses after ${String(failures)} failures in a row`}.`,
 		minutesLabel: "Minutes a run",
 		dollarsLabel: "Dollars a run",
 		failuresLabel: "Failures in a row before it pauses",
