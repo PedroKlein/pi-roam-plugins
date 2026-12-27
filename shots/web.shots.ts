@@ -191,6 +191,13 @@ it("an answer with its sources beside the chat", async (t) => {
 	await at.shot("sources-phone");
 });
 
+it("a search open to its results", async (t) => {
+	const at = await researched(t, { ...WINDOW, height: 1100 });
+	await at.press("[data-web-moment] summary");
+	await at.reads("Importing orders from a file", "[data-web-moment] a");
+	await at.shot("results");
+});
+
 /** A home folder of Ana's own for the settings files, so none is written to this machine's. */
 async function homeFolder(t: TestContext): Promise<void> {
 	const real = process.env["HOME"];

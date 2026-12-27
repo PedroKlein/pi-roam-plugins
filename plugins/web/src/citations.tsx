@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react
 import { type Source, Sources } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { pageOf } from "./address.ts";
+import { linkBareNumbers } from "./bare-numbers.ts";
 import "./citations.css";
 import { SourcesPart } from "./panes.ts";
 
@@ -50,6 +51,8 @@ function Chips({ session }: { readonly session: SessionId }): ReactNode {
 	const number = useSyncExternalStore(subscribe, () => shown.get(session));
 	const [host, setHost] = useState<HTMLSpanElement | null>(null);
 	const chat = host?.closest<HTMLElement>(CHAT) ?? null;
+
+	useEffect(() => (chat === null ? undefined : linkBareNumbers(chat, ANSWER, sources)), [chat, sources]);
 
 	useEffect(() => {
 		if (chat === null) {

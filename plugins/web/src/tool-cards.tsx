@@ -1,6 +1,12 @@
 // What the chat keeps of the agents' calls: a line for a search, and one for the pages read or not read.
 import { agentTool, type FacetSelf, type JsonValue, type MessageData } from "@earendil-works/pi-roam/v1";
-import { DescriptionIcon, SearchIcon, useMessages, WarningIcon } from "@earendil-works/pi-roam/v1/web";
+import {
+	ChevronRightIcon,
+	DescriptionIcon,
+	SearchIcon,
+	useMessages,
+	WarningIcon,
+} from "@earendil-works/pi-roam/v1/web";
 import { type ItemCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { ReactNode } from "react";
 import { WebKind, type WhyUnread } from "../contract.ts";
@@ -38,7 +44,7 @@ interface CardProps {
 
 function Searched({ call }: CardProps): ReactNode {
 	const { t } = useMessages(messages);
-	const { query, provider, count, failed } = factsOf(call);
+	const { query, provider, count, failed, results } = factsOf(call);
 
 	if (typeof query !== "string") {
 		return null;
@@ -67,6 +73,7 @@ function Searched({ call }: CardProps): ReactNode {
 						)
 			}
 			icon={<SearchIcon />}
+			pages={listOf(results).map((result) => result as unknown as Page)}
 		>
 			{t("searched", query)}
 		</Line>
@@ -108,6 +115,7 @@ function Read({ call }: CardProps): ReactNode {
 				<Line
 					below={t("sites", sites.slice(0, SITES_NAMED), Math.max(0, sites.length - SITES_NAMED))}
 					icon={<DescriptionIcon />}
+					pages={read.map((url) => ({ title: shortAddress(url), url }))}
 				>
 					{t("readPages", read.length)}
 				</Line>
@@ -124,24 +132,54 @@ function Read({ call }: CardProps): ReactNode {
 	);
 }
 
-/** A line of the chat about something that happened, with an icon. */
+interface Page {
+	readonly title: string;
+	readonly url: string;
+}
+
+/** A line of the chat about something that happened, with an icon. It opens to its `pages`, if it has any. */
 export function Line({
 	icon,
 	below,
+	pages = [],
 	children,
 }: {
 	readonly icon: ReactNode;
 	readonly below?: string | undefined;
+	readonly pages?: readonly Page[];
 	readonly children: ReactNode;
 }): ReactNode {
-	return (
-		<div className={styles["moment"]} data-web-moment="">
+	const line = (
+		<>
 			{icon}
 			<div className={styles["grow"]}>
 				{children}
 				{below === undefined ? null : <div className={styles["quiet"]}>{below}</div>}
 			</div>
+		</>
+	);
+
+	return pages.length === 0 ? (
+		<div className={styles["moment"]} data-web-moment="">
+			{line}
 		</div>
+	) : (
+		<details data-web-moment="">
+			<summary className={styles["moment"]}>
+				{line}
+				<ChevronRightIcon />
+			</summary>
+			<ul className={styles["found"]}>
+				{pages.map(({ title, url }) => (
+					<li key={url}>
+						<a href={url} rel="noreferrer" target="_blank">
+							{title}
+						</a>
+						<span className={styles["quiet"]}>{siteOf(url)}</span>
+					</li>
+				))}
+			</ul>
+		</details>
 	);
 }
 
