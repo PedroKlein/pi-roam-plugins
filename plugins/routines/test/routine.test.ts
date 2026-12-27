@@ -155,9 +155,12 @@ it("fails a run that isn't done after its rounds", async () => {
 	assert.deepEqual({ state: run.state, note: run.note }, { state: "failed", note: "Not done after 2 rounds" });
 });
 
-/** A model that refuses its first `refusals` requests, then answers. */
-async function refusing(refusals: number): Promise<string> {
-	let requests = 0;
+/** How often the model of `refusing` was asked. */
+let requests = 0;
+
+/** A model that refuses its first `refusals` requests with `message`, then answers. */
+async function refusing(refusals: number, message = "The reply was malformed"): Promise<string> {
+	requests = 0;
 
 	http = createServer((request, response) => {
 		request.resume();
@@ -165,7 +168,7 @@ async function refusing(refusals: number): Promise<string> {
 
 		if (requests <= refusals) {
 			response.writeHead(400, { "content-type": "application/json" });
-			response.end(JSON.stringify({ error: { message: "The reply was malformed" } }));
+			response.end(JSON.stringify({ error: { message } }));
 
 			return;
 		}
@@ -182,17 +185,28 @@ async function refusing(refusals: number): Promise<string> {
 	return `http://127.0.0.1:${String((http.address() as AddressInfo).port)}`;
 }
 
-it("goes on once when its model fails", async () => {
+it("goes on once when its model fails, a minute later", async () => {
 	w = await newWorld([], await refusing(1));
-	const run = await runEnds(w, await save(w, "once", draftIn(w)));
+	const routine = await save(w, "once", draftIn(w));
+
+	while (requests === 0) {
+		await setTimeout(100);
+	}
+
+	await setTimeout(6000);
+	assert.equal(requests, 1);
+	sleepFor(60_000);
+	const run = await runEnds(w, routine);
 	assert.deepEqual({ state: run.state, note: run.note }, { state: "done", note: "Here now." });
 });
 
 it("fails when its model fails again, and says why", async () => {
-	w = await newWorld([], await refusing(100));
-	const run = await runEnds(w, await save(w, "once", draftIn(w)));
-	assert.equal(run.state, "failed");
-	assert.match(run.note, /The reply was malformed/);
+	const inner = { error: { code: 429, message: "You exceeded your quota.\nTry again in 37 s." } };
+	w = await newWorld([], await refusing(100, JSON.stringify(inner, null, 2)));
+	const routine = await save(w, "once", draftIn(w));
+	sleepFor(60_000);
+	const run = await runEnds(w, routine);
+	assert.deepEqual({ state: run.state, note: run.note }, { state: "failed", note: "You exceeded your quota." });
 	assert.match(run.why, /tried it once/);
 });
 

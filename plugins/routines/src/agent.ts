@@ -31,6 +31,9 @@ import type { ServerCtx } from "./people.ts";
 
 const NOTE_MAX = 200;
 
+/** How long a model that failed is left alone: rate limits count by the minute. */
+const RETRY_MS = 60_000;
+
 const Task = obj({ prompt: str(), rounds: int() });
 
 const TaskValue = routinesPlugin.thingValue(Agent, "task", {
@@ -125,6 +128,10 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 						}
 
 						if (failedAt > 0 && now.failed === 0) {
+							if (Date.now() < failedAt + RETRY_MS) {
+								return { ...followed, state: "running", note: "" };
+							}
+
 							const next = { ...now, failed: failedAt };
 							await say(next, TRY_AGAIN, ctx);
 							await made.update(() => next, ctx);
@@ -217,7 +224,7 @@ async function standOf({ session: id, answered, failed }: Made, ctx: ServerCtx):
 
 		return stand(
 			"failed",
-			noteOf(detail ?? FAILURES[reason] ?? "Its session failed"),
+			noteOf(plainOf(detail) ?? FAILURES[reason] ?? "Its session failed"),
 			reason === "model_error" ? main.lastActivityAt : 0,
 		);
 	}
@@ -276,6 +283,24 @@ async function costOf(session: SessionId, ctx: ServerCtx): Promise<number> {
 	const known = spend === undefined ? null : await until(spend, (value) => value !== null, ctx);
 
 	return (known?.conversations ?? []).reduce((sum, { costs }) => sum + costs.total, 0);
+}
+
+/** What a provider said went wrong: the message inside when it sent JSON, which can hold more JSON. */
+function plainOf(detail: string | undefined): string | undefined {
+	const from = detail?.indexOf("{") ?? -1;
+
+	if (detail === undefined || from === -1) {
+		return detail;
+	}
+
+	try {
+		const { error, message } = JSON.parse(detail.slice(from)) as Partial<Record<string, unknown>>;
+		const inner = (error as { readonly message?: unknown } | null | undefined)?.message ?? message;
+
+		return typeof inner === "string" ? plainOf(inner) : detail;
+	} catch {
+		return detail;
+	}
 }
 
 function noteOf(answer: string): string {
