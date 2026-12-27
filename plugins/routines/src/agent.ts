@@ -1,6 +1,7 @@
 // The agent of a routine: each run is a session of its own in the routine, shared with the people there.
 import {
 	type FacetHost,
+	forbidden,
 	idOf,
 	int,
 	invalid,
@@ -58,13 +59,19 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 		making: async ({ thing, input }, ctx) => {
 			await TaskValue.start(thing, input, ctx);
 		},
-		implement: ({ thing, workspace, self }) => {
+		implement: ({ thing, workspace, caller, self }) => {
 			const task = TaskValue.at(self, thing);
 			const made = MadeValue.at(self, thing);
 			const runtime = self.registry(ServerRuntime);
 
-			const asServer = async <T>(work: (ctx: ServerCtx) => Promise<T>, ctx: ServerCtx): Promise<T> =>
-				runtime.value.host.root(work, ctx);
+			/** Only for the rules: `begin` takes whom a run works as on trust. */
+			const asServer = async <T>(work: (ctx: ServerCtx) => Promise<T>, ctx: ServerCtx): Promise<T> => {
+				if (caller.kind !== "server") {
+					throw forbidden("Only the routine's own clock does this.");
+				}
+
+				return runtime.value.host.root(work, ctx);
+			};
 
 			const say = async ({ run, session, round, failed }: Made, text: string, ctx: ServerCtx): Promise<void> => {
 				const control = await ctx.get(SessionControl, { session: session as SessionId });

@@ -7,11 +7,11 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { BACKGROUND_CONTEXT as context, Workspace, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, Workspace, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { callAnswer, person } from "@earendil-works/pi-roam/v1/testing";
 import { Endless, PaperAdded, Reindex } from "../../../testing/routine-parts/contract.ts";
-import { LIMITS, Routine, Schedule, type Setup, type When } from "../contract.ts";
+import { Agent, LIMITS, Routine, Schedule, type Setup, type When } from "../contract.ts";
 import {
 	answer,
 	as,
@@ -289,6 +289,22 @@ it("runs another plugin's parts, and starts nothing twice for one thing that hap
 	const looked = Date.now() + 4000;
 	await statusWhen(world, routine, ({ next }) => next > looked);
 	assert.equal((await runsWhen(world, routine, () => true)).length, 1);
+});
+
+it("lets nobody start its agent past its rules, as somebody else", async () => {
+	const world = await started();
+	const routine = await save(world, "once", draftIn(world));
+	await runEnds(world, routine);
+	const ana = await person(world.server, { name: "Ana", in: [world.place], role: "editor" }, context);
+
+	await assert.rejects(
+		as(world, ana, async (ctx) => {
+			const work = withTicks(await held(Agent, routine, ctx), "work");
+
+			return work?.begin({ run: "mine", title: "", text: "", person: world.owner.person }, ctx);
+		}),
+		/Only the routine's own clock/,
+	);
 });
 
 it("lets nobody without the place make one, or change another's place", async () => {

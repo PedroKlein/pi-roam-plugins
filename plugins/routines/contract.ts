@@ -91,7 +91,8 @@ export type Followed = Static<typeof Followed>;
 
 /**
  * What a routine does. `begin` may be called again with the same `run` after a crash, and then does nothing twice.
- * `follow` tells how it goes; `finished` says that the run called its own end.
+ * `follow` tells how it goes; `finished` says that the run called its own end. Only the server calls these: a kind that
+ * does something as `person` refuses every other caller.
  */
 export const Work = routinesPlugin.interface("work", {
 	version: 1,
