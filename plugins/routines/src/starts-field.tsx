@@ -8,7 +8,7 @@ import { NumberField } from "./number-field.tsx";
 import styles from "./routines.module.css";
 import { useNow } from "./use-now.ts";
 import { DAYS } from "./when-words.ts";
-import { comes, dayOf, useWords } from "./words.ts";
+import { comes, dayOf, timeOf, useWords } from "./words.ts";
 
 type Starts = Pick<Draft, "when" | "zone">;
 type Kind = When["kind"] | "hand";
@@ -68,9 +68,10 @@ export function NextTimes(starts: Starts): ReactNode {
 	}
 
 	const [first, ...later] = times;
+	const inWords = starts.when?.kind === "every" ? timeOf : dayOf;
 
 	return first === undefined ? null : (
-		<p className={styles["quiet"]}>{t("next", [comes(first, now, t), ...later.map(dayOf)].join(", "))}</p>
+		<p className={styles["quiet"]}>{t("next", [comes(first, now, t), ...later.map(inWords)].join(", "))}</p>
 	);
 }
 

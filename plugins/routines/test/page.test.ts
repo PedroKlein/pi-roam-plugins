@@ -129,6 +129,16 @@ it("builds a routine by hand, runs it, turns it off and gives it a memory", { sk
 	await press("Shop / Backend");
 	await fill("Name", "Link check");
 	await fill("What it does", "Open every link and list the dead ones.");
+	await press("Starts", "[role=dialog]");
+	await press("Every so often");
+	await fill("Minutes between two", "30");
+
+	await open().wait(
+		String.raw`/Next: in \d+ min, \d\d:\d\d, \d\d:\d\d/.test(document.querySelector("[role=dialog]").innerText)`,
+	);
+
+	await press("Starts", "[role=dialog]");
+	await press("Only when I start it");
 	await browser.screenshot(join(SHOTS, "by-hand.png"));
 	await press("Turn on", "[role=dialog]");
 
