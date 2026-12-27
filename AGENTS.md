@@ -40,6 +40,20 @@ scripts/           runtime.sh, link-runtime.sh, env.sh: the dev setup against th
 - Fix the code instead of suppressing a rule. An inline suppression needs a reason.
 - Data: a stored shape changes only with a new version and a migration (`pi:data`).
 
+## Files in someone's repo
+
+A plugin may keep what it knows about one repo in that repo, as `.roam/<plugin>.json` in its root. Repos does, with
+`.roam/repos.json` (`plugins/repos/src/list-file.ts`).
+
+- One file per plugin, and a plugin touches no other plugin's.
+- It holds facts about that repo that are true for everyone who works on it. Nothing personal, no folder of a machine,
+  no secret. What only runs on one person's Pi stays in Roam.
+- A person chooses it on the page. A plugin creates the file for nobody who didn't ask, and never commits it.
+- One place at a time: the file once there is one, else Roam. Agents and the page then change the file itself.
+- Leave a file you can't read as it is, and say what is wrong with it.
+- A file may inform. What starts something needs a person's yes, again after it changes, and no file loosens a limit: the
+  agents of the repo can edit it.
+
 ## Tests
 
 - Test observable behavior through public interfaces: a kind's server side with `kindServer`, an agent tool and prompt

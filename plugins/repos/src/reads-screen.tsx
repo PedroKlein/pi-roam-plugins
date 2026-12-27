@@ -4,6 +4,7 @@ import {
 	AddIcon,
 	ChevronRightIcon,
 	CloseIcon,
+	DescriptionIcon,
 	DownloadIcon,
 	ErrorLine,
 	Menu,
@@ -18,13 +19,13 @@ import {
 	WarningIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { type JSX, useEffect, useState } from "react";
-import type { Checked, Note, Read, ReadsKind } from "../contract.ts";
+import type { Listed, Note, Read, Reader, ReadsKind } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { sameRepo, shortName } from "./identity.ts";
+import { lastName, sameRepo, shortName } from "./identity.ts";
 import styles from "./repos.module.css";
-import { AddSheet, FileSheet } from "./sheets.tsx";
+import { AddSheet, FileSheet, KeepSheet, UnkeepSheet } from "./sheets.tsx";
 
-export const READS_READ = ["name", "reads", "notes"] as const;
+export const READS_READ = ["name", "reads", "notes", "listFiles"] as const;
 
 export type ReadsHeld = ThingViewProps<typeof ReadsKind, typeof READS_READ>["held"];
 
@@ -32,9 +33,8 @@ export function ReadsScreen({ workspace, held }: ThingViewProps<typeof ReadsKind
 	const { t } = useMessages(messages);
 	const place = useWorkspace(workspace, ["info"]);
 	const sheet = useSheet();
-	const { name, reads } = held.data;
-	const checked = useChecked(held);
-	const byReader = [...Map.groupBy(reads, ({ by }) => by)].toSorted(([a], [b]) => a.localeCompare(b));
+	const { name } = held.data;
+	const readers = useReaders(held);
 	const get = held.can.get;
 
 	return (
@@ -63,15 +63,15 @@ export function ReadsScreen({ workspace, held }: ThingViewProps<typeof ReadsKind
 						</Button>
 					)}
 				</div>
-				{byReader.length === 0 ? (
+				{readers.length === 0 ? (
 					<div className={styles["empty"]}>
 						<p>{t("nothing")}</p>
 						<p className={styles["quiet"]}>{t("nothingLead")}</p>
 					</div>
 				) : (
 					<ul className={styles["list"]}>
-						{byReader.map(([by, own], index) => (
-							<Reader key={by} by={by} checked={checked} held={held} reads={own} startsOpen={index === 0} />
+						{readers.map((reader, index) => (
+							<ReaderRow key={reader.by} held={held} reader={reader} startsOpen={index === 0} />
 						))}
 					</ul>
 				)}
@@ -80,7 +80,7 @@ export function ReadsScreen({ workspace, held }: ThingViewProps<typeof ReadsKind
 				<AddSheet
 					get={get}
 					held={held}
-					readers={byReader.map(([by]) => by)}
+					readers={readers.map(({ by }) => by)}
 					onClose={() => {
 						sheet.close();
 					}}
@@ -90,18 +90,18 @@ export function ReadsScreen({ workspace, held }: ThingViewProps<typeof ReadsKind
 	);
 }
 
-/** What is on this machine and still fits, asked again whenever what is read changes. */
-function useChecked(held: ReadsHeld): readonly Checked[] {
+/** What each repo reads as it stands on this machine, asked again whenever Roam's part or a repo's file changes. */
+function useReaders(held: ReadsHeld): readonly Reader[] {
 	// eslint-disable-next-line @typescript-eslint/unbound-method -- a plain function per visit; only its type is a method
 	const { overlap } = useAction(held);
-	const [checked, setChecked] = useState<readonly Checked[]>([]);
+	const [checked, setChecked] = useState<readonly Reader[] | undefined>(undefined);
 	const read = held.can.read;
-	const { reads } = held.data;
+	const { reads, notes, listFiles } = held.data;
 
 	useEffect(() => {
 		let live = true;
 
-		if (read !== undefined && reads.length > 0) {
+		if (read !== undefined && [reads, notes, listFiles].some((all) => all.length > 0)) {
 			void overlap(async (ctx) => read.check({}, ctx)).then((result) => {
 				if (live && result.kind === "done") {
 					setChecked(result.value);
@@ -112,28 +112,46 @@ function useChecked(held: ReadsHeld): readonly Checked[] {
 		return () => {
 			live = false;
 		};
-	}, [overlap, read, reads]);
+	}, [overlap, read, reads, notes, listFiles]);
 
-	return checked;
+	if (reads.length === 0 && listFiles.length === 0) {
+		return [];
+	}
+
+	return (checked ?? storedReaders(reads, notes))
+		.filter((reader) => reader.reads.length > 0 || reader.file !== undefined)
+		.toSorted((a, b) => a.by.localeCompare(b.by));
 }
 
-function Reader({
+/** What Roam keeps, to show until the repos' folders have been looked at. */
+function storedReaders(reads: readonly Read[], notes: readonly Note[]): readonly Reader[] {
+	return [...Map.groupBy(reads, ({ by }) => by)].map(([by, own]) => ({
+		by,
+		reads: own.map((read) => ({
+			read,
+			notes: notes.filter((note) => sameRepo(note.repo, read.repo)),
+			// Not known yet, and a missing folder is worth a line: any path hides it.
+			path: "?",
+			inFile: false,
+			unpublished: false,
+		})),
+	}));
+}
+
+function ReaderRow({
 	held,
-	by,
-	reads,
-	checked,
+	reader,
 	startsOpen,
 }: {
 	readonly held: ReadsHeld;
-	readonly by: string;
-	readonly reads: readonly Read[];
-	readonly checked: readonly Checked[];
+	readonly reader: Reader;
 	readonly startsOpen: boolean;
 }): JSX.Element {
 	const { t } = useMessages(messages);
 	const [open, setOpen] = useState(startsOpen);
-	const own = checked.filter((c) => sameRepo(c.by, by));
-	const behind = own.find(({ uses }) => uses !== undefined);
+	const { by, file, reads } = reader;
+	const behind = reads.find(({ uses }) => uses !== undefined);
+	const names = reads.map(({ read }) => lastName(read.repo)).join(", ");
 
 	return (
 		<li>
@@ -147,43 +165,97 @@ function Reader({
 			>
 				<span className={styles["grow"]}>
 					<strong>{lastName(by)}</strong>{" "}
-					<span className={styles["quiet"]}>
-						{t("readsNames", reads.map(({ repo }) => lastName(repo)).join(", "))}
-					</span>
+					<span className={styles["quiet"]}>{names === "" ? t("readsNothing") : t("readsNames", names)}</span>
 				</span>
-				{behind !== undefined && (
-					<WarningIcon aria-label={t("olderThanUsed", shortName(behind.repo))} className={styles["warning"]} />
+				{(behind !== undefined || file?.problem !== undefined) && (
+					<WarningIcon
+						aria-label={behind === undefined ? file?.problem : t("olderThanUsed", shortName(behind.read.repo))}
+						className={styles["warning"]}
+					/>
 				)}
 				<ChevronRightIcon className={styles["chevron"]} />
 			</button>
-			{open &&
-				reads.map((read) => (
-					<ReadRow
-						key={read.repo}
-						checked={own.find((c) => sameRepo(c.repo, read.repo))}
-						held={held}
-						read={read}
-					/>
-				))}
+			{open && (
+				<>
+					{reads.map((listed) => (
+						<ReadRow key={listed.read.repo} held={held} isKept={file !== undefined} listed={listed} />
+					))}
+					<Keeping held={held} reader={reader} />
+				</>
+			)}
 		</li>
+	);
+}
+
+/** Where the repo's list is, and the way to move it. */
+function Keeping({ held, reader }: { readonly held: ReadsHeld; readonly reader: Reader }): JSX.Element | null {
+	const { t } = useMessages(messages);
+	const sheet = useSheet();
+	const { by, file, reads } = reader;
+	const files = held.can.files;
+	const isMovable = reads.some(({ inFile, unpublished }) => !inFile && !unpublished);
+
+	if (file === undefined && files === undefined) {
+		return null;
+	}
+
+	const close = (): void => {
+		sheet.close();
+	};
+
+	return (
+		<div className={styles["keeping"]} data-keeping={by}>
+			{file !== undefined && (
+				<>
+					<DescriptionIcon />
+					<span>{file.problem ?? t(file.committed ? "keptIn" : "keptUncommitted", ".roam/repos.json")}</span>
+				</>
+			)}
+			{files !== undefined && file?.problem === undefined && (
+				<>
+					{(file === undefined || isMovable) && (
+						<Button
+							density="compact"
+							hierarchy="tertiary"
+							onClick={() => {
+								sheet.open(`keep:${by}`);
+							}}
+						>
+							{t(file === undefined ? "keepInRepo" : "keepRest")}
+						</Button>
+					)}
+					{file !== undefined && (
+						<Button
+							density="compact"
+							hierarchy="tertiary"
+							onClick={() => {
+								sheet.open(`unkeep:${by}`);
+							}}
+						>
+							{t("keepInRoam")}
+						</Button>
+					)}
+					{sheet.isOpen(`keep:${by}`) && <KeepSheet by={by} files={files} held={held} onClose={close} />}
+					{sheet.isOpen(`unkeep:${by}`) && <UnkeepSheet by={by} files={files} held={held} onClose={close} />}
+				</>
+			)}
+		</div>
 	);
 }
 
 function ReadRow({
 	held,
-	read,
-	checked,
+	listed: { read, notes, path, uses, inFile, unpublished },
+	isKept,
 }: {
 	readonly held: ReadsHeld;
-	readonly read: Read;
-	readonly checked: Checked | undefined;
+	readonly listed: Listed;
+	readonly isKept: boolean;
 }): JSX.Element {
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const { edit, get } = held.can;
 	const { by, repo, version, reason } = read;
-	const notes = held.data.notes.filter((note) => sameRepo(note.repo, repo));
-	const uses = checked?.uses;
 
 	const getAt = (wanted: string | undefined): void => {
 		void action.run(async (ctx) => {
@@ -216,7 +288,7 @@ function ReadRow({
 						)}
 					</p>
 				)}
-				{checked?.path === "" && (
+				{path === "" && (
 					<p className={styles["advice"]}>
 						<span>{t("notHere")}</span>
 						{get !== undefined && (
@@ -241,10 +313,13 @@ function ReadRow({
 						onRemove={
 							edit === undefined
 								? undefined
-								: () => void action.run(async (ctx) => edit.forget({ note: note.id }, ctx))
+								: () => void action.run(async (ctx) => edit.forget({ note: note.id, by }, ctx))
 						}
 					/>
 				))}
+				{isKept && !inFile && (
+					<p className={styles["quiet"]}>{unpublished ? t("keptPrivate", lastName(by)) : t("keptHere")}</p>
+				)}
 				{action.error !== undefined && <ErrorLine text={action.error} />}
 			</div>
 			{edit !== undefined && (
@@ -352,8 +427,4 @@ function FileMenu({ held }: { readonly held: ReadsHeld }): JSX.Element | null {
 			)}
 		</>
 	);
-}
-
-function lastName(identity: string): string {
-	return identity.split("/").at(-1) ?? identity;
 }

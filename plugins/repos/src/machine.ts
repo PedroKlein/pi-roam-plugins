@@ -4,11 +4,12 @@ import { execFile } from "node:child_process";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { Found } from "../contract.ts";
+import type { Found, Move } from "../contract.ts";
 import { identityOf, sameRepo } from "./identity.ts";
 import { otherVersion, rangesInGoMod, rangesInPackageJson } from "./versions.ts";
 
 const LOCAL_TTL_MS = 60_000;
+const VISIBILITY_TTL_MS = 600_000;
 const LINES_SHOWN = 60;
 const LINE_MAX = 300;
 const FILE = "repos.json";
@@ -20,6 +21,8 @@ interface ReposEntry {
 	readonly worktree?: string;
 	readonly version?: string;
 }
+
+const visibilities = new Map<string, { readonly at: number; readonly visibility: Visibility }>();
 
 let localCache: { readonly at: number; readonly repos: Promise<ReposEntry[]> } | undefined;
 
@@ -59,6 +62,37 @@ export async function repoOf(folder: string): Promise<{ readonly repo: string; r
 	const repo = origin.ok ? identityOf(origin.out) : undefined;
 
 	return repo === undefined || !root.ok ? undefined : { repo, root: root.out.trim() };
+}
+
+/** Whether `file` of the checkout at `root` is committed as it is now. */
+export async function committed(root: string, file: string): Promise<boolean> {
+	const status = await git(root, ["status", "--porcelain", "--ignored", "--", file]);
+
+	return status.ok && status.out.trim() === "";
+}
+
+export type Visibility = Move["visibility"];
+
+/** Who can see `repo`, as `gh` says. One it doesn't find counts as private: the person can't see it either. */
+export async function visibilityOf(repo: string): Promise<Visibility> {
+	const key = repo.toLowerCase();
+	const known = visibilities.get(key);
+
+	if (known !== undefined && Date.now() - known.at < VISIBILITY_TTL_MS) {
+		return known.visibility;
+	}
+
+	const [host = "", ...path] = repo.split("/");
+	const query = `gh api --hostname ${quote(host)} ${quote(`repos/${path.join("/")}`)} --jq .visibility`;
+
+	const visibility = await shell(query).then(
+		(out): Visibility => (out.trim().split("\n").at(-1) === "public" ? "public" : "private"),
+		(error: unknown): Visibility => (String(error).includes("HTTP 404") ? "private" : "unknown"),
+	);
+
+	visibilities.set(key, { at: Date.now(), visibility });
+
+	return visibility;
 }
 
 /** The version of `repo` that the checkout at `root` names, when `version` isn't it. */

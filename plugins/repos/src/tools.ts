@@ -31,7 +31,7 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 	const readerOf = async (given: string | undefined, conversation: ConversationId, context: Context) => {
 		const by =
 			given === undefined
-				? (await readsAt(things, await folderOf(conversation, context), context)).by
+				? (await readsAt(things, { at: await folderOf(conversation, context) }, context)).by
 				: (identityOf(given) ?? "");
 
 		return by === "" ? undefined : by;
@@ -47,12 +47,34 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 		return by;
 	};
 
+	/** The nearest thing in which `by` reads `repo`, else any repo does. */
+	const holding = async (repo: string, by: string | undefined, conversation: ConversationId, context: Context) => {
+		const target = identityOf(repo) ?? repo;
+		const folder = await folderOf(conversation, context);
+		const { file, reads } = await readsAt(things, { at: folder, by }, context);
+
+		const held =
+			reads.find(({ listed }) => sameRepo(listed.read.repo, target))?.held ??
+			things.findLast(({ ref }) =>
+				(withTicks(ref, "edit")?.reads.value ?? []).some((read) => sameRepo(read.repo, target)),
+			);
+
+		const ref = held === undefined ? undefined : withTicks(held.ref, "edit");
+
+		if (ref === undefined) {
+			throw new Error(file?.problem ?? `No repo here reads ${target}. Add it first.`);
+		}
+
+		return { ref, target, at: folder === undefined ? {} : { at: folder } };
+	};
+
 	return [
 		defineTool({
 			name: named("add"),
 			description:
 				"Adds a repo to what your repo reads: gets it onto this machine at `version` and tells every session in your " +
-				"repo about it. Again with another version or reason replaces it. Answers its folder.",
+				"repo about it. Again with another version or reason replaces it. Answers its folder, and the `file` your " +
+				"repo keeps the list in when it was written there.",
 			parameters: obj({
 				repo: RepoArg,
 				version: opt(described(Version, "A tag (1.2.0 finds v1.2.0) or commit. Without it, the default branch.")),
@@ -65,7 +87,7 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 				),
 				by: ReaderArg,
 			}),
-			structuredOutputSchema: obj({ read: Read, path: str() }),
+			structuredOutputSchema: obj({ read: Read, path: str(), file: opt(str()) }),
 			subject: ({ repo }, outcome) => {
 				const read = (outcome?.structuredOutput as { read?: Read } | undefined)?.read;
 
@@ -79,6 +101,7 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 				}
 
 				const from = await reader(by, conversationId, context);
+				const at = await folderOf(conversationId, context);
 
 				return answered(
 					await chord(
@@ -86,6 +109,7 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 							held.add(
 								{
 									by: from,
+									...(at !== undefined && { at }),
 									repo,
 									reason,
 									...(version !== undefined && { version }),
@@ -105,8 +129,8 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 			structuredOutputSchema: obj({}),
 			execute: async ({ repo, by }, { conversationId }, context) => {
 				const from = await reader(by, conversationId, context);
-				const { ref, target } = holding(things, repo, from);
-				await chord(async (ctx) => ref.remove({ by: from, repo: target }, ctx), context);
+				const { ref, target, at } = await holding(repo, from, conversationId, context);
+				await chord(async (ctx) => ref.remove({ by: from, repo: target, ...at }, ctx), context);
 
 				return answered({});
 			},
@@ -129,10 +153,10 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 			replay: "safe",
 			execute: async ({ repo, text, by }, { conversationId }, context) => {
 				const from = await readerOf(by, conversationId, context);
-				const { ref, target } = holding(things, repo, from);
+				const { ref, target, at } = await holding(repo, from, conversationId, context);
 
 				const { path, lines, more } = await chord(
-					async (ctx) => ref.search({ repo: target, text, ...(from !== undefined && { by: from }) }, ctx),
+					async (ctx) => ref.search({ repo: target, text, ...at, ...(from !== undefined && { by: from }) }, ctx),
 					context,
 				);
 
@@ -145,16 +169,16 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 			parameters: obj({ repo: RepoArg }),
 			structuredOutputSchema: obj({ notes: arr(Note) }),
 			replay: "safe",
-			execute: async ({ repo }) => {
+			execute: async ({ repo }, { conversationId }, context) => {
 				const target = identityOf(repo) ?? repo;
+				const { reads } = await readsAt(things, { at: await folderOf(conversationId, context) }, context);
+				const own = reads.find(({ listed }) => listed.inFile && sameRepo(listed.read.repo, target));
 
-				return Promise.resolve(
-					answered({
-						notes: things.flatMap(({ ref }) =>
-							(withTicks(ref, "read")?.notes.value ?? []).filter((note) => sameRepo(note.repo, target)),
-						),
-					}),
+				const here = things.flatMap(({ ref }) =>
+					(withTicks(ref, "read")?.notes.value ?? []).filter((note) => sameRepo(note.repo, target)),
 				);
+
+				return answered({ notes: [...(own?.listed.notes ?? []), ...here] });
 			},
 		}),
 		defineTool({
@@ -172,7 +196,7 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 			subject: ({ repo, text }) => ({ repo, text }),
 			execute: async ({ repo, text, replaces, by }, { conversationId }, context) => {
 				const from = await readerOf(by, conversationId, context);
-				const { ref, target } = holding(things, repo, from);
+				const { ref, target, at } = await holding(repo, from, conversationId, context);
 
 				await chord(
 					async (ctx) =>
@@ -180,6 +204,7 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 							{
 								repo: target,
 								text,
+								...at,
 								...(from !== undefined && { by: from }),
 								...(replaces !== undefined && { replaces }),
 							},
@@ -192,24 +217,4 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 			},
 		}),
 	];
-}
-
-/** The nearest thing in which `by` reads `repo`, else any repo does. */
-function holding(things: readonly Held[], repo: string, by: string | undefined) {
-	const target = identityOf(repo) ?? repo;
-
-	const all = things.toReversed().flatMap(({ ref }) => {
-		const edit = withTicks(ref, "edit");
-		const reads = edit?.reads.value.filter((read) => sameRepo(read.repo, target)) ?? [];
-
-		return edit === undefined || reads.length === 0 ? [] : [{ ref: edit, reads }];
-	});
-
-	const found = all.find(({ reads }) => reads.some((read) => by !== undefined && sameRepo(read.by, by))) ?? all[0];
-
-	if (found === undefined) {
-		throw new Error(`No repo here reads ${target}. Add it first.`);
-	}
-
-	return { ref: found.ref, target };
 }

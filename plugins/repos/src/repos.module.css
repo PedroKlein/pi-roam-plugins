@@ -122,6 +122,55 @@
 	font: var(--semantic-typography-ui-secondary);
 }
 
+.keeping {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 0 8px 12px 24px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.keeping > svg {
+	flex: none;
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+.keeping button {
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.keeping > button:first-child {
+	margin-inline-start: -4px;
+}
+
+.keep {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 14px;
+	overflow-wrap: anywhere;
+}
+
+.keep p {
+	margin: 0;
+}
+
+.file {
+	box-sizing: border-box;
+	max-block-size: 260px;
+	margin: 4px 0 0;
+	padding: 12px 14px;
+	overflow: auto;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-surface);
+	font: var(--semantic-typography-code-secondary);
+	white-space: pre-wrap;
+}
+
 .note {
 	display: flex;
 	align-items: flex-start;
@@ -169,7 +218,8 @@
 }
 
 @container (inline-size <= 560px) {
-	.read {
+	.read,
+	.keeping {
 		padding-inline-start: 8px;
 	}
 }

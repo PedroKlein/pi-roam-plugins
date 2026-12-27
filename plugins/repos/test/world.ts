@@ -1,0 +1,135 @@
+// A Pi with the plugin on the shop's machine: a session's agent with a scripted model, and the Pi's owner.
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { BACKGROUND_CONTEXT as context, type WithTicks, withTicks } from "@earendil-works/pi-roam/v1";
+import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { makeThing, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import {
+	builtInPlugin,
+	ids,
+	owner,
+	TEST_MODEL_PROVIDER,
+	type TestHarness,
+	type TestServer,
+	testHarness,
+	testServer,
+} from "@earendil-works/pi-roam/v1/testing";
+import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { type Note, type Read, type Reader, type ReadsId, ReadsKind } from "../contract.ts";
+import { reposPlugin } from "../plugin.ts";
+import { type Shop, shopMachine } from "./shop.ts";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+
+type Client = Awaited<ReturnType<TestServer["client"]>>;
+type OwnersContext = Parameters<Parameters<Client["root"]>[0]>[0];
+type OwnersReads = WithTicks<typeof ReadsKind.contract, ["files"]>;
+
+export interface World {
+	readonly machine: Shop;
+	readonly sessionIn: (folder: string) => Promise<void>;
+	/** Works with the thing as the Pi's owner does on its page. */
+	readonly asOwner: <T>(work: (reads: OwnersReads, ctx: OwnersContext) => Promise<T>) => Promise<T>;
+	/** What a script of the agent answers. */
+	readonly script: (code: string) => Promise<unknown>;
+	readonly call: (tool: string, args: object) => Promise<unknown>;
+	/** What the plugin tells the agent at its next request. */
+	readonly prompt: () => Promise<string | undefined>;
+	readonly readers: () => Promise<readonly Reader[]>;
+	/** What Roam itself keeps. */
+	readonly stored: () => Promise<{ readonly reads: readonly Read[]; readonly notes: readonly Note[] }>;
+	readonly close: () => Promise<void>;
+}
+
+export async function world(): Promise<World> {
+	const machine: Shop = await shopMachine();
+	const t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+	let session: { readonly h: TestHarness; readonly thing: ReadsId } | undefined;
+
+	const now = () => {
+		assert.ok(session);
+
+		return session;
+	};
+
+	const sessionIn = async (folder: string): Promise<void> => {
+		const device = await t.host.root(
+			async (ctx) => (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value as MachineId,
+			context,
+		);
+
+		const h = await testHarness(
+			t,
+			{ plugins: [ROOT, builtInPlugin("environments")], location: { machine: device, folder: ids.folder(folder) } },
+			context,
+		);
+
+		const { workspace } = h;
+
+		const thing = await t.host.root(async (ctx) => {
+			const by = { kind: "plugin", plugin: reposPlugin.name } as const;
+			const place = { workspace, name: "Repos", input: {}, by };
+
+			return (await makeThing(await ctx.get(Things, {}), ReadsKind, place, ctx)).thing;
+		}, context);
+
+		await h.held(thing, () => true, context);
+		session = { h, thing };
+	};
+
+	const asOwner = async <T>(work: (reads: OwnersReads, ctx: OwnersContext) => Promise<T>): Promise<T> => {
+		const { h, thing } = now();
+		const client = await t.client(await owner(t, context), context);
+
+		return client.root(async (ctx) => {
+			const reads = withTicks(await ctx.get(ReadsKind.contract, { workspace: h.workspace, thing }), "files");
+			assert.ok(reads);
+
+			return work(reads, ctx);
+		}, context);
+	};
+
+	const script = async (code: string): Promise<unknown> => {
+		const { h } = now();
+
+		h.respond([
+			fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }),
+			fauxAssistantMessage([fauxText("ok")]),
+		]);
+
+		assert.equal((await h.ask("Work.", context)).status, "done");
+		const [result] = h.results().slice(-1);
+
+		if (result === undefined || result.isError) {
+			throw new Error(result?.text ?? "no result");
+		}
+
+		return JSON.parse(result.text.slice(result.text.indexOf("Output:") + 7));
+	};
+
+	return {
+		machine,
+		sessionIn,
+		asOwner,
+		script,
+		call: async (tool: string, args: object): Promise<unknown> =>
+			script(`return await tools.pedroklein__repos__reads__${tool}(${JSON.stringify(args)});`),
+		prompt: async (): Promise<string | undefined> => {
+			const { h } = now();
+			h.respond([fauxAssistantMessage([fauxText("ok")])]);
+			assert.equal((await h.ask("Hi.", context)).status, "done");
+			assert.deepEqual(h.errors, []);
+			const text = h.sections().get("pedroklein-repos");
+
+			return text === "" ? undefined : text;
+		},
+		readers: async (): Promise<readonly Reader[]> => asOwner(async (reads, ctx) => reads.check({}, ctx)),
+		stored: async (): Promise<{ readonly reads: readonly Read[]; readonly notes: readonly Note[] }> =>
+			asOwner(async ({ reads, notes }) => Promise.resolve({ reads: reads.value, notes: notes.value })),
+		close: async (): Promise<void> => {
+			await session?.h.close(context);
+			await t.close(context);
+			await machine.close();
+		},
+	};
+}

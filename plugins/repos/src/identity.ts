@@ -32,3 +32,8 @@ export function sameRepo(a: string, b: string): boolean {
 export function shortName(identity: string): string {
 	return identity.split("/").slice(1).join("/");
 }
+
+/** The last part of an identity: the repo's own name. */
+export function lastName(identity: string): string {
+	return identity.split("/").at(-1) ?? identity;
+}

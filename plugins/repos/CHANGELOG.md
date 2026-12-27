@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0]
+
+- A repo can keep its list in `.roam/repos.json`, notes included. Agents and the page then change that file, and it can
+  move back to Roam.
+- A private repo that a public one reads stays out of the file.
+- A repo cloned with such a file tells its sessions what it reads right away.
+
 ## [0.1.0]
 
 - A repo can read others: an agent or I add one with a reason and a version, and it is cloned at that version.
