@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import {
 	BACKGROUND_CONTEXT as context,
 	RequestInbox,
@@ -105,7 +106,7 @@ it("stays with its note while that is open", { skip: BROWSER_SKIP }, async () =>
 	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source });
 	await browser.call("Page.reload");
 	await browser.wait(`document.querySelector("[data-pet=Pip] [data-mood=walk]")`);
-	await browser.click("[data-pet=Pip] button");
+	await pressSlowly("[data-pet=Pip] button");
 	await browser.wait(`document.querySelector("[data-pet-note]")`);
 
 	const stayed = await browser.evaluate(`new Promise((done) => {
@@ -275,6 +276,19 @@ async function press(label: string, inside = "body"): Promise<void> {
 	const found = `[...document.querySelectorAll(${JSON.stringify(`${inside} button, ${inside} a`)})].find((e) => e.checkVisibility() && (e.innerText.trim() === ${JSON.stringify(label)} || e.ariaLabel === ${JSON.stringify(label)}))`;
 	await here.browser.wait(found);
 	await here.browser.evaluate(`${found}.click()`);
+}
+
+/** A press as long as a hand's, on what may change under it. */
+async function pressSlowly(selector: string): Promise<void> {
+	const { x, y } = await here.browser.evaluate<{ x: number; y: number }>(`(() => {
+		const { left, top, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+		return { x: left + width / 2, y: top + height * 0.7 };
+	})()`);
+
+	const where = { x, y, button: "left", clickCount: 1 };
+	await here.browser.call("Input.dispatchMouseEvent", { type: "mousePressed", ...where });
+	await setTimeout(150);
+	await here.browser.call("Input.dispatchMouseEvent", { type: "mouseReleased", ...where });
 }
 
 async function waiting(): Promise<number> {
