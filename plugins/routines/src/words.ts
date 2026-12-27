@@ -23,8 +23,7 @@ export function comes(at: number, now: number, t: Words): string {
 		return t("inMinutes", minutes);
 	}
 
-	const date = new Date(at);
-	const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+	const time = timeOf(at);
 	const days = Math.round((startOfDay(at) - startOfDay(now)) / DAY);
 
 	if (days === 0) {
@@ -37,6 +36,9 @@ export function comes(at: number, now: number, t: Words): string {
 /** The day of `at`, as "Mon 28 Dec". */
 export const dayOf = (at: number): string =>
 	new Date(at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+
+export const timeOf = (at: number): string =>
+	new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 const startOfDay = (at: number): number => new Date(at).setHours(0, 0, 0, 0);
 
