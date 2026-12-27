@@ -1,5 +1,6 @@
 // What a person sees of it: the agent's calls in the conversation, and the page of what the repos read.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -117,6 +118,38 @@ it(
 		await browser.wait(`!${shows(NOTE)}`);
 		await press(`e.getAttribute("aria-label") === "Stop reading acme/lib"`);
 		await browser.wait(shows("Nothing yet."));
+		noErrors();
+	},
+);
+
+it(
+	"moves a repo's list into the repo and back, and shows what an agent then changes",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		const { browser } = opened();
+		const file = join(machine.shop, ".roam", "repos.json");
+		await openReads();
+		await press(`e.textContent === "Keep in this repo"`);
+		await browser.wait(shows("What the file will hold"));
+		await browser.wait(`document.querySelector("form pre")?.textContent.includes(${JSON.stringify(NOTE)})`);
+		assert.equal(await browser.evaluate(shows("is a public repo")), false);
+		await browser.size(PHONE);
+		await browser.screenshot(join(SHOTS, "repos-keep-phone.png"));
+		assert.equal(await browser.evaluate("document.documentElement.scrollWidth > innerWidth"), false);
+		await browser.size(DESKTOP);
+		await press(`e.textContent === "Move to the repo"`);
+		await browser.wait(shows("Kept in .roam/repos.json, not committed yet"));
+		await browser.wait(shows(NOTE));
+
+		await press(`e.getAttribute("aria-label") === "Remove this note"`);
+		await browser.wait(`!${shows(NOTE)}`);
+		assert.doesNotMatch(await readFile(file, "utf8"), /notes/);
+
+		await press(`e.textContent === "Keep in Roam instead"`);
+		await press(`e.textContent === "Move to Roam"`);
+		await browser.wait(shows("Keep in this repo"));
+		await browser.wait(shows("acme/lib"));
+		await assert.rejects(readFile(file));
 		noErrors();
 	},
 );

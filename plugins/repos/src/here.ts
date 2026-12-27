@@ -2,47 +2,54 @@
 import { withTicks } from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing } from "@earendil-works/pi-roam/v1/worker/harness";
-import type { Checked, Note, Read, ReadsKind } from "../contract.ts";
+import type { Listed, Reader, ReadsKind } from "../contract.ts";
 import { sameRead } from "./repos-file.ts";
 
 export type Held = HeldThing<typeof ReadsKind>;
 
 type Context = Parameters<typeof chord>[1];
 
-/** A repo the conversation's repo reads, as it stands on this machine. */
-export interface ReadHere {
-	readonly read: Read;
-	readonly checked: Checked;
-	readonly notes: readonly Note[];
+/** The repo asked about: `by`, else the one `at` is a checkout of. */
+export interface Asked {
+	readonly at: string | undefined;
+	readonly by?: string | undefined;
 }
 
-/** The repo `folder` is a checkout of (`""` for none) and what it reads; of two things that both say, the nearer's. */
-export async function readsAt(
-	things: readonly Held[],
-	folder: string | undefined,
-	context: Context,
-): Promise<{ readonly by: string; readonly reads: readonly ReadHere[] }> {
-	let by = "";
+/** A repo that is read, and the thing that says so. */
+export interface ReadHere {
+	readonly listed: Listed;
+	readonly held: Held;
+}
+
+export interface ReadsHere extends Omit<Reader, "reads"> {
+	readonly reads: readonly ReadHere[];
+}
+
+/** What the repo asked about reads (`by` is `""` for none), each with the thing that says so: of two, the nearer. */
+export async function readsAt(things: readonly Held[], { at, by }: Asked, context: Context): Promise<ReadsHere> {
+	let reader: Omit<Reader, "reads"> = { by: by ?? "" };
 	const reads: ReadHere[] = [];
 
-	for (const { ref } of folder === undefined ? [] : things.toReversed()) {
-		const edit = withTicks(ref, "edit");
+	for (const held of at === undefined && by === undefined ? [] : things.toReversed()) {
+		const edit = withTicks(held.ref, "edit");
 
-		if (edit === undefined || folder === undefined) {
+		if (edit === undefined) {
 			continue;
 		}
 
-		const told = await chord(async (ctx) => edit.told({ folder }, ctx), context);
-		by = told.by;
+		const { reads: told, ...rest } = await chord(
+			async (ctx) => edit.told({ ...(at !== undefined && { at }), ...(by !== undefined && { by }) }, ctx),
+			context,
+		);
 
-		for (const checked of told.reads) {
-			const read = edit.reads.value.find((r) => sameRead(r, checked));
+		reader = { ...rest, ...(reader.file !== undefined && { file: reader.file }) };
 
-			if (read !== undefined && !reads.some((other) => sameRead(other.read, read))) {
-				reads.push({ read, checked, notes: edit.notes.value.filter(({ repo }) => repo === read.repo) });
+		for (const listed of told) {
+			if (!reads.some((other) => sameRead(other.listed.read, listed.read))) {
+				reads.push({ listed, held });
 			}
 		}
 	}
 
-	return { by, reads };
+	return { ...reader, reads };
 }

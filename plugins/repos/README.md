@@ -43,11 +43,32 @@ The plugin compares it with the version your repo names in any of its `package.j
 takes the version you read, the page offers **Read … instead**. A range such as `^1.2.0` takes every version it allows. The
 check doesn't look at lock files, and can't tell for a commit.
 
-## Share it
+## Keep the list in the repo
 
-**⋯** on the page saves everything as `repos.json` in a folder you name, and loads one. It holds repos, versions, reasons
-and notes, and no folder of your machine. Next to a `place.json`, one folder shares both with your team. After loading,
-**Get it** clones a repo you don't have yet; an agent can do that too.
+Roam keeps the list until you press **Keep in this repo** on the page. That moves it to `.roam/repos.json` in the repo,
+notes included, so everyone who clones the repo has it. The dialog shows the file before you move anything.
+
+![The file, before the list moves into it](images/keep.webp)
+
+From then on the file is the list. Agents and the page change it, and you commit it like any other file; the page says
+when it isn't committed yet. **Keep in Roam instead** moves the list back and deletes the file.
+
+![A list kept in the repo, with one private repo left out](images/file.webp)
+
+- A session changes the file of the checkout it works in. What it adds or notes on a branch reaches the others when that
+  branch is merged. A checkout without the file uses the one in the repo's default checkout.
+- When a public repo reads a private one, that one stays in Roam and the page says so. The plugin asks `gh` whether a
+  repo is public, so `gh` has to be signed in. If it can't tell for your own repo, the
+  dialog says so and moves the whole list.
+- A repo that came with a file appears on the page after the first session in it, and **Get it** clones what it reads.
+- The plugin never commits, and leaves a file it can't read as it is.
+
+## Share several lists at once
+
+**⋯** on the page saves everything Roam keeps as `repos.json` in a folder you name, and loads one. It holds repos,
+versions, reasons and notes, and no folder of your machine. Lists kept in a repo aren't in it: they are shared already.
+Next to a `place.json`, one folder shares both with your team. After loading, **Get it** clones a repo you don't have
+yet; an agent can do that too.
 
 ## With Places
 

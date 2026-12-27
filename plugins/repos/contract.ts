@@ -7,6 +7,7 @@ import {
 	method,
 	nul,
 	obj,
+	oneOf,
 	opt,
 	participant,
 	type Static,
@@ -61,54 +62,109 @@ export const Reads = arr(Read, { max: 1000 });
 
 export const Notes = arr(Note, { max: 5000 });
 
-const Checked = obj({
-	by: RepoIdentity,
-	repo: RepoIdentity,
+const Listed = obj({
+	read: Read,
+	notes: Notes,
 	/** Its folder; `""` when it isn't on this machine. */
 	path: str(),
 	/** The version `by` names, when it isn't the one read. */
 	uses: opt(str()),
+	/** Whether it is in the file the repo keeps its list in. */
+	inFile: bool(),
+	/** Stays in Roam: naming it in the file of a public repo would publish it. */
+	unpublished: bool(),
 });
 
-/** Where a repo that is read lives here, and whether its version still fits. */
-export type Checked = Static<typeof Checked>;
+/** A repo that is read, as it stands on this machine. */
+export type Listed = Static<typeof Listed>;
 
-const Told = obj({ by: str(), reads: arr(Checked) });
+const ListFile = obj({
+	path: str(),
+	committed: bool(),
+	/** Why it can't be used. */
+	problem: opt(str()),
+});
+
+const Reader = obj({ by: str(), file: opt(ListFile), reads: arr(Listed) });
+
+/** What one repo reads; with `file` when it keeps the list itself. */
+export type Reader = Static<typeof Reader>;
+
+const Move = obj({
+	/** The file as it would be written. */
+	text: str(),
+	stays: arr(RepoIdentity),
+	visibility: oneOf("public", "private", "unknown"),
+});
+
+/** What moving a repo's list into the repo would do. */
+export type Move = Static<typeof Move>;
 
 const Found = obj({ path: str(), lines: arr(str()), more: bool() });
 
 /** Lines of a repo's code that match a search. */
 export type Found = Static<typeof Found>;
 
-const ReadKey = obj({ by: RepoIdentity, repo: RepoIdentity });
-
 export const Folder = str({ min: 1, max: 1000 });
+
+/** The checkout a session works in, whose own file counts before the one in the repo's default folder. */
+const At = opt(Folder);
+
+const ReadKey = obj({ by: RepoIdentity, repo: RepoIdentity, at: At });
+
+const ByRepo = obj({ by: RepoIdentity });
+
+const FileSeen = obj({ by: RepoIdentity, seen: str() });
 
 /** The read-only repos of a place's repos. */
 export const ReadsKind = reposPlugin.thing("reads", {
-	version: 1,
+	version: 2,
 	make: { atLeast: editor },
-	state: { reads: Reads, notes: Notes },
+	state: {
+		reads: Reads,
+		notes: Notes,
+		/** The repos that keep their list in a file, with a mark that changes when the file here does. */
+		listFiles: arr(FileSeen),
+	},
 	methods: {
 		/** Gets `repo` at `version` onto this machine and adds it to what `by` reads, or replaces how `by` reads it. */
 		add: method(
-			obj({ by: RepoText, repo: RepoText, version: opt(Version), reason: Reason, package: opt(PackageName) }),
-			obj({ read: Read, path: str() }),
+			obj({
+				by: RepoText,
+				repo: RepoText,
+				version: opt(Version),
+				reason: Reason,
+				package: opt(PackageName),
+				at: At,
+			}),
+			obj({ read: Read, path: str(), file: opt(str()) }),
 		),
 		remove: method(ReadKey, nul()),
-		note: method(obj({ repo: RepoIdentity, by: opt(RepoIdentity), text: NoteText, replaces: opt(str()) }), nul()),
-		forget: method(obj({ note: str() }), nul()),
-		check: method(obj({}), arr(Checked)),
-		/** The repo `folder` is a checkout of (`""` for none) and what it reads. */
-		told: method(obj({ folder: Folder }), Told),
-		search: method(obj({ repo: RepoIdentity, by: opt(RepoIdentity), text: str({ min: 1, max: 300 }) }), Found),
+		note: method(
+			obj({ repo: RepoIdentity, by: opt(RepoIdentity), text: NoteText, replaces: opt(str()), at: At }),
+			nul(),
+		),
+		forget: method(obj({ note: str(), by: opt(RepoIdentity) }), nul()),
+		check: method(obj({}), arr(Reader)),
+		/** What `by` reads, else the repo `at` is a checkout of (`by` is `""` for none). */
+		told: method(obj({ at: At, by: opt(RepoIdentity) }), Reader),
+		search: method(
+			obj({ repo: RepoIdentity, by: opt(RepoIdentity), text: str({ min: 1, max: 300 }), at: At }),
+			Found,
+		),
+		/** What `keep` would write. */
+		preview: method(ByRepo, Move),
+		/** Moves what `by` reads into its `.roam/repos.json`, which is its list from then on. */
+		keep: method(ByRepo, nul()),
+		/** Moves it back here and deletes the file. */
+		unkeep: method(ByRepo, nul()),
 		/** Writes `repos.json` into `folder`; answers its path. */
 		save: method(obj({ folder: Folder }), str()),
 		/** Adds what the `repos.json` in `folder` holds. */
 		load: method(obj({ folder: Folder }), nul()),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["reads", "notes", "check"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["reads", "notes", "listFiles", "check"], atLeast: viewer },
 		edit: {
 			label: messages.message("tickEdit"),
 			gives: ["read", "remove", "note", "forget", "told", "search"],
@@ -119,7 +175,12 @@ export const ReadsKind = reposPlugin.thing("reads", {
 			gives: ["edit", "add"],
 			atLeast: { people: editor, agents: participant },
 		},
-		files: { label: messages.message("tickFiles"), for: "people", gives: ["get", "save", "load"], atLeast: editor },
+		files: {
+			label: messages.message("tickFiles"),
+			for: "people",
+			gives: ["get", "preview", "keep", "unkeep", "save", "load"],
+			atLeast: editor,
+		},
 	},
 });
 
