@@ -2,8 +2,14 @@
 import type { Setup } from "../contract.ts";
 import { bannedBy } from "./bans.ts";
 
-/** What every run has: code mode, the docs, and this plugin's own tools but the wake-ups, as a run ends by itself. */
-const ALWAYS = ["codemode", "pi__docs__*", "pedroklein__routines__rules__*", "pedroklein__routines__desk__*"];
+/** What every run has: code mode, the docs, a question to a person, and this plugin's own tools but the wake-ups, as a run ends by itself. */
+const ALWAYS = [
+	"codemode",
+	"pi__docs__*",
+	"pi__things__workspace__ask",
+	"pedroklein__routines__rules__*",
+	"pedroklein__routines__desk__*",
+];
 
 const LEVELS: Record<Setup["level"], readonly string[]> = {
 	read: ["read"],

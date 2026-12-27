@@ -95,7 +95,7 @@ function runSection(setupOf: () => Setup | undefined, notesOf: () => string | un
 
 			return [
 				"This session is a run of a routine: it started by itself and nobody is watching. Decide what you can by " +
-					"yourself, ask only when you can't go on, and don't do more than you are told.",
+					"yourself, ask (pi__things__workspace__ask) only when you can't go on, and don't do more than you are told.",
 				LEVELS[level],
 				...(tools.length === 0 ? [] : [`Other tools you may use: ${tools.join(", ")}.`]),
 				...(bans.length === 0 ? [] : [`Never run: ${bans.join(", ")}.`]),

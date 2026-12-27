@@ -8,6 +8,7 @@ import {
 	obj,
 	type PiRoamPrincipal,
 	type SessionId,
+	SessionRequests,
 	type Static,
 	sessionOf,
 	str,
@@ -116,6 +117,13 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 						const { rounds } = task.value.value;
 						const { followed, answeredAt, failedAt } = await standOf(now, ctx);
 
+						if (!finished && (await isAsking(now.session as SessionId, runtime.value, ctx))) {
+							// What it said before it was answered doesn't end the run.
+							await made.update((was) => ({ ...was, answered: Math.max(was.answered, answeredAt) }), ctx);
+
+							return { ...followed, state: "asks", note: "" };
+						}
+
 						if (failedAt > 0 && now.failed === 0) {
 							const next = { ...now, failed: failedAt };
 							await say(next, TRY_AGAIN, ctx);
@@ -194,10 +202,6 @@ async function standOf({ session: id, answered, failed }: Made, ctx: ServerCtx):
 		return stand("failed", "Its session was removed");
 	}
 
-	if (facts.attention === "needs-you") {
-		return stand("asks");
-	}
-
 	if (summary?.run === "stopped") {
 		return stand("stopped");
 	}
@@ -225,6 +229,19 @@ async function standOf({ session: id, answered, failed }: Made, ctx: ServerCtx):
 	const { answers } = await (await ctx.get(SessionControl, { session })).answer({}, ctx);
 
 	return stand("done", noteOf(answers[0]?.text ?? ""));
+}
+
+/** Whether a person has yet to answer something its agents asked. Only a session's own worker may list that. */
+async function isAsking(session: SessionId, runtime: ServerRuntime, given: ServerCtx): Promise<boolean> {
+	return runtime.host.root(
+		async (ctx) => {
+			const { rows } = await (await ctx.get(SessionRequests, { session })).page({ closed: false, limit: 1 }, ctx);
+
+			return rows.length > 0;
+		},
+		given,
+		{ principal: { kind: "worker", session } },
+	);
 }
 
 const FAILURES: Partial<Record<string, string>> = {
