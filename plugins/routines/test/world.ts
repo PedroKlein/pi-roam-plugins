@@ -44,6 +44,7 @@ import {
 	type Draft,
 	LIMITS,
 	Making,
+	type RoamEvent,
 	Rules,
 	type Run,
 	type Schedule,
@@ -134,7 +135,7 @@ export const draftIn = (w: World, change: Partial<Draft> = {}): Draft => ({
 });
 
 /** The one thing of `kind` held at `workspace`, once it is there. */
-export async function held<K extends typeof Agent | typeof Check | typeof Rules | typeof Schedule>(
+export async function held<K extends typeof Agent | typeof Check | typeof RoamEvent | typeof Rules | typeof Schedule>(
 	kind: K,
 	workspace: WorkspaceId,
 	ctx: Client,
@@ -222,10 +223,10 @@ export const statusWhen = async (w: World, routine: WorkspaceId, test: (status: 
 	);
 
 /** A session a person started in the place. */
-export const chat = async (w: World, who = w.owner): Promise<SessionId> =>
+export const chat = async (w: World, who = w.owner, shared = true): Promise<SessionId> =>
 	w.server.host.root(async (ctx) => {
 		const by = { kind: "person", person: who.person } as const;
-		const at = { workspace: w.place, name: "Chat", input: { shared: true }, by };
+		const at = { workspace: w.place, name: "Chat", input: { shared }, by };
 		const session = sessionOf((await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, at, ctx)).workspace);
 		const author = { kind: "plugin", plugin: "test" as never, name: "Test" } as const;
 		await (await ctx.get(SessionControl, { session })).send({ text: "Hello.", author, requestId: "hello" }, ctx);

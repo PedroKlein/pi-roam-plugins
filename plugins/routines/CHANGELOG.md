@@ -10,6 +10,8 @@
   subagents.
 - Limits on time, cost and failures in a row. A routine that pauses itself asks in the Inbox what to do.
 - A check, a command that runs before each start: without output there is no run and no cost.
+- A routine can start when something happens in Pi: an agent answers, a session fails, an agent waits for a person, or
+  another routine ends.
 - A memory, off by default: a note from one run to the next.
 - A session can wake itself up later. A line under the message box says when, and moves or stops it.
 - Other plugins can add what starts a routine and what it does.

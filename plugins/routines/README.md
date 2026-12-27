@@ -36,6 +36,24 @@ to read what the agent did, or to carry on with it. The last 20 runs keep their 
 One run goes at a time. When Pi was off or the machine slept through a time, the routine runs once when it is back, not
 once for every time it missed.
 
+## Start when something happens
+
+Instead of at a time, a routine can start when something happens in Pi:
+
+| Starts | What the run is told |
+| --- | --- |
+| **When an agent has answered** | its session and what it said |
+| **When a session fails** | its session |
+| **When an agent waits for a person** | its session |
+| **When another routine ends** | how it ended, its result and its session; pick any end, a good one or a failure |
+
+The first three count for every session in the routine's place and below it. Private sessions don't, since a run is open to
+everyone in the place, and neither do the runs of routines, so a routine never sets itself off. A run that starts other
+sessions still can, so don't give those tools to a routine that waits for answers.
+
+Routines that follow each other make a chain: one collects, the next one writes, a third one tells you when either
+failed. A circle of them is refused. Routines look around every five seconds, so a start takes a moment.
+
 ## Only if there is something to do
 
 A run costs money even when it finds nothing. Give the routine a check: a command that runs first, on the machine and in
@@ -126,15 +144,18 @@ await tools.pedroklein__routines__desk__draft({
 
 A routine is put together from things. What starts it implements `Trigger`, what holds a start back implements
 `Condition`, and what it does implements `Work`, all from
-[contract.ts](https://github.com/PedroKlein/pi-roam-plugins/tree/main/plugins/routines/contract.ts). A thing of yours that implements one can sit in any routine beside the schedule and the
-agent that come with this plugin, and the limits, the history and the Inbox work for it as well.
-[testing/routine-parts](https://github.com/PedroKlein/pi-roam-plugins/tree/main/testing/routine-parts) has a small one of each.
+[contract.ts](https://github.com/PedroKlein/pi-roam-plugins/tree/main/plugins/routines/contract.ts). A thing of yours
+that implements one can sit in any routine beside the schedule and the agent that come with this plugin, and the limits,
+the history and the Inbox work for it as well.
+[testing/routine-parts](https://github.com/PedroKlein/pi-roam-plugins/tree/main/testing/routine-parts) has a small
+`Trigger` and `Work`.
 
 ## Limits
 
 - The sidebar's **Routines** page is for people with a role on the whole Pi. Someone invited to one place finds its
   routines there.
 - The page makes and edits routines that run an agent. Those with another plugin's parts are put together in code.
+- A routine has one start: a time or something that happens, not both.
 - Nothing starts from the web, mail or chat yet. That takes a plugin with a `Trigger`.
 - A run that only reads can't list a folder, since Pi's only tool for that is a command.
 - Routines need Pi running. On a Mac that sleeps, they wait until it wakes.

@@ -43,9 +43,9 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 				)}
 			</Labelled>
 			<StartsField
-				onChange={(when) => {
-					const { when: _before, ...rest } = draft;
-					onChange(when === undefined ? rest : { ...rest, when });
+				onChange={({ when, on }) => {
+					const { when: _when, on: _on, ...rest } = draft;
+					onChange({ ...rest, ...(when === undefined ? {} : { when }), ...(on === undefined ? {} : { on }) });
 				}}
 				value={draft}
 			/>

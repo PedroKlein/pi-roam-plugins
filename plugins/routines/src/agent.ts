@@ -239,7 +239,7 @@ async function standOf({ session: id, answered, failed }: Made, ctx: ServerCtx):
 }
 
 /** Whether a person has yet to answer something its agents asked. Only a session's own worker may list that. */
-async function isAsking(session: SessionId, runtime: ServerRuntime, given: ServerCtx): Promise<boolean> {
+export async function isAsking(session: SessionId, runtime: ServerRuntime, given: ServerCtx): Promise<boolean> {
 	return runtime.host.root(
 		async (ctx) => {
 			const { rows } = await (await ctx.get(SessionRequests, { session })).page({ closed: false, limit: 1 }, ctx);

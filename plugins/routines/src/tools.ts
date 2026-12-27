@@ -34,6 +34,7 @@ import {
 	Checking,
 	Desk,
 	type Draft,
+	Happening,
 	LEAST,
 	Level,
 	LIMITS,
@@ -80,8 +81,14 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 			parameters: obj({
 				routine: opt(described(WorkspaceId, "The routine to change. Omit for a new one.")),
 				name: described(str({ min: 1, max: 100 }), "What it is for, in a few words."),
-				when: opt(described(When, "When it starts. Omit when only a person starts it.")),
+				when: opt(described(When, "When it starts. Omit when only a person or `on` starts it.")),
 				zone: opt(described(str({ min: 1, max: 60 }), "The schedule's time zone. Omit for this machine's.")),
+				on: opt(
+					described(
+						Happening,
+						"Starts when this happens in sessions here, or to another routine here, instead of `when`.",
+					),
+				),
 				check: opt(described(Checking, CHECK)),
 				prompt: described(str({ min: 1, max: 20_000 }), PROMPT),
 				rounds: opt(
@@ -113,6 +120,10 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 			}),
 			structuredOutputSchema: obj({ next: arr(str()) }),
 			execute: async ({ routine, when, zone, ...asked }, api, context) => {
+				if (when !== undefined && asked.on !== undefined) {
+					throw invalid("args", "Give `when` or `on`, not both.");
+				}
+
 				const local = zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 				const { place, next } = await chord(async (ctx) => {

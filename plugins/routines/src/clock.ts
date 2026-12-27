@@ -18,7 +18,7 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
-import { Rules, WakeUp } from "../contract.ts";
+import { RoamEvent, Rules, WakeUp } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
 
 const LOOK_MS = 1000;
@@ -31,7 +31,7 @@ const RETRY_MS = 60_000;
 const Row = {
 	thing: str<ThingId>(),
 	workspace: str<WorkspaceId>(),
-	/** "routine", or "wake" for a session's wake-up. */
+	/** "routine", "event" for what starts one, or "wake" for a session's wake-up. */
 	kind: str(),
 };
 
@@ -178,6 +178,10 @@ async function stepped({ thing, workspace, kind }: Due, ctx: Ctx<PiRoamPrincipal
 			const again = await withTicks(wake, "serve")?.step({}, ctx);
 
 			return again === 0 ? undefined : again;
+		}
+
+		if (kind === "event") {
+			return await withTicks(await ctx.get(RoamEvent.contract, { workspace, thing }), "serve")?.step({}, ctx);
 		}
 
 		const rules = await ctx.get(Rules.contract, { workspace, thing });
