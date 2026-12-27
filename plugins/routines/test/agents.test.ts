@@ -139,7 +139,7 @@ it("keeps no note without a memory", async () => {
 
 const DRAFT = {
 	name: "Release check",
-	when: { kind: "weekly", days: ["mon"], at: "08:00" },
+	starts: [{ kind: "weekly", days: ["mon"], at: "08:00" }],
 	zone: "Europe/Berlin",
 	prompt: "Check for a new release.",
 	level: "commands",
@@ -154,7 +154,8 @@ it("makes what a person made of an agent's draft, as that person, and tells the 
 	assert.match(await talkWith(world, session, "Drafted."), /ok .*"next":\["20/);
 
 	const { request, input } = await asked(world, ana);
-	const draft = draftIn(world, { ...(DRAFT as Partial<Draft>) });
+	const tells = { to: { kind: "inbox" }, when: "news" } as const;
+	const draft = draftIn(world, { ...(DRAFT as Partial<Draft>), tells });
 	assert.deepEqual(input, draft);
 	await answer(world, request, { how: "on", draft: { ...draft, name: "Monday check", level: "read" } }, ana);
 
@@ -185,13 +186,13 @@ it("makes nothing of a draft a person doesn't want, also after a restart", async
 });
 
 it("refuses a draft whose time has passed or is none", async () => {
-	const at = (when: object, zone = "UTC"): string => call("desk__draft", { ...DRAFT, when, zone });
+	const at = (when: object, zone = "UTC"): string => call("desk__draft", { ...DRAFT, starts: [when], zone });
 
 	const world = await started([
 		script(
 			at({ kind: "once", date: "2020-01-01", at: "08:00" }),
 			at({ kind: "once", date: "2027-02-30", at: "08:00" }),
-			at(DRAFT.when, "Mars/Base"),
+			at({ kind: "weekly", days: ["mon"], at: "08:00" }, "Mars/Base"),
 		),
 		"Bye.",
 	]);
@@ -204,7 +205,7 @@ it("refuses a draft whose time has passed or is none", async () => {
 
 it("lists the routines of the place to its agents, with the draft to change", async () => {
 	const world = await started([script(call("desk__list", {})), "Bye."]);
-	const routine = await save(world, "once", draftIn(world, { when: { kind: "every", minutes: 60 } }));
+	const routine = await save(world, "once", draftIn(world, { starts: [{ kind: "every", minutes: 60 }] }));
 	await runEnds(world, routine);
 	const talk = await talkWith(world, await chat(world), "Bye.");
 	const line = /ok (\[.*\])/.exec(talk)?.[1] ?? "[]";
@@ -216,7 +217,7 @@ it("lists the routines of the place to its agents, with the draft to change", as
 		on: false,
 		starts: "Every hour",
 		last: "done: Bye.",
-		draft: draftIn(world, { routine, when: { kind: "every", minutes: 60 } }),
+		draft: draftIn(world, { routine, starts: [{ kind: "every", minutes: 60 }] }),
 	});
 });
 

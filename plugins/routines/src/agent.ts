@@ -6,6 +6,7 @@ import {
 	int,
 	invalid,
 	obj,
+	opt,
 	type PiRoamPrincipal,
 	type SessionId,
 	SessionRequests,
@@ -16,6 +17,7 @@ import {
 	until,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { makeWorkspace, ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
 	AgentKind,
@@ -25,8 +27,9 @@ import {
 	type SessionSummary,
 	SessionWorkspace,
 } from "@earendil-works/pi-roam/v1/sessions";
-import { Agent, type Followed } from "../contract.ts";
+import { Agent, type Followed, REPORT_MAX } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
+import { filled } from "./blanks.ts";
 import type { ServerCtx } from "./people.ts";
 
 const NOTE_MAX = 200;
@@ -34,12 +37,13 @@ const NOTE_MAX = 200;
 /** How long a model that failed is left alone: rate limits count by the minute. */
 const RETRY_MS = 60_000;
 
-const Task = obj({ prompt: str(), rounds: int() });
+const Task = obj({ prompt: str(), rounds: int(), model: opt(ModelChoice) });
 
 const TaskValue = routinesPlugin.thingValue(Agent, "task", {
-	version: 1,
+	version: 2,
 	schema: Task,
 	empty: { prompt: "", rounds: 1 },
+	migrate: (old) => old as Static<typeof Task>,
 });
 
 const Made = obj({ run: str(), session: str(), round: int(), answered: int(), failed: int() });
@@ -90,7 +94,9 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 					return { ...known };
 				}
 
-				const at = { workspace, name: sessionName(), input: { shared: true }, by: begun(person) };
+				const { model } = task.value.value;
+				const input = { shared: true, ...(model === undefined ? {} : { model }) };
+				const at = { workspace, name: sessionName(), input, by: begun(person) };
 				const { workspace: session } = await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, at, ctx);
 				const next = { run, session: sessionOf(session), round: 1, answered: 0, failed: 0 };
 				await made.update(() => next, ctx);
@@ -102,10 +108,10 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 				label: () => self.derive([task.value], ([{ prompt }]) => prompt.split("\n", 1)[0] ?? ""),
 				task: () => task.value,
 				setTask: async (next, ctx) => task.update(() => next, ctx),
-				begin: async ({ run, text, person }, given) =>
+				begin: async ({ run, text, person, values }, given) =>
 					asServer(async (ctx) => {
 						const now = await sessionFor(run, person, ctx);
-						await say(now, messageOf(task.value.value.prompt, text), ctx);
+						await say(now, messageOf(filled(task.value.value.prompt, values), text), ctx);
 
 						return { session: now.session as SessionId };
 					}, given),
@@ -235,7 +241,12 @@ async function standOf({ session: id, answered, failed }: Made, ctx: ServerCtx):
 
 	const { answers } = await (await ctx.get(SessionControl, { session })).answer({}, ctx);
 
-	return stand("done", noteOf(answers[0]?.text ?? ""));
+	const answer = (answers[0]?.text ?? "").trim();
+	const done = stand("done", noteOf(answer));
+
+	return answer === done.followed.note
+		? done
+		: { ...done, followed: { ...done.followed, report: answer.slice(0, REPORT_MAX) } };
 }
 
 /** Whether a person has yet to answer something its agents asked. Only a session's own worker may list that. */

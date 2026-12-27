@@ -262,6 +262,64 @@ a.row:hover {
 	gap: 6px;
 }
 
+.fieldHead,
+.itemHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.itemHead > :first-child {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.item {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-block-end: 12px;
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+.blank {
+	padding-inline: 4px;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(
+		--semantic-color-background-fill-information-subtle,
+		var(--semantic-color-background-fill-ghost-hover)
+	);
+	color: inherit;
+}
+
+.template {
+	display: grid;
+	grid-template-columns: 20px minmax(0, 1fr) minmax(0, 220px) auto;
+	align-items: center;
+	gap: 14px;
+	padding: 10px 8px;
+}
+
+.template svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+.file {
+	max-inline-size: 100%;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.printed {
+	max-block-size: 12lh;
+	margin: 0;
+	overflow: auto;
+	font: var(--semantic-typography-code-secondary, 12px / 1.5 monospace);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
 .pair {
 	display: flex;
 	flex-wrap: wrap;
@@ -410,6 +468,15 @@ a.row:hover {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
+	.template {
+		grid-template-columns: 20px minmax(0, 1fr) auto;
+	}
+
+	.template > :nth-child(3) {
+		grid-row: 2;
+		grid-column: 2 / -1;
+	}
+
 	.nextRun,
 	.initial {
 		display: none;
@@ -433,4 +500,10 @@ a.row:hover {
 	.askPlace {
 		flex: 1;
 	}
+}
+
+.report > * {
+	--semantic-typography-primary-font-family: var(--semantic-typography-ui-primary-font-family);
+	--semantic-typography-primary-font-size: var(--semantic-typography-ui-primary-font-size);
+	--semantic-typography-primary-line-height: var(--semantic-typography-ui-primary-line-height);
 }

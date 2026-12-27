@@ -22,14 +22,16 @@ export function RunRow({
 	const t = useWords();
 	const action = useAction(held);
 	const halt = held.can.run?.halt;
-	const { state, why, startedAt, endedAt, workedMs, cost } = run;
+	const { state, why, startedAt, endedAt, workedMs, cost, values } = run;
 
 	const inside = (
 		<>
 			<StateIcon state={state} />
 			<span className={styles["grow"]}>
 				<b>{runWords(run, t)}</b>
-				<span className={styles["quiet"]}>{`${why}, ${dayOf(startedAt)}`}</span>
+				<span className={styles["quiet"]}>
+					{[why, dayOf(startedAt), ...values.map(({ value }) => value)].join(", ")}
+				</span>
 			</span>
 			{state === "waiting" ? null : (
 				<>

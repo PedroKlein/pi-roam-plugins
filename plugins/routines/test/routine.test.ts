@@ -12,7 +12,7 @@ import { BACKGROUND_CONTEXT as context, Workspace, type WorkspaceId, withTicks }
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { callAnswer, person } from "@earendil-works/pi-roam/v1/testing";
 import { Endless, PaperAdded, Reindex } from "../../../testing/routine-parts/contract.ts";
-import { Agent, LIMITS, Routine, Schedule, type Setup, type When } from "../contract.ts";
+import { Agent, LEAST, Routine, Schedule, type Setup, type When } from "../contract.ts";
 import {
 	answer,
 	as,
@@ -74,7 +74,7 @@ const withParts = async (
 	world.server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
 		const by = { kind: "person", person: world.owner.person } as const;
-		const setup: Setup = { level: "read", tools: [], bans: [], memory: false, ...LIMITS, ...limits };
+		const setup: Setup = { ...LEAST, ...limits };
 		const at = { workspace: world.place, name: "Papers", input: { setup, on: true }, by };
 		const { workspace } = await makeWorkspace(things, Routine, at, ctx);
 
@@ -107,7 +107,7 @@ it("runs once for a person and stays off", async () => {
 
 it("starts when its time has come, once for all the times it slept through", async () => {
 	const world = await started();
-	const routine = await save(world, "on", draftIn(world, { when: { kind: "every", minutes: 30 } }));
+	const routine = await save(world, "on", draftIn(world, { starts: [{ kind: "every", minutes: 30 }] }));
 	const { next } = await statusWhen(world, routine, (status) => status.next > 0);
 	assert.ok(next > Date.now() && next <= Date.now() + 30 * 60_000);
 
@@ -271,7 +271,7 @@ it("stops a run when a person says so", async () => {
 
 it("pauses itself after failures in a row, asks once in the Inbox, and tries again when told", async () => {
 	const world = await started([finish("failed", "The registry is down"), "Bye."]);
-	const draft = draftIn(world, { when: { kind: "every", minutes: 60 }, failures: 2 });
+	const draft = draftIn(world, { starts: [{ kind: "every", minutes: 60 }], failures: 2 });
 	const routine = await save(world, "on", draft);
 
 	for (const count of [1, 2]) {
@@ -301,7 +301,7 @@ it("pauses itself after failures in a row, asks once in the Inbox, and tries aga
 
 it("stays off when the question about its pause is answered so, or turned off on its page", async () => {
 	const world = await started([finish("failed", "No"), "Bye."]);
-	const routine = await save(world, "on", draftIn(world, { when: { kind: "every", minutes: 60 }, failures: 1 }));
+	const routine = await save(world, "on", draftIn(world, { starts: [{ kind: "every", minutes: 60 }], failures: 1 }));
 	await runNow(world, routine);
 	await answer(world, (await asked(world)).request, "off");
 	const status = await statusWhen(world, routine, ({ paused }) => paused === null);
@@ -311,7 +311,7 @@ it("stays off when the question about its pause is answered so, or turned off on
 it("pauses when the person it runs as may no longer, and an Editor takes over", async () => {
 	const world = await started();
 	const bruno = await person(world.server, { name: "Bruno", in: [world.place], role: "editor" }, context);
-	const routine = await save(world, "on", draftIn(world, { when: { kind: "every", minutes: 60 } }), bruno);
+	const routine = await save(world, "on", draftIn(world, { starts: [{ kind: "every", minutes: 60 }] }), bruno);
 	assert.equal((await statusWhen(world, routine, () => true)).as.name, "Bruno");
 	await dropFrom(world, world.place, bruno);
 
@@ -346,7 +346,7 @@ it("lets nobody start its agent past its rules, as somebody else", async () => {
 		as(world, ana, async (ctx) => {
 			const work = withTicks(await held(Agent, routine, ctx), "work");
 
-			return work?.begin({ run: "mine", title: "", text: "", person: world.owner.person }, ctx);
+			return work?.begin({ run: "mine", title: "", text: "", person: world.owner.person, values: [] }, ctx);
 		}),
 		/Only the routine's own clock/,
 	);
@@ -362,10 +362,19 @@ it("lets nobody without the place make one, or change another's place", async ()
 
 it("changes what a routine is from a new draft", async () => {
 	const world = await started();
-	const routine = await save(world, "once", draftIn(world, { when: { kind: "every", minutes: 60 } }));
+	const routine = await save(world, "once", draftIn(world, { starts: [{ kind: "every", minutes: 60 }] }));
 	await runEnds(world, routine);
 	const when: When = { kind: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], at: "08:00" };
-	const change = { routine, name: "Release watch", when, prompt: "Look for releases.", level: "edit", memory: true };
+
+	const change = {
+		routine,
+		name: "Release watch",
+		starts: [when],
+		prompt: "Look for releases.",
+		level: "edit",
+		memory: true,
+	};
+
 	assert.equal(await save(world, "on", draftIn(world, change as Parameters<typeof draftIn>[1])), routine);
 
 	const status = await statusWhen(world, routine, ({ on, starts }) => on && starts[0]?.label === "Weekdays at 08:00");
@@ -406,7 +415,7 @@ for (const { name, when, zone, since, starts } of [
 ] as { name: string; when: When; zone: string; since: string; starts: string }[]) {
 	it(`schedule: ${name}`, async () => {
 		const world = await started();
-		const routine = await save(world, "once", draftIn(world, { when: { kind: "every", minutes: 60 }, zone }));
+		const routine = await save(world, "once", draftIn(world, { starts: [{ kind: "every", minutes: 60 }], zone }));
 		const at = Date.parse(starts);
 
 		await as(world, world.owner, async (ctx) => {

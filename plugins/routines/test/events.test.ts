@@ -40,7 +40,7 @@ const DONE = { kind: "session", is: "done" } as const;
 
 /** A routine that starts when `on` happens, once it has looked around for the first time. */
 async function waitingFor(world: World, on: Happening, name = "Follow up"): Promise<WorkspaceId> {
-	const routine = await save(world, "on", draftIn(world, { name, on }));
+	const routine = await save(world, "on", draftIn(world, { name, starts: [on] }));
 	await statusWhen(world, routine, ({ starts }) => starts.length === 1);
 	await aLook();
 
@@ -135,7 +135,7 @@ it("refuses routines that would start each other for ever", async () => {
 	const second = await save(
 		world,
 		"on",
-		draftIn(world, { name: "Second", on: { kind: "routine", routine: first, is: "ended" } }),
+		draftIn(world, { name: "Second", starts: [{ kind: "routine", routine: first, is: "ended" }] }),
 	);
 
 	for (const other of [first, second]) {
@@ -143,7 +143,11 @@ it("refuses routines that would start each other for ever", async () => {
 			save(
 				world,
 				"on",
-				draftIn(world, { name: "First", routine: first, on: { kind: "routine", routine: other, is: "ended" } }),
+				draftIn(world, {
+					name: "First",
+					routine: first,
+					starts: [{ kind: "routine", routine: other, is: "ended" }],
+				}),
 			),
 			/start each other for ever/,
 		);
@@ -153,7 +157,7 @@ it("refuses routines that would start each other for ever", async () => {
 it("lets only the clock have it look around", async () => {
 	w = await newWorld();
 	const world = w;
-	const routine = await save(world, "on", draftIn(world, { on: DONE }));
+	const routine = await save(world, "on", draftIn(world, { starts: [DONE] }));
 	const ana = await person(world.server, { name: "Ana", in: [world.place], role: "admin" }, context);
 
 	await assert.rejects(

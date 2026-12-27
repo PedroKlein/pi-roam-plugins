@@ -1,0 +1,138 @@
+// Templates: routines without what belongs to one person or place, as files, and the ones that come with the plugin.
+import { checkValue, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type Blank, type Draft, LEAST, Template } from "../contract.ts";
+
+const FORMAT = "pi-routine/1";
+
+const BASE = {
+	format: FORMAT,
+	about: "",
+	starts: [],
+	prompt: "",
+	rounds: 1,
+	needs: "",
+	...LEAST,
+	tells: { to: "inbox", when: "news" },
+} satisfies Omit<Template, "name">;
+
+const text = (key: string, label: string, value = ""): Blank => ({ key, label, value, choices: [], ask: false });
+
+/** The templates everyone has. */
+export const SHIPPED: readonly Template[] = [
+	{
+		...BASE,
+		name: "Review my pull requests",
+		about: "Says what to look at first in the pull requests that wait for your review.",
+		starts: [{ kind: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], at: "08:30" }],
+		check: {
+			command: `gh pr list --repo "$repo" --search "review-requested:@me" --json number,title,updatedAt --jq '.[] | "#\\(.number) \\(.title), \\(.updatedAt)"'`,
+			changed: true,
+		},
+		prompt:
+			"Pull requests of {{repo}} wait for my review; what started this run lists them. Read each with `gh pr view` and " +
+			"`gh pr diff`. Report {{strict}}. For each: what it does in one line, then what to look at, with the file and why. " +
+			"Say which one to start with. Write nothing on GitHub.",
+		level: "commands",
+		bans: ["git push", "gh pr merge", "gh pr review", "gh pr comment", "gh pr close"],
+		needs: "It lists and reads the pull requests with gh.",
+		blanks: [
+			text("repo", "Repository, as owner/name"),
+			{
+				key: "strict",
+				label: "What to report",
+				value: "only what would break",
+				choices: ["only what would break", "also missing tests", "also style"],
+				ask: false,
+			},
+		],
+	},
+	{
+		...BASE,
+		name: "Weekly digest",
+		about: "Tells people who don't follow every change what was finished this week.",
+		starts: [{ kind: "weekly", days: ["fri"], at: "16:00" }],
+		prompt:
+			"Look at what was merged here in the last seven days, with `git log`. Write a digest for {{audience}}: the few " +
+			"things that matter to them first, what is new for them, and what they have to do, if anything. At most 200 words. " +
+			"When nothing was merged, there is nothing to do.",
+		level: "commands",
+		bans: ["git push", "git commit", "git checkout", "git reset"],
+		needs: "It reads the history with git log.",
+		blanks: [text("audience", "For whom", "people who don't read code")],
+	},
+	{
+		...BASE,
+		name: "New major versions",
+		about: "Tells you when an npm dependency has a new major version, and what it breaks in your code.",
+		starts: [{ kind: "weekly", days: ["mon"], at: "09:00" }],
+		check: { command: `cd "$folder" && npm outdated --parseable`, changed: true },
+		prompt:
+			"Dependencies in {{folder}} have new versions; what started this run lists them. Look only at the ones with a new " +
+			"major version. For each, read its changelog and find where our code uses what changed. Say what breaks and how much " +
+			"work it is. Change nothing.",
+		level: "commands",
+		tools: ["web__search", "web__fetch"],
+		bans: ["git push", "npm install", "npm update", "npm publish"],
+		needs: "It asks npm, and reads changelogs on the web.",
+		blanks: [text("folder", "Folder with the package.json", ".")],
+	},
+	{
+		...BASE,
+		name: "Back up a folder",
+		about: "Copies a folder somewhere else every night. No model, no cost.",
+		starts: [{ kind: "weekly", days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], at: "02:00" }],
+		command: `rsync -a "$folder" "$target" && echo "Copied $folder"`,
+		tells: { to: "inbox", when: "failed" },
+		needs: "It copies; it never deletes anything at the target.",
+		blanks: [text("folder", "Folder to copy"), text("target", "Where to")],
+	},
+];
+
+/** `draft` as a template, and whether a start had to stay behind because it names a routine here. */
+export function templateOf(draft: Draft): { readonly template: Template; readonly tied: boolean } {
+	const { place: _place, routine: _routine, zone: _zone, model: _model, starts, tells, blanks, ...rest } = draft;
+	const kept = starts.filter((start) => start.kind !== "routine");
+
+	return {
+		template: {
+			format: FORMAT,
+			about: "",
+			...rest,
+			starts: kept,
+			// A choice says nothing about whoever chose; what they typed may.
+			blanks: blanks.map((blank) => (blank.choices.length > 0 ? blank : { ...blank, value: "" })),
+			tells: { to: tells.to.kind === "nobody" ? "nobody" : "inbox", when: tells.when },
+		},
+		tied: kept.length < starts.length || tells.to.kind === "session",
+	};
+}
+
+/** The draft of a routine in `place` from `template`. */
+export function draftFrom({ format: _format, about: _about, tells, ...rest }: Template, place: WorkspaceId): Draft {
+	return {
+		...rest,
+		place,
+		zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+		tells: { to: { kind: tells.to }, when: tells.when },
+	};
+}
+
+export const fileOf = (template: Template): string => `${JSON.stringify(template, null, "\t")}\n`;
+
+/** The template in `file`, or an error that says why it is none. What it leaves out is as in a new routine. */
+export function readTemplate(file: string): Template {
+	const read: unknown = JSON.parse(file);
+
+	if (typeof read !== "object" || read === null || (read as { format?: unknown }).format !== FORMAT) {
+		throw new Error(`its "format" isn't "${FORMAT}"`);
+	}
+
+	const template: unknown = { ...BASE, ...read };
+	const problem = checkValue(Template, template);
+
+	if (problem !== undefined) {
+		throw new Error(problem);
+	}
+
+	return template as Template;
+}

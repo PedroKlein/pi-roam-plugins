@@ -1,34 +1,15 @@
 // The check of a routine: a command that decides whether a run is worth starting, before a model is asked anything.
 
 import { createHash } from "node:crypto";
-import {
-	bool,
-	type FacetHost,
-	forbidden,
-	obj,
-	type PersonId,
-	type PiRoamPrincipal,
-	str,
-	type WorkspaceId,
-} from "@earendil-works/pi-roam/v1";
-import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
-import { OneThing, ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
-import {
-	MachineConnections,
-	type MachineKeep,
-	machineAnswer,
-	machineAvailable,
-	reachMachine,
-} from "@earendil-works/pi-roam/v1/server/environments";
-import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
+import { bool, type FacetHost, forbidden, obj, type PiRoamPrincipal, str } from "@earendil-works/pi-roam/v1";
+import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { Check, Last, TEXT_MAX } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
+import { endedWith, ranBy } from "./machine.ts";
 import type { ServerCtx } from "./people.ts";
 
 const SECONDS = 60;
-
-/** Enough of the output to tell it from the last, whatever it prints. */
-const KEPT = 1_000_000;
 
 const CheckingValue = routinesPlugin.thingValue(Check, "checking", {
 	version: 1,
@@ -86,16 +67,21 @@ export function serveChecks(host: FacetHost<PiRoamPrincipal>): void {
 
 					return checking.update(() => next, ctx);
 				},
-				ask: async ({ run, person }, ctx) => {
+				ask: async ({ run, person, values }, ctx) => {
 					onlyServer();
 					const { command, changed } = checking.value.value;
 					let printed: string;
 
 					try {
-						printed = await runtime.value.host.root(
-							async (root) => printedBy(command, { workspace, person }, machines.value, root),
-							ctx,
-						);
+						const order = { command, workspace, person, values, seconds: SECONDS };
+						const said = await runtime.value.host.root(async (root) => ranBy(order, machines.value, root), ctx);
+
+						// Tools that look for something end with 1 when there is nothing.
+						if (said.exitCode > 1 || (said.exitCode === 1 && said.problem !== "")) {
+							throw new Error(endedWith(said));
+						}
+
+						printed = said.stdout;
 					} catch (error) {
 						await note("failed", error instanceof Error ? error.message : String(error), ctx);
 
@@ -122,56 +108,4 @@ export function serveChecks(host: FacetHost<PiRoamPrincipal>): void {
 			};
 		},
 	});
-}
-
-/** What `command` prints as `person`, where a run's session would work; an error that it reports is thrown. */
-async function printedBy(
-	command: string,
-	{ workspace, person }: { readonly workspace: WorkspaceId; readonly person: PersonId },
-	keep: MachineKeep,
-	ctx: ServerCtx,
-): Promise<string> {
-	const { location } = await nearestDefaults(workspace, ctx);
-	const device = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
-	const folder = location?.kind === "folder" ? location.location : undefined;
-	const machine = folder?.machine ?? (location?.kind === "scratch" ? location.machine : device);
-	const things = await ctx.get(Things, {});
-	const caller = { kind: "person", person } as const;
-
-	if (!machineAvailable(caller, await machineAnswer(things, workspace, machine, caller, ctx))) {
-		throw new Error("The person it runs as may not use the machine");
-	}
-
-	const host = await reachMachine(things, keep, workspace, machine, ctx);
-
-	if (host === undefined) {
-		throw new Error("The machine can't be reached");
-	}
-
-	const said = { stdout: "", stderr: "" };
-
-	const ran = await host.env.exec(
-		command,
-		{
-			cwd: folder?.folder ?? host.home,
-			timeout: SECONDS,
-			onOutput: (text, _context, { stream }) => {
-				said[stream] = (said[stream] + text).slice(0, KEPT);
-			},
-		},
-		ctx,
-	);
-
-	if (!ran.ok) {
-		throw new Error(ran.error.code === "timeout" ? `It took over ${String(SECONDS)} seconds` : ran.error.message);
-	}
-
-	const { exitCode } = ran.value;
-	const problem = said.stderr.trim().split("\n", 1)[0] ?? "";
-
-	if (exitCode > 1 || (exitCode === 1 && problem !== "")) {
-		throw new Error(problem === "" ? `It ended with code ${String(exitCode)}` : problem.slice(0, 200));
-	}
-
-	return said.stdout.trim();
 }

@@ -1,5 +1,5 @@
-// What the facets share: a routine and its parts, the two interfaces other plugins add kinds of parts through, the
-// card an agent's draft arrives on, and a session's wake-up.
+// What the facets share: a routine and its parts, the interfaces other plugins add kinds of parts through, the cards
+// about one, a template of one, and a session's wake-up.
 import {
 	admin,
 	arr,
@@ -27,6 +27,8 @@ import {
 	viewer,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
+import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { messages } from "./messages.ts";
 import { routinesPlugin } from "./plugin.ts";
 import { DAYS } from "./src/when-words.ts";
@@ -34,6 +36,8 @@ import { DAYS } from "./src/when-words.ts";
 /** The most a run is told of what started it. */
 export const TEXT_MAX = 8000;
 const PROMPT_MAX = 20_000;
+export const REPORT_MAX = 8000;
+const BLANKS_MAX = 20;
 const Name = str({ min: 1, max: 100 });
 const Thing = str<ThingId>();
 const Place = str<WorkspaceId>();
@@ -70,6 +74,29 @@ const Start = obj({
 /** What starts a run. */
 export type Start = Static<typeof Start>;
 
+const Key = str({ pattern: "^[a-z][a-z0-9_]{0,29}$" });
+const Value = str({ max: 2000 });
+
+export const Values = arr(obj({ key: Key, value: Value }), { max: BLANKS_MAX });
+
+/** What a run has for the blanks of its routine. */
+export type Values = Static<typeof Values>;
+
+export const Blank = obj({
+	/** `{{key}}` in what an agent is told; `$key` in a command. */
+	key: Key,
+	label: str({ min: 1, max: 80 }),
+	/** Empty: none yet, and nothing runs without one. */
+	value: Value,
+	/** None: any text. */
+	choices: arr(str({ min: 1, max: 200 }), { max: 20 }),
+	/** Whoever starts a run says it each time; the rest takes `value`. */
+	ask: bool(),
+});
+
+/** What a routine leaves open, for whoever uses it to fill in. */
+export type Blank = Static<typeof Blank>;
+
 /** What starts a routine. The routine asks it `look`, at `again` at the latest, and starts a run for each start. */
 export const Trigger = routinesPlugin.interface("trigger", {
 	version: 1,
@@ -82,8 +109,10 @@ export const Trigger = routinesPlugin.interface("trigger", {
 });
 
 const Followed = obj({
-	state: oneOf("running", "asks", "done", "failed", "stopped"),
+	state: oneOf("running", "asks", "done", "nothing", "failed", "stopped"),
 	note: str(),
+	/** What people read of it, when that is more than the note. */
+	report: opt(str({ max: REPORT_MAX })),
 	cost: num({ min: 0 }),
 });
 
@@ -96,11 +125,11 @@ export type Followed = Static<typeof Followed>;
  * does something as `person` refuses every other caller.
  */
 export const Work = routinesPlugin.interface("work", {
-	version: 1,
+	version: 2,
 	state: { label: str() },
 	methods: {
 		begin: method(
-			obj({ run: RunId, title: str(), text: str(), person: PersonId }),
+			obj({ run: RunId, title: str(), text: str(), person: PersonId, values: Values }),
 			obj({ session: union([SessionId, nul()]) }),
 		),
 		follow: method(obj({ run: RunId, finished: bool() }), Followed),
@@ -123,11 +152,14 @@ export const Work = routinesPlugin.interface("work", {
  * same. Only the server calls these: a kind that does something as `person` refuses every other caller.
  */
 export const Condition = routinesPlugin.interface("condition", {
-	version: 1,
+	version: 2,
 	state: { label: str() },
 	methods: {
 		/** Whether to go, and what the run is told. One that can't tell throws, and the run counts as failed. */
-		ask: method(obj({ run: RunId, person: PersonId }), obj({ go: bool(), text: str({ max: TEXT_MAX }) })),
+		ask: method(
+			obj({ run: RunId, person: PersonId, values: Values }),
+			obj({ go: bool(), text: str({ max: TEXT_MAX }) }),
+		),
 		/** The run went well, so what it was told is dealt with. */
 		settled: method(obj({ run: RunId })),
 	},
@@ -155,7 +187,7 @@ export type Last = Static<typeof Last>;
 /** A check: a command on the machine, run before each run. */
 export const Check = routinesPlugin.thing("check", {
 	implements: Condition,
-	version: 1,
+	version: 2,
 	make: { atLeast: editor, for: "people" },
 	state: { checking: Checking, last: Last },
 	methods: { setChecking: method(Checking) },
@@ -213,6 +245,8 @@ const TASK = {
 	prompt: str({ min: 1, max: PROMPT_MAX }),
 	/** How often an agent that stops without saying it is done is told to go on: 1 is once through. */
 	rounds: int({ min: 1, max: 50 }),
+	/** None: what new sessions there start with. */
+	model: opt(ModelChoice),
 };
 
 const Task = obj(TASK);
@@ -220,7 +254,7 @@ const Task = obj(TASK);
 /** An agent: a run is a new session in the routine that gets the prompt. */
 export const Agent = routinesPlugin.thing("agent", {
 	implements: Work,
-	version: 1,
+	version: 2,
 	make: { atLeast: editor },
 	state: { task: Task },
 	methods: { setTask: method(Task) },
@@ -229,6 +263,32 @@ export const Agent = routinesPlugin.thing("agent", {
 		edit: { label: messages.message("tickEdit"), gives: ["see", "setTask"], atLeast: editor, for: "people" },
 	},
 	input: Task,
+});
+
+const Command = str({ min: 1, max: 4000 });
+
+export const Printed = obj({
+	run: str(),
+	state: oneOf("none", "running", "done", "nothing", "failed"),
+	note: str(),
+	text: str(),
+});
+
+/** What a command printed in its newest run, and how that went. */
+export type Printed = Static<typeof Printed>;
+
+/** A command instead of an agent: it runs as the person the routine runs as, and no model is asked. */
+export const CommandLine = routinesPlugin.thing("command", {
+	implements: Work,
+	version: 1,
+	make: { atLeast: editor, for: "people" },
+	state: { command: str(), printed: Printed },
+	methods: { setCommand: method(obj({ command: Command })) },
+	ticks: {
+		see: { label: messages.message("tickRead"), gives: ["read", "command", "printed"], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["see", "setCommand"], atLeast: editor, for: "people" },
+	},
+	input: obj({ command: Command }),
 });
 
 export const Level = oneOf("read", "edit", "commands");
@@ -251,14 +311,43 @@ const Limits = {
 	failures: int({ min: 1, max: 20 }),
 };
 
+const News = oneOf("news", "always", "failed");
+
+export const Tells = obj({
+	/** The Inbox is that of the person it runs as; a session's agents get a message and go on with it. */
+	to: union([
+		obj({ kind: lit("nobody") }),
+		obj({ kind: lit("inbox") }),
+		obj({ kind: lit("session"), session: SessionId }),
+	]),
+	/** `news`: whenever there was something to do. */
+	when: News,
+});
+
+/** Who hears what came out of a run. */
+export type Tells = Static<typeof Tells>;
+
+const Used = {
+	blanks: arr(Blank, { max: BLANKS_MAX }),
+	tells: Tells,
+	/** Agents of its place may start a run, as whom it runs as. */
+	callable: bool(),
+};
+
 export const LIMITS = { minutes: 30, dollars: 1, failures: 3 } as const;
 
-export const Setup = obj({ ...Allowed, ...Limits });
+export const Setup = obj({ ...Allowed, ...Limits, ...Used });
 
-/** What a routine's runs may use, and its limits. */
+/** What a routine's runs may use, its limits, and how it is used. */
 export type Setup = Static<typeof Setup>;
 
-export const LEAST: Setup = { level: "read", tools: [], bans: [], memory: false, ...LIMITS };
+export const UNUSED = {
+	blanks: [],
+	tells: { to: { kind: "nobody" }, when: "news" },
+	callable: false,
+} satisfies Partial<Setup>;
+
+export const LEAST: Setup = { level: "read", tools: [], bans: [], memory: false, ...LIMITS, ...UNUSED };
 
 export const Run = obj({
 	run: RunId,
@@ -279,6 +368,14 @@ export const Run = obj({
 	/** The end the run called itself. */
 	said: union([oneOf("done", "nothing", "failed"), nul()]),
 	cost: num({ min: 0 }),
+	/** What whoever started it said for the blanks that are asked for. */
+	values: Values,
+	/** The session whose agent started it, which is told how it ends. */
+	asker: union([SessionId, nul()]),
+	/** What people read of it, until they are told. */
+	report: str(),
+	/** Whoever hears of its end has heard. */
+	told: bool(),
 });
 
 /** One run of a routine, waiting, under way or ended. */
@@ -348,9 +445,16 @@ export const AllRoutines = routinesPlugin.selection("all", {
 	sort: [{ by: "where", dir: "asc" }],
 });
 
+/** The sessions of a place, the ones that changed last first. */
+export const SessionsHere = routinesPlugin.selection("sessions-here", {
+	kinds: [SessionWorkspace],
+	depth: "below",
+	sort: [{ by: "touchedAt", dir: "desc" }],
+});
+
 /** A routine's fixed part: whether it is on, what its runs may use, its notes and its runs. */
 export const Rules = routinesPlugin.thing("rules", {
-	version: 1,
+	version: 2,
 	state: { status: Status, setup: Setup, notes: str(), runs: arr(Run) },
 	methods: {
 		setSetup: method(Setup),
@@ -358,10 +462,18 @@ export const Rules = routinesPlugin.thing("rules", {
 		takeOver: method(obj({})),
 		remember: method(obj({ notes: str({ max: 4000 }) })),
 		/** `trying`: from "Try it once" on a draft. */
-		runNow: method(obj({ trying: opt(bool()) })),
+		runNow: method(obj({ trying: opt(bool()), values: opt(Values) })),
 		halt: method(obj({ run: RunId })),
 		/** A run's own agents only: what it came to. */
-		finish: method(obj({ result: oneOf("done", "nothing", "failed"), note: str({ max: 300 }) })),
+		finish: method(
+			obj({
+				result: oneOf("done", "nothing", "failed"),
+				note: str({ max: 300 }),
+				report: opt(str({ max: REPORT_MAX })),
+			}),
+		),
+		/** The server only: a run an agent of `session` asked for. */
+		called: method(obj({ session: SessionId, name: str(), values: Values })),
 		/** The server only: starts, follows and ends runs; when to come back (0: not by itself). */
 		step: method(obj({}), int()),
 	},
@@ -385,7 +497,7 @@ export const Rules = routinesPlugin.thing("rules", {
 			atLeast: editor,
 			for: "people",
 		},
-		serve: { label: messages.message("tickWork"), gives: ["read", "step"], atLeast: admin, for: "people" },
+		serve: { label: messages.message("tickWork"), gives: ["read", "step", "called"], atLeast: admin, for: "people" },
 	},
 	input: obj({ setup: Setup, on: bool(), person: PersonId }),
 });
@@ -393,27 +505,45 @@ export const Rules = routinesPlugin.thing("rules", {
 /** The id of a routine's rules. */
 export type RulesId = IdOf<typeof Rules>;
 
+export const Starting = union([When, Happening]);
+
+/** One way a routine starts: at a time, or when something happens. */
+export type Starting = Static<typeof Starting>;
+
+const STARTS_MAX = 10;
+
 const Draft = obj({
 	place: Place,
 	/** The routine it changes; none for a new one. */
 	routine: opt(Place),
 	name: Name,
 	/** None: only by a press, or by its other triggers. */
-	when: opt(When),
+	starts: arr(Starting, { max: STARTS_MAX }),
+	/** Of the times it starts at. */
 	zone: Zone,
-	/** Instead of `when`: starts when this happens. */
-	on: opt(Happening),
 	/** None: every start becomes a run. */
 	check: opt(Checking),
 	...TASK,
+	/** Empty for a command. */
+	prompt: str({ max: PROMPT_MAX }),
+	/** Instead of an agent. */
+	command: opt(Command),
 	...Allowed,
 	/** Why it needs what it asks for. */
 	needs: str({ max: 500 }),
 	...Limits,
+	...Used,
 });
 
 /** A routine as an agent or a person writes it. */
 export type Draft = Static<typeof Draft>;
+
+type OldDraft = Omit<Draft, keyof typeof Used | "starts"> & { readonly when?: When; readonly on?: Happening };
+
+/** A draft from before version 3, when a routine had one start. */
+function newerDraft({ when, on, ...rest }: OldDraft): Draft {
+	return { ...UNUSED, ...rest, starts: [when, on].filter((start) => start !== undefined) };
+}
 
 const DraftAnswer = obj({
 	/** `once` runs it one time and leaves it off; `keep` leaves it on or off as it is. */
@@ -425,7 +555,7 @@ export type DraftAnswer = Static<typeof DraftAnswer>;
 
 /** An agent's draft: whoever turns it on is who the routine runs as. */
 export const NewRoutine = routinesPlugin.request("new", {
-	version: 2,
+	version: 3,
 	input: Draft,
 	answer: DraftAnswer,
 	answeredBy: { atLeast: editor },
@@ -435,8 +565,14 @@ export const NewRoutine = routinesPlugin.request("new", {
 	notice: false,
 	title: messages.message("draftTitle"),
 	describe: ({ name }) => name,
-	// Version 2 added `check` and `on`, which a draft may go without.
-	migrate: { input: (old) => old as Draft, answer: (old) => old as DraftAnswer },
+	migrate: {
+		input: (old) => newerDraft(old as OldDraft),
+		answer: (old) => {
+			const { how, draft } = old as unknown as { how: DraftAnswer["how"]; draft: OldDraft };
+
+			return { how, draft: newerDraft(draft) };
+		},
+	},
 	validateAnswer: (input, { draft }) => {
 		if (draft.place !== input.place || draft.routine !== input.routine) {
 			throw new Error("A draft stays in its place.");
@@ -471,6 +607,58 @@ export const Paused = routinesPlugin.request("paused", {
 	describe: ({ name }) => name,
 });
 
+const Result = obj({
+	routine: Place,
+	name: str(),
+	state: oneOf("done", "nothing", "failed", "stopped"),
+	note: str(),
+	report: str(),
+	/** What was filled in for it, by label. */
+	values: arr(obj({ label: str(), value: str() })),
+	session: union([SessionId, nul()]),
+	workedMs: int(),
+	cost: num({ min: 0 }),
+});
+
+/** What came out of a run. */
+export type Result = Static<typeof Result>;
+
+/** Shows a result in the Inbox of the person the routine runs as, until they have seen it. */
+export const Told = routinesPlugin.request("told", {
+	version: 1,
+	input: Result,
+	answer: lit("seen"),
+	answeredBy: { atLeast: viewer },
+	title: messages.message("toldTitle"),
+	describe: ({ name, note }) => (note === "" ? name : note),
+});
+
+/** What a routine is made from, without what belongs to one person or place. Written to files, so `format` stays. */
+export const Template = obj({
+	format: lit("pi-routine/1"),
+	name: Name,
+	/** What it is good for, in a line. */
+	about: str({ max: 300 }),
+	starts: arr(union([When, obj({ kind: lit("session"), is: oneOf("done", "failed", "asks") })]), { max: STARTS_MAX }),
+	check: opt(Checking),
+	prompt: str({ max: PROMPT_MAX }),
+	rounds: TASK.rounds,
+	command: opt(Command),
+	...Allowed,
+	needs: str({ max: 500 }),
+	...Limits,
+	blanks: Used.blanks,
+	tells: obj({ to: oneOf("nobody", "inbox"), when: News }),
+	callable: bool(),
+});
+
+export type Template = Static<typeof Template>;
+
+export const Kept = obj({ id: str({ min: 1, max: 100 }), template: Template });
+
+/** A template a person keeps. */
+export type Kept = Static<typeof Kept>;
+
 export const Listed = obj({
 	routine: Place,
 	name: str(),
@@ -485,12 +673,18 @@ export type Listed = Static<typeof Listed>;
 
 /** Makes and changes routines from any page. */
 export const Making = routinesPlugin.remote("making", {
-	version: 2,
+	version: 3,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ person: PersonId }),
-	state: {},
+	state: {
+		/** The person's own templates, by name. */
+		kept: arr(Kept),
+	},
 	methods: {
+		/** Keeps a template, in place of the one that has its name. */
+		keep: method(Template),
+		drop: method(obj({ id: str({ max: 100 }) })),
 		save: method(DraftAnswer, Place),
 		/** The next times a schedule comes round. */
 		times: method(Times, arr(int())),
@@ -499,7 +693,7 @@ export const Making = routinesPlugin.remote("making", {
 
 /** Pi's one desk for routines: agents draft at it, and its view lists them all. */
 export const Desk = routinesPlugin.thing("desk", {
-	version: 2,
+	version: 3,
 	state: {},
 	methods: {
 		times: method(Times, arr(int())),
@@ -509,12 +703,14 @@ export const Desk = routinesPlugin.thing("desk", {
 			union([obj({ routine: Place, by: str(), how: str() }), nul()]),
 		),
 		routines: method(obj({}), arr(Listed)),
+		/** Starts a run of a routine that agents may start; it ends with a message to the calling session. */
+		run: method(obj({ routine: Place, values: Values })),
 	},
 	ticks: {
 		read: { label: messages.message("tickRead"), gives: ["times"], atLeast: viewer },
 		draft: {
 			label: messages.message("tickDraft"),
-			gives: ["read", "accepted", "routines"],
+			gives: ["read", "accepted", "routines", "run"],
 			atLeast: viewer,
 			for: "agents",
 		},

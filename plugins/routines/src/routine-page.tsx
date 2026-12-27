@@ -1,12 +1,13 @@
 // A routine's page: its runs, when it starts, what it does and may use, what it remembers, and who is here.
 import { Button, Heading, InlineCode, Switch, Text } from "@earendil-works/elanor-react";
-import { idOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type IdOf, idOf, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	EditIcon,
 	ErrorLine,
 	type Held,
 	Share,
 	useAction,
+	useHeldEach,
 	useLinks,
 	useSheet,
 	useThing,
@@ -15,7 +16,18 @@ import {
 	type WorkspaceViewProps,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
-import { Agent, Check, type Draft, type Last, RoamEvent, Rules, type Run, Schedule } from "../contract.ts";
+import {
+	Agent,
+	Check,
+	CommandLine,
+	type Draft,
+	type Last,
+	type Printed,
+	RoamEvent,
+	Rules,
+	type Run,
+	Schedule,
+} from "../contract.ts";
 import { CheckLine } from "./check-line.tsx";
 import { levelWords } from "./draft-fields.tsx";
 import { blankDraft, DraftSheet } from "./draft-sheet.tsx";
@@ -23,14 +35,18 @@ import { MemorySection } from "./memory-section.tsx";
 import { pausedWords } from "./paused-form.tsx";
 import styles from "./routines.module.css";
 import { RunRow } from "./run-row.tsx";
+import { RunSheet } from "./run-sheet.tsx";
 import { failuresInARow } from "./runs.ts";
 import { Section } from "./section.tsx";
+import { TellsLine } from "./tells-field.tsx";
+import { TemplateSheet } from "./template-sheet.tsx";
 import { useNow } from "./use-now.ts";
 import { checkedWords, comes, dollars, useWords } from "./words.ts";
 
 const INFO = ["info"] as const;
-const RULES = ["status", "setup", "notes", "runs"] as const;
+const RULES = ["status", "setup", "runs"] as const;
 const TASK = ["task"] as const;
+const COMMAND = ["command", "printed"] as const;
 const TIMES = ["times"] as const;
 const HAPPENING = ["happening"] as const;
 const CHECKS = ["checking", "last"] as const;
@@ -38,25 +54,30 @@ const FIRST_RUNS = 8;
 
 export type HeldRules = Held<(typeof Rules)["contract"], typeof RULES>;
 
-/** The first thing of `kind` in `workspace`, held. */
-function useFirst<K extends typeof Agent | typeof Check | typeof RoamEvent | typeof Rules | typeof Schedule>(
-	kind: K,
-	workspace: WorkspaceId,
-) {
+type Part = typeof Agent | typeof Check | typeof CommandLine | typeof RoamEvent | typeof Rules | typeof Schedule;
+
+/** The things of `kind` in `workspace`; nothing until known. */
+function useAll<K extends Part>(kind: K, workspace: WorkspaceId): readonly IdOf<K>[] | undefined {
 	const listed = useThings(workspace, { kind, from: "here" });
 
-	return listed.kind === "ready"
-		? listed.rows.map((row) => idOf(kind, row)).find((id) => id !== undefined)
-		: undefined;
+	return listed.kind === "ready" ? listed.rows.flatMap((row) => idOf(kind, row) ?? []) : undefined;
 }
 
 export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 	const t = useWords();
-	const rules = useThing(Rules, workspace, useFirst(Rules, workspace), RULES);
-	const agent = useThing(Agent, workspace, useFirst(Agent, workspace), TASK);
-	const schedule = useThing(Schedule, workspace, useFirst(Schedule, workspace), TIMES);
-	const check = useThing(Check, workspace, useFirst(Check, workspace), CHECKS);
-	const event = useThing(RoamEvent, workspace, useFirst(RoamEvent, workspace), HAPPENING);
+	const rulesId = useAll(Rules, workspace)?.[0];
+	const rules = useThing(Rules, workspace, rulesId, RULES);
+	const agents = useAll(Agent, workspace);
+	const agent = useThing(Agent, workspace, agents?.[0], TASK);
+	const commands = useAll(CommandLine, workspace);
+	const command = useThing(CommandLine, workspace, commands?.[0], COMMAND);
+	const checks = useAll(Check, workspace);
+	const check = useThing(Check, workspace, checks?.[0], CHECKS);
+	const schedules = useAll(Schedule, workspace);
+	const events = useAll(RoamEvent, workspace);
+	const at = (things: readonly ThingId[] = []) => things.map((thing) => ({ workspace, thing }));
+	const times = useHeldEach(Schedule.contract, at(schedules) as never, TIMES);
+	const happenings = useHeldEach(RoamEvent.contract, at(events) as never, HAPPENING);
 	const own = useWorkspace(workspace, INFO);
 	const info = own.kind === "ready" ? own.held.data.info : undefined;
 	const above = useWorkspace(info?.parent ?? undefined, INFO);
@@ -65,18 +86,28 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 		return <Text>{rules.kind === "loading" ? t("loading") : t("notReady")}</Text>;
 	}
 
-	const times = schedule.kind === "ready" ? schedule.held.data.times : undefined;
-
+	const timed = times.flatMap((hold) => (hold.kind === "ready" ? [hold.held.data.times] : []));
+	const happens = happenings.flatMap((hold) => (hold.kind === "ready" ? [hold.held.data.happening] : []));
 	const checked = check.kind === "ready" ? check.held.data : undefined;
+	const ordered = command.kind === "ready" ? command.held.data : undefined;
+
+	// Saving a draft that lacks a part that is still loading would remove the part.
+	const whole =
+		schedules?.length === timed.length &&
+		events?.length === happens.length &&
+		(checks?.length === 0 || checked !== undefined) &&
+		(commands?.length === 0 || ordered !== undefined) &&
+		(agents?.length === 0 || agent.kind === "ready");
 
 	const draft: Draft = {
 		...blankDraft(info.parent),
 		routine: workspace,
 		name: info.name,
-		...times,
-		...(event.kind === "ready" ? { on: event.held.data.happening } : {}),
+		starts: [...timed.map(({ when }) => when), ...happens],
+		...(timed[0] === undefined ? {} : { zone: timed[0].zone }),
 		...(checked === undefined ? {} : { check: checked.checking }),
 		...(agent.kind === "ready" ? agent.held.data.task : {}),
+		...(ordered === undefined ? {} : { command: ordered.command }),
 		...rules.held.data.setup,
 	};
 
@@ -85,10 +116,13 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 	return (
 		<Body
 			{...(checked === undefined ? {} : { last: checked.last })}
+			{...(ordered === undefined ? {} : { printed: ordered.printed })}
 			draft={draft}
 			held={rules.held}
+			rulesId={rulesId}
 			key={workspace}
 			place={place}
+			whole={whole}
 			workspace={workspace}
 		/>
 	);
@@ -97,24 +131,31 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 function Body({
 	workspace,
 	held,
+	rulesId,
 	draft,
 	place,
 	last,
+	printed,
+	whole,
 }: {
 	readonly workspace: WorkspaceId;
 	readonly held: HeldRules;
+	readonly rulesId: IdOf<typeof Rules> | undefined;
 	readonly draft: Draft;
 	readonly place: string;
 	readonly last?: Last;
+	readonly printed?: Printed;
+	/** Every part is known. */
+	readonly whole: boolean;
 }): ReactNode {
 	const t = useWords();
 	const sheet = useSheet();
 	const { status, setup } = held.data;
 	const { edit } = held.can;
-	const ours = status.does.length === 0 || draft.prompt !== "";
+	const ours = status.does.length === 0 || draft.prompt !== "" || draft.command !== undefined;
 
 	const change =
-		edit === undefined || !ours
+		edit === undefined || !ours || !whole
 			? undefined
 			: () => {
 					sheet.open("edit");
@@ -133,7 +174,14 @@ function Body({
 	return (
 		<div className={styles["screen"]} data-routine-page="">
 			<div className={styles["page"]}>
-				<Head draft={draft} held={held} place={place} />
+				<Head
+					draft={draft}
+					held={held}
+					onAsk={() => {
+						sheet.open("run");
+					}}
+					place={place}
+				/>
 				<Banner held={held} />
 				<div className={styles["columns"]}>
 					<RunsSection held={held} />
@@ -164,48 +212,127 @@ function Body({
 								</ul>
 							)}
 						</Section>
-						<Section title={t("does")}>
+						<Section
+							actions={
+								ours && whole ? (
+									<Button
+										data-routine-as-template=""
+										hierarchy="tertiary"
+										onClick={() => {
+											sheet.open("template");
+										}}
+									>
+										{t("saveTemplate")}
+									</Button>
+								) : null
+							}
+							title={t("does")}
+						>
 							<ul className={styles["list"]}>
 								{status.does.length === 0 ? <li>{t("nothingYet")}</li> : null}
 								{status.does.map(({ thing, label }) => (
-									<li key={thing}>{draft.prompt === "" ? label : <Prompt text={draft.prompt} />}</li>
+									<li key={thing}>
+										{draft.command === undefined && draft.prompt !== "" ? (
+											<Prompt text={draft.prompt} />
+										) : (
+											<InlineCode>{label}</InlineCode>
+										)}
+									</li>
 								))}
 							</ul>
+							{draft.model === undefined ? null : (
+								<p className={styles["quiet"]}>{`${t("model")}: ${draft.model.model}`}</p>
+							)}
+							{printed === undefined || printed.text === "" ? null : (
+								<>
+									<p className={styles["quiet"]}>{t("printed")}</p>
+									<pre className={styles["printed"]} data-routine-printed="">
+										{printed.text}
+									</pre>
+								</>
+							)}
 							{draft.rounds > 1 ? <p className={styles["quiet"]}>{t("roundsLine", draft.rounds)}</p> : null}
 							<p className={styles["quiet"]}>
 								{t("limitsLine", setup.minutes, dollars(setup.dollars), setup.failures)}
 							</p>
 						</Section>
-						<Section title={t("mayUse")}>
+						{setup.blanks.length === 0 ? null : (
+							<Section title={t("blanks")}>
+								<ul className={styles["list"]}>
+									{setup.blanks.map(({ key, label, value, ask }) => (
+										<li key={key}>
+											<b>{label}</b>
+											<p className={styles["quiet"]}>
+												{[value || t("noValue"), ...(ask ? [t("blankAsk")] : [])].join(". ")}
+											</p>
+										</li>
+									))}
+								</ul>
+							</Section>
+						)}
+						<Section title={t("tells")}>
 							<ul className={styles["list"]}>
-								<li>
-									<b>{levelWords(setup.level, t).name}</b>
-									<p className={styles["quiet"]}>
-										{setup.level === "commands"
-											? t("banned", setup.bans.length)
-											: levelWords(setup.level, t).note}
-									</p>
-									{setup.level === "commands" ? <Names names={setup.bans} /> : null}
+								<li data-routine-tells={setup.tells.to.kind}>
+									<TellsLine tells={setup.tells} />
 								</li>
-								<li>
-									{setup.tools.length === 0 ? (
-										<span className={styles["quiet"]}>{t("noTools")}</span>
-									) : (
-										<>
-											<b>{t("tools")}</b>
-											<Names names={setup.tools} />
-										</>
-									)}
-								</li>
+								{setup.callable ? (
+									<li>
+										<b>{t("callable")}</b>
+										<p className={styles["quiet"]}>{t("callableNote")}</p>
+									</li>
+								) : null}
 							</ul>
 						</Section>
-						<MemorySection held={held} />
+						{draft.command === undefined ? (
+							<Section title={t("mayUse")}>
+								<ul className={styles["list"]}>
+									<li>
+										<b>{levelWords(setup.level, t).name}</b>
+										<p className={styles["quiet"]}>
+											{setup.level === "commands"
+												? t("banned", setup.bans.length)
+												: levelWords(setup.level, t).note}
+										</p>
+										{setup.level === "commands" ? <Names names={setup.bans} /> : null}
+									</li>
+									<li>
+										{setup.tools.length === 0 ? (
+											<span className={styles["quiet"]}>{t("noTools")}</span>
+										) : (
+											<>
+												<b>{t("tools")}</b>
+												<Names names={setup.tools} />
+											</>
+										)}
+									</li>
+								</ul>
+							</Section>
+						) : null}
+						{draft.command === undefined ? (
+							<MemorySection held={held} rules={rulesId} workspace={workspace} />
+						) : null}
 						<Section title={t("people")}>
 							<Share workspace={workspace} />
 						</Section>
 					</div>
 				</div>
 			</div>
+			{sheet.isOpen("run") ? (
+				<RunSheet
+					held={held}
+					onClose={() => {
+						sheet.close();
+					}}
+				/>
+			) : null}
+			{sheet.isOpen("template") ? (
+				<TemplateSheet
+					draft={draft}
+					onClose={() => {
+						sheet.close();
+					}}
+				/>
+			) : null}
 			{sheet.isOpen("edit") ? (
 				<DraftSheet
 					first={draft}
@@ -224,10 +351,13 @@ function Head({
 	held,
 	draft,
 	place,
+	onAsk,
 }: {
 	readonly held: HeldRules;
 	readonly draft: Draft;
 	readonly place: string;
+	/** Has the person say what each run asks for. */
+	readonly onAsk: () => void;
 }): ReactNode {
 	const t = useWords();
 	const action = useAction(held);
@@ -252,7 +382,13 @@ function Head({
 					data-routine-run=""
 					disabled={busy}
 					hierarchy="secondary"
-					onClick={() => void action.run(async (context) => run.runNow({}, context))}
+					onClick={() => {
+						if (held.data.setup.blanks.some(({ ask }) => ask)) {
+							onAsk();
+						} else {
+							void action.run(async (context) => run.runNow({}, context));
+						}
+					}}
 				>
 					{t("runNow")}
 				</Button>

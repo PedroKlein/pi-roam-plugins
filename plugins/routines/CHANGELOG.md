@@ -9,6 +9,13 @@
 - Each routine says what its runs may use. By default they only read files. Banned commands stay banned in scripts and
   subagents.
 - Limits on time, cost and failures in a row. A routine that pauses itself asks in the Inbox what to do.
+- Templates: a routine without your place and values, as a file. Four come with the plugin; make your own from a routine,
+  keep them, share them and import them.
+- Blanks: what differs from use to use is filled in once, or asked for at each Run now.
+- A routine can run a command instead of an agent, without a model and at no cost.
+- What came out goes to the Inbox or to a session: when there is something to say, always, or only after a failure.
+- Agents can start a routine that allows it, with values, and hear how it ended.
+- Up to ten starts for one routine, and a model of its own.
 - A check, a command that runs before each start: without output there is no run and no cost.
 - A routine can start when something happens in Pi: an agent answers, a session fails, an agent waits for a person, or
   another routine ends.

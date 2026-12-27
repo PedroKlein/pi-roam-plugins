@@ -1,27 +1,41 @@
 // A routine drafted by an agent, to read: when it starts, what it does, and what it asks for, set apart.
 import { InlineCode } from "@earendil-works/elanor-react";
 import type { ReactNode } from "react";
-import type { Draft } from "../contract.ts";
+import type { Blank, Draft } from "../contract.ts";
 import { CheckLine } from "./check-line.tsx";
 import { levelWords } from "./draft-fields.tsx";
 import { HappeningLine } from "./happening-field.tsx";
 import styles from "./routines.module.css";
-import { NextTimes } from "./starts-field.tsx";
+import { NextTimes, timeIn } from "./starts-field.tsx";
+import { TellsLine } from "./tells-field.tsx";
 import { whenWords } from "./when-words.ts";
 import { dollars, useWords } from "./words.ts";
 
 export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly runsAs?: string }): ReactNode {
 	const t = useWords();
-	const { when, zone, prompt, rounds, level, bans, tools, memory, needs, minutes, failures, check, on } = draft;
+	const { starts, zone, prompt, command, rounds, level, bans, tools, memory, needs, minutes, failures, check } = draft;
+	const { blanks, tells, callable, model } = draft;
 
 	return (
 		<dl className={styles["draft"]}>
 			<dt>{t("starts")}</dt>
 			<dd>
-				{on === undefined ? null : <HappeningLine on={on} />}
-				{when === undefined ? null : whenWords(when)}
-				{on === undefined && when === undefined ? t("onlyByHand") : null}
-				<NextTimes {...(when === undefined ? {} : { when })} zone={zone} />
+				{starts.length === 0 ? t("onlyByHand") : null}
+				{starts.map((start) => {
+					const when = timeIn(start);
+
+					return (
+						<div key={JSON.stringify(start)}>
+							{start.kind === "session" || start.kind === "routine" ? <HappeningLine on={start} /> : null}
+							{when === undefined ? null : (
+								<>
+									{whenWords(when)}
+									<NextTimes when={when} zone={zone} />
+								</>
+							)}
+						</div>
+					);
+				})}
 			</dd>
 			{check === undefined ? null : (
 				<>
@@ -33,16 +47,30 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 			)}
 			<dt>{t("does")}</dt>
 			<dd>
-				<p className={styles["prompt"]}>{prompt}</p>
+				{command === undefined ? (
+					<p className={styles["prompt"]}>
+						<Filled blanks={blanks} text={prompt} />
+					</p>
+				) : (
+					<InlineCode data-routine-command="">{command}</InlineCode>
+				)}
+				{model === undefined ? null : <p className={styles["quiet"]}>{`${t("model")}: ${model.model}`}</p>}
 				{rounds > 1 ? <p className={styles["quiet"]}>{t("roundsLine", rounds)}</p> : null}
+			</dd>
+			<dt>{t("tells")}</dt>
+			<dd>
+				<TellsLine tells={tells} />
 			</dd>
 			<div className={styles["asks"]} data-routine-asks={level}>
 				<b>{t("asksFor")}</b>
-				<p>{levelWords(level, t).name}</p>
+				<p>{command === undefined ? levelWords(level, t).name : t("commandAsks")}</p>
 				{needs === "" ? null : <p className={styles["quiet"]}>{needs}</p>}
-				{level === "commands" && bans.length > 0 ? <Codes label={t("bannedHere")} names={bans} /> : null}
-				{tools.length > 0 ? <Codes label={t("tools")} names={tools} /> : null}
+				{command === undefined && level === "commands" && bans.length > 0 ? (
+					<Codes label={t("bannedHere")} names={bans} />
+				) : null}
+				{command === undefined && tools.length > 0 ? <Codes label={t("tools")} names={tools} /> : null}
 				{memory ? <p>{t("withMemory")}</p> : null}
+				{callable ? <p>{t("callableLine")}</p> : null}
 			</div>
 			<dt>{t("limits")}</dt>
 			<dd>{t("limitsLine", minutes, dollars(draft.dollars), failures)}</dd>
@@ -54,6 +82,21 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 			)}
 		</dl>
 	);
+}
+
+/** A prompt with its blanks set apart: each its value, or what it asks for. */
+function Filled({ text, blanks }: { readonly text: string; readonly blanks: readonly Blank[] }): ReactNode {
+	return text.split(/(\{\{\s*[a-z][a-z0-9_]*\s*\}\})/).map((part, at) => {
+		const blank = at % 2 === 1 ? blanks.find(({ key }) => key === part.slice(2, -2).trim()) : undefined;
+
+		return blank === undefined ? (
+			part
+		) : (
+			<mark className={styles["blank"]} key={`${String(at)} ${blank.key}`}>
+				{blank.value || blank.label}
+			</mark>
+		);
+	});
 }
 
 function Codes({ label, names }: { readonly label: string; readonly names: readonly string[] }): ReactNode {

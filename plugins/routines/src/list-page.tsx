@@ -14,12 +14,14 @@ import {
 	useThing,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
-import { AllRoutines, type RoutineSummary, Rules, type RulesId } from "../contract.ts";
+import { AllRoutines, type Draft, type RoutineSummary, Rules, type RulesId, type Template } from "../contract.ts";
 import { AskBox } from "./ask-box.tsx";
 import { blankDraft, DraftSheet } from "./draft-sheet.tsx";
 import { usePlaces } from "./places-here.ts";
 import styles from "./routines.module.css";
 import { StateIcon } from "./state-icon.tsx";
+import { ImportSheet, TemplateList } from "./template-list.tsx";
+import { draftFrom } from "./templates.ts";
 import { useNow } from "./use-now.ts";
 import { comes, runWords, useWords } from "./words.ts";
 
@@ -32,7 +34,7 @@ interface Listed {
 
 const TABS = ["all", "needsYou", "running", "mine", "off"] as const;
 
-type Tab = (typeof TABS)[number];
+type Tab = (typeof TABS)[number] | "templates";
 
 const isRunning = ({ state }: RoutineSummary): boolean => state === "running" || state === "waiting";
 
@@ -75,12 +77,13 @@ export function RoutinesPage(): ReactNode {
 	const known = usePlaces();
 	const places = known ?? [];
 	const sheet = useSheet();
+	const [filled, setFilled] = useState<Draft>();
 	const links = useLinks();
 	const more = useAction();
 	const now = useNow();
 	const names = useTargetNames({ workspaces: listed.map(({ row }) => row.parent) });
 
-	const fits: Record<Tab, (summary: RoutineSummary) => boolean> = {
+	const fits: Record<(typeof TABS)[number], (summary: RoutineSummary) => boolean> = {
 		all: () => true,
 		needsYou,
 		running: isRunning,
@@ -88,9 +91,17 @@ export function RoutinesPage(): ReactNode {
 		off: ({ on, state }) => !on && state !== "paused",
 	};
 
-	const shown = listed.filter(({ summary }) => fits[tab](summary));
+	const templates = tab === "templates";
+	const shown = templates ? [] : listed.filter(({ summary }) => fits[tab](summary));
 	const groups = Map.groupBy(shown, ({ row }) => row.parent);
 	const [first] = places;
+
+	const fill = (template: Template): void => {
+		if (first !== undefined) {
+			setFilled(draftFrom(template, first.place));
+			sheet.open("fill");
+		}
+	};
 
 	return (
 		<div className={styles["screen"]} data-routines-page="">
@@ -108,40 +119,48 @@ export function RoutinesPage(): ReactNode {
 							hierarchy="secondary"
 							iconStart={<AddIcon />}
 							onClick={() => {
-								sheet.open("new");
+								sheet.open(templates ? "import" : "new");
 							}}
 						>
-							{t("byHand")}
+							{templates ? t("importTemplate") : t("byHand")}
 						</Button>
 					)}
 				</header>
-				<AskBox places={places} />
+				{templates ? null : <AskBox places={places} />}
+				{first === undefined && listed.length === 0 ? null : (
+					<Tabs.Root
+						onValueChange={(next: Tab) => {
+							setTab(next);
+						}}
+						value={tab}
+					>
+						<Tabs.List aria-label={t("routines")} className={styles["tabs"]}>
+							{TABS.filter((each) => each === "all" || listed.length > 0).map((each) => (
+								<Tabs.Tab className={styles["tab"]} data-routine-tab={each} key={each} value={each}>
+									{t(each)}
+									<span className={styles["count"]}>
+										{listed.filter(({ summary }) => fits[each](summary)).length}
+									</span>
+								</Tabs.Tab>
+							))}
+							{first === undefined ? null : (
+								<Tabs.Tab className={styles["tab"]} data-routine-tab="templates" value="templates">
+									{t("templates")}
+								</Tabs.Tab>
+							)}
+							<Tabs.Indicator className={styles["indicator"]} />
+						</Tabs.List>
+					</Tabs.Root>
+				)}
+				{templates ? <TemplateList onUse={fill} /> : null}
 				{hold.kind === "loading" ? <Text>{t("loading")}</Text> : null}
 				{hold.kind === "unavailable" ? <Text>{t("notReady")}</Text> : null}
 				{hold.kind === "failed" ? <ErrorLine text={hold.error} /> : null}
-				{hold.kind === "ready" && listed.length === 0 ? (
+				{!templates && hold.kind === "ready" && listed.length === 0 ? (
 					<Text>{t(known?.length === 0 ? "noPlaceYet" : "noneYet")}</Text>
 				) : null}
-				{listed.length === 0 ? null : (
+				{templates || listed.length === 0 ? null : (
 					<>
-						<Tabs.Root
-							onValueChange={(next: Tab) => {
-								setTab(next);
-							}}
-							value={tab}
-						>
-							<Tabs.List aria-label={t("routines")} className={styles["tabs"]}>
-								{TABS.map((each) => (
-									<Tabs.Tab className={styles["tab"]} data-routine-tab={each} key={each} value={each}>
-										{t(each)}
-										<span className={styles["count"]}>
-											{listed.filter(({ summary }) => fits[each](summary)).length}
-										</span>
-									</Tabs.Tab>
-								))}
-								<Tabs.Indicator className={styles["indicator"]} />
-							</Tabs.List>
-						</Tabs.Root>
 						{shown.length === 0 ? <Text>{t("noneHere")}</Text> : null}
 						{[...groups].map(([place, routines]) => (
 							<section key={place}>
@@ -167,6 +186,27 @@ export function RoutinesPage(): ReactNode {
 					</>
 				)}
 			</div>
+			{sheet.isOpen("import") ? (
+				<ImportSheet
+					onClose={() => {
+						sheet.close();
+					}}
+					onUse={fill}
+				/>
+			) : null}
+			{sheet.isOpen("fill") && filled !== undefined ? (
+				<DraftSheet
+					fill
+					first={filled}
+					onClose={() => {
+						sheet.close();
+					}}
+					onSaved={(routine) => {
+						links.open({ kind: "workspace", workspace: routine });
+					}}
+					places={places}
+				/>
+			) : null}
 			{sheet.isOpen("new") && first !== undefined ? (
 				<DraftSheet
 					first={blankDraft(first.place)}

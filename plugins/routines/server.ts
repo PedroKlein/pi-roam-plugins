@@ -2,18 +2,32 @@
 // session's wake-ups.
 import { defineFacet, forbidden } from "@earendil-works/pi-roam/v1";
 import { serveRequestTypes, serveSelections, thingInterface, workspaceServer } from "@earendil-works/pi-roam/v1/server";
-import { AllRoutines, Condition, LEAST, NewRoutine, Paused, Routine, Rules, Trigger, Work } from "./contract.ts";
+import {
+	AllRoutines,
+	Condition,
+	LEAST,
+	NewRoutine,
+	Paused,
+	Routine,
+	Rules,
+	SessionsHere,
+	Told,
+	Trigger,
+	Work,
+} from "./contract.ts";
 import { serveAgents } from "./src/agent.ts";
 import { serveChecks } from "./src/checks.ts";
 import { serveClock } from "./src/clock.ts";
+import { serveCommands } from "./src/command.ts";
 import { serveDesk } from "./src/desk.ts";
-import { SessionsHere, serveEvents } from "./src/events.ts";
+import { serveEvents } from "./src/events.ts";
 import { serveRules } from "./src/rules.ts";
 import { serveSchedules } from "./src/schedules.ts";
+import { serveShelf } from "./src/shelf.ts";
 import { serveWakeUps } from "./src/wake-ups.ts";
 
 export default defineFacet((host, facet) => {
-	serveRequestTypes(facet, [NewRoutine, Paused]);
+	serveRequestTypes(facet, [NewRoutine, Paused, Told]);
 	serveSelections(host, [AllRoutines, SessionsHere]);
 	thingInterface(host, Trigger);
 	thingInterface(host, Work);
@@ -37,6 +51,8 @@ export default defineFacet((host, facet) => {
 	serveChecks(host);
 	serveEvents(host);
 	serveAgents(host);
+	serveCommands(host);
+	serveShelf(host);
 	serveWakeUps(host);
 	serveDesk(host);
 });
