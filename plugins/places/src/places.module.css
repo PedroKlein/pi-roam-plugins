@@ -53,7 +53,7 @@
 	padding-block: 0;
 }
 
-.start :has(> [data-coding-start-composer]) {
+.start :has(> :is([data-coding-start-composer], [data-places-start])) {
 	max-inline-size: none;
 	padding-inline: var(--semantic-dimension-space-padding-x-large);
 }
@@ -81,6 +81,23 @@
 .start [data-coding-start-places] {
 	justify-content: flex-start;
 	margin-block-start: 0;
+}
+
+/* As tall as the box, so the page stays still when it comes. */
+.startLoading {
+	min-block-size: 124px;
+}
+
+.startsIn {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
+
+.startsIn [data-places-starts-in] {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
 }
 
 .columns {
@@ -478,8 +495,17 @@
 
 /* Roam's phone layout: the app pads the page itself, and the composer's box no longer reaches out of its column. */
 @media (width < 48rem) {
-	.start :has(> [data-coding-start-composer]) {
+	.start :has(> :is([data-coding-start-composer], [data-places-start])) {
 		padding-inline: 0;
+	}
+
+	.start [data-composer-footer],
+	.start [data-composer-footer] > :has(> .startsIn) {
+		flex-wrap: wrap;
+	}
+
+	.startsIn {
+		flex: 1 0 100%;
 	}
 
 	.page {

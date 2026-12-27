@@ -134,8 +134,28 @@ async function write(folder: string, { file, instructions, skills }: Written): P
 	}
 }
 
+/** Answers the plugin's `repos list` with the shop's repos. */
+async function withRepos(t: TestContext): Promise<void> {
+	const folder = await folderNamed(t, "machine");
+
+	const rows = ["storefront", "orders-api", "mailer", "infra"].map((name) => ({
+		path: repo(name),
+		fullPath: join(folder, name),
+	}));
+
+	await Promise.all(rows.map(async ({ fullPath }) => mkdir(fullPath, { recursive: true })));
+	await writeFile(join(folder, "shell"), `#!/bin/sh\necho '${JSON.stringify(rows)}'\n`, { mode: 0o755 });
+	const before = process.env["SHELL"];
+	process.env["SHELL"] = join(folder, "shell");
+
+	t.after(() => {
+		process.env["SHELL"] = before;
+	});
+}
+
 async function imported(t: TestContext, at: Stage) {
 	const folder = await folderNamed(t, "places");
+	await withRepos(t);
 	const by = { kind: "person", person: at.page.as.person } as const;
 	await modelIn(at.page, at.pi, ["ok"]);
 	await write(folder, PROFILE);
@@ -185,6 +205,7 @@ it("a workstream, its map, what its sessions get, and its profile", async (t) =>
 	const { work, checkout, open } = await imported(t, at);
 	await open(work, checkout);
 	await reads("Login sessions live in Postgres");
+	await browser.wait(`document.querySelector("[data-places-starts-in] strong")?.textContent === "storefront"`);
 	await shot("workstream");
 	await choose("Map");
 	await browser.click('button[title$="orders-api"]');
@@ -207,6 +228,17 @@ it("a workstream, its map, what its sessions get, and its profile", async (t) =>
 	await choose("Apply place.json again");
 	await browser.wait(`!document.body.innerText.includes("couldn't be used")`);
 	await shot("profile");
+});
+
+it("a message that names the repo to start in", async (t) => {
+	const at = await stage(t, "places", { viewport: { ...WINDOW, height: 560 } });
+	const { work, checkout, open } = await imported(t, at);
+	await open(work, checkout);
+	await at.browser.type('[contenteditable="true"]', "Refunds fail when orders-api retries");
+	await at.reads("Named in your message");
+	await at.browser.click("[data-places-starts-in]");
+	await at.browser.wait(`document.querySelector("[role=menu]")`);
+	await at.shot("start");
 });
 
 it("a workstream on a phone", async (t) => {

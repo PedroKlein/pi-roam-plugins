@@ -28,7 +28,7 @@ Profiles can hold profiles and workstreams; workstreams can hold workstreams; a 
 
 ## The place's page
 
-Each profile and workstream opens on one page: Roam's message box to start a session there, then what the place holds
+Each profile and workstream opens on one page: a message box to start a session there, then what the place holds
 and **What sessions get** (instructions, skills and the model, each opening to the places it comes from, top down).
 
 - A workstream shows its **Memory**, edited in place, and its **Repos**, each opening to its connections. **Map** draws
@@ -39,6 +39,21 @@ and **What sessions get** (instructions, skills and the model, each opening to t
   connect.
 
 On a phone there are only the lists.
+
+### Start in the right repo
+
+A session works in one folder and gets that folder's `AGENTS.md` and skills. On a workstream's page, name a repo in the
+message ("fix the retry bug in orders-api") and the session starts in it. **Starts in**, below the message box, shows
+where before you send. Click it to pick another repo or any folder.
+
+![The message names a repo, and the session will start in it](images/start.webp)
+
+- It looks for the repo's name as a whole word. With several, the first one named counts. With none, the session starts
+  in the workstream's first repo.
+- What you pick stays, whatever you type. **Undo** goes back to the message.
+- A repo that isn't on this machine can't be picked.
+- People who can't use this machine's repos get Roam's own message box, without this. Roam's start screen doesn't have it
+  either.
 
 ![The repos of a workstream and how they connect, one of them in another workstream](images/map.webp)
 
@@ -59,7 +74,7 @@ On a phone there are only the lists.
 - **Repos**: identities (`host/owner/repo`), resolved by the [`repos` CLI](https://github.com/PedroKlein/tools). The
   page's **Add** searches local repos and, with `repos search --remote`, your and your orgs' repos on every account `gh`
   is signed in to, and takes a pasted URL; a repo that isn't local is cloned with `repos resolve --clone`. A new
-  workstream's sessions start in its first local repo's default-branch worktree. **Add** needs Editor, as it reaches this
+  workstream's sessions start in its first local repo's default-branch worktree, unless the message names another. **Add** needs Editor, as it reaches this
   machine and your GitHub accounts; Participants can remove repos and change connections. Agents can do both, so a
   Participant can still ask one.
 - **References**: repos the workstream reads but doesn't change (an API, a library, docs), each with a reason; listed

@@ -103,8 +103,8 @@ afterEach(async () => {
 
 it("starts a session from a workstream's page", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await openShop();
-	await browser.type('[data-coding-start-composer] [contenteditable="true"]', "Check the cart.");
-	await browser.click('[data-coding-start-composer] button[aria-label="Send"]');
+	await browser.type('[contenteditable="true"]', "Check the cart.");
+	await browser.click('button[aria-label="Send"]');
 	await browser.wait(shows("The cart works."));
 	noErrors();
 });

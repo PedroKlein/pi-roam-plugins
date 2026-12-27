@@ -12,7 +12,6 @@ import {
 	WarningIcon,
 	type WorkspaceViewProps,
 } from "@earendil-works/pi-roam/v1/web";
-import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
 import { type JSX, useEffect, useMemo, useState } from "react";
 import {
 	ConfigKind,
@@ -35,6 +34,7 @@ import styles from "./places.module.css";
 import { NewWorkstreamButton, PlacesSection } from "./places-section.tsx";
 import { MapSection, type OwnerOf, ReposSection, useRepos } from "./repos-section.tsx";
 import { SessionGets } from "./session-gets.tsx";
+import { StartBox } from "./start-box.tsx";
 import { workstreamMap } from "./workstream-map.ts";
 import { WorkstreamMapSection } from "./workstream-map-section.tsx";
 
@@ -113,7 +113,8 @@ function Place({
 	);
 
 	const configHeld = config.kind === "ready" ? config.held : undefined;
-	const repos = useRepos(workspace, detail.repos === "" ? undefined : (detail.repos as IdOf<typeof ReposKind>));
+	const reposHold = useRepos(workspace, detail.repos === "" ? undefined : (detail.repos as IdOf<typeof ReposKind>));
+	const repos = reposHold.kind === "ready" ? reposHold.held : undefined;
 	const profile = detail.kind === "profile";
 	const places = useGraph(index, repos === undefined ? "" : JSON.stringify(repos.data));
 	const joins = useMemo(() => joinsOf(places), [places]);
@@ -135,7 +136,11 @@ function Place({
 					<PlaceMenu workspace={workspace} index={index} config={configHeld} />
 				</header>
 				<div className={styles["start"]}>
-					<StartComposer place={workspace} />
+					<StartBox
+						workspace={workspace}
+						repos={repos}
+						loading={detail.repos !== "" && reposHold.kind === "loading"}
+					/>
 				</div>
 				{configHeld !== undefined && <Problems config={configHeld} />}
 				{mapped === "repos" && repos !== undefined && (
