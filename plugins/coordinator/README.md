@@ -73,15 +73,15 @@ The threads are a tab next to the chat.
 
 ## What the agent gets
 
-Only the coordinator's own agent has these:
+The coordinator's main agent is told how to work with threads, and has these tools. No other session or subagent has them:
 
 | Tool | What it does |
 | --- | --- |
-| `pedroklein__coordinator__desk__start` | starts a thread on a task, in a repo or folder |
-| `pedroklein__coordinator__desk__tell` | gives a thread more to do |
-| `pedroklein__coordinator__desk__stop` | stops what a thread does now |
-| `pedroklein__coordinator__desk__look` | every thread and how it stands |
-| `pedroklein__coordinator__desk__answers` | what a thread answered lately, whole |
+| `start_thread` | starts a thread on a task, in a repo or folder |
+| `tell_thread` | gives a thread more to do |
+| `stop_thread` | stops what a thread does now |
+| `list_threads` | every thread and how it stands |
+| `read_thread` | what a thread answered lately, whole |
 
 ## Limits
 

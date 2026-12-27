@@ -189,7 +189,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 							};
 
 							await store.put(row, ctx);
-							await say(row.session, briefText(task, worktree), `start:${call}`, ctx);
+							await say(row.session, briefText(task, worktree, folder), `start:${call}`, ctx);
 
 							return threadOf(row);
 						}, given),

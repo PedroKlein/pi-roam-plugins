@@ -59,16 +59,10 @@ export interface World {
 	readonly place: WorkspaceId;
 	readonly session: SessionId;
 	readonly desk: DeskId;
-	readonly call: Calls;
 }
 
-/** Calls of the coordinator's tools, for a scripted answer. */
-export type Calls = (tool: string, args?: object) => string;
-
-export const callsOf =
-	(desk: DeskId): Calls =>
-	(tool, args = {}) =>
-		`tools.pedroklein__coordinator__desk__${tool}(${JSON.stringify({ desk, ...args })})`;
+/** Starts a thread, as a call in a scripted answer. */
+export const start = (thread: object): string => `tools.start_thread(${JSON.stringify(thread)})`;
 
 interface Options {
 	readonly plugins?: readonly string[];
@@ -79,7 +73,7 @@ interface Options {
  * model at `baseUrl` does. */
 export async function newWorld(
 	threads: readonly string[] | { readonly baseUrl: string },
-	coordinator: (call: Calls) => readonly string[],
+	coordinator: readonly string[],
 	{ plugins = [], shared = true }: Options = {},
 ): Promise<World> {
 	const server = await testServer({ plugins: [...PLUGINS, ...plugins], bases: "installed" }, context);
@@ -87,8 +81,8 @@ export async function newWorld(
 	const project = await newProject(server, owner, threads);
 	const session = await chat({ server, owner, ...project }, "Main", { shared });
 	const desk = await addDesk(server, owner, session);
-	const world = { server, owner, ...project, session, desk, call: callsOf(desk) };
-	await answersWith(world, session, coordinator(world.call));
+	const world = { server, owner, ...project, session, desk };
+	await answersWith(world, session, coordinator);
 
 	return world;
 }

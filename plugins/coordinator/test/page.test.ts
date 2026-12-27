@@ -26,7 +26,6 @@ import {
 	addDesk,
 	answersWith,
 	as,
-	callsOf,
 	chat,
 	must,
 	newProject,
@@ -34,6 +33,7 @@ import {
 	piOf,
 	script,
 	sessionCalled,
+	start,
 } from "./world.ts";
 
 const ASK = fileURLToPath(new URL("../../ask/", import.meta.url));
@@ -88,10 +88,10 @@ it("shows its threads beside the chat, and takes the answer to a question there"
 	const { browser } = page;
 	const world = { server: page.server, owner: page.as, place };
 	const session = await chat(world, "Coordinator");
-	const call = callsOf(await addDesk(page.server, page.as, session));
+	await addDesk(page.server, page.as, session);
 
 	await answersWith(world, session, [
-		script(call("start", { name: "Refunds in the order page", task: "Show refunds in the order page." })),
+		script(start({ name: "Refunds in the order page", task: "Show refunds in the order page." })),
 		"I started a thread for the order page.",
 		"The thread asks you one thing: should customers see the reason for a refund?",
 		"The order page now shows each refund with its reason.",

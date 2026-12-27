@@ -12,7 +12,7 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
 import { callAnswer, targetPath } from "@earendil-works/pi-roam/v1/testing";
-import { addDesk, answersWith, callsOf, chat } from "../plugins/coordinator/test/world.ts";
+import { addDesk, answersWith, chat, start } from "../plugins/coordinator/test/world.ts";
 import { Workstream } from "../plugins/places/contract.ts";
 import { folderNamed, homeWith, modelIn, PHONE, pluginFolder, type Stage, script, stage, WINDOW } from "./stage.ts";
 
@@ -74,19 +74,19 @@ async function atWork(t: TestContext) {
 	const world = { server: page.server, owner: page.as, place };
 	await chat(world, "Try the new date picker");
 	const session = await chat(world, "Coordinator");
-	const call = callsOf(await addDesk(page.server, page.as, session));
+	await addDesk(page.server, page.as, session);
 
-	const start = (name: string, repo: string, branch: string): string =>
-		`await ${call("start", { name, task: name, repo, branch })};`;
+	const begin = (name: string, repo: string, branch: string): string =>
+		`await ${start({ name, task: name, repo, branch })};`;
 
 	await answersWith(world, session, [
-		script(start("Refund endpoint", "orders-api", "feat/refund-endpoint")),
+		script(begin("Refund endpoint", "orders-api", "feat/refund-endpoint")),
 		"The order page and the mails both need refunds from orders-api, so I started a thread for the endpoint first.",
 		script(
 			PAUSE,
-			start("Send refund mails once", "mailer", "fix/one-refund-mail"),
+			begin("Send refund mails once", "mailer", "fix/one-refund-mail"),
 			PAUSE,
-			start("Refunds in the order page", "storefront", "feat/refunds-page"),
+			begin("Refunds in the order page", "storefront", "feat/refunds-page"),
 		),
 		"The endpoint is ready, so I started the order page in storefront and the double mail in mailer.",
 		"The order page asks you one thing: should customers see the reason for a refund?",

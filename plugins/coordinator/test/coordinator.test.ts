@@ -8,11 +8,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, Workspace } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, sessionOf, Workspace } from "@earendil-works/pi-roam/v1";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
-import { callAnswer, person } from "@earendil-works/pi-roam/v1/testing";
+import { callAnswer, person, testHarness } from "@earendil-works/pi-roam/v1/testing";
+import { fauxAssistantMessage, fauxText } from "@earendil-works/pi-roam/v1/worker";
 import { Desk } from "../contract.ts";
 import {
+	addDesk,
 	answerFirst,
 	answersWith,
 	as,
@@ -20,9 +22,11 @@ import {
 	endWorld,
 	manage,
 	newWorld,
+	PLUGINS,
 	say,
 	script,
 	sessionCalled,
+	start,
 	talkWith,
 	type World,
 } from "./world.ts";
@@ -55,11 +59,7 @@ const task = (name: string) => ({ name, task: `Do ${name}.` });
 const count = (text: string, part: string): number => text.split(part).length - 1;
 
 it("starts a thread and is told once what it answered", async () => {
-	const world = await started(["Fixed the login."], (call) => [
-		script(call("start", task("Fix login"))),
-		"Started.",
-		"All done.",
-	]);
+	const world = await started(["Fixed the login."], [script(start(task("Fix login"))), "Started.", "All done."]);
 
 	await say(world, world.session, "Fix the login.");
 	const talk = await talkWith(world, world.session, "All done.");
@@ -71,12 +71,10 @@ it("starts a thread and is told once what it answered", async () => {
 });
 
 it("hears what a person says to a thread, also after a restart, and never the same twice", async () => {
-	const world = await started(["First.", "Second."], (call) => [
-		script(call("start", task("T"))),
-		"Started.",
-		"Heard one.",
-		"Heard two.",
-	]);
+	const world = await started(
+		["First.", "Second."],
+		[script(start(task("T"))), "Started.", "Heard one.", "Heard two."],
+	);
 
 	await say(world, world.session, "Go.");
 	await talkWith(world, world.session, "Heard one.");
@@ -90,10 +88,10 @@ it("hears what a person says to a thread, also after a restart, and never the sa
 });
 
 it("lets no more than four threads work at once", async () => {
-	const world = await started([callAnswer("bash", { command: "sleep 15" })], (call) => [
-		script(...["A", "B", "C", "D", "E"].map((name) => call("start", task(name)))),
-		"Waiting.",
-	]);
+	const world = await started(
+		[callAnswer("bash", { command: "sleep 15" })],
+		[script(...["A", "B", "C", "D", "E"].map((name) => start(task(name)))), "Waiting."],
+	);
 
 	await say(world, world.session, "Go.");
 	const talk = await talkWith(world, world.session, "Waiting.");
@@ -108,12 +106,13 @@ it("says that a thread waits for a person, and what they answered", async () => 
 			"I asked.",
 			"Took Redis.",
 		],
-		(call) => [script(call("start", task("Store"))), "Started.", "Heard.", "Heard more."],
+		[script(start(task("Store"))), "Started.", "Heard.", "Heard more."],
 		{ plugins: [ASK] },
 	);
 
 	await say(world, world.session, "Go.");
 	const thread = await sessionCalled(world, "Store");
+	await talkWith(world, world.session, "Heard.");
 	await answerFirst(world, { answers: [{ picked: ["Redis"] }] });
 	await talkWith(world, thread, "Took Redis.");
 	const talk = await talkWith(world, world.session, "Heard more.");
@@ -133,7 +132,7 @@ it("says why a thread failed", async () => {
 	await once(http, "listening");
 	const baseUrl = `http://127.0.0.1:${String((http.address() as AddressInfo).port)}`;
 
-	const world = await started({ baseUrl }, (call) => [script(call("start", task("T"))), "Started.", "Heard."]);
+	const world = await started({ baseUrl }, [script(start(task("T"))), "Started.", "Heard."]);
 	await say(world, world.session, "Go.");
 
 	assert.match(
@@ -150,14 +149,17 @@ it("starts a thread on a repo in a new worktree of it, or in the folder it names
 	await writeFile(shell, `#!/bin/sh\necho "$2" >> ${folder}/asked\necho '{"path": "${folder}"}'\n`, { mode: 0o755 });
 	process.env["SHELL"] = shell;
 
-	const world = await started([callAnswer("bash", { command: "pwd" }), "Done."], (call) => [
-		script(
-			call("start", { ...task("Fix login!"), repo: "mailer" }),
-			call("start", { ...task("Read"), folder }),
-			call("start", { ...task("Both"), repo: "mailer", folder: "/tmp" }),
-		),
-		"Started.",
-	]);
+	const world = await started(
+		[callAnswer("bash", { command: "pwd" }), "Done."],
+		[
+			script(
+				start({ ...task("Fix login!"), repo: "mailer" }),
+				start({ ...task("Read"), folder }),
+				start({ ...task("Both"), repo: "mailer", folder: "/tmp" }),
+			),
+			"Started.",
+		],
+	);
 
 	await say(world, world.session, "Go.");
 	const talk = await talkWith(world, world.session, "Started.");
@@ -168,13 +170,14 @@ it("starts a thread on a repo in a new worktree of it, or in the folder it names
 	for (const name of ["Fix login!", "Read"]) {
 		const thread = await talkWith(world, await sessionCalled(world, name), "Done.");
 		assert.match(thread, new RegExp(`pi.tool-result: ${folder}`));
+		assert.equal(thread.includes(`Work in ${folder} itself`), name === "Read");
 	}
 
 	await rm(folder, { recursive: true });
 });
 
 it("follows a person's own session once they let it report, from then on", async () => {
-	const world = await started(["Before.", "After."], () => ["Heard."]);
+	const world = await started(["Before.", "After."], ["Heard."]);
 	const mine = await chat(world, "Mine");
 	await say(world, mine, "One.");
 	await talkWith(world, mine, "Before.");
@@ -188,7 +191,7 @@ it("follows a person's own session once they let it report, from then on", async
 });
 
 it("keeps a private coordinator's threads private", async () => {
-	const world = await started(["Done."], (call) => [script(call("start", task("T"))), "Started.", "Heard."], {
+	const world = await started(["Done."], [script(start(task("T"))), "Started.", "Heard."], {
 		shared: false,
 	});
 
@@ -199,10 +202,23 @@ it("keeps a private coordinator's threads private", async () => {
 	await assert.rejects(as(world, ann, async (ctx) => ctx.get(Workspace, { workspace: thread })));
 });
 
+it("tells a coordinator's main agent how it works, and no other session", async (t) => {
+	const { server, owner } = await started(["unused"], ["unused"]);
+	const h = await testHarness(server, { plugins: [PLUGINS[0]], settings: "agent thing" }, context);
+	t.after(async () => h.close(context));
+	h.respond([fauxAssistantMessage([fauxText("Hi.")])]);
+	await h.ask("Hello.", context);
+	assert.equal(h.sections().get("pedroklein-coordinator"), undefined);
+	await addDesk(server, owner, sessionOf(h.workspace));
+	h.respond([fauxAssistantMessage([fauxText("Hi.")])]);
+	await h.ask("Hello again.", context);
+	assert.match(h.sections().get("pedroklein-coordinator") ?? "", /You are the coordinator of this place/);
+});
+
 it("is made only in a session, and only its own agents run threads", async () => {
-	const world = await started(["unused"], () => ["unused"]);
+	const world = await started(["unused"], ["unused"]);
 	const other = await chat(world, "Other");
-	await answersWith(world, other, [script(world.call("start", task("X"))), "Tried."]);
+	await answersWith(world, other, [script(start(task("X"))), "Tried."]);
 	await say(world, other, "Go.");
 	assert.doesNotMatch(await talkWith(world, other, "Tried."), /ok \{/);
 	const by = { kind: "person", person: world.owner.person } as const;

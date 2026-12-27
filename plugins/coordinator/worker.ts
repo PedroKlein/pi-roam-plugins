@@ -1,10 +1,14 @@
-// The plugin on a session's worker: a coordinator's tools, and how it works.
+// The plugin on a session's worker: how a coordinator works, and its tools.
 import { defineFacet } from "@earendil-works/pi-roam/v1";
-import { thingTools } from "@earendil-works/pi-roam/v1/worker/harness";
+import { thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Desk } from "./contract.ts";
+import { coordinatorSection } from "./src/section.ts";
 import { deskTools } from "./src/tools.ts";
-import { DESCRIPTION, INSTRUCTIONS } from "./src/words.ts";
 
 export default defineFacet((_host, self) => {
-	thingTools(self, Desk, { description: DESCRIPTION, instructions: INSTRUCTIONS, tools: deskTools });
+	thingHarness(self, Desk, (desks, objects) => {
+		const own = desks.find(({ depth }) => depth === 0);
+
+		return own === undefined ? {} : { prompt: [coordinatorSection(objects)], tools: deskTools(own.thing) };
+	});
 });
