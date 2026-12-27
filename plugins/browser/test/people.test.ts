@@ -20,7 +20,7 @@ import {
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { person, SHOTS, within } from "@earendil-works/pi-roam/v1/testing";
-import { BrowserView, ToolsKind, VIEW_PATH } from "../contract.ts";
+import { BrowserView, PageOpener, ToolsKind, VIEW_PATH } from "../contract.ts";
 import { type Browsing, browsing, PAGE_SKIP, site, TOOLS, until } from "./browsing.ts";
 
 type Person = Browsing["page"]["as"];
@@ -91,6 +91,36 @@ it("lets the driver give control to who asks for it, or keep it", { skip: PAGE_S
 
 	await browser.wait(`!document.querySelector("[data-browser-asker]")`);
 });
+
+it(
+	"opens a page for a person who then has control, but not while someone else has it",
+	{ skip: PAGE_SKIP },
+	async () => {
+		await using pages = await site({ "/": "<title>Orders</title>" });
+		await using at = await browsing([]);
+		const ana = await person(at.page.server, { name: "Ana", in: [at.home], role: editor }, context);
+		const ben = await person(at.page.server, { name: "Ben", in: [at.home], role: participant }, context);
+
+		const open = async (who: Person) =>
+			as(at, who, async (ctx) =>
+				(await ctx.get(PageOpener, { session: at.session, conversation: MAIN })).open(
+					{ url: `${pages.url}/` },
+					ctx,
+				),
+			);
+
+		await assert.rejects(open(ben));
+		await open(ana);
+
+		assert.equal(at.look("get", "title")["title"], "Orders");
+
+		await view(at, ana, async (held, ctx) =>
+			chordUntil(held.driver, (driver) => driver?.you === true, within("control", ctx)),
+		);
+
+		await assert.rejects(open(at.page.as));
+	},
+);
 
 it("hides the live page from Viewers where the switch is off", { skip: PAGE_SKIP }, async () => {
 	await using at = await browsing([]);
