@@ -33,7 +33,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { callerOfPrincipal, givesTo, SessionAccess } from "@earendil-works/pi-roam/v1/server";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
-import { Quote, Result, type Source, Sources } from "../contract.ts";
+import { FoundPage, FoundPages, Quote, Result, type Source, Sources } from "../contract.ts";
 import { webPlugin } from "../plugin.ts";
 import { addressIn, pageOf, shortAddress } from "./address.ts";
 import { passageIn } from "./quote.ts";
@@ -66,6 +66,14 @@ const Texts = webPlugin.table("texts", {
 	key: ["session", "id"],
 });
 
+/** The pages behind one line of the chat. */
+const Calls = webPlugin.table("calls", {
+	version: 1,
+	columns: { session: SessionId, call: str(), pages: json(arr(FoundPage), { version: 1 }) },
+	key: ["session", "call"],
+});
+
+const Call = obj({ session: SessionId, call: str() });
 const Of = obj({ session: SessionId });
 const Key = { session: SessionId, id: str() };
 const Page = { title: str(), date: opt(str()), text: str() };
@@ -85,6 +93,8 @@ export const SourceStore = webPlugin.local("source-store", {
 		/** What is kept of a page: whether a person dropped it, and its text once read. */
 		page: method(obj({ session: SessionId, url: str() }), obj({ dropped: bool(), read: union([obj(Page), nul()]) })),
 		cite: method(obj({ session: SessionId, url: str(), quote: str() }), obj({ number: int(), url: str() })),
+		pages: queries(obj({ pages: arr(FoundPage) }), { of: Call }),
+		keepPages: method(obj({ session: SessionId, call: str(), pages: arr(FoundPage) })),
 		add: method(obj({ session: SessionId, text: str() })),
 		remove: method(obj(Key)),
 		want: method(obj(Key)),
@@ -146,12 +156,35 @@ export function serveSources(host: FacetHost<PiRoamPrincipal>): void {
 		},
 		{ admit: admitPresent },
 	);
+
+	host.serve(
+		FoundPages,
+		({ session, call }, principal, _admitted, self) => {
+			const store = self.get(SourceStore, {});
+
+			return {
+				pages: self.derive(
+					[self.liveQuery(store.pages.of, { session, call }, { first: 1 })],
+					([{ rows }]) => rows[0]?.pages ?? [],
+				),
+				keep: async ({ pages }, ctx) => {
+					if (callerOfPrincipal(principal).kind !== "agent") {
+						throw forbidden("web: only an agent keeps what it found");
+					}
+
+					return store.keepPages({ session, call, pages }, ctx);
+				},
+			};
+		},
+		{ admit: admitPresent },
+	);
 }
 
 function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(SourceStore, (_params, self) => {
 		const rows = self.table(Rows);
 		const texts = self.table(Texts);
+		const calls = self.table(Calls);
 		const of = ({ session }: { readonly session: SessionId }) => query(Rows).where((row) => eq(row.session, session));
 
 		type Tx = Parameters<Parameters<typeof self.tx>[0]>[0];
@@ -258,6 +291,22 @@ function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 
 					return { number, url: row.url };
 				}, ctx),
+			pages: self.queries(
+				calls,
+				{ map: ({ pages }) => ({ pages }) },
+				{
+					of: ({ session, call }) =>
+						query(Calls)
+							.where((row) => eq(row.session, session))
+							.where((row) => eq(row.call, call)),
+				},
+			),
+			keepPages: async (row, ctx) =>
+				write(async (tx) => {
+					tx.put(calls, row);
+
+					return Promise.resolve();
+				}, ctx),
 			add: async ({ session, text }, ctx) =>
 				write(async (tx) => {
 					const url = addressIn(text);
@@ -306,6 +355,7 @@ function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				write(async (tx) => {
 					tx.deleteWhere(rows, (row) => eq(row.session, session));
 					tx.deleteWhere(texts, (row) => eq(row.session, session));
+					tx.deleteWhere(calls, (row) => eq(row.session, session));
 
 					return Promise.resolve();
 				}, ctx),

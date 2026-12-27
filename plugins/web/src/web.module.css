@@ -189,17 +189,22 @@ button.press:hover {
 	overflow-wrap: anywhere;
 }
 
-.links,
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.links > :is(a, button) {
+	flex: 1;
+}
+
 .acts {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
 	margin-inline-start: -4px;
-}
-
-.links > * {
-	font: var(--semantic-typography-ui-secondary);
 }
 
 .moment {

@@ -269,6 +269,35 @@ export const Sources = webPlugin.remote("sources", {
 	},
 });
 
+export const FoundPage = obj({ title: str(), url: str() });
+
+/** A page behind a line of the chat. */
+export type FoundPage = Static<typeof FoundPage>;
+
+/** The pages a search found, or a call read: more than Pi Roam keeps with the call itself. Empty where none are kept. */
+export const FoundPages = webPlugin.remote("found-pages", {
+	version: 1,
+	params: { session: SessionId, call: str({ min: 1, max: 100 }) },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: { pages: arr(FoundPage) },
+	methods: {
+		/** Agents only. */
+		keep: method(obj({ pages: arr(FoundPage, { max: 100 }) }), nul()),
+	},
+});
+
+/** What the chat's line about a reading tells. */
+export interface ReadingLine {
+	readonly read: number;
+	readonly sites: readonly string[];
+	readonly moreSites: number;
+	readonly unread: number;
+	readonly notRead: readonly { readonly address: string; readonly why: WhyUnread }[];
+	/** The `call` of its `FoundPages`. */
+	readonly pages?: string;
+}
+
 const PageInput = obj({
 	url: str(),
 	why: oneOf("sign-in", "blocked"),
