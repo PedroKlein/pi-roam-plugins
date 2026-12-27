@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A session started from a workstream's page starts in the repo its message names. **Starts in**, below the message box,
+  shows which and lets you pick another repo or folder.
 - References can be pages: a `url` with a `name` and a reason, in `place.json`, under **Links** on a workstream's page, or
   with the `reference` tool. Prompts name them with their address. A page about one repo names it with `repo`, and shows
   with that repo too. The Repos kind goes to version 4, the index to

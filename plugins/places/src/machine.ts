@@ -39,7 +39,6 @@ export interface PlaceExport {
 	readonly children: readonly PlaceExport[];
 }
 
-const SHELL = process.env["SHELL"] ?? "/bin/zsh";
 const LOCAL_TTL_MS = 60_000;
 const REPO_FOLDER = /^([^/\s]+\.[^/\s]+\/[^/\s]+\/[^/\s]+)(\/.*)?$/;
 let localCache: { readonly at: number; readonly repos: Promise<LocalRepo[]> } | undefined;
@@ -249,8 +248,10 @@ async function readText(path: string): Promise<string | undefined> {
 }
 
 async function shell(command: string, timeout = 20_000): Promise<string> {
+	const login = process.env["SHELL"] ?? "/bin/zsh";
+
 	return new Promise((resolve, reject) => {
-		execFile(SHELL, ["-lic", command], { timeout, maxBuffer: 20_000_000 }, (error, stdout, stderr) => {
+		execFile(login, ["-lic", command], { timeout, maxBuffer: 20_000_000 }, (error, stdout, stderr) => {
 			if (error === null) {
 				resolve(stdout);
 

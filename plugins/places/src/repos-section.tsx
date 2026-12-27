@@ -6,6 +6,7 @@ import {
 	CloseIcon,
 	ErrorLine,
 	type Held,
+	type Hold,
 	LanIcon,
 	useAction,
 	useLinks,
@@ -33,11 +34,12 @@ export type OwnerOf = (repo: string) => PlaceNode | undefined;
 
 export type ReposHeld = Held<(typeof ReposKind)["contract"], typeof READ>;
 
-/** The repos hold of a workstream (`undefined` while it loads). */
-export function useRepos(workspace: WorkspaceId, thing: IdOf<typeof ReposKind> | undefined): ReposHeld | undefined {
-	const hold = useThing(ReposKind, workspace, thing, READ);
-
-	return hold.kind === "ready" ? hold.held : undefined;
+/** The repos hold of a workstream. */
+export function useRepos(
+	workspace: WorkspaceId,
+	thing: IdOf<typeof ReposKind> | undefined,
+): Hold<(typeof ReposKind)["contract"], typeof READ> {
+	return useThing(ReposKind, workspace, thing, READ);
 }
 
 /** The repos as a list, each opening to its connections. */
