@@ -1,0 +1,195 @@
+.resident {
+	position: fixed;
+	z-index: 5;
+	pointer-events: none;
+	transition-property: inset-inline-start, inset-block-end;
+	transition-timing-function: linear, ease-in-out;
+}
+
+.body {
+	display: block;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	pointer-events: auto;
+}
+
+/* The room above it is for letters and jumps: what lies under it there stays in reach. */
+.resident[data-doing="free"] .body,
+.resident[data-doing="work"] .body {
+	clip-path: inset(26% 0 0);
+}
+
+.body:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+}
+
+.badge,
+.tag,
+.line,
+.note {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.badge {
+	position: absolute;
+	inset-block-start: 26%;
+	inset-inline-end: 4px;
+	display: grid;
+	box-sizing: border-box;
+	min-inline-size: 20px;
+	block-size: 20px;
+	padding-inline: 5px;
+	place-items: center;
+	border-radius: 10px;
+	background: var(--semantic-color-text-information);
+	color: var(--semantic-color-background-canvas);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.said {
+	position: absolute;
+	inset-block-end: 16px;
+	pointer-events: auto;
+}
+
+.said[data-side="before"] {
+	inset-inline-end: calc(100% - 4px);
+}
+
+.said[data-side="above"] {
+	inset-block-end: 100%;
+	inset-inline-end: 0;
+}
+
+.said[data-side="after"] {
+	inset-inline-start: calc(100% - 4px);
+}
+
+.line,
+.tag,
+.note {
+	box-sizing: border-box;
+	margin: 0;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 8px;
+	background: var(--semantic-color-background-canvas);
+	box-shadow: 0 4px 16px rgb(0 0 0 / 14%);
+}
+
+.line {
+	inline-size: max-content;
+	max-inline-size: 210px;
+	padding: 6px 10px;
+}
+
+.tag {
+	position: absolute;
+	inset-block-end: 84%;
+	inset-inline-start: 50%;
+	padding: 2px 8px;
+	white-space: nowrap;
+	translate: -50% 0;
+}
+
+.note {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	inline-size: min(330px, calc(100vw - 32px));
+	max-block-size: 50dvh;
+	padding: 12px 14px;
+	overflow-y: auto;
+	font: var(--semantic-typography-ui-primary);
+	text-align: start;
+}
+
+.pressed {
+	gap: 4px;
+	cursor: pointer;
+}
+
+.note p,
+.note span {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 5;
+	overflow-wrap: anywhere;
+}
+
+.note b {
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.note small {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.note small:empty {
+	display: none;
+}
+
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.note .grow {
+	display: block;
+	flex: 1;
+}
+
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.list li + li {
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.list button,
+.list a {
+	display: flex;
+	flex-direction: column;
+	inline-size: 100%;
+	padding: 8px 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.list button:hover,
+.list a:hover {
+	color: var(--semantic-color-text-information);
+}
+
+@media (max-width: 767px) {
+	.said[data-side="before"],
+	.said[data-side="above"] {
+		position: fixed;
+		inset-inline: 16px;
+		inset-block-end: var(--above);
+	}
+
+	.note {
+		inline-size: 100%;
+	}
+}
+
+/* The drawing is replaced with each mood: a press that began on it would never become a click. */
+.body > * {
+	pointer-events: none;
+}
