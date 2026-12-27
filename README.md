@@ -24,6 +24,7 @@ for, how to use it, and pictures of it.
 | [Web](plugins/web/README.md) | Agents search the web with the providers you choose. Each number in an answer opens the passage behind it. |
 | [Browser](plugins/browser/README.md) | A browser for agents, which you can watch and take over. |
 | [Away](plugins/away/README.md) | Mac notifications when an agent asks, finishes or fails, and a Mac that stays awake meanwhile. |
+| [Pets](plugins/pets/README.md) | A small pet of your own that brings you the questions agents ask, and has a life of its own meanwhile. |
 
 **Set up Pi your way**
 

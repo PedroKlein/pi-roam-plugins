@@ -1,0 +1,181 @@
+// Pets as people and agents meet them: what a description must hold, whose pets are whose, what an agent draws, and who
+// is in a session together.
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	sessionOf,
+	until,
+	Workspace,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import {
+	owner as machineOwner,
+	type PagePerson,
+	person,
+	TEST_MODEL_PROVIDER,
+	type TestHarness,
+	type TestServer,
+	testHarness,
+	testServer,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { Look, Meeting, Mine, type Visitor } from "../contract.ts";
+import { framesOf } from "../src/frames.ts";
+import { type Drawn, MOODS, problemsOf } from "../src/pet.ts";
+import { FIRST, STARTERS } from "../src/starters.ts";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+
+const KITE: Drawn = {
+	pet: 1,
+	name: "Kite",
+	about: "A kite",
+	size: [10, 10],
+	colours: [{ key: "r", hex: "#ff0000" }],
+	gait: "float",
+	parts: [{ name: "sail", at: [2, 2], rows: [".rr.", "rrrr", ".rr."] }],
+};
+
+const isSomebody = (visitors: readonly Visitor[]): boolean => visitors.length > 0;
+
+describe("a pet's description", () => {
+	it("holds for every starter, which moves in every mood", () => {
+		for (const pet of STARTERS) {
+			assert.deepEqual(problemsOf(pet), []);
+
+			for (const mood of MOODS) {
+				const frames = framesOf(pet, mood).map(({ pixels }) => pixels.map((colour) => colour ?? ".").join(""));
+				assert.ok(new Set(frames).size > 1, `${pet.name} stands still when ${mood}`);
+			}
+		}
+	});
+
+	it("says where it is wrong", () => {
+		const [sail] = KITE.parts;
+		assert.ok(sail !== undefined);
+
+		assert.match(
+			problemsOf({ ...KITE, parts: [{ ...sail, rows: ["rx"] }] })[0] ?? "",
+			/sail: no colour is named "x"/,
+		);
+
+		assert.match(problemsOf({ ...KITE, parts: [{ ...sail, box: [2, 2] }] })[0] ?? "", /sail: give exactly one/);
+
+		assert.match(
+			problemsOf({ ...KITE, parts: [{ name: "tail", at: [0, 0], box: [1, 4] }] })[0] ?? "",
+			/needs its colour/,
+		);
+
+		assert.match(problemsOf({ ...KITE, colours: [{ key: "r", hex: "red" }] })[0] ?? "", /colours/);
+		assert.notDeepEqual(problemsOf({ pet: 1, name: "Url", about: "", sheet: "https://example.com/a.png" }), []);
+	});
+
+	it("shows another look in a mood", () => {
+		const [sail] = KITE.parts;
+		assert.ok(sail !== undefined);
+		const plain = { ...KITE, plain: true, parts: [{ ...sail, when: { sleep: { hidden: true } } }] };
+		assert.ok(framesOf(plain, "sleep").every(({ pixels }) => pixels.every((colour) => colour === undefined)));
+		assert.ok(framesOf(plain, "calm").every(({ pixels }) => pixels.includes("#ff0000")));
+	});
+});
+
+describe("pets on the server", () => {
+	let t: TestServer;
+	let h: TestHarness;
+	let ana: PagePerson;
+	let ben: PagePerson;
+
+	beforeEach(async () => {
+		t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+		h = await testHarness(t, { plugins: [ROOT] }, context);
+		ana = await machineOwner(t, context);
+		ben = await person(t, { name: "Ben" }, context);
+	});
+
+	afterEach(async () => {
+		try {
+			await h.close(context);
+		} finally {
+			await t.close(context);
+		}
+	});
+
+	const as = async <T>(who: PagePerson, work: (ctx: Ctx) => Promise<T>): Promise<T> =>
+		(await t.client(who, context)).root(work, context);
+
+	const petsOf = async (who: PagePerson) =>
+		as(who, async (ctx) => (await until((await ctx.get(Mine, {})).pets, () => true, ctx)).map(({ id }) => id));
+
+	const keep = async (who: PagePerson, id: string, pet: Drawn = KITE) =>
+		as(who, async (ctx) => (await ctx.get(Mine, {})).keep({ id, pet, place: null }, ctx));
+
+	const lookedAt = async (who: PagePerson, id: string) =>
+		as(who, async (ctx) => until((await ctx.get(Look, { id })).pet, () => true, ctx));
+
+	const call = (tool: string, args: object): string =>
+		`await tools.pedroklein__pets__hatchery__${tool}(${JSON.stringify(args)})`;
+
+	const ran = async (code: string): Promise<string> => {
+		const done = fauxAssistantMessage([fauxText("Done.")]);
+		h.respond([fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" }), done]);
+		assert.equal((await h.ask("Draw it.", context)).status, "done");
+
+		return h.results().at(-1)?.text ?? "";
+	};
+
+	it("belong to one person, who changes them and lets them go", async () => {
+		await keep(ana, "kite");
+		await keep(ana, "pip", FIRST);
+		await keep(ana, "kite", { ...KITE, name: "Dragon" });
+		assert.deepEqual(await petsOf(ana), ["kite", "pip"]);
+		assert.deepEqual(await petsOf(ben), []);
+
+		await assert.rejects(keep(ben, "kite"), /somebody else's/);
+		await as(ben, async (ctx) => (await ctx.get(Mine, {})).letGo({ id: "kite" }, ctx));
+		assert.deepEqual(await petsOf(ana), ["kite", "pip"]);
+
+		assert.equal((await lookedAt(ben, "kite"))?.name, "Dragon");
+
+		await as(ana, async (ctx) => (await ctx.get(Mine, {})).letGo({ id: "kite" }, ctx));
+		assert.deepEqual(await petsOf(ana), ["pip"]);
+	});
+
+	it("are drawn by an agent, who sees what it drew", async () => {
+		const guide = await ran(`const guide = ${call("guide", {})}; return guide.format + guide.examples;`);
+		assert.match(guide, /"Prickle"/);
+
+		const show = `const shown = ${call("show", { pet: KITE })};`;
+		const id = await ran(`${show} image(shown.image); return "id:" + shown.id;`);
+		const seen = await lookedAt(ana, /id:([\w-]+)/.exec(id)?.[1] ?? "");
+		assert.equal(seen?.name, "Kite");
+
+		assert.match(await ran(`return ${call("show", { pet: { ...KITE, outline: "z" } })}`), /no colour is named "z"/);
+		assert.match(await ran(`return ${call("show", { pet: { ...KITE, parts: [] } })}`), /parts/);
+	});
+
+	it("only meet in a session both may open", async () => {
+		const session = sessionOf(h.workspace);
+
+		const benSees = async () =>
+			as(ben, async (ctx) =>
+				until((await ctx.get(Meeting, { session, pet: "" })).visitors, isSomebody, within("Ana's pet", ctx)),
+			);
+
+		await assert.rejects(benSees());
+
+		const [seenByAna, seenByBen] = await as(ana, async (ctx) => {
+			const share = withTicks(await ctx.get(Workspace, { workspace: h.workspace }), "share");
+			await share?.setRole({ party: { kind: "person", person: ben.person }, role: "viewer" }, ctx);
+			const { visitors } = await ctx.get(Meeting, { session, pet: "kite" });
+
+			return Promise.all([until(visitors, isSomebody, within("Ben's pet", ctx)), benSees()]);
+		});
+
+		assert.deepEqual([seenByAna[0]?.name, seenByAna[0]?.pet], ["Ben", ""]);
+		assert.equal(seenByBen[0]?.pet, "kite");
+	});
+});

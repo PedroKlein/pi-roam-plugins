@@ -1,0 +1,172 @@
+.popup.popup {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	box-sizing: border-box;
+	inline-size: min(760px, 100%);
+	max-block-size: 92dvh;
+	padding: 24px 0 0;
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-inline: 32px;
+}
+
+.head h2 {
+	margin: 0;
+	font-size: 1.625rem;
+	line-height: 2rem;
+}
+
+.page,
+.card {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.page {
+	display: flex;
+	flex-direction: column;
+	gap: 32px;
+}
+
+.popup .page {
+	padding: 2px 32px 32px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.page section,
+.hatch,
+.preview {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.page h2:not(.head h2) {
+	margin: 0;
+	font-size: 1.125rem;
+	line-height: 1.5rem;
+}
+
+.page small,
+.card small {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.page b,
+.card b {
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.owned,
+.ready,
+.moods {
+	display: flex;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.owned {
+	flex-direction: column;
+	gap: 16px;
+}
+
+.owned > li,
+.preview {
+	padding: 12px 16px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 8px;
+}
+
+.owned > li {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.about,
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.grow {
+	flex: 1;
+}
+
+.looks {
+	display: flex;
+	justify-content: center;
+	min-inline-size: 112px;
+}
+
+.about .grow {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 140px;
+}
+
+.ready {
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.ready button {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 4px 8px 8px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: none;
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+
+.ready button:hover,
+.ready button[aria-pressed="true"] {
+	border-color: var(--semantic-color-text-information);
+}
+
+.ready button:focus-visible,
+.paste:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+}
+
+.paste {
+	flex: 1;
+	box-sizing: border-box;
+	min-inline-size: 180px;
+	min-block-size: 40px;
+	padding-inline: 12px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-surface);
+	color: inherit;
+	font: inherit;
+}
+
+.moods {
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 8px 0;
+}
+
+.moods li {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

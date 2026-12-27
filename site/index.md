@@ -29,6 +29,7 @@ Fifteen plugins for [Pi Roam](https://pi.dev). Take the ones you need: each work
 <a href="./browser"><img src="../plugins/browser/images/pane.webp" alt=""><strong>Browser</strong><span>A browser for agents, which you can watch and take over.</span></a>
 <a href="./routines"><img src="../plugins/routines/images/routines.webp" alt=""><strong>Routines</strong><span>Work that starts by itself, with limits on what each run may do.</span></a>
 <a href="./away"><img src="../plugins/away/images/menu.webp" alt=""><strong>Away</strong><span>Mac notifications when an agent needs you, and a Mac that stays awake.</span></a>
+<a href="./pets"><img src="../plugins/pets/images/ask.webp" alt=""><strong>Pets</strong><span>A small pet of your own that brings you what agents ask, and has a life meanwhile.</span></a>
 </div>
 
 ## Set up Pi your way

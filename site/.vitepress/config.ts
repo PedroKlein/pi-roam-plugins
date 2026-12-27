@@ -47,6 +47,7 @@ const groups = [
 			{ text: "Web", link: "/web" },
 			{ text: "Browser", link: "/browser" },
 			{ text: "Away", link: "/away" },
+			{ text: "Pets", link: "/pets", items: [{ text: "Pet files", link: "/pets/pet-file" }] },
 		],
 	},
 	{

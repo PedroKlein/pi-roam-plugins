@@ -1,0 +1,61 @@
+// Which sessions' runs ended, told from what the sessions' list says before and after.
+import type { SelectionRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+
+const LONG_MS = 60_000;
+
+/** A run that ended. */
+export interface Ended {
+	readonly session: WorkspaceId;
+	readonly name: string;
+	readonly place: WorkspaceId;
+	readonly minutes: number;
+	/** Why it failed; none when it finished. */
+	readonly failed: string | undefined;
+}
+
+interface Seen {
+	/** Since when it works; none when it doesn't. */
+	readonly since: number | undefined;
+	readonly answeredAt: number;
+	readonly hasFailed: boolean;
+}
+
+/** Follows the list: `ended` answers the runs that ended since it was last called, short ones only when they failed. */
+export class Runs {
+	readonly #seen = new Map<string, Seen>();
+
+	ended(rows: readonly SelectionRow[], now: number): readonly Ended[] {
+		return rows.flatMap(({ row, name, parent, summary: said }) => {
+			const summary = said as SessionSummary | null;
+
+			if (summary === null) {
+				return [];
+			}
+
+			const before = this.#seen.get(row);
+			const isBusy = summary.busy > 0;
+			const hasFailed = summary.run === "failed" && !isBusy;
+			const since = isBusy ? (before?.since ?? now) : undefined;
+			const answeredAt = isBusy && before?.since !== undefined ? before.answeredAt : summary.answeredAt;
+			this.#seen.set(row, { since, answeredAt, hasFailed });
+
+			if (before === undefined || isBusy) {
+				return [];
+			}
+
+			const ms = now - (before.since ?? now);
+			// A stopped run ends with neither a new answer nor a failure.
+			const hasFinished = ms >= LONG_MS && summary.answeredAt > before.answeredAt;
+			const failed = hasFailed && !before.hasFailed ? (summary.reason ?? "") : undefined;
+
+			return hasFinished || failed !== undefined
+				? [{ session: row as WorkspaceId, name, place: parent, minutes: Math.round(ms / LONG_MS), failed }]
+				: [];
+		});
+	}
+}
+
+export function isWorking(row: SelectionRow): boolean {
+	return ((row.summary as SessionSummary | null)?.busy ?? 0) > 0;
+}

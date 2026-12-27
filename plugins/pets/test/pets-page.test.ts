@@ -1,0 +1,315 @@
+// Pets as a person meets them in Pi.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { afterEach, beforeEach, it } from "node:test";
+import {
+	BACKGROUND_CONTEXT as context,
+	RequestInbox,
+	sessionOf,
+	until,
+	uuidv7,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { AgentConversation, ROOT_MAIN, SessionPresence } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	BROWSER_SKIP,
+	callAnswer,
+	DESKTOP,
+	type OpenedPage,
+	PHONE,
+	person,
+	SHOTS,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { Meeting, Mine } from "../contract.ts";
+import type { Drawn } from "../src/pet.ts";
+import { STARTERS } from "../src/starters.ts";
+import { type Living, living } from "./living.ts";
+
+/** An answer the test model can't read, so its request fails. */
+const BROKEN = callAnswer("codemode", { code: "return 1;" }).slice(0, -1);
+
+let page: OpenedPage | undefined;
+
+beforeEach(() => {
+	page = undefined;
+});
+
+afterEach(async () => page?.close(context));
+
+it("brings a question to the message box, where one press answers it", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server, ...pi } = await at(DESKTOP);
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail]")`);
+	await browser.screenshot(join(SHOTS, "pets-free.png"));
+	const other = await pi.sessionIn(pi.shop, "Move sessions to Postgres");
+	await pi.ask(other, "Which store should login sessions use?", ["Postgres", "Redis"]);
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box][data-doing=ask]")`);
+	await browser.wait(`document.querySelector("[data-pet-note]")?.innerText.includes("Which store")`);
+	await browser.screenshot(join(SHOTS, "pets-ask.png"));
+	await press("Redis");
+	await browser.wait(`document.querySelector("[data-pet=Pip]").dataset.doing === "free"`);
+	assert.equal(await waiting(), 0);
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("keeps a question for later, and lists several", { skip: BROWSER_SKIP }, async () => {
+	const { browser, ...pi } = await at(DESKTOP);
+	const other = await pi.sessionIn(pi.shop, "Move sessions to Postgres");
+	await pi.ask(other, "Which store?", ["Postgres", "Redis"]);
+	await browser.wait(`document.querySelector("[data-pet-note]")?.innerText.includes("Which store?")`);
+	await press("Later");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=nap] [data-pet-badge]")?.innerText === "1"`);
+	assert.equal(await waiting(), 1);
+
+	await pi.ask(other, "Drop the old table?", ["Yes", "No"]);
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=nap] [data-pet-badge]")?.innerText === "2"`);
+	await browser.click("[data-pet=Pip] button");
+	await browser.wait(`document.querySelector("[data-pet-note]")?.innerText.includes("2 agents wait for you")`);
+	await browser.screenshot(join(SHOTS, "pets-several.png"));
+
+	await browser.evaluate(
+		`[...document.querySelectorAll("[data-pet-note] li button")].find((e) => e.innerText.includes("Drop")).click()`,
+	);
+
+	await browser.wait(
+		`location.pathname.includes("~inbox/") && document.body.innerText.includes("Drop the old table?", ["Yes", "No"])`,
+	);
+
+	assert.deepEqual(browser.errors, []);
+});
+
+it("sends the pet that looks after the place", { skip: BROWSER_SKIP }, async () => {
+	const { browser, ...pi } = await at(DESKTOP);
+	await keep(STARTERS[1], null);
+	await keep(STARTERS[2], pi.setup);
+	await browser.wait(`document.querySelector("[data-pet=Moss]") && document.querySelector("[data-pet=Bolt]")`);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet=Pip]")`), null);
+
+	await pi.ask(await pi.sessionIn(pi.setup, "Clean up aliases"), "Remove the 6 unused aliases?", ["Yes", "No"]);
+	await browser.wait(`document.querySelector("[data-pet=Bolt][data-ground=box] [data-pet-note]")`);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet=Moss]").dataset.ground`), "rail");
+
+	await pi.ask(await pi.sessionIn(pi.shop, "Fix the cart test"), "Force push?", ["Yes", "No"]);
+	await browser.wait(`document.querySelector("[data-pet=Moss][data-ground=box] [data-pet-note]")`);
+	await browser.screenshot(join(SHOTS, "pets-two.png"));
+	assert.deepEqual(browser.errors, []);
+});
+
+it("stays with its note while that is open", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	// Every habit it picks is a walk.
+	const source = `{ const { random } = Math; Math.random = () => 0.3 + random() * 0.25; }`;
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source });
+	await browser.call("Page.reload");
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-mood=walk]")`);
+	await browser.click("[data-pet=Pip] button");
+	await browser.wait(`document.querySelector("[data-pet-note]")`);
+
+	const stayed = await browser.evaluate(`new Promise((done) => {
+		const started = Date.now();
+		let settled;
+		const look = setInterval(() => {
+			const left = document.querySelector("[data-pet-note]")?.getBoundingClientRect().left;
+			const since = Date.now() - started;
+			settled ??= since > 4000 ? left : undefined;
+			const hasStayed = left !== undefined && left === (settled ?? left);
+			if (!hasStayed || since > 10000) {
+				clearInterval(look);
+				done(hasStayed);
+			}
+		}, 50);
+	})`);
+
+	assert.equal(stayed, true);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("says from the sidebar that a run failed", { skip: BROWSER_SKIP }, async () => {
+	const { browser, ...pi } = await at(DESKTOP, [BROKEN]);
+	const other = await pi.sessionIn(pi.shop, "Clean up shell aliases");
+	await say(other, "Clean up.");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=told][data-ground=rail] [data-pet-note]")`);
+	await browser.wait(`document.querySelector("[data-pet-note]").innerText.includes("Clean up shell aliases")`);
+	await browser.screenshot(join(SHOTS, "pets-failed.png"));
+	assert.deepEqual(browser.errors, []);
+});
+
+it("only comes out for a question on a phone", { skip: BROWSER_SKIP }, async () => {
+	const { browser, ...pi } = await at(PHONE);
+	await browser.wait(`document.querySelector("[data-pets]") && document.querySelector('[contenteditable="true"]')`);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet]")`), null);
+	await pi.ask(await pi.sessionIn(pi.shop, "Move sessions"), "Which store?", ["Postgres", "Redis"]);
+	await browser.wait(`document.querySelector("[data-pet-note]")?.innerText.includes("Which store?")`);
+	await browser.screenshot(join(SHOTS, "pets-phone.png"));
+	assert.deepEqual(browser.errors, []);
+});
+
+it("keeps, shares, places and lets go of pets on their page", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await openPets();
+	await browser.wait(`document.querySelector("[data-owned=Pip]")`);
+	await press("Brew", "[data-pets-page]");
+	await browser.wait(`document.querySelector("[data-pet-preview=Brew]")`);
+	await browser.screenshot(join(SHOTS, "pets-page.png"));
+	await browser.click("[data-pet-keep]");
+	await browser.wait(`document.querySelector("[data-owned=Brew]") && !document.querySelector("[data-owned=Pip]")`);
+
+	await browser.type("[data-pet-paste]", JSON.stringify({ ...STARTERS[3], name: "Wisp" }));
+	await browser.wait(`document.querySelector("[data-pet-preview=Wisp]")`);
+	await browser.click("[data-pet-keep]");
+	await browser.wait(`document.querySelector("[data-owned=Wisp]")?.innerText.includes("only keeps you company")`);
+	await press("Let go", "[data-owned=Brew]");
+	await browser.wait(`!document.querySelector("[data-owned=Brew]")`);
+
+	await browser.evaluate(`document.querySelector("[data-pet-paste]").select()`);
+	await browser.call("Input.insertText", { text: "hello" });
+	await browser.wait(`document.querySelector("[data-pets-page]").innerText.includes("There is no pet in it")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("takes a Codex pet from its two files, and copies one to share", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await openPets();
+
+	await browser.evaluate(`(async () => {
+		const canvas = Object.assign(document.createElement("canvas"), { width: 1536, height: 1872 });
+		const brush = canvas.getContext("2d");
+		brush.fillStyle = "#7048e8";
+		[6, 8, 8, 4, 5, 8, 6, 6, 6].forEach((count, row) => {
+			for (let column = 0; column < count; column++) brush.fillRect(column * 192 + 60, row * 208 + 60 + column * 4, 72, 90);
+		});
+		const picture = await new Promise((done) => canvas.toBlob(done, "image/webp"));
+		const facts = { id: "blocky", displayName: "Blocky", description: "A block.", spritesheetPath: "spritesheet.webp" };
+		const files = new DataTransfer();
+		files.items.add(new File([JSON.stringify(facts)], "pet.json", { type: "application/json" }));
+		files.items.add(new File([picture], "spritesheet.webp", { type: "image/webp" }));
+		const input = document.querySelector("[data-pet-file]");
+		input.files = files.files;
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+	})()`);
+
+	await browser.wait(`document.querySelector("[data-pet-preview=Blocky]")`);
+	await browser.screenshot(join(SHOTS, "pets-codex.png"));
+	await browser.click("[data-pet-keep]");
+	await browser.wait(`document.querySelector("[data-owned=Blocky]")`);
+	const [blocky] = await mine();
+	assert.ok(blocky !== undefined && "sheet" in blocky);
+	assert.deepEqual(blocky.frames, [6, 8, 8, 4, 5, 8, 6, 6, 6]);
+	assert.equal(blocky.about, "A block.");
+
+	await browser.evaluate(`navigator.clipboard.writeText = async (text) => { window.copied = text; }`);
+	await browser.click('[aria-label="Copy Blocky to share"]');
+	assert.deepEqual(await browser.evaluate(`JSON.parse(window.copied)`), blocky);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("hatches a pet from a description", { skip: BROWSER_SKIP }, async () => {
+	const kite: Drawn = {
+		pet: 1,
+		name: "Kite",
+		about: "A kite who fears trees.",
+		size: [15, 15],
+		colours: [
+			{ key: "r", hex: "#d64550" },
+			{ key: "k", hex: "#2b2233" },
+		],
+		outline: "k",
+		gait: "float",
+		parts: [
+			{ name: "sail", at: [2, 0], oval: [11, 13], colour: "r" },
+			{ name: "eye", at: [5, 5], mirror: true, moves: "blink", rows: ["k", "k"] },
+		],
+	};
+
+	const code = `const shown = await tools.pedroklein__pets__hatchery__show(${JSON.stringify({ pet: kite })}); image(shown.image);`;
+	const { browser } = await at(DESKTOP, [callAnswer("codemode", { code }), "Kite is on the card."]);
+	await openPets();
+	await browser.type("[data-pet-describe]", "a kite who fears trees");
+	await browser.click("[data-pet-hatch]");
+	await browser.wait(`document.querySelector("[data-pet-preview=Kite]")`);
+	await browser.screenshot(join(SHOTS, "pets-hatched.png"));
+	await browser.click("[data-pet-keep]");
+	await browser.wait(`document.querySelector("[data-pet=Kite]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("greets the pets of others in the same session", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server, session } = await at(DESKTOP);
+	const ben = await person(server, { name: "Ben" }, context);
+
+	await (await server.client(here.as, context)).root(async (ctx) => {
+		const share = withTicks(await ctx.get(Workspace, { workspace: session }), "share");
+		await share?.setRole({ party: { kind: "person", person: ben.person }, role: "viewer" }, ctx);
+	}, context);
+
+	await (await server.client(ben, context)).root(async (ctx) => {
+		const [bolt] = STARTERS.slice(2);
+		assert.ok(bolt !== undefined);
+		await (await ctx.get(Mine, {})).keep({ id: "bens", pet: bolt, place: null }, ctx);
+		const presence = await ctx.get(SessionPresence, { session });
+		const { visitors } = await ctx.get(Meeting, { session, pet: "bens" });
+		await until(presence.count, (count) => count === 2, within("both", ctx));
+		await until(visitors, ([first]) => first !== undefined, within("the owner's pet", ctx));
+		await browser.wait(`document.querySelector("[data-visitor=Bolt]")?.innerText.includes("Bolt · Ben")`);
+		await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box][data-doing=meet]")`);
+		await browser.screenshot(join(SHOTS, "pets-meet.png"));
+	}, context);
+
+	await browser.wait(`!document.querySelector("[data-visitor]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+let here: Living;
+
+async function at(viewport: Parameters<typeof living>[0], script?: readonly string[]): Promise<Living> {
+	here = await living(viewport, script);
+	page = here;
+
+	return here;
+}
+
+async function press(label: string, inside = "body"): Promise<void> {
+	const found = `[...document.querySelectorAll(${JSON.stringify(`${inside} button, ${inside} a`)})].find((e) => e.checkVisibility() && (e.innerText.trim() === ${JSON.stringify(label)} || e.ariaLabel === ${JSON.stringify(label)}))`;
+	await here.browser.wait(found);
+	await here.browser.evaluate(`${found}.click()`);
+}
+
+async function waiting(): Promise<number> {
+	return (await here.server.client(here.as, context)).root(
+		async (ctx) => (await (await ctx.get(RequestInbox, {})).actionablePage({ limit: 10 }, ctx)).rows.length,
+		context,
+	);
+}
+
+async function openPets(): Promise<void> {
+	await here.browser.wait(`document.querySelector("[data-pet=Pip]")`);
+	await here.browser.click("[data-pet=Pip] button");
+	await press("Pets", "[data-pet-note]");
+	await here.browser.wait(`document.querySelector("[data-pets-page]")`);
+}
+
+async function mine() {
+	return (await here.server.client(here.as, context)).root(
+		async (ctx) => (await until((await ctx.get(Mine, {})).pets, () => true, ctx)).map(({ pet }) => pet),
+		context,
+	);
+}
+
+async function keep(pet: Drawn | undefined, place: WorkspaceId | null): Promise<void> {
+	assert.ok(pet !== undefined);
+
+	await (await here.server.client(here.as, context)).root(
+		async (ctx) => (await ctx.get(Mine, {})).keep({ id: uuidv7(), pet, place }, ctx),
+		context,
+	);
+}
+
+async function say(workspace: WorkspaceId, text: string): Promise<void> {
+	await (await here.server.client(here.as, context)).root(async (ctx) => {
+		const chat = await ctx.get(AgentConversation, { session: sessionOf(workspace), conversation: ROOT_MAIN });
+		await withTicks(chat, "send")?.submit({ parts: [text], whenBusy: "steer", requestId: uuidv7() }, ctx);
+	}, context);
+}
