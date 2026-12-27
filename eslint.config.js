@@ -17,7 +17,7 @@ const PLUGIN_IMPORTS = {
 			message:
 				"Plugins import Pi Roam only through @earendil-works/pi-roam/v1/* and the host packages (elanor-react, elanor-icons-react, elanor-markdown/react).",
 		},
-		{ regex: "^\\.\\./\\.\\./", message: "A plugin doesn't import files outside its own folder." },
+		{ regex: "^\\.\\./\\.\\./(?!\\.\\./testing/)", message: "A plugin doesn't import files outside its own folder." },
 	],
 };
 
