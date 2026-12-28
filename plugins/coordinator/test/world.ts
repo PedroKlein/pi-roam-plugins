@@ -9,6 +9,7 @@ import {
 	BACKGROUND_CONTEXT as context,
 	type FolderPath,
 	idOf,
+	type JsonValue,
 	type PersonId,
 	type PiRoamPrincipal,
 	Request,
@@ -70,10 +71,10 @@ interface Options {
 }
 
 /** A server whose coordinator says what `coordinator` answers, one a turn, and whose threads say `threads`, or what the
- * model at `baseUrl` does. */
+ * model at `baseUrl` does. Without `coordinator` it says the same as its threads. */
 export async function newWorld(
 	threads: readonly string[] | { readonly baseUrl: string },
-	coordinator: readonly string[],
+	coordinator?: readonly string[],
 	{ plugins = [], shared = true }: Options = {},
 ): Promise<World> {
 	const server = await testServer({ plugins: [...PLUGINS, ...plugins], bases: "installed" }, context);
@@ -82,7 +83,10 @@ export async function newWorld(
 	const session = await chat({ server, owner, ...project }, "Main", { shared });
 	const desk = await addDesk(server, owner, session);
 	const world = { server, owner, ...project, session, desk };
-	await answersWith(world, session, coordinator);
+
+	if (coordinator !== undefined) {
+		await answersWith(world, session, coordinator);
+	}
 
 	return world;
 }
@@ -92,16 +96,15 @@ export async function newProject(
 	server: TestServer,
 	owner: PagePerson,
 	script: readonly string[] | { readonly baseUrl: string },
+	name = "Home",
 ): Promise<Pick<World, "folder" | "place">> {
 	const folder = ids.folder(await mkdtemp(join(tmpdir(), "coordinator-")));
 	const by = { kind: "person", person: owner.person } as const;
 	const pi = await piOf(server);
-
-	const model =
-		"baseUrl" in script ? await backend(server, by, pi, script.baseUrl) : await scripted(server, owner, pi, script);
+	const model = await modelOf(server, owner, script);
 
 	const place = await server.host.root(async (ctx) => {
-		const at = { workspace: pi, name: "Home", input: { folder, model }, by };
+		const at = { workspace: pi, name, input: { folder, model }, by };
 
 		return (await makeWorkspace(await ctx.get(Things, {}), Project, at, ctx)).workspace;
 	}, context);
@@ -125,6 +128,17 @@ export async function endWorld({ server, folder }: World): Promise<void> {
 	await server.close(context);
 	await rm(folder, { recursive: true, force: true });
 }
+
+const modelOf = async (
+	server: TestServer,
+	owner: PagePerson,
+	says: readonly string[] | { readonly baseUrl: string },
+) => {
+	const pi = await piOf(server);
+	const by = { kind: "person", person: owner.person } as const;
+
+	return "baseUrl" in says ? backend(server, by, pi, says.baseUrl) : scripted(server, owner, pi, says);
+};
 
 const scripted = async (server: TestServer, by: PagePerson, workspace: WorkspaceId, script: readonly string[]) => ({
 	provider: await testModelProvider(server, { workspace, by, script }, context),
@@ -191,14 +205,13 @@ const feedOf = async (session: SessionId, ctx: Client) => {
 	return ctx.get(AgentConversation, { session, conversation });
 };
 
-/** From now on `session` says what `script` answers. */
+/** From now on `session` says what `says` answers, or what the model at `baseUrl` does. */
 export async function answersWith(
 	w: Pick<World, "server" | "owner">,
 	session: SessionId,
-	answers: readonly string[],
+	says: readonly string[] | { readonly baseUrl: string },
 ): Promise<void> {
-	const pi = await piOf(w.server);
-	const model = await scripted(w.server, w.owner, pi, answers);
+	const model = await modelOf(w.server, w.owner, says);
 
 	await as(w, w.owner, async (ctx) =>
 		must(withTicks(await agentOf(session, ctx), "configure")).setModel({ model }, ctx),
@@ -275,8 +288,8 @@ export async function soon<T>(wait: Promise<T>, shown: () => string): Promise<T>
 	}
 }
 
-/** The owner answers the first question in their Inbox. */
-export const answerFirst = async (w: World, answer: unknown): Promise<unknown> =>
+/** The owner answers the first question in their Inbox, or declines it. */
+export const answerFirst = async (w: World, answer: unknown): Promise<JsonValue> =>
 	as(w, w.owner, async (ctx) => {
 		const inbox = await ctx.get(RequestInbox, {});
 		const ends = Date.now() + 30_000;
@@ -287,7 +300,11 @@ export const answerFirst = async (w: World, answer: unknown): Promise<unknown> =
 			if (row !== undefined) {
 				const open = await ctx.get(Request, { request: row.request });
 
-				return open.answer?.({ answer } as Parameters<NonNullable<typeof open.answer>>[0], ctx);
+				await (answer === null
+					? open.decline?.({}, ctx)
+					: open.answer?.({ answer } as Parameters<NonNullable<typeof open.answer>>[0], ctx));
+
+				return row.input;
 			}
 
 			await setTimeout(200);

@@ -1,11 +1,20 @@
 // The plugin on the page: how a coordinator is made, its threads beside the chat, and its part of a Workstream's page.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { CallSplitIcon, Components, componentOf, MakeElsewhere, thingPage } from "@earendil-works/pi-roam/v1/web";
+import {
+	CallSplitIcon,
+	Components,
+	componentOf,
+	MakeElsewhere,
+	requestForm,
+	thingPage,
+} from "@earendil-works/pi-roam/v1/web";
 import { modalRouteView, openModalRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import { composerPart, entryRenderer, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { Desk, Report } from "./contract.ts";
+import { Arrived, Desk, Posted, Report, SendLetter } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { coordinatorPlugin } from "./plugin.ts";
+import { ArrivedCard, PostedLine } from "./src/letter-cards.tsx";
+import { LetterForm } from "./src/letter-form.tsx";
 import { NewCoordinator, NewCoordinatorDialog, placeRoute } from "./src/new-coordinator.tsx";
 import { ReportCard } from "./src/report-card.tsx";
 import { ThreadsButton } from "./src/threads-button.tsx";
@@ -37,6 +46,9 @@ export default defineFacet((_host, self) => {
 	]);
 
 	entryRenderer(self, Report, ReportCard);
+	entryRenderer(self, Arrived, ArrivedCard);
+	entryRenderer(self, Posted, PostedLine);
+	requestForm(self, SendLetter, LetterForm, { icon: CallSplitIcon, keepDraft: true });
 	self.contribute(Components, [componentOf(PlaceStart, WorkstreamStart)]);
 	composerPart(self, { slot: "below", part: coordinatorPlugin.id("threads-button"), component: ThreadsButton });
 	composerPart(self, { slot: "controls", part: coordinatorPlugin.id("send-to"), component: SendTo });

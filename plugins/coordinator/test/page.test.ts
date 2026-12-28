@@ -116,6 +116,32 @@ it("shows its threads beside the chat, and takes the answer to a question there"
 	noErrors();
 });
 
+it("sends a message to another coordinator as the person changed it", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = page;
+	const world = { server: page.server, owner: page.as, place };
+	const [session, other] = [await chat(world, "Checkout"), await chat(world, "Search")];
+	await addDesk(page.server, page.as, session);
+	await addDesk(page.server, page.as, other);
+	await answersWith(world, other, ["I will look."]);
+	const letter = JSON.stringify({ to: "Search", message: "Refunds are" });
+	await answersWith(world, session, [script(`tools.write_coordinator(${letter})`), "Send it if it is right."]);
+	await page.open(await pathTo(session));
+	await browser.wait(shows("No threads yet"));
+	await browser.type(FIELD, "Tell search.");
+	await browser.click('button[aria-label="Send"]');
+	await browser.wait('document.querySelector("[data-letter] textarea") !== null');
+	await browser.wait(shows("Only you can read it there."));
+	await browser.evaluate('document.querySelector("[data-letter] textarea").setSelectionRange(99, 99)');
+	await browser.type("[data-letter] textarea", " new.");
+	await browser.click("[data-letter-send]");
+	await browser.wait(shows("Sent to Search. The answer will come here."));
+	await page.open(await pathTo(other));
+	await browser.wait(shows("I will look."));
+	assert.equal(await browser.evaluate(shows("The coordinator of Checkout, sent by")), true);
+	assert.equal(await browser.evaluate(shows("Refunds are new.")), true);
+	noErrors();
+});
+
 it("is a Workstream's own, made by the first message to it", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = page;
 

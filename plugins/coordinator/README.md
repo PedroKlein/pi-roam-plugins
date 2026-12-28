@@ -47,6 +47,34 @@ opens it again.
 The coordinator hears of each run once, when it ends: with its answer, or because it failed, was stopped or waits for you.
 Reports are kept when Pi restarts.
 
+## Coordinators that write to each other
+
+When something in another place matters, the coordinator can write to the coordinator there. Ask it to, or let it suggest
+it. You see the message first, on a card:
+
+![A card with the message to the coordinator of Faster search, and the buttons Don't send and Send](images/message.webp)
+
+Change the text if you want, then press **Send**. Nothing leaves before that. The other coordinator gets the message with
+your name on it, and its answer comes back into your chat by itself.
+
+![The message was sent, and the other coordinator's answer is in the chat](images/answered.webp)
+
+- **One answer for each message.** To say more, a coordinator writes a new message, and that is a new card.
+- **Who reads it.** The card names who can read the message there. When one of them can't open your coordinator, it warns
+  you. An answer that would reach such people is also shown on a card first, on their side.
+- **Information, not orders.** The other coordinator starts threads for a message only if whoever sent it may also write to
+  that coordinator. Otherwise it asks someone there.
+- **Private coordinators** can write to others and get their answer, but nobody can write to them first.
+
+### Keep places apart
+
+Coordinators can write to each other where Pi Roam lets sessions do so, which is everywhere in one Pi unless you change
+it. To close a place off, open its settings, then **Agent to agent**, **Override here**. No messages go in or out from then
+on, except the answer to one that was already sent.
+
+This card is only for coordinators. Other sessions and threads can still use Pi Roam's own Agent to agent tools, which
+send without asking you.
+
 ## Where threads work
 
 | The coordinator names | The thread works in |
@@ -73,7 +101,7 @@ The threads are a tab next to the chat.
 
 ## What the agent gets
 
-The coordinator's main agent is told how to work with threads, and has these tools. No other session or subagent has them:
+The coordinator's main agent is told how to work with threads and other coordinators, and has these tools. No other session or subagent has them:
 
 | Tool | What it does |
 | --- | --- |
@@ -82,9 +110,13 @@ The coordinator's main agent is told how to work with threads, and has these too
 | `stop_thread` | stops what a thread does now |
 | `list_threads` | every thread and how it stands |
 | `read_thread` | what a thread answered lately, whole |
+| `list_coordinators` | the coordinators it can write to |
+| `write_coordinator` | shows people a message to another coordinator, to send or not |
+| `answer_coordinator` | answers a message of another coordinator, once |
 
 ## Limits
 
 - Each working thread is a process with a model of its own, so it costs memory and money. There is no limit on cost.
 - Worktrees stay when a thread is done. Remove them with `repos` or git.
 - A coordinator can't be the thread of another one, and a session reports to one coordinator only.
+- Coordinators write to each other only within one Pi.

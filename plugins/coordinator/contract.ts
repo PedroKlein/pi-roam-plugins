@@ -11,10 +11,14 @@ import {
 	obj,
 	oneOf,
 	opt,
+	PersonId,
 	participant,
+	type RequestId,
+	Server,
 	SessionId,
 	type Static,
 	str,
+	union,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
 import { ControlAnswer } from "@earendil-works/pi-roam/v1/sessions";
@@ -117,3 +121,83 @@ export type ReportData = Readonly<{ session: SessionId; outcome: Outcome; answer
 
 /** A thread's report in the coordinator's chat, as the page draws it; the agent reads a text of its own. */
 export const Report = coordinatorPlugin.entry<ReportData>("report");
+
+const Text = str({ min: 1, max: 20_000 });
+const Reader = obj({ person: PersonId, name: str() });
+
+/** Someone who can read a coordinator's chat. */
+export type Reader = Static<typeof Reader>;
+
+const Letter = obj({
+	to: SessionId,
+	/** What people call the other coordinator's place, and this one's. */
+	toName: str(),
+	fromName: str(),
+	text: Text,
+	/** The message this answers, `""` for a new one. */
+	answers: str(),
+	readers: arr(Reader),
+	/** The readers there who can't open the coordinator it comes from. */
+	outsiders: arr(Reader),
+});
+
+/** What a coordinator wants to write to another one. */
+export type Letter = Static<typeof Letter>;
+
+const LetterAnswer = obj({ text: Text });
+
+export type LetterAnswer = Static<typeof LetterAnswer>;
+
+/** Asks people here whether a message may leave; it goes with the text they answer. */
+export const SendLetter = coordinatorPlugin.request("letter", {
+	version: 1,
+	input: Letter,
+	answer: LetterAnswer,
+	answeredBy: { atLeast: participant },
+	raisedBy: "agents",
+	workerRaise: true,
+	// The plugin's waiting task sends it and notes that in the chat.
+	notice: false,
+	title: messages.message("letterTitle"),
+	describe: ({ answers, toName }) => `${answers === "" ? "Message" : "Answer"} to the coordinator of ${toName}`,
+});
+
+/** A coordinator this one may write to. */
+export const Known = obj({ coordinator: SessionId, place: str(), name: str() });
+
+const Delivered = obj({
+	state: oneOf("sent", "declined", "failed"),
+	to: str(),
+	by: str(),
+	text: str(),
+	why: str(),
+});
+
+/** What became of a message once people here had their say. */
+export type Delivered = Static<typeof Delivered>;
+
+/** What coordinators write to each other, for the worker of the one that writes. */
+export const Post = coordinatorPlugin.remote("post", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: {},
+	methods: {
+		known: method(obj({}), arr(Known)),
+		write: method(obj({ to: str(), text: Text }), Letter),
+		/** An answer goes at once, unless someone there can't open this coordinator: then people here are asked. */
+		answer: method(obj({ message: str(), text: Text }), union([Letter, nul()])),
+		deliver: method(obj({ request: str<RequestId>(), letter: Letter }), Delivered),
+	},
+});
+
+export type ArrivedData = Readonly<{ text: string }>;
+
+/** What another coordinator wrote, as the page draws it. */
+export const Arrived = coordinatorPlugin.entry<ArrivedData>("arrived");
+
+export type PostedData = Readonly<{ state: Delivered["state"]; to: string; answer: boolean; why: string }>;
+
+/** What became of a message this coordinator wrote. */
+export const Posted = coordinatorPlugin.entry<PostedData>("posted");
