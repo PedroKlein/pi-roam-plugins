@@ -127,6 +127,11 @@ The computer has to reach Pi at the address in the commands. A Pi that you only 
 can't be reached from anywhere else. Use an address with HTTPS: without it, the network in between can read the code and the
 work.
 
+In a company network the runner may need one of these variables, set before `node`:
+
+- `NODE_USE_ENV_PROXY=1`, so that it connects through the proxy in `HTTPS_PROXY`. Node ignores that one otherwise.
+- `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`, for a Pi or a proxy whose certificate comes from the company itself.
+
 The runner has to keep running. After a restart of the computer, start it again without `--code`: it keeps its token in
 `~/.local/share/pi-sandbox-runner`. Two computers with the same host name each need a `--name` of their own.
 
