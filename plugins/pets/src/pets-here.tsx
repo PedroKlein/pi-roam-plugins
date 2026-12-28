@@ -233,7 +233,8 @@ function Residents(props: {
 					post={isNarrow ? undefined : postOf(owned.id)}
 					scale={SCALES[size]}
 					thinksIn={(here ?? rows?.[0])?.row as WorkspaceId | undefined}
-					watched={thinks && here !== undefined && of(here.row as WorkspaceId) === owned.id ? here : undefined}
+					thinks={thinks}
+					watched={here !== undefined && of(here.row as WorkspaceId) === owned.id ? here : undefined}
 					{...rowOf(owned, isOver)}
 				/>
 			))}

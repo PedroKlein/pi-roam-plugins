@@ -16,6 +16,8 @@ export interface Senses {
 	readonly isTyping: boolean;
 	readonly isNight: boolean;
 	readonly mayWalk: boolean;
+	/** Along what it climbed. */
+	readonly mayPace: boolean;
 	readonly mayClimb: boolean;
 	/** Sits on something, away from its own ground. */
 	readonly isUp: boolean;
@@ -81,7 +83,7 @@ export function needsAfter(needs: Needs, urge: Urge): Needs {
 
 function urgesOf(needs: Needs, nature: Nature, senses: Senses): Record<Urge, number> {
 	const { energy, curiosity, company } = needs;
-	const { isWorking, isTyping, isNight, mayWalk, mayClimb, isUp, hasNews } = senses;
+	const { isWorking, isTyping, isNight, mayWalk, mayPace, mayClimb, isUp, hasNews } = senses;
 	const trait = (name: keyof Nature) => (nature[name] ?? 5) / 5;
 	const calm = isTyping ? 0.2 : 1;
 	const tired = 1 - energy;
@@ -89,7 +91,7 @@ function urgesOf(needs: Needs, nature: Nature, senses: Senses): Record<Urge, num
 	return {
 		idle: 3,
 		look: 1.5,
-		stroll: mayWalk ? (1 + 4 * curiosity) * trait("lively") * energy * calm : 0,
+		stroll: mayWalk || mayPace ? (1 + 4 * curiosity) * trait("lively") * energy * calm : 0,
 		explore: mayClimb ? 8 * curiosity ** 2 * trait("curious") * energy * calm : 0,
 		return: isUp && mayWalk ? 1 + 3 * tired : 0,
 		read: trait("curious"),

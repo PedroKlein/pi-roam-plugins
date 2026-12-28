@@ -47,6 +47,8 @@ export interface World {
 	readonly seek: (where: Aloft, isTold: boolean) => boolean;
 	/** Picks the ledge right under a spot, if there is one. */
 	readonly settleUnder: (x: number, y: number) => Seat | undefined;
+	/** Walks to another spot of the ledge it is on; whether there is one. */
+	readonly pace: () => boolean;
 	readonly leave: () => void;
 }
 
@@ -159,6 +161,20 @@ export function useWorld({ width, height }: Size): World {
 
 			return { ...under, offset };
 		},
+		pace: () => {
+			const offset =
+				seat === undefined
+					? undefined
+					: freeSpot(seat.ground, { width, height }, (one) => Math.abs(one - seat.offset) >= width);
+
+			if (seat === undefined || offset === undefined) {
+				return false;
+			}
+
+			sit(seat, offset);
+
+			return true;
+		},
 		leave: useCallback(() => {
 			setSeat(undefined);
 		}, []),
@@ -238,14 +254,22 @@ function isSeen(element: Element, { left, bottom }: Ground, across: number): boo
 }
 
 /** A spot on `ground`, from its left end, where a pet covers neither words nor anything to press. */
-function freeSpot({ left, right, bottom }: Ground, { width, height }: Size): number | undefined {
+function freeSpot(
+	{ left, right, bottom }: Ground,
+	{ width, height }: Size,
+	isWanted: (offset: number) => boolean = () => true,
+): number | undefined {
 	const room = right - left - width;
 	const floor = window.innerHeight - bottom;
 
-	return shuffled(Array.from({ length: TRIES }, (_try, at) => Math.round((room * at) / (TRIES - 1)))).find((offset) =>
-		[0.2, 0.35, 0.5, 0.65, 0.8].every((across) =>
-			[0.06, 0.18, 0.3, 0.42, 0.54, 0.64].every((up) => isBare(left + offset + width * across, floor - height * up)),
-		),
+	return shuffled(Array.from({ length: TRIES }, (_try, at) => Math.round((room * at) / (TRIES - 1)))).find(
+		(offset) =>
+			isWanted(offset) &&
+			[0.2, 0.35, 0.5, 0.65, 0.8].every((across) =>
+				[0.06, 0.18, 0.3, 0.42, 0.54, 0.64].every((up) =>
+					isBare(left + offset + width * across, floor - height * up),
+				),
+			),
 	);
 }
 

@@ -123,6 +123,26 @@ export const PONDER: Trick = {
 	],
 };
 
+/** The agent answered. */
+export const CHEER: Trick = {
+	name: "cheer",
+	steps: [
+		{ ms: 120, stretch: [112, 84] },
+		{ ms: 220, mood: "done", by: [0, -8], stretch: [92, 112] },
+		{ ms: 180, mood: "done", stretch: [110, 88] },
+		{ ms: 900, mood: "done" },
+	],
+};
+
+/** The agent's run failed. */
+export const SIGH: Trick = {
+	name: "sigh",
+	steps: [
+		{ ms: 500, mood: "failed", stretch: [106, 90] },
+		{ ms: 2200, mood: "failed" },
+	],
+};
+
 /** Stops whatever it was at. */
 export const REST: Trick = { name: "rest", steps: [{ ms: 150 }] };
 

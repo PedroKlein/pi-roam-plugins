@@ -1,5 +1,6 @@
 // One pet on the page: it lives its life, brings what its errand is, takes a poke or a stroke, and does what it is told.
 import type { RequestView, SelectionRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Act, Owned, Place, Post, Said } from "../contract.ts";
 import { useHear, useThoughts } from "./brain-here.ts";
@@ -14,7 +15,7 @@ import { freeSpot, isOutOfTheWay } from "./room.ts";
 import { anyOf, type Freedom, msOf, useRoutine } from "./routine.ts";
 import type { Ended } from "./runs.ts";
 import { spriteSize } from "./sprite.tsx";
-import { PONDER, PURR, pokeOf, REST, trickOf } from "./tricks.ts";
+import { CHEER, PONDER, PURR, pokeOf, REST, SIGH, trickOf } from "./tricks.ts";
 import { type Ground, type Grounds, useWalk } from "./walk.ts";
 import { useWords } from "./words.ts";
 import { type Aloft, useWorld } from "./world.ts";
@@ -58,8 +59,10 @@ export interface ResidentProps {
 	readonly post: Post | undefined;
 	/** Whether its note is open, and whether it opened by itself. */
 	readonly open: "itself" | "pressed" | undefined;
-	/** The session on screen when this pet looks after it and may think about it. */
+	/** The session on screen when this pet looks after it. */
 	readonly watched: SelectionRow | undefined;
+	/** Whether it may think about the work. */
+	readonly thinks: boolean;
 	/** The session whose model it thinks with. */
 	readonly thinksIn: WorkspaceId | undefined;
 	readonly onOpen: (isOpen: boolean) => void;
@@ -71,7 +74,7 @@ export interface ResidentProps {
 }
 
 export function Resident(props: ResidentProps): ReactNode {
-	const { owned, errand, grounds, isOver, slot, isAlone, scale, post, open, watched, thinksIn } = props;
+	const { owned, errand, grounds, isOver, slot, isAlone, scale, post, open, watched, thinks, thinksIn } = props;
 	const { onOpen, onLater, onPost, onTold, onSleep, onLearn } = props;
 
 	const t = useWords();
@@ -102,7 +105,7 @@ export function Resident(props: ResidentProps): ReactNode {
 	const scene = () =>
 		sceneOf({ errand, watched, without, where: seat === undefined ? floor.name : "something on the page" });
 
-	const { hasThought, takeThought } = useThoughts(pet, watched, scene);
+	const { hasThought, takeThought } = useThoughts(pet, thinks ? watched : undefined, scene);
 
 	const isChatting = open === "pressed" && (isFree || errand.kind === "asleep");
 	const isActing = acts.length > 0;
@@ -112,12 +115,13 @@ export function Resident(props: ResidentProps): ReactNode {
 		pet,
 		errand.kind === "told" && errand.ended.failed !== undefined ? "failed" : errand.kind,
 		{
-			freedom: isObeying && props.freedom !== "still" ? "stay" : props.freedom,
+			freedom: isObeying && (props.freedom === "explore" || props.freedom === "wander") ? "pace" : props.freedom,
 			isHeld: isOpen || isActing || isThinking || isReached,
 			start: post?.at,
 			isUp: seat !== undefined,
 			hasNews: hasThought,
 			explore: () => world.seek("around", false),
+			pace: world.pace,
 			comeDown: world.leave,
 			line: () => {
 				const thought = takeThought();
@@ -149,6 +153,12 @@ export function Resident(props: ResidentProps): ReactNode {
 			leave();
 		}
 	}, [isFree, leave]);
+
+	useEndOf(watched, (ended) => {
+		if (isFree && !isHeld && !isActing && props.freedom !== "still") {
+			perform(ended === "failed" ? SIGH : CHEER);
+		}
+	});
 
 	const blocked = useRef(0);
 
@@ -543,6 +553,29 @@ function sceneOf(props: {
 	]
 		.join(" ")
 		.slice(0, 2000);
+}
+
+/** Calls `react` when the run on the screen ends, but not when another session comes on it. */
+function useEndOf(watched: SelectionRow | undefined, react: (ended: "answered" | "failed") => void): void {
+	const { busy = 0, answeredAt = 0, run } = (watched?.summary ?? {}) as Partial<SessionSummary>;
+	const row = watched?.row;
+	const before = useRef({ row, busy, answeredAt });
+	const onEnd = useEffectEvent(react);
+
+	useEffect(() => {
+		const was = before.current;
+		before.current = busy > 0 && was.row === row && was.busy > 0 ? was : { row, busy, answeredAt };
+
+		if (was.row !== row || was.busy === 0 || busy > 0) {
+			return;
+		}
+
+		if (run === "failed") {
+			onEnd("failed");
+		} else if (answeredAt > was.answeredAt) {
+			onEnd("answered");
+		}
+	}, [row, busy, answeredAt, run]);
 }
 
 /** A value that is forgotten after `ms`. */

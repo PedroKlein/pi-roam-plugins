@@ -49,8 +49,8 @@ interface Now {
 	readonly left?: boolean | undefined;
 }
 
-/** How free a pet is: to go anywhere, to walk about on its ground, to do as it likes on the spot, or to do nothing. */
-export type Freedom = "explore" | "wander" | "stay" | "still";
+/** How free a pet is: to go anywhere, to walk about on its ground or only on what it climbed, on the spot, or not at all. */
+export type Freedom = "explore" | "wander" | "pace" | "stay" | "still";
 
 interface Life {
 	readonly freedom: Freedom;
@@ -62,6 +62,8 @@ interface Life {
 	readonly hasNews: boolean;
 	/** Looks for something to climb; whether there is anything. */
 	readonly explore: () => boolean;
+	/** Walks along what it is on; whether there is room. */
+	readonly pace: () => boolean;
 	readonly comeDown: () => void;
 	/** What it would say now. */
 	readonly line: () => { readonly say: string; readonly mood: Mood } | undefined;
@@ -137,6 +139,7 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 			isTyping: isTyping(),
 			isNight: isNight(),
 			mayWalk: freedom === "wander" || freedom === "explore",
+			mayPace: isUp && freedom !== "stay",
 			mayClimb: freedom === "explore",
 			isUp,
 			hasNews,
@@ -148,11 +151,15 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 		const { mood, ms } = HABITS[urge];
 		const said = urge === "talk" ? life.line() : undefined;
 
-		if (urge === "return" || (urge === "stroll" && isUp)) {
+		const paces = urge === "stroll" && isUp && life.pace();
+
+		const comesDown = urge === "return" || (urge === "stroll" && isUp && !paces);
+
+		if (comesDown && freedom !== "pace") {
 			life.comeDown();
 		}
 
-		const goes = urge === "stroll" || (urge === "explore" && !life.explore());
+		const goes = (urge === "stroll" && !paces && freedom !== "pace") || (urge === "explore" && !life.explore());
 
 		if (urge === "play") {
 			perform(

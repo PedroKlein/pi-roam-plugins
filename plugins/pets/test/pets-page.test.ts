@@ -274,6 +274,29 @@ it("takes off its hat until it is told to put it on again", { skip: BROWSER_SKIP
 	assert.deepEqual(browser.errors, []);
 });
 
+it("walks along what it climbed", { skip: BROWSER_SKIP }, async () => {
+	const { browser, ...pi } = await at(DESKTOP, ["Here:\n\n```ts\nconst step = 1;\n```"]);
+	await say(pi.session, "Show me.");
+	await browser.wait(`document.body.innerText.includes("const step")`);
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: ALWAYS_STROLLS });
+	await browser.call("Page.reload");
+	await tell("jump onto the code");
+	await browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 600 });
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground^=ledge] [data-mood=calm]")`);
+
+	const first = await browser.evaluate<{ readonly ground: string; readonly left: number }>(`(() => {
+		const pet = document.querySelector("[data-pet=Pip]");
+		return { ground: pet.dataset.ground, left: pet.getBoundingClientRect().left };
+	})()`);
+
+	await browser.wait(`(() => {
+		const pet = document.querySelector("[data-pet=Pip][data-ground=${first.ground}]");
+		return pet !== null && Math.abs(pet.getBoundingClientRect().left - ${String(first.left)}) > pet.offsetWidth;
+	})()`);
+
+	assert.deepEqual(browser.errors, []);
+});
+
 it("likes to be stroked", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(DESKTOP);
 	await browser.wait(`document.querySelector("[data-pet=Pip] button")`);
@@ -342,6 +365,16 @@ it("says what a model makes of the work, once something happened", { skip: BROWS
 	await browser.call("Emulation.setFocusEmulationEnabled", { enabled: true });
 	await say(pi.session, "Rename the button.");
 	await browser.wait(`document.querySelector("[data-pet=Pip]")?.innerText.includes("They renamed a button.")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("cheers when the agent answers, and sighs when it fails", { skip: BROWSER_SKIP }, async () => {
+	const { browser, ...pi } = await at(DESKTOP, ["I renamed the button.", BROKEN]);
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=free]")`);
+	await say(pi.session, "Rename the button.");
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-trick=cheer]")`);
+	await say(pi.session, "And now?");
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-trick=sigh]")`);
 	assert.deepEqual(browser.errors, []);
 });
 
@@ -573,6 +606,9 @@ it("greets the pets of others in the same session", { skip: BROWSER_SKIP }, asyn
 });
 
 let here: Living;
+
+/** Whatever a pet comes up with, it is a stroll. */
+const ALWAYS_STROLLS = "Math.random = () => 0.35;";
 
 /** What is sent about a unicorn never arrives, so nothing answers it. */
 const LOSES_UNICORNS = `{
