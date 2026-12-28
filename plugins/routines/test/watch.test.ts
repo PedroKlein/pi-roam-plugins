@@ -9,6 +9,7 @@ import type { Draft, Watched } from "../contract.ts";
 import {
 	draftIn,
 	endWorld,
+	later,
 	must,
 	newWorld,
 	runEnds,
@@ -73,17 +74,6 @@ async function watching(watched: Watched, change: Partial<Draft> = {}): Promise<
 	const routine = await save(w, "on", draftIn(w, { starts: [watched], atOnce: 5, ...change }));
 
 	return [w, routine];
-}
-
-/** Some minutes go by, and it looks again. */
-async function later(minutes = 6): Promise<void> {
-	// Its first look comes within a second or two.
-	await new Promise((done) => {
-		setTimeout(done, 4000);
-	});
-
-	const from = Date.now;
-	Date.now = () => from() + minutes * 60_000;
 }
 
 it("starts a run for each new line of a command, and for none that was there", async () => {
