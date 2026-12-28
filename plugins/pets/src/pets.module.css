@@ -132,13 +132,18 @@
 }
 
 .said[data-side="above"] {
-	inset-block-end: 80%;
+	inset-block-end: 100%;
 	inset-inline-end: 0;
 }
 
 .said[data-side="above-start"] {
-	inset-block-end: 80%;
+	inset-block-end: 100%;
 	inset-inline-start: 0;
+}
+
+/* The chat leaves room for a jump, a line stays close. */
+.said[data-side^="above"]:has(> .line) {
+	inset-block-end: 80%;
 }
 
 .said[data-side="after-down"] {
