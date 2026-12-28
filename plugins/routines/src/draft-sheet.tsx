@@ -7,7 +7,7 @@ import { type Draft, type DraftAnswer, Making } from "../contract.ts";
 import { clashes } from "./at-once.ts";
 import { valuesProblem } from "./blanks.ts";
 import { FillFields } from "./blanks-field.tsx";
-import { DraftFields } from "./draft-fields.tsx";
+import { DraftFields, WhereField } from "./draft-fields.tsx";
 import { DraftView } from "./draft-view.tsx";
 import type { PlaceHere } from "./places-here.ts";
 import styles from "./routines.module.css";
@@ -45,6 +45,7 @@ export function DraftSheet({
 }): ReactNode {
 	const t = useWords();
 	const [draft, setDraft] = useState(first);
+	const { at: _at, ...shown } = draft;
 	const [filling, setFilling] = useState(fill);
 	const problem = valuesProblem(draft.blanks, []);
 	const making = useHeld(Making, {}, NO_READ);
@@ -92,7 +93,8 @@ export function DraftSheet({
 								setDraft({ ...draft, blanks });
 							}}
 						/>
-						<DraftView draft={draft} runsAs={t("you")} />
+						<WhereField draft={draft} onChange={setDraft} />
+						<DraftView draft={shown} runsAs={t("you")} />
 					</>
 				) : (
 					<DraftFields draft={draft} onChange={setDraft} />
