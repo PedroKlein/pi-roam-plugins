@@ -16,7 +16,8 @@ import {
 import { type ReactNode, useState } from "react";
 import { AllRoutines, type Draft, type RoutineSummary, Rules, type RulesId, type Template } from "../contract.ts";
 import { AskBox } from "./ask-box.tsx";
-import { blankDraft, DraftSheet } from "./draft-sheet.tsx";
+import { blankDraft } from "./blank-draft.ts";
+import { DraftSheet } from "./draft-sheet.tsx";
 import { usePlaces } from "./places-here.ts";
 import styles from "./routines.module.css";
 import { StateIcon } from "./state-icon.tsx";

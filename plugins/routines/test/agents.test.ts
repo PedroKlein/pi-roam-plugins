@@ -15,7 +15,7 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { callAnswer, person } from "@earendil-works/pi-roam/v1/testing";
-import { type Draft, WakeUp } from "../contract.ts";
+import { type Draft, Making, type Template, WakeUp } from "../contract.ts";
 import {
 	answer,
 	as,
@@ -201,6 +201,75 @@ it("refuses a draft whose time has passed or is none", async () => {
 	assert.match(talk, /has passed/);
 	assert.match(talk, /2027-02-30 is no date/);
 	assert.match(talk, /Mars\/Base is no time zone/);
+});
+
+it("drafts from a template another plugin brings, with what the agent knows filled in", async () => {
+	const template = "Sum up new papers";
+
+	const world = await started([
+		script(
+			call("desk__templates", {}),
+			call("desk__draft", { template, values: [{ key: "topic", value: "x" }] }),
+			call("desk__draft", { template: "Nothing" }),
+			call("desk__draft", { template, values: [{ key: "reader", value: "Ana" }], name: "Papers for Ana" }),
+		),
+		"Drafted.",
+	]);
+
+	const talk = await talkWith(world, await chat(world), "Drafted.");
+	assert.match(talk, /"id":"Sum up new papers"/);
+	assert.match(talk, /"id":"Review my pull requests"/);
+	assert.match(talk, /NO .*It has no blank "topic"/);
+	assert.match(talk, /NO .*There is no such template/);
+
+	const { input } = await asked(world);
+	const draft = input as Draft;
+	assert.equal(draft.name, "Papers for Ana");
+	assert.equal(draft.prompt, "Sum up the new papers in {{folder}} for {{reader}}.");
+
+	assert.deepEqual(
+		draft.blanks.map(({ value }) => value),
+		["papers", "Ana"],
+	);
+
+	assert.deepEqual(draft.starts, [{ kind: "every", minutes: 60 }]);
+});
+
+it("offers agents a person's own template only once that person lends it", async () => {
+	const world = await started([script(call("desk__templates", {})), "Bye."]);
+	const { place: _place, zone: _zone, ...rest } = draftIn(world, { name: "Mine" });
+
+	const template: Template = {
+		...rest,
+		format: "pi-routine/1",
+		about: "",
+		starts: [],
+		tells: { to: "inbox", when: "news" },
+	};
+
+	await as(world, world.owner, async (ctx) => (await ctx.get(Making, {})).keep({ template, lent: false }, ctx));
+	assert.doesNotMatch(await talkWith(world, await chat(world), "Bye."), /"name":"Mine"/);
+
+	await as(world, world.owner, async (ctx) => {
+		const making = await ctx.get(Making, {});
+		const [kept] = await until(making.kept, (all) => all.length > 0, ctx);
+		await making.lend({ id: must(kept).id, lent: true }, ctx);
+	});
+
+	assert.match(await talkWith(world, await chat(world), "Bye."), /"name":"Mine"/);
+});
+
+it("tells agents which routines they may start, and a run nothing of them", async () => {
+	const world = await started(["Bye."]);
+	const blanks = [{ key: "repo", label: "Repository", choices: [], value: "", ask: true }];
+	const open = await save(world, "on", draftIn(world, { name: "Open", callable: true, blanks }));
+	await save(world, "on", draftIn(world, { name: "Closed" }));
+	const talk = await talkWith(world, await chat(world), "Bye.");
+	const start = `desk__run({ routine: "${open}", values: [{ key: "repo", value: "<Repository>" }] })`;
+	assert.ok(talk.replaceAll('\\"', '"').includes(start));
+	assert.doesNotMatch(talk, /- Closed/);
+	const { session } = await runEnds(world, await save(world, "once", draftIn(world, { name: "Third" })));
+	assert.doesNotMatch(await talkWith(world, must(session), "Bye."), /Routines of this place/);
 });
 
 it("lists the routines of the place to its agents, with the draft to change", async () => {

@@ -93,6 +93,14 @@ it("starts again only for something new, when it says so", async () => {
 	await runEnds(world, routine, 2);
 });
 
+it("starts no second run for what one under way was told", async () => {
+	const change = { prompt: "", command: "sleep 12", atOnce: 2 };
+	const [world, routine] = await checking({ command: "echo Review 41 waits", changed: true }, change);
+	assert.equal((await anHourOn(world, routine)).said, "go");
+	assert.equal((await anHourOn(world, routine)).said, "nothing");
+	assert.equal((await runsWhen(world, routine, () => true)).length, 1);
+});
+
 it("fails a run whose check fails, and pauses like after any failure", async () => {
 	const [world, routine] = await checking({ command: "cat version.txt", changed: false }, { failures: 1 });
 	const last = await anHourOn(world, routine);
@@ -108,7 +116,9 @@ it("runs in any case when a person starts it, and is told the same", async () =>
 	w = await newWorld(["Looked at it."]);
 	const check = { command: "true", changed: false };
 	const quiet = await save(w, "once", draftIn(w, { check }));
-	assert.equal((await runEnds(w, quiet)).state, "done");
+	const { state, session } = await runEnds(w, quiet);
+	assert.equal(state, "done");
+	assert.match(await talkWith(w, must(session), "Looked"), /Its check found nothing to do/);
 
 	const loud = await save(w, "once", draftIn(w, { check: { ...check, command: "echo Three wait" } }));
 	const run = await runEnds(w, loud);

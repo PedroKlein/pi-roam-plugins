@@ -14,8 +14,11 @@
 - Blanks: what differs from use to use is filled in once, or asked for at each Run now.
 - A routine can run a command instead of an agent, without a model and at no cost.
 - What came out goes to the Inbox or to a session: when there is something to say, always, or only after a failure.
-- Agents can start a routine that allows it, with values, and hear how it ended.
+- Agents can start a routine that allows it, with values, and hear how it ended. They are told which ones they may start.
+- Agents draft from a template when one fits. Yours are only for you until you tick "Agents may use it".
+- Other plugins can bring templates.
 - Up to ten starts for one routine, and a model of its own.
+- Several runs at the same time, up to ten, and a git worktree of its own for each run.
 - A check, a command that runs before each start: without output there is no run and no cost.
 - A routine can start when something happens in Pi: an agent answers, a session fails, an agent waits for a person, or
   another routine ends.

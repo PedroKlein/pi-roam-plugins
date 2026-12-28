@@ -22,7 +22,7 @@ export function RunRow({
 	const t = useWords();
 	const action = useAction(held);
 	const halt = held.can.run?.halt;
-	const { state, why, startedAt, endedAt, workedMs, cost, values } = run;
+	const { state, why, startedAt, endedAt, workedMs, cost, values, branch, copy } = run;
 
 	const inside = (
 		<>
@@ -32,6 +32,8 @@ export function RunRow({
 				<span className={styles["quiet"]}>
 					{[why, dayOf(startedAt), ...values.map(({ value }) => value)].join(", ")}
 				</span>
+				{branch === "" ? null : <span className={styles["quiet"]}>{t("onBranch", branch)}</span>}
+				{copy?.left === true ? <span className={styles["quiet"]}>{t("leftIn", copy.tree)}</span> : null}
 			</span>
 			{state === "waiting" ? null : (
 				<>
