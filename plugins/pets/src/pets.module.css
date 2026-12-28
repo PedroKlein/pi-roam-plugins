@@ -239,6 +239,29 @@
 	flex: 1;
 }
 
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.field select {
+	box-sizing: border-box;
+	inline-size: 100%;
+	block-size: 36px;
+	padding-inline: 8px;
+	border: 1px solid var(--semantic-color-border-edge);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-secondary);
+	color: inherit;
+	font: inherit;
+}
+
+.field select:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
 .list {
 	margin: 0;
 	padding: 0;

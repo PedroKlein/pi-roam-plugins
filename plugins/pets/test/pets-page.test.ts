@@ -503,6 +503,112 @@ it("asks the session's model what it doesn't understand, and learns a new trick"
 	assert.deepEqual(browser.errors, []);
 });
 
+it("takes somebody to a session and back, and shows what waits", { skip: BROWSER_SKIP }, async () => {
+	const { browser, session, ...pi } = await at(DESKTOP);
+	const other = await pi.sessionIn(pi.shop, "Move sessions to Postgres");
+	await browser.wait(`document.body.innerText.includes("Move sessions to Postgres")`);
+	await order("open the postgres session");
+	await browser.wait(`location.pathname.includes(${JSON.stringify(other)})`);
+	await noteSays("Here it is.");
+	await browser.screenshot(join(SHOTS, "pets-there.png"));
+	await press("Back to Update the checkout copy", "[data-pet-note]");
+	await browser.wait(`location.pathname.includes(${JSON.stringify(session)})`);
+
+	await order("what waits for me?");
+	await noteSays("Nothing waits for you.");
+	await letGo();
+
+	await pi.ask(other, "Which store should login sessions use?", ["Postgres", "Redis"]);
+	await press("Later", "[data-pet-note]");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=nap]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("starts work only when somebody presses the button, and tells when it is done", { skip: BROWSER_SKIP }, async () => {
+	const job = { do: "start", message: "The cart test fails now and then. Fix it." };
+	const { browser, session } = await at(DESKTOP, [JSON.stringify({ say: "Sure.", acts: [], job })]);
+	await order("get someone to fix the flaky cart test");
+	await browser.wait(`document.querySelector("[data-pet-card] textarea")?.value.includes("cart test")`);
+	await noteSays("New session in Shop");
+	await browser.wait(`![...document.querySelectorAll("[data-pet-card] button")].some((e) => e.disabled)`);
+	await browser.screenshot(join(SHOTS, "pets-start.png"));
+	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-coding-item]").length`), 3);
+
+	// A press beside it doesn't lose the message.
+	await browser.click("main");
+	await browser.click("[data-pet-card] textarea");
+	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "End", code: "End", modifiers: 2 });
+	await browser.call("Input.insertText", { text: " Today." });
+	await press("Start", "[data-pet-card]");
+	await noteSays("They're on it.");
+	await browser.screenshot(join(SHOTS, "pets-sent.png"));
+	assert.equal(await browser.evaluate(`location.pathname.includes(${JSON.stringify(session)})`), true);
+	await letGo();
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=told] [data-pet-note]")`);
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=free]")`);
+	await order("what waits for me?");
+	await noteSays("One thing waits for you.");
+	await browser.evaluate(`document.querySelector("[data-pet-note] li button").click()`);
+	await browser.wait(`document.querySelector("main")?.innerText.includes("Fix it. Today.")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("passes a message on to a session", { skip: BROWSER_SKIP }, async () => {
+	const job = { do: "send", where: "postgres", message: "Keep the old table for a week." };
+	const { browser, ...pi } = await at(DESKTOP, [JSON.stringify({ acts: [], job })]);
+	const other = await pi.sessionIn(pi.shop, "Move sessions to Postgres");
+	await browser.wait(`document.body.innerText.includes("Move sessions to Postgres")`);
+	await order("tell the postgres one to keep the old table for a week");
+	await browser.wait(`document.querySelector("[data-pet-card] select")?.value === ${JSON.stringify(other)}`);
+	await browser.screenshot(join(SHOTS, "pets-send.png"));
+	await press("Send", "[data-pet-card]");
+	await noteSays("They're on it.");
+	await press("Open", "[data-pet-note]");
+	await browser.wait(`location.pathname.includes(${JSON.stringify(other)})`);
+	await browser.wait(`document.querySelector("main")?.innerText.includes("Keep the old table for a week.")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("lets the person choose when it isn't clear which session they mean", { skip: BROWSER_SKIP }, async () => {
+	const job = { do: "send", where: "checkout copy", message: "Reply with one word." };
+	const { browser, ...pi } = await at(DESKTOP, [JSON.stringify({ acts: [], job })]);
+	const other = await pi.sessionIn(pi.shop, "Watering roses");
+	await browser.wait(`document.body.innerText.includes("Watering roses")`);
+	await order("ask them to reply with one word");
+	await browser.wait(`document.querySelector("[data-pet-card] select")?.value === ""`);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet-card] [type=submit]").disabled`), true);
+	await press("Not now", "[data-pet-card]");
+	await letGo();
+	await order("ask the watering session to reply with one word");
+	await browser.wait(`document.querySelector("[data-pet-card] select")?.value === ${JSON.stringify(other)}`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("offers to take somebody to what only they can answer", { skip: BROWSER_SKIP }, async () => {
+	const job = { do: "offer", where: "checkout copy" };
+	const { browser, ...pi } = await at(DESKTOP, [JSON.stringify({ say: "I said Redis!", acts: [], job })]);
+	const other = await pi.sessionIn(pi.shop, "Move sessions to Postgres");
+	await order("responde por mim");
+	await noteSays("That has to come from you.");
+	await letGo();
+	await pi.ask(other, "Which store?", ["Postgres", "Redis"]);
+	await noteSays("Which store?");
+	// The first press looks at the question, the next one talks.
+	await order("what waits for me?");
+	await noteSays("One thing waits for you.");
+	await browser.screenshot(join(SHOTS, "pets-waits.png"));
+	await letGo();
+	await pressSlowly("[data-pet=Pip] button");
+	await noteSays("Redis");
+	await order("responde por mim");
+	await noteSays("Shall I take you there?");
+	assert.equal(await waiting(), 1);
+	await browser.screenshot(join(SHOTS, "pets-offer.png"));
+	await press("Take me there", "[data-pet-note]");
+	await browser.wait(`location.pathname.includes(${JSON.stringify(other)})`);
+	assert.deepEqual(browser.errors, []);
+});
+
 it("still obeys while a model doesn't answer, and gives up on it", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(DESKTOP);
 	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: LOSES_UNICORNS });
@@ -814,6 +920,10 @@ async function order(text: string, pet = "Pip"): Promise<void> {
 	await browser.call("Input.insertText", { text });
 	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r" });
 	await browser.wait(`(document.querySelector("[data-pet-note] input")?.value ?? "") === ""`);
+}
+
+async function noteSays(text: string): Promise<void> {
+	await here.browser.wait(`document.querySelector("[data-pet-note]")?.innerText.includes(${JSON.stringify(text)})`);
 }
 
 /** Closes the pet's chat and takes the pointer away. */

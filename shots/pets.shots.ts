@@ -119,6 +119,19 @@ it("a pet that was told to climb", async (t) => {
 	await at.shot("chat");
 });
 
+it("a pet with work to hand on", async (t) => {
+	const at = await stage(t, "pets", { viewport: VIEW });
+	const job = { do: "start", message: "The cart test fails now and then. Find out why and fix it." };
+	const { session } = await shop(at, [JSON.stringify({ acts: [], job })]);
+	await session("Move sessions to Postgres");
+	await at.press("[data-pet=Pip] button");
+	await at.browser.wait(`document.activeElement?.closest("[data-pet-note]")`);
+	await at.browser.call("Input.insertText", { text: "get someone to fix the flaky cart test" });
+	await at.browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r" });
+	await at.browser.wait(`document.querySelector("[data-pet-card] button:not(:disabled)")`);
+	await at.shot("start");
+});
+
 it("two pets with questions, and one that knows what goes on", async (t) => {
 	const at = await stage(t, "pets", { viewport: VIEW });
 	const { home, session } = await shop(at);

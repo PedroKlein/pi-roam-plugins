@@ -129,6 +129,8 @@ export function useShown(): WorkspaceId | "inbox" | undefined {
 export function useEnded(rows: readonly SelectionRow[] | undefined): {
 	readonly ended: readonly Ended[];
 	readonly told: (one: Ended) => void;
+	/** Tells of the next end of a run in this session, however short. */
+	readonly promise: (session: WorkspaceId) => void;
 } {
 	const runs = useRef(new Runs());
 	const [ended, setEnded] = useState<readonly Ended[]>([]);
@@ -148,5 +150,9 @@ export function useEnded(rows: readonly SelectionRow[] | undefined): {
 		setEnded((before) => before.filter((each) => each !== one));
 	}, []);
 
-	return { ended, told };
+	const promise = useCallback((session: WorkspaceId) => {
+		runs.current.promise(session);
+	}, []);
+
+	return { ended, told, promise };
 }

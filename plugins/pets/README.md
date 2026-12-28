@@ -23,7 +23,7 @@ starts with Pip, a cat.
 ## Use it
 
 A question opens as a note next to the pet, and folds to a number on the pet after ten seconds. Press the pet to open it
-again. Several questions become one list.
+again, and once more to chat with it instead. Several questions become one list.
 
 - **An answer**: questions with up to three short choices have them as buttons.
 - **Later**: the pet goes home and brings it back in 15 minutes. The question stays in your Inbox.
@@ -57,7 +57,19 @@ it doesn't know, it makes one up, with what it needs to hold or wear for it. The
 knows it from then on, and takes it along when you share the pet. When the model takes longer than seven seconds, the pet
 asks a second time and takes the first answer, so a slow model may count two requests.
 
-A pet only moves and talks. It can't write to a session, answer for you or change anything.
+### Let it take you places, and hand work on
+
+- "open the Postgres session", "take me to the shop": it opens the session or place, with a link back.
+- "what waits for me?": the questions agents asked, and answers you haven't seen yet. Press one to go there.
+- "get someone to fix the flaky cart test", "tell the checkout session to add German": it writes the message and shows it
+  on a card, with the place or session it goes to. Change both as you like. Nothing is sent before you press **Start** or
+  **Send**. When it isn't clear which session you mean, you choose it there. You stay where you are, and the pet tells you when there is an answer, as long as you don't reload the page.
+
+![A card next to the cat, with the place of a new session, the message for its agent and a Start button](images/start.webp)
+
+The first two work without a model when you use words from the name. A new session gets the settings of its place, such
+as its model. A pet never answers or approves something for you, and never stops or deletes anything: it offers to take
+you there.
 
 **Call pets over** and **Send pets home**, in Pi's commands, tell all of them at once.
 
