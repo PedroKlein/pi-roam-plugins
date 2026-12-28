@@ -3,7 +3,7 @@ import { Button } from "@earendil-works/elanor-react";
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, PickRow, RowList, SheetFrame, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
-import { type Draft, type DraftAnswer, LEAST, Making } from "../contract.ts";
+import { type Draft, type DraftAnswer, Making } from "../contract.ts";
 import { valuesProblem } from "./blanks.ts";
 import { FillFields } from "./blanks-field.tsx";
 import { DraftFields } from "./draft-fields.tsx";
@@ -13,17 +13,6 @@ import styles from "./routines.module.css";
 import { useWords } from "./words.ts";
 
 const NO_READ = [] as const;
-
-export const blankDraft = (place: WorkspaceId): Draft => ({
-	place,
-	name: "",
-	zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-	starts: [],
-	prompt: "",
-	rounds: 1,
-	...LEAST,
-	tells: { to: { kind: "inbox" }, when: "news" },
-});
 
 /** Whether `draft` says all a routine needs, but for its blanks. */
 export const isWhole = ({ name, prompt, command }: Draft): boolean =>

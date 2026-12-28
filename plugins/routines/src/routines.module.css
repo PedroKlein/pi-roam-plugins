@@ -307,6 +307,14 @@ a.row:hover {
 	block-size: 16px;
 }
 
+.lend {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-block-start: 4px;
+	font: var(--semantic-typography-ui-secondary);
+}
+
 .printed {
 	max-block-size: 12lh;
 	margin: 0;

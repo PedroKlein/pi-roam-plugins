@@ -33,12 +33,16 @@ they start with what new sessions in the place start with.
 
 ## Start from a template
 
-The **Templates** tab of the Routines page has a few that come with the plugin, and the ones you keep. **Use** asks for
+The **Templates** tab of the Routines page has a few that come with the plugin, those of other plugins, and the ones you keep. **Use** asks for
 what is missing and shows the whole routine, with your words in it, before you turn it on.
 
 ![Templates, what each may do and what it asks for](images/templates.webp)
 
 ![Filling one in: the repository, and the routine as it will run](images/fill-in.webp)
+
+With an agent you only say what you want: when a template fits, it drafts from that one and fills in what it knows. It
+sees those of the plugins, and yours once you tick **Agents may use it**. A ticked one can be read by the agents of
+everyone on this Pi, in every place.
 
 **Save as template** on a routine's page makes one of yours. Keep it with your templates, download it or copy it; someone
 else takes it in with **Import a template**. It leaves out the place, the model, the person and everything typed into a
@@ -86,7 +90,8 @@ agent reads the result and goes on with it, so that costs a model answer each ti
 ## Let agents start it
 
 With **Agents here may start it**, an agent in the same place can start the routine while it is on, as it would use a
-tool, with values for the blanks that are asked for each time. It hears how the run ended. The run keeps the routine's
+tool, with values for the blanks that are asked for each time. Agents are told the names of the routines they may start,
+up to ten of them, so ask for the work in your own words. The agent hears how the run ended. The run keeps the routine's
 own limits and runs as the person who turned the routine on, so give this only to a routine whose work anyone in the
 place may ask for. A run can't start other routines this way.
 
@@ -177,6 +182,7 @@ me**.
 | Tool | What it does |
 | --- | --- |
 | `pedroklein__routines__desk__draft` | drafts a routine, or a change to one, for a person to turn on |
+| `pedroklein__routines__desk__templates` | the templates a draft can start from, and what each asks for |
 | `pedroklein__routines__desk__run` | starts a routine that agents may start, and hears how it ended |
 | `pedroklein__routines__desk__list` | the routines of this place and how their last runs went |
 | `pedroklein__routines__rules__finish` | in a run: says that it is done, that there was nothing to do, or that it failed |
@@ -196,6 +202,11 @@ await tools.pedroklein__routines__desk__draft({
 	tells: { to: "inbox", when: "news" },
 	needs: "It asks npm for the newest versions.",
 });
+
+await tools.pedroklein__routines__desk__draft({
+	template: "New major versions",
+	values: [{ key: "folder", value: "web" }],
+});
 ```
 
 ## Add to it from another plugin
@@ -207,6 +218,10 @@ that implements one can sit in any routine beside the schedule and the agent tha
 the history and the Inbox work for it as well.
 [testing/routine-parts](https://github.com/PedroKlein/pi-roam-plugins/tree/main/testing/routine-parts) has a small
 `Trigger` and `Work`.
+
+A plugin can also bring templates, for people and agents alike: contribute them to `RoutineTemplates` from
+[contract.server.ts](https://github.com/PedroKlein/pi-roam-plugins/tree/main/plugins/routines/contract.server.ts) in your
+server part. Give each a name of its own, since a second one with the same name is left out.
 
 ## Limits
 

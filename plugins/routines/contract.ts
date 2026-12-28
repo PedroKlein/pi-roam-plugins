@@ -655,7 +655,12 @@ export const Template = obj({
 
 export type Template = Static<typeof Template>;
 
-export const Kept = obj({ id: str({ min: 1, max: 100 }), template: Template });
+export const Kept = obj({
+	id: str({ min: 1, max: 100 }),
+	template: Template,
+	/** Agents anywhere in this Pi may draft from it. */
+	lent: bool(),
+});
 
 /** A template a person keeps. */
 export type Kept = Static<typeof Kept>;
@@ -672,19 +677,37 @@ export const Listed = obj({
 /** A routine as an agent reads it. */
 export type Listed = Static<typeof Listed>;
 
+export const Offered = obj({
+	id: str({ min: 1, max: 200 }),
+	name: Name,
+	about: str(),
+	blanks: Used.blanks,
+});
+
+/** A template as an agent finds it. */
+export type Offered = Static<typeof Offered>;
+
+export const Callable = obj({ routine: Place, name: str(), asks: Used.blanks });
+
+/** A routine agents may start now, with what it asks for each time. */
+export type Callable = Static<typeof Callable>;
+
 /** Makes and changes routines from any page. */
 export const Making = routinesPlugin.remote("making", {
-	version: 3,
+	version: 4,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ person: PersonId }),
 	state: {
 		/** The person's own templates, by name. */
 		kept: arr(Kept),
+		/** Those that other plugins bring. */
+		brought: arr(Template),
 	},
 	methods: {
 		/** Keeps a template, in place of the one that has its name. */
-		keep: method(Template),
+		keep: method(obj({ template: Template, lent: bool() })),
+		lend: method(obj({ id: str({ max: 100 }), lent: bool() })),
 		drop: method(obj({ id: str({ max: 100 }) })),
 		save: method(DraftAnswer, Place),
 		/** The next times a schedule comes round. */
@@ -694,7 +717,7 @@ export const Making = routinesPlugin.remote("making", {
 
 /** Pi's one desk for routines: agents draft at it, and its view lists them all. */
 export const Desk = routinesPlugin.thing("desk", {
-	version: 3,
+	version: 4,
 	state: {},
 	methods: {
 		times: method(Times, arr(int())),
@@ -704,6 +727,9 @@ export const Desk = routinesPlugin.thing("desk", {
 			union([obj({ routine: Place, by: str(), how: str() }), nul()]),
 		),
 		routines: method(obj({}), arr(Listed)),
+		callable: method(obj({}), arr(Callable)),
+		templates: method(obj({}), arr(Offered)),
+		template: method(obj({ id: str({ max: 200 }) }), Template),
 		/** Starts a run of a routine that agents may start; it ends with a message to the calling session. */
 		run: method(obj({ routine: Place, values: Values })),
 	},
@@ -711,7 +737,7 @@ export const Desk = routinesPlugin.thing("desk", {
 		read: { label: messages.message("tickRead"), gives: ["times"], atLeast: viewer },
 		draft: {
 			label: messages.message("tickDraft"),
-			gives: ["read", "accepted", "routines", "run"],
+			gives: ["read", "accepted", "routines", "callable", "templates", "template", "run"],
 			atLeast: viewer,
 			for: "agents",
 		},

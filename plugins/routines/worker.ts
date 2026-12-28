@@ -11,6 +11,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Desk, Rules, type Setup, WakeUp } from "./contract.ts";
 import { routinesPlugin } from "./plugin.ts";
+import { callableSection } from "./src/callable-section.ts";
 import { AskDraft } from "./src/drafting.ts";
 import {
 	DESK_DESCRIPTION,
@@ -32,6 +33,8 @@ export default defineFacet((host, self) => {
 	thingTools(self, Desk, { description: DESK_DESCRIPTION, instructions: DESK_INSTRUCTIONS, tools: deskTools });
 	thingTools(self, WakeUp, { description: WAKE_DESCRIPTION, instructions: WAKE_INSTRUCTIONS, tools: wakeTools });
 	thingTools(self, Rules, { description: RULES_DESCRIPTION, tools: rulesTools });
+
+	thingHarness(self, Desk, (things) => ({ prompt: [callableSection(things)] }));
 
 	thingHarness(self, Rules, (things) => {
 		const nearest = things.at(-1);

@@ -71,6 +71,9 @@ import { tellOf } from "./telling.ts";
 const FOLLOW_MS = 2000;
 const PAUSED_MS = 5000;
 
+/** For a run a person starts although its check holds it back. */
+const NOTHING_FOUND = "Its check found nothing to do. A person started it anyway.";
+
 /** Two looks at a run further apart than this had a sleeping machine between them. */
 const GAP_MS = 60_000;
 
@@ -283,7 +286,7 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 				return undefined;
 			}
 
-			told.push(text);
+			told.push(go ? text : `${text}\n${NOTHING_FOUND}`.trim());
 		}
 
 		return told.filter((text) => text !== "").join("\n\n");

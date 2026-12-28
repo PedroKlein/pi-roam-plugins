@@ -24,6 +24,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const PARTS = fileURLToPath(new URL("../../../testing/routine-parts/", import.meta.url));
 const BOX = '[contenteditable="true"]';
 
 let page: OpenedPage | undefined;
@@ -41,7 +42,10 @@ const script = (tool: string, args: object): string =>
 
 /** A person at a session in Shop / Backend, whose agents say `answers` in turn. */
 async function at(answers: readonly string[]): Promise<OpenedPage> {
-	page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport: DESKTOP }, context);
+	page = await openPage(
+		{ plugins: [ROOT, PARTS, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport: DESKTOP },
+		context,
+	);
 
 	const { server, as } = page;
 	const by = { kind: "person", person: as.person } as const;
@@ -205,7 +209,7 @@ it("has a routine start after another one", { skip: BROWSER_SKIP }, async () => 
 });
 
 it("says what a routine needs before there is a place for one", { skip: BROWSER_SKIP }, async () => {
-	page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
+	page = await openPage({ plugins: [ROOT, PARTS, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
 	await page.open("/?app=pi.coding.app");
 	await press("Routines");
 	await reads("[data-routines-page]", "make one first");
@@ -358,6 +362,9 @@ it("saves a routine as a template without its values, and takes it back in", { s
 	await press("Routines");
 	await press("Templates");
 	await reads("[data-routine-template=Greet]", "Says hello.");
+	await browser.click("[data-routine-template=Greet] input");
+	await open().wait(`document.querySelector("[data-routine-template=Greet] input").checked`);
+	await reads("[data-routine-template='Sum up new papers']", "Asks for: Folder, Reader");
 	await browser.click('[data-routine-template=Greet] button[aria-label="Remove"]');
 	await gone("[data-routine-template=Greet]");
 	clean();

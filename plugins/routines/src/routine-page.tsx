@@ -28,9 +28,10 @@ import {
 	type Run,
 	Schedule,
 } from "../contract.ts";
+import { blankDraft } from "./blank-draft.ts";
 import { CheckLine } from "./check-line.tsx";
 import { levelWords } from "./draft-fields.tsx";
-import { blankDraft, DraftSheet } from "./draft-sheet.tsx";
+import { DraftSheet } from "./draft-sheet.tsx";
 import { MemorySection } from "./memory-section.tsx";
 import { pausedWords } from "./paused-form.tsx";
 import styles from "./routines.module.css";

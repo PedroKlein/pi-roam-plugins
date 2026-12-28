@@ -108,7 +108,9 @@ it("runs in any case when a person starts it, and is told the same", async () =>
 	w = await newWorld(["Looked at it."]);
 	const check = { command: "true", changed: false };
 	const quiet = await save(w, "once", draftIn(w, { check }));
-	assert.equal((await runEnds(w, quiet)).state, "done");
+	const { state, session } = await runEnds(w, quiet);
+	assert.equal(state, "done");
+	assert.match(await talkWith(w, must(session), "Looked"), /Its check found nothing to do/);
 
 	const loud = await save(w, "once", draftIn(w, { check: { ...check, command: "echo Three wait" } }));
 	const run = await runEnds(w, loud);

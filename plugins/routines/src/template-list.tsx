@@ -10,19 +10,27 @@ import { Section } from "./section.tsx";
 import { readTemplate, SHIPPED } from "./templates.ts";
 import { useWords } from "./words.ts";
 
-const KEPT = ["kept"] as const;
+const LISTS = ["kept", "brought"] as const;
+
+const NONE = { kept: [], brought: [] } as const;
 
 type Use = (template: Template) => void;
 
 export function TemplateList({ onUse }: { readonly onUse: Use }): ReactNode {
 	const t = useWords();
-	const making = useHeld(Making, {}, KEPT);
+	const making = useHeld(Making, {}, LISTS);
 	const action = useAction();
-	const kept = making.kind === "ready" ? making.held.data.kept : [];
+	const { kept, brought } = making.kind === "ready" ? making.held.data : NONE;
 
 	const drop = async (id: string): Promise<void> => {
 		if (making.kind === "ready") {
 			await action.run(async (context) => making.held.plain.drop({ id }, context));
+		}
+	};
+
+	const lend = async (id: string, lent: boolean): Promise<void> => {
+		if (making.kind === "ready") {
+			await action.run(async (context) => making.held.plain.lend({ id, lent }, context));
 		}
 	};
 
@@ -31,9 +39,13 @@ export function TemplateList({ onUse }: { readonly onUse: Use }): ReactNode {
 			{kept.length === 0 ? null : (
 				<Section title={t("yours")}>
 					<ul className={styles["list"]}>
-						{kept.map(({ id, template }) => (
+						{kept.map(({ id, template, lent }) => (
 							<Row
 								key={id}
+								lent={lent}
+								onLend={(next) => {
+									void lend(id, next);
+								}}
 								onDrop={() => {
 									void drop(id);
 								}}
@@ -47,7 +59,7 @@ export function TemplateList({ onUse }: { readonly onUse: Use }): ReactNode {
 			)}
 			<Section title={t("toStartFrom")}>
 				<ul className={styles["list"]}>
-					{SHIPPED.map((template) => (
+					{[...brought, ...SHIPPED].map((template) => (
 						<Row key={template.name} onUse={onUse} template={template} />
 					))}
 				</ul>
@@ -61,10 +73,15 @@ function Row({
 	template,
 	onUse,
 	onDrop,
+	lent = false,
+	onLend,
 }: {
 	readonly template: Template;
 	readonly onUse: Use;
 	readonly onDrop?: () => void;
+	/** Agents may draft from it. */
+	readonly lent?: boolean;
+	readonly onLend?: (lent: boolean) => void;
 }): ReactNode {
 	const t = useWords();
 	const { name, about, command, level, blanks } = template;
@@ -75,6 +92,18 @@ function Row({
 			<span className={styles["grow"]}>
 				<b>{name}</b>
 				<p className={styles["quiet"]}>{about}</p>
+				{onLend === undefined ? null : (
+					<label className={styles["lend"]} title={t("agentsMayUseHint")}>
+						<input
+							checked={lent}
+							onChange={(event) => {
+								onLend(event.target.checked);
+							}}
+							type="checkbox"
+						/>
+						{t("agentsMayUse")}
+					</label>
+				)}
 			</span>
 			<span className={styles["quiet"]}>
 				{command === undefined ? levelWords(level, t).name : t("aCommand")}
