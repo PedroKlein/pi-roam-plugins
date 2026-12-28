@@ -28,6 +28,11 @@ export interface Frame {
 	readonly pixels: readonly (string | undefined)[];
 }
 
+/** How many frames show `mood`. */
+export function frameCount(mood: Mood): number {
+	return COUNT[mood];
+}
+
 /** The size of a frame of `pet`. */
 export function frameSize({ size }: Drawn): readonly [number, number] {
 	const [width = 1, height = 1] = size;
@@ -98,6 +103,7 @@ function frameOf(pet: Drawn, mood: Mood, tick: number): Frame {
 }
 
 function bodyShift({ gait }: Drawn, mood: Mood, tick: number): readonly [number, number] {
+	const rest = gait === "float" ? -2 : 0;
 	const hover = gait === "float" ? ([-2, -2, -3, -3, -3, -2][tick % 6] ?? 0) : 0;
 
 	switch (mood) {
@@ -108,13 +114,13 @@ function bodyShift({ gait }: Drawn, mood: Mood, tick: number): readonly [number,
 
 			return [0, gait === "walk" ? ([0, -1, -1, 0][tick % 4] ?? 0) : hover];
 		case "hop":
-			return [0, JUMP[tick] ?? 0];
+			return [0, rest + (JUMP[tick] ?? 0)];
 		case "done":
-			return [0, [0, -2, -4, -5, -4, -2, 0, 0][tick] ?? 0];
+			return [0, rest + ([0, -2, -4, -5, -4, -2, 0, 0][tick] ?? 0)];
 		case "ask":
 			return [0, hover + (tick % 2 === 0 ? 0 : -1)];
 		case "failed":
-			return [[0, -1, 0, 1][tick % 4] ?? 0, 0];
+			return [[0, -1, 0, 1][tick % 4] ?? 0, rest];
 		case "calm":
 		case "work":
 		case "read":

@@ -31,9 +31,23 @@ again. Several questions become one list.
 
 Press a pet that has nothing for you to see which agents are working, to let it sleep for an hour, or to open **Pets**.
 
+### Tell it what to do
+
+The note of a pet that has nothing for you has its orders:
+
+- **Come here** brings it to the message box, where it lives until you say **Go home**. It still brings questions, from
+  there.
+- **Stay** keeps it from walking about, **Walk about** lets it go again.
+- **Jump**, **Dance** and **Read** are for fun.
+
+Or pick it up: drag a pet and drop it on the message box or the sidebar, and it lives there from then on. **Call pets
+over** and **Send pets home**, in Pi's commands, tell all of them at once.
+
+![The cat on the message box, with the orders in its note](images/orders.webp)
+
 ![Three pets: a teapot holds up a question from Shop, a robot has one from My setup, an axolotl stays in the sidebar](images/several.webp)
 
-On a phone the pet comes out only when it has something for you:
+On a phone the pet comes out only when it has something for you, wherever you told it to live:
 
 <img src="./images/phone.webp" alt="The cat on the message box of a phone, with the question above it" width="300">
 

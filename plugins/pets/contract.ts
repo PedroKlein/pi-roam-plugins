@@ -127,6 +127,23 @@ export const Size = petsPlugin.preference<"small" | "normal" | "large">("size", 
 /** Whether pets meet the ones of other people in the same session. */
 export const Meets = petsPlugin.preference<boolean>("meets", { version: 1, schema: bool(), default: true });
 
+const Post = obj({
+	pet: str({ max: 100 }),
+	/** Lives on the message box instead of the sidebar. */
+	over: bool(),
+	/** Doesn't walk about. */
+	stays: bool(),
+});
+
+/** Where a person told a pet to be. */
+export type Post = Static<typeof Post>;
+
+export const Posts = petsPlugin.preference<Post[]>("posts", {
+	version: 1,
+	schema: arr(Post, { max: 20 }),
+	default: [],
+});
+
 /** Until when pets sleep and bring nothing. */
 export const AsleepUntil = petsPlugin.preference<number>("asleep-until", {
 	version: 1,
@@ -134,4 +151,4 @@ export const AsleepUntil = petsPlugin.preference<number>("asleep-until", {
 	default: 0,
 });
 
-export const PREFERENCES = [Questions, Finished, Failed, Free, Size, Meets, AsleepUntil] as const;
+export const PREFERENCES = [Questions, Finished, Failed, Free, Size, Meets, Posts, AsleepUntil] as const;

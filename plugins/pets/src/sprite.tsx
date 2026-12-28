@@ -1,6 +1,6 @@
 // A moving picture of a pet in a mood, small enough to live on every page: one strip of frames that CSS steps through.
 import { type CSSProperties, type ReactNode, useMemo } from "react";
-import { type Frame, frameSize, framesOf } from "./frames.ts";
+import { type Frame, frameCount, frameSize, framesOf } from "./frames.ts";
 import type { Mood, Pet } from "./pet.ts";
 import styles from "./sprite.module.css";
 
@@ -41,6 +41,11 @@ export function spriteSize(pet: Pet, scale: number): readonly [number, number] {
 	const [width, height] = "sheet" in pet ? [SHEET_WIDE, SHEET_HIGH] : frameSize(pet);
 
 	return [width * scale, height * scale];
+}
+
+/** How long `pet` takes to do `mood` once. */
+export function cycleOf(pet: Pet, mood: Mood): number {
+	return FRAME_MS[mood] * ("sheet" in pet ? Math.max(1, pet.frames[SHEET_ROW[mood]] ?? 1) : frameCount(mood));
 }
 
 export function Sprite(props: {

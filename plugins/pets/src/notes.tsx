@@ -6,12 +6,13 @@ import { ErrorLine, useAction, useHost, useLinks } from "@earendil-works/pi-roam
 import { useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
-import { AsleepUntil, type Owned } from "../contract.ts";
+import { AsleepUntil, type Owned, type Post } from "../contract.ts";
 import { INBOX_SEGMENT, type PlaceHere } from "./around.ts";
 import type { Pet } from "./pet.ts";
 import styles from "./pets.module.css";
 import { PetsModalRoute } from "./pets-route.ts";
 import { type QuickAnswer, quickAnswers } from "./quick-answers.ts";
+import { TRICKS, type Trick } from "./routine.ts";
 import type { Ended } from "./runs.ts";
 import { lineOf, useWords } from "./words.ts";
 
@@ -204,9 +205,13 @@ export function StatusNote(props: {
 	readonly places: readonly PlaceHere[];
 	readonly working: readonly SelectionRow[];
 	readonly isAsleep: boolean;
+	/** Where it was told to be; none where there is no room for it. */
+	readonly post: Post | undefined;
+	readonly onPost: (change: Partial<Post>) => void;
+	readonly onTrick: (trick: Trick) => void;
 	readonly onClose: () => void;
 }): ReactNode {
-	const { owned, places, working, isAsleep, onClose } = props;
+	const { owned, places, working, isAsleep, post, onPost, onTrick, onClose } = props;
 	const t = useWords();
 	const links = useLinks();
 	const href = useModalRouteHref();
@@ -218,6 +223,20 @@ export function StatusNote(props: {
 		onClose();
 		void sleeping.run(async (context) => setAsleepUntil(until, context));
 	};
+
+	const order = (label: "comeHere" | "goHome" | "stay" | "walkAbout" | Trick, obey: () => void) => (
+		<Button
+			density="compact"
+			hierarchy="secondary"
+			key={label}
+			onClick={() => {
+				onClose();
+				obey();
+			}}
+		>
+			{t(label)}
+		</Button>
+	);
 
 	return (
 		<div className={styles["note"]} data-pet-note="">
@@ -234,6 +253,25 @@ export function StatusNote(props: {
 						</li>
 					))}
 				</ul>
+			)}
+			{isAsleep ? null : (
+				<div className={styles["acts"]} data-pet-orders="">
+					{post === undefined ? null : (
+						<>
+							{order(post.over ? "goHome" : "comeHere", () => {
+								onPost({ over: !post.over });
+							})}
+							{order(post.stays ? "walkAbout" : "stay", () => {
+								onPost({ stays: !post.stays });
+							})}
+						</>
+					)}
+					{TRICKS.map((trick) =>
+						order(trick, () => {
+							onTrick(trick);
+						}),
+					)}
+				</div>
 			)}
 			<div className={styles["acts"]}>
 				<Button

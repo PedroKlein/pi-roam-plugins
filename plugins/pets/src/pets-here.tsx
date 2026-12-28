@@ -1,15 +1,37 @@
 // The person's pets on whatever page shows: each lives at the sidebar's foot, does its own thing, and comes over to the
 // message box when somebody it looks after has a question.
 import type { RequestView, SelectionRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { useAction, useCommand, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
-import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useMemo, useState } from "react";
-import { AsleepUntil, Failed, Finished, Free, type Owned, Questions, Size, type Way } from "../contract.ts";
+import {
+	type CSSProperties,
+	type PointerEvent,
+	type ReactNode,
+	useEffect,
+	useEffectEvent,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import {
+	AsleepUntil,
+	Failed,
+	Finished,
+	Free,
+	type Owned,
+	type Post,
+	Posts,
+	Questions,
+	Size,
+	type Way,
+} from "../contract.ts";
 import { type PlaceHere, useAsked, useEnded, useMine, usePlaces, useSessions } from "./around.ts";
 import { keeperOf } from "./care.ts";
+import { CallOver, SendHome } from "./commands.ts";
 import { useMeeting, Visitors } from "./meeting.tsx";
 import { AskNote, Badge, StatusNote, ToldNote } from "./notes.tsx";
 import styles from "./pets.module.css";
-import { useRoutine } from "./routine.ts";
+import { type Freedom, useRoutine } from "./routine.ts";
 import { type Ended, isWorking } from "./runs.ts";
 import { Sprite, spriteSize } from "./sprite.tsx";
 import { type Grounds, useGrounds, useWalk } from "./walk.ts";
@@ -18,6 +40,11 @@ import { useWords } from "./words.ts";
 const SHOWN_MAX = 4;
 const LATER_MS = 15 * 60_000;
 const GAP = 8;
+/** A press that moves further than this carries the pet. */
+const HAND = 6;
+const NOTE_WIDE = 340;
+/** Where a hand holds it, from its feet up. */
+const HELD = 0.5;
 /** Pi shows who is there at the message box's top right corner. */
 const CLEAR = 100;
 
@@ -57,6 +84,17 @@ function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readon
 	const waiting = questions === "off" || isAsleep ? NONE : asked;
 	const [open, setOpen] = useOpenNote(isNapping ? undefined : waiting.at(-1));
 	const meeting = useMeeting(pets, places, rows, isAsleep || grounds.box.name !== "box");
+
+	const { postOf, post, postAll } = usePosts();
+	const isNarrow = useNarrowViewport();
+
+	useCommand(CallOver, () => {
+		postAll(pets, { over: true });
+	});
+
+	useCommand(SendHome, () => {
+		postAll(pets, { over: false });
+	});
 
 	const of = useMemo(() => {
 		const above = new Map(places.map((place) => [place.place, place.above]));
@@ -127,7 +165,9 @@ function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readon
 			const errand = errandOf(owned);
 			const way = wayOf(errand);
 			// A question is never lost with a folded sidebar.
-			const isOver = way === "over" || (way === "home" && errand.kind === "ask" && grounds.rail === undefined);
+			const isCalled = !isNarrow && way !== "off" && postOf(owned.id).over;
+			const isLost = way === "home" && errand.kind === "ask" && grounds.rail === undefined;
+			const isOver = way === "over" || isCalled || isLost;
 
 			return { owned, errand, isOver, isShown: way !== "off" && (isOver || grounds.rail !== undefined) };
 		})
@@ -149,7 +189,7 @@ function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readon
 					grounds={grounds}
 					isOver={isOver}
 					key={owned.id}
-					mayWander={free === "wander"}
+					freedom={free === "wander" ? freedomOf(postOf(owned.id)) : "still"}
 					onLater={() => {
 						setNapUntil(Date.now() + LATER_MS);
 						setOpen(undefined);
@@ -157,10 +197,14 @@ function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readon
 					onOpen={(isOpen) => {
 						setOpen(isOpen ? owned.id : undefined);
 					}}
+					onPost={(change) => {
+						post(owned.id, change);
+					}}
 					onTold={told}
 					open={noteOf(owned.id)}
 					owned={owned}
 					places={places}
+					post={isNarrow ? undefined : postOf(owned.id)}
 					scale={SCALES[size]}
 					{...rowOf(owned, isOver)}
 				/>
@@ -168,6 +212,44 @@ function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readon
 			<Visitors grounds={grounds} scale={SCALES[size]} visitors={meeting.visitors} />
 		</div>
 	);
+}
+
+function freedomOf({ stays }: Post): Freedom {
+	return stays ? "stay" : "wander";
+}
+
+/** Where the person told each pet to be. */
+function usePosts() {
+	const [saved, save] = usePreference(Posts);
+	const saving = useAction();
+
+	const [own, setOwn] = useState<{ readonly posts: readonly Post[]; readonly over: readonly Post[] }>({
+		posts: saved,
+		over: saved,
+	});
+
+	// What was just said holds until it comes back saved.
+	const posts = own.over === saved ? own.posts : saved;
+	const postOf = (pet: string): Post => posts.find((one) => one.pet === pet) ?? { pet, over: false, stays: false };
+
+	const set = (changed: readonly Post[]) => {
+		const next = [...posts.filter(({ pet }) => !changed.some((one) => one.pet === pet)), ...changed].filter(
+			({ over, stays }) => over || stays,
+		);
+
+		setOwn({ posts: next, over: saved });
+		void saving.overlap(async (ctx) => save(next, ctx));
+	};
+
+	return {
+		postOf,
+		post: (pet: string, change: Partial<Post>) => {
+			set([{ ...postOf(pet), ...change }]);
+		},
+		postAll: (pets: readonly Owned[], change: Partial<Post>) => {
+			set(pets.map(({ id }) => ({ ...postOf(id), ...change })));
+		},
+	};
 }
 
 const NONE: readonly RequestView[] = [];
@@ -181,18 +263,20 @@ interface ResidentProps {
 	readonly slot: number;
 	readonly isAlone: boolean;
 	readonly scale: number;
-	readonly mayWander: boolean;
+	readonly freedom: Freedom;
+	readonly post: Post | undefined;
 	/** Whether its note is open, and whether it opened by itself. */
 	readonly open: "itself" | "pressed" | undefined;
 	readonly places: readonly PlaceHere[];
 	readonly onOpen: (isOpen: boolean) => void;
 	readonly onLater: () => void;
+	readonly onPost: (change: Partial<Post>) => void;
 	readonly onTold: (ended: Ended) => void;
 }
 
 function Resident(props: ResidentProps): ReactNode {
-	const { owned, errand, grounds, isOver, slot, isAlone, scale, mayWander, open, places, onOpen, onLater, onTold } =
-		props;
+	const { owned, errand, grounds, isOver, slot, isAlone, scale, freedom, open, places, post } = props;
+	const { onOpen, onLater, onPost, onTold } = props;
 
 	const t = useWords();
 	const { pet } = owned;
@@ -201,18 +285,25 @@ function Resident(props: ResidentProps): ReactNode {
 	const ground = isOver ? grounds.box : (grounds.rail ?? grounds.box);
 	const room = Math.max(0, ground.right - ground.left - width);
 
-	const routine = useRoutine(
+	const range = isOver ? Math.max(0, room - CLEAR) : room;
+
+	const {
+		now: routine,
+		settle,
+		perform,
+	} = useRoutine(
 		pet,
 		errand.kind === "told" && errand.ended.failed !== undefined ? "failed" : errand.kind,
-		mayWander,
+		freedom,
 		isOpen,
 	);
 
 	const home = isOver ? room - CLEAR - slot * (width + GAP) : Math.min(room, slot * (width - GAP));
-	const x = Math.round(ground.left + (isOver || routine.at === undefined ? Math.max(0, home) : routine.at * room));
-	const { step, standStill } = useWalk({ ground, x, mood: routine.mood }, grounds, width);
-	const isThere = step.ground === ground.name && (step.ms === 0 || open === "pressed");
-	const beside = isAlone ? "before" : "above";
+	const x = Math.round(ground.left + (routine.at === undefined ? Math.max(0, home) : routine.at * range));
+	const goal = { ground, x, mood: routine.mood, left: routine.left };
+	const { shown, body, standStill, carry, drop } = useWalk(pet, goal, grounds, width);
+	const isThere = shown.ground === ground.name && (shown.isThere || open === "pressed");
+	const beside = isAlone && x > NOTE_WIDE ? "before" : "above";
 	const waiting = errand.kind === "ask" || errand.kind === "nap" ? errand.asked : NONE;
 
 	const leave = useEffectEvent((event: KeyboardEvent) => {
@@ -234,12 +325,59 @@ function Resident(props: ResidentProps): ReactNode {
 	}, [isOpen]);
 
 	const style: CSSProperties & Record<"--above", string> = {
-		insetInlineStart: step.x,
-		insetBlockEnd: step.bottom,
 		inlineSize: width,
 		blockSize: height,
-		transitionDuration: `${String(step.ms)}ms`,
-		"--above": `${String(step.bottom + height)}px`,
+		"--above": `${String(ground.bottom + height)}px`,
+	};
+
+	const hand = useRef<{ readonly x: number; readonly y: number; readonly isCarrying: boolean }>(undefined);
+	const wasCarried = useRef(false);
+
+	const take = ({ currentTarget, pointerId, clientX, clientY, button }: PointerEvent) => {
+		if (button === 0) {
+			currentTarget.setPointerCapture(pointerId);
+			hand.current = { x: clientX, y: clientY, isCarrying: false };
+		}
+
+		wasCarried.current = false;
+	};
+
+	const move = ({ clientX, clientY }: PointerEvent) => {
+		const { current } = hand;
+
+		if (current === undefined) {
+			return;
+		}
+
+		if (!current.isCarrying) {
+			if (Math.hypot(clientX - current.x, clientY - current.y) < HAND) {
+				return;
+			}
+
+			hand.current = { ...current, isCarrying: true };
+			onOpen(false);
+		}
+
+		carry({ x: clientX - width / 2, bottom: window.innerHeight - clientY - height * HELD });
+	};
+
+	const release = ({ clientX }: PointerEvent) => {
+		const { current } = hand;
+		hand.current = undefined;
+
+		if (current?.isCarrying !== true) {
+			return;
+		}
+
+		wasCarried.current = true;
+		const { rail, box } = grounds;
+		const isHome = rail !== undefined && clientX < rail.right;
+		const onto = isHome ? rail : box;
+		const reach = Math.max(1, onto.right - onto.left - width - (isHome ? 0 : CLEAR));
+		const at = Math.min(1, Math.max(0, (clientX - width / 2 - onto.left) / reach));
+		settle(at);
+		onPost({ over: !isHome });
+		drop(onto, Math.round(onto.left + at * reach));
 	};
 
 	const note = () => {
@@ -268,6 +406,9 @@ function Resident(props: ResidentProps): ReactNode {
 		) : (
 			<StatusNote
 				isAsleep={errand.kind === "asleep"}
+				onPost={onPost}
+				onTrick={perform}
+				post={post}
 				onClose={() => {
 					onOpen(false);
 				}}
@@ -282,8 +423,9 @@ function Resident(props: ResidentProps): ReactNode {
 		<div
 			className={styles["resident"]}
 			data-doing={errand.kind}
-			data-ground={step.ground}
+			data-ground={shown.ground}
 			data-pet={pet.name}
+			ref={body}
 			style={style}
 		>
 			<button
@@ -291,16 +433,22 @@ function Resident(props: ResidentProps): ReactNode {
 				aria-label={waiting.length > 0 ? t("petWaits", pet.name, waiting.length) : pet.name}
 				className={styles["body"]}
 				onClick={() => {
-					onOpen(!isOpen);
-				}}
-				onPointerEnter={({ currentTarget }) => {
-					if (step.mood === "walk" && (errand.kind === "free" || errand.kind === "work")) {
-						standStill(Math.round(currentTarget.getBoundingClientRect().left));
+					if (!wasCarried.current) {
+						onOpen(!isOpen);
 					}
 				}}
+				onPointerCancel={release}
+				onPointerDown={take}
+				onPointerEnter={() => {
+					if (errand.kind === "free" || errand.kind === "work") {
+						standStill();
+					}
+				}}
+				onPointerMove={move}
+				onPointerUp={release}
 				type="button"
 			>
-				<Sprite left={step.left} mood={step.mood} pet={pet} scale={scale} />
+				<Sprite left={shown.left} mood={shown.mood} pet={pet} scale={scale} />
 			</button>
 			{waiting.length > 0 && !(isOpen && isThere) ? <Badge count={waiting.length} /> : null}
 			<div aria-live="polite" className={styles["said"]} data-side={isOver ? beside : "after"}>

@@ -2,23 +2,27 @@
 	position: fixed;
 	z-index: 5;
 	pointer-events: none;
-	transition-property: inset-inline-start, inset-block-end;
-	transition-timing-function: linear, ease-in-out;
 }
 
 .body {
-	display: block;
+	position: absolute;
+	inset: 0;
 	padding: 0;
 	border: 0;
 	background: none;
-	cursor: pointer;
+	cursor: grab;
 	pointer-events: auto;
+	touch-action: none;
+}
+
+.body:active {
+	cursor: grabbing;
 }
 
 /* The room above it is for letters and jumps: what lies under it there stays in reach. */
 .resident[data-doing="free"] .body,
 .resident[data-doing="work"] .body {
-	clip-path: inset(26% 0 0);
+	inset-block-start: 26%;
 }
 
 .body:focus-visible {
@@ -191,5 +195,8 @@
 
 /* The drawing is replaced with each mood: a press that began on it would never become a click. */
 .body > * {
+	position: absolute;
+	inset-block-end: 0;
+	inset-inline-start: 0;
 	pointer-events: none;
 }

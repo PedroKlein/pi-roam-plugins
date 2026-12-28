@@ -101,11 +101,7 @@ it("sends the pet that looks after the place", { skip: BROWSER_SKIP }, async () 
 
 it("stays with its note while that is open", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(DESKTOP);
-	// Every habit it picks is a walk.
-	const source = `{ const { random } = Math; Math.random = () => 0.3 + random() * 0.25; }`;
-	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source });
-	await browser.call("Page.reload");
-	await browser.wait(`document.querySelector("[data-pet=Pip] [data-mood=walk]")`);
+	await walkAlways();
 	await pressSlowly("[data-pet=Pip] button");
 	await browser.wait(`document.querySelector("[data-pet-note]")`);
 
@@ -125,6 +121,90 @@ it("stays with its note while that is open", { skip: BROWSER_SKIP }, async () =>
 	})`);
 
 	assert.equal(stayed, true);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("walks and hops the whole way, also when called away halfway", { skip: BROWSER_SKIP }, async () => {
+	const { browser, ...pi } = await at(DESKTOP);
+	const other = await pi.sessionIn(pi.shop, "Move sessions to Postgres");
+	await walkAlways();
+
+	await browser.evaluate(`{
+		const seen = [];
+		window.leaps = [];
+		const look = () => {
+			const pet = document.querySelector("[data-pet=Pip]");
+			const { left, bottom } = pet.getBoundingClientRect();
+			const now = { at: performance.now(), left, bottom };
+			const before = seen.at(-1);
+			const moved = before && Math.hypot(now.left - before.left, now.bottom - before.bottom);
+			if (before && moved > 20 + (now.at - before.at)) {
+				window.leaps.push({ moved: Math.round(moved), ms: Math.round(now.at - before.at), doing: pet.dataset.doing });
+			}
+			seen.push(now);
+			requestAnimationFrame(look);
+		};
+		look();
+	}`);
+
+	for (const question of ["Which store?", "Drop the old table?"]) {
+		await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail] [data-mood=walk]")`);
+		await pi.ask(other, question, ["Yes", "No"]);
+		await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-mood=hop]")`);
+		await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-pet-note]")`);
+		await press("Yes");
+		await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=free][data-ground=rail]")`);
+	}
+
+	assert.deepEqual(await browser.evaluate("window.leaps"), []);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("does what it is told", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+
+	const tell = async (order: string) => {
+		await browser.wait(`document.querySelector("[data-pet=Pip] button")`);
+		await pressSlowly("[data-pet=Pip] button");
+		await browser.wait(`document.querySelector("[data-pet-orders]")`);
+		await browser.screenshot(join(SHOTS, "pets-orders.png"));
+		await press(order, "[data-pet-note]");
+	};
+
+	await tell("Come here");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box][data-doing=free]")`);
+	await tell("Dance");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-mood=done]")`);
+	await setTimeout(500);
+	await browser.call("Page.reload");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box]")`);
+	await tell("Go home");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("stays where a hand puts it", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	const pet = `document.querySelector("[data-pet=Pip]")`;
+	await browser.wait(`${pet}?.querySelector("button")`);
+	const middle = `(({ left, top, width, height }) => ({ x: left + width / 2, y: top + height * 0.7 }))(${pet}.getBoundingClientRect())`;
+	const from = await browser.evaluate<{ x: number; y: number }>(middle);
+
+	const mouse = async (type: string, x: number, y: number) =>
+		browser.call("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: 1, clickCount: 1 });
+
+	await mouse("mousePressed", from.x, from.y);
+
+	for (const share of [0.1, 0.4, 0.7, 1]) {
+		await mouse("mouseMoved", from.x + (700 - from.x) * share, from.y + (300 - from.y) * share);
+	}
+
+	await browser.wait(`${pet}.getBoundingClientRect().bottom < 400`);
+	await browser.screenshot(join(SHOTS, "pets-carried.png"));
+	await mouse("mouseReleased", 700, 300);
+	await browser.wait(`${pet}.dataset.ground === "box" && ${pet}.getBoundingClientRect().bottom > 500`);
+	assert.ok(Math.abs((await browser.evaluate<{ x: number }>(middle)).x - 700) < 3);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet-note]")`), null);
 	assert.deepEqual(browser.errors, []);
 });
 
@@ -276,6 +356,14 @@ async function press(label: string, inside = "body"): Promise<void> {
 	const found = `[...document.querySelectorAll(${JSON.stringify(`${inside} button, ${inside} a`)})].find((e) => e.checkVisibility() && (e.innerText.trim() === ${JSON.stringify(label)} || e.ariaLabel === ${JSON.stringify(label)}))`;
 	await here.browser.wait(found);
 	await here.browser.evaluate(`${found}.click()`);
+}
+
+/** Loads the page anew with a pet whose every habit is a walk, and waits until it is on one. */
+async function walkAlways(): Promise<void> {
+	const source = `{ const { random } = Math; Math.random = () => 0.3 + random() * 0.25; }`;
+	await here.browser.call("Page.addScriptToEvaluateOnNewDocument", { source });
+	await here.browser.call("Page.reload");
+	await here.browser.wait(`document.querySelector("[data-pet=Pip] [data-mood=walk]")`);
 }
 
 /** A press as long as a hand's, on what may change under it. */

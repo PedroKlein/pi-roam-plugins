@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0]
+
+- Tell a pet what to do in its note: Come here, Go home, Stay, Walk about, Jump, Dance and Read. Pi's commands have
+  "Call pets over" and "Send pets home".
+- Drag a pet and drop it on the message box or the sidebar: it lives there from then on.
+- Pets move smoothly. One that is called away halfway goes on from where it is instead of leaping, lands before it leaves,
+  and puts its laptop or paper away before it walks.
+- A pet's head and letters are no longer cut off when it jumps or sleeps.
+
 ## [0.1.0]
 
 - A pet lives at the foot of the sidebar: it wanders, reads, naps, works when agents work and says something now and then.

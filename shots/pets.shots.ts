@@ -105,6 +105,18 @@ it("a question, on a desktop and a phone", async (t) => {
 	await at.shot("phone");
 });
 
+it("a pet that takes orders", async (t) => {
+	const at = await stage(t, "pets", { viewport: VIEW });
+	await shop(at);
+	await at.say(ASKED, "names the day");
+	await at.press("[data-pet=Pip] button");
+	await at.choose("Come here");
+	await at.browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-mood=calm]")`);
+	await at.press("[data-pet=Pip] button");
+	await at.reads("Go home", "[data-pet-note]");
+	await at.shot("orders");
+});
+
 it("two pets with questions, and one that knows what goes on", async (t) => {
 	const at = await stage(t, "pets", { viewport: VIEW });
 	const { home, session } = await shop(at);

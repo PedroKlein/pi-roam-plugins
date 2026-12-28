@@ -1,11 +1,18 @@
-// How a pet gets from where it is to where it should be: along the sidebar's foot, with a hop onto the message box.
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Mood } from "./pet.ts";
+// How a pet gets from where it is to where it should be: it lands before it leaves, walks to the edge, hops over, and
+// always goes on from where it really is, also when it is called away halfway.
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Mood, Pet } from "./pet.ts";
+import { cycleOf } from "./sprite.tsx";
 
 const SPEED = 0.2;
-const HOP_MS = 660;
-const TICK_MS = 500;
+const HOP_HIGH = 34;
+const FALL = 0.0025;
+const BEAT_MS = 200;
+const FRAME_MOST_MS = 50;
+const TICK_MS = 250;
 const RAIL_LEAST = 200;
+/** What it stands on moves this little when the message box gets a line more; further away it hops after it. */
+const CARRIED = 60;
 
 /** A line a pet can stand on, in the window. */
 export interface Ground {
@@ -16,20 +23,17 @@ export interface Ground {
 	readonly bottom: number;
 }
 
-/** Where a pet is, or is on its way to for `ms`. */
-export interface Step {
+interface Spot {
 	readonly x: number;
 	readonly bottom: number;
-	readonly ground: Ground["name"];
-	readonly mood: Mood;
-	readonly left: boolean;
-	readonly ms: number;
 }
 
 export interface Goal {
 	readonly ground: Ground;
 	readonly x: number;
 	readonly mood: Mood;
+	/** Looks to the left; as it came without. */
+	readonly left?: boolean | undefined;
 }
 
 export interface Grounds {
@@ -44,11 +48,20 @@ export function useGrounds(): Grounds {
 	const [grounds, setGrounds] = useState(measured);
 
 	useEffect(() => {
-		const look = () => {
-			setGrounds((before) => {
-				const now = measured();
+		let last = "";
 
-				return JSON.stringify(now) === JSON.stringify(before) ? before : now;
+		const look = () => {
+			const now = measured();
+			const is = JSON.stringify(now);
+			// A page that loads has no message box for a moment, and a folding sidebar is neither open nor folded.
+			const isSure = is === last;
+			last = is;
+
+			setGrounds((before) => {
+				const isAlike =
+					now.box.name === before.box.name && (now.rail === undefined) === (before.rail === undefined);
+
+				return JSON.stringify(before) === is || !(isAlike || isSure) ? before : now;
 			});
 		};
 
@@ -65,9 +78,9 @@ export function useGrounds(): Grounds {
 }
 
 function measured(): Grounds {
-	const foot = shown(document.querySelector("[data-coding-rail-foot]"));
+	const foot = rectOf(document.querySelector("[data-coding-rail-foot]"));
 	const editor = document.querySelector("[contenteditable=true]");
-	const box = shown(editor?.closest("form") ?? editor);
+	const box = rectOf(editor?.closest("form") ?? editor);
 
 	const from = (rect: DOMRect, name: Ground["name"]): Ground => ({
 		name,
@@ -87,7 +100,7 @@ function measured(): Grounds {
 	};
 }
 
-function shown(element: Element | null | undefined): DOMRect | undefined {
+function rectOf(element: Element | null | undefined): DOMRect | undefined {
 	const rect = element?.checkVisibility() === true ? element.getBoundingClientRect() : undefined;
 
 	return rect === undefined || rect.width === 0 || rect.right <= 0 || rect.top >= window.innerHeight
@@ -95,94 +108,344 @@ function shown(element: Element | null | undefined): DOMRect | undefined {
 		: rect;
 }
 
-/** The steps from `at` to `goal`, for a pet `width` wide. */
-export function journey(at: Step, goal: Goal, grounds: Grounds, width: number): readonly Step[] {
-	const steps: Step[] = [];
-	let now = at;
-
-	const go = (x: number, bottom: number, ground: Ground["name"], mood: Mood): void => {
-		const ms = mood === "hop" ? HOP_MS : Math.round(Math.abs(x - now.x) / SPEED);
-
-		if (ms > 0) {
-			now = { x, bottom, ground, mood, left: x < now.x, ms };
-			steps.push(now);
-		}
-	};
-
-	const { rail, box } = grounds;
-
-	if (at.ground !== goal.ground.name && rail !== undefined) {
-		const railEnd = rail.right - width;
-
-		if (goal.ground.name === "rail") {
-			go(box.left, box.bottom, box.name, "walk");
-			go(railEnd, rail.bottom, "rail", "hop");
-		} else {
-			go(railEnd, rail.bottom, "rail", "walk");
-			go(box.left, box.bottom, box.name, "hop");
-		}
-	}
-
-	go(goal.x, goal.ground.bottom, goal.ground.name, "walk");
-
-	return [
-		...steps,
-		{ ...now, x: goal.x, bottom: goal.ground.bottom, ground: goal.ground.name, mood: goal.mood, ms: 0 },
-	];
+/** One thing after the other on its way. */
+interface Leg {
+	readonly kind: "stand" | "walk" | "hop" | "fall";
+	readonly to: Spot;
+	readonly ground: Ground["name"];
+	readonly mood: Mood;
+	readonly left: boolean;
+	readonly ms: number;
 }
 
-/** Where a pet is, and what keeps it standing where somebody reaches for it. */
+/** What a pet looks like while it goes, and whether it is where it should be. */
+interface Shown {
+	readonly ground: Ground["name"];
+	readonly mood: Mood;
+	readonly left: boolean;
+	readonly isThere: boolean;
+}
+
 interface Walk {
-	readonly step: Step;
-	readonly standStill: (x: number) => void;
+	readonly shown: Shown;
+	/** The element that moves. */
+	readonly body: RefObject<HTMLDivElement | null>;
+	/** Keeps it standing where somebody reaches for it. */
+	readonly standStill: () => void;
+	/** Holds it at a spot, off the ground. */
+	readonly carry: (to: Spot) => void;
+	/** Lets it fall from there onto `ground`. */
+	readonly drop: (ground: Ground, x: number) => void;
 }
 
-/** Walks a pet to `goal` whenever it changes; without `from` it appears there. */
-export function useWalk(goal: Goal, grounds: Grounds, width: number, from?: Goal): Walk {
+interface Going extends Shown {
+	readonly spot: Spot;
+	readonly moodAt: number;
+	readonly from: Spot;
+	readonly since: number;
+	readonly legs: readonly Leg[];
+	readonly isCarried: boolean;
+}
+
+const HOLDS: ReadonlySet<Mood> = new Set(["work", "read", "sleep", "ask"]);
+const JUMPS: ReadonlySet<Mood> = new Set(["hop", "done"]);
+
+/** Takes a `pet` that is `width` wide to `goal` whenever that changes; without `from` it appears there. */
+export function useWalk(pet: Pet, goal: Goal, grounds: Grounds, width: number, from?: Goal): Walk {
 	const isStill = useStill();
-	const [step, setStep] = useState(() => standing(from ?? goal));
-	const last = useRef(step);
-	const timers = useRef<readonly ReturnType<typeof setTimeout>[]>([]);
-	const { ground, x, mood } = goal;
+	const body = useRef<HTMLDivElement>(null);
+	const [start] = useState(() => standing(from ?? goal));
+	const going = useRef(start);
+	const [shown, setShown] = useState<Shown>(start);
+	const frame = useRef(0);
+	const known = useRef(grounds);
+	const { ground, x, mood, left } = goal;
+
+	const place = useCallback(() => {
+		const { spot } = going.current;
+		body.current?.style.setProperty("inset-inline-start", `${String(Math.round(spot.x))}px`);
+		body.current?.style.setProperty("inset-block-end", `${String(Math.round(spot.bottom))}px`);
+	}, []);
+
+	const go = useCallback(() => {
+		cancelAnimationFrame(frame.current);
+
+		let last = performance.now();
+
+		const move = () => {
+			const now = performance.now();
+			// While the page is too busy to draw, the pet waits instead of catching up in one leap.
+			const missed = Math.max(0, now - last - FRAME_MOST_MS);
+			last = now;
+			going.current = after({ ...going.current, since: going.current.since + missed }, now);
+			place();
+			const { ground: on, mood: looks, left: isLeft, isThere } = going.current;
+
+			setShown((before) =>
+				before.ground === on && before.mood === looks && before.left === isLeft && before.isThere === isThere
+					? before
+					: { ground: on, mood: looks, left: isLeft, isThere },
+			);
+
+			if (going.current.legs.length > 0) {
+				frame.current = requestAnimationFrame(move);
+			}
+		};
+
+		move();
+	}, [place]);
+
+	useLayoutEffect(() => {
+		place();
+	}, [place]);
 
 	useEffect(() => {
-		const end = standing({ ground, x, mood });
-		const isHere = last.current.ground === ground.name && last.current.x === x;
+		const next = { ground, x, mood, left };
+		const isMoved = known.current !== grounds;
+		known.current = grounds;
 
-		const steps =
-			isStill || isHere || document.hidden ? [] : journey(last.current, { ground, x, mood }, grounds, width);
+		if (going.current.isCarried) {
+			return;
+		}
 
-		let at = 0;
+		going.current =
+			isStill || document.hidden ? standing(next) : planned(going.current, next, { grounds, isMoved, width, pet });
 
-		const show = (next: Step) => {
-			last.current = next;
-			setStep(next);
-		};
+		go();
+	}, [ground, x, mood, left, grounds, width, pet, isStill, go]);
 
-		timers.current = (steps.length === 0 ? [{ ...end, left: isHere && last.current.left }] : steps).map((next) => {
-			const timer = setTimeout(show, at, next);
-			at += next.ms;
+	useEffect(
+		() => () => {
+			cancelAnimationFrame(frame.current);
+		},
+		[],
+	);
 
-			return timer;
-		});
-
-		return () => {
-			timers.current.forEach(clearTimeout);
-		};
-	}, [ground, x, mood, grounds, width, isStill]);
+	const set = (now: Partial<Going>) => {
+		going.current = { ...going.current, legs: [], isThere: true, since: performance.now(), ...now };
+		go();
+	};
 
 	return {
-		step,
-		standStill: (now) => {
-			timers.current.forEach(clearTimeout);
-			last.current = { ...last.current, x: now, mood: "calm", ms: 0 };
-			setStep(last.current);
+		shown,
+		body,
+		standStill: () => {
+			const [leg] = going.current.legs;
+
+			if (leg?.kind === "walk") {
+				set({ mood: "calm" });
+			}
+		},
+		carry: (to) => {
+			set({ spot: to, mood: "walk", isCarried: true, isThere: false });
+		},
+		drop: (onto, to) => {
+			const { spot, left: isLeft } = going.current;
+			const down = { x: to, bottom: onto.bottom };
+			const deep = spot.bottom - onto.bottom;
+
+			const isFall = deep > 0;
+			const ms = isFall ? Math.max(150, Math.sqrt((2 * deep) / FALL)) : cycleOf(pet, "hop");
+
+			const leg: Leg = {
+				kind: isFall ? "fall" : "hop",
+				to: down,
+				ground: onto.name,
+				mood: "hop",
+				left: isLeft,
+				ms: isStill ? 0 : ms,
+			};
+
+			const since = performance.now();
+			const falling = { ...going.current, from: spot, since, isCarried: false, legs: [leg] };
+			going.current = planned(falling, goal, { grounds, isMoved: false, width, pet });
+			go();
 		},
 	};
 }
 
-function standing({ ground, x, mood }: Goal): Step {
-	return { x, bottom: ground.bottom, ground: ground.name, mood, left: false, ms: 0 };
+function standing({ ground, x, mood, left = false }: Goal): Going {
+	const spot = { x, bottom: ground.bottom };
+	const now = performance.now();
+
+	return {
+		ground: ground.name,
+		mood,
+		left,
+		isThere: true,
+		spot,
+		moodAt: now,
+		from: spot,
+		since: now,
+		legs: [],
+		isCarried: false,
+	};
+}
+
+/** `going` as it is at `now`. */
+function after(going: Going, now: number): Going {
+	let { spot, from, since, mood, moodAt, ground, left } = going;
+	let { legs } = going;
+
+	for (let [leg] = legs; leg !== undefined; [leg] = legs) {
+		moodAt = leg.mood === mood ? moodAt : since;
+		({ mood, ground, left } = leg);
+
+		if (now - since < leg.ms) {
+			spot = between(from, leg, (now - since) / leg.ms);
+			break;
+		}
+
+		spot = leg.to;
+		from = leg.to;
+		since += leg.ms;
+		legs = legs.slice(1);
+	}
+
+	return {
+		...going,
+		spot,
+		from,
+		since,
+		mood,
+		moodAt,
+		ground,
+		left,
+		legs,
+		isThere: legs.length === 0 && !going.isCarried,
+	};
+}
+
+function between(from: Spot, { kind, to }: Leg, share: number): Spot {
+	const down = kind === "fall" ? share ** 2 : share;
+	const up = kind === "hop" ? HOP_HIGH * 4 * share * (1 - share) : 0;
+
+	return { x: from.x + (to.x - from.x) * share, bottom: from.bottom + (to.bottom - from.bottom) * down + up };
+}
+
+interface Way {
+	readonly grounds: Grounds;
+	/** What it stands on is somewhere else now. */
+	readonly isMoved: boolean;
+	readonly width: number;
+	readonly pet: Pet;
+}
+
+/** `going` on its way to `goal`, from where it is. */
+function planned(going: Going, goal: Goal, { grounds, isMoved, width, pet }: Way): Going {
+	const now = performance.now();
+	const at = after(going, now);
+	const [current] = at.legs;
+	const isInAir = current?.kind === "hop" || current?.kind === "fall";
+	const legs: Leg[] = isInAir ? [current] : [];
+	const end = { x: goal.x, bottom: goal.ground.bottom };
+	const spot = isMoved && !isInAir && isSameFloor(at.ground, goal.ground.name) ? carried(at, end) : at.spot;
+	let last = isInAir ? current.to : spot;
+	const start = last;
+	let { mood, left } = isInAir ? current : at;
+	let ground = isInAir ? current.ground : at.ground;
+
+	const add = (kind: Leg["kind"], to: Spot, on: Ground["name"], looks: Mood, ms: number) => {
+		left = kind === "stand" || to.x === last.x ? left : to.x < last.x;
+		legs.push({ kind, to, ground: on, mood: looks, left, ms });
+		last = to;
+		mood = looks;
+		ground = on;
+	};
+
+	const hop = (to: Spot, on: Ground["name"]) => {
+		add("hop", to, on, "hop", cycleOf(pet, "hop"));
+	};
+
+	const walk = (x: number) => {
+		const far = Math.abs(x - last.x);
+
+		if (far >= 1) {
+			const stride = strideOf(pet);
+
+			add(
+				"walk",
+				{ x, bottom: last.bottom },
+				ground,
+				"walk",
+				Math.max(1, Math.round(far / SPEED / stride)) * stride,
+			);
+		}
+	};
+
+	const isGoing = ground !== goal.ground.name || Math.abs(last.x - end.x) >= 1 || last.bottom !== end.bottom;
+
+	if (!isInAir && JUMPS.has(mood) && (isGoing || mood !== goal.mood || left !== (goal.left ?? left))) {
+		const cycle = cycleOf(pet, mood);
+		add("stand", last, ground, mood, cycle - ((now - at.moodAt) % cycle));
+	}
+
+	if (HOLDS.has(mood) && (isGoing || (mood !== goal.mood && goal.mood !== "calm"))) {
+		add("stand", last, ground, "calm", BEAT_MS);
+	}
+
+	if (isSameFloor(ground, goal.ground.name)) {
+		if (last.bottom !== end.bottom || ground !== goal.ground.name) {
+			hop(
+				{ x: Math.min(Math.max(last.x, goal.ground.left), goal.ground.right - width), bottom: end.bottom },
+				goal.ground.name,
+			);
+		}
+	} else if (grounds.rail !== undefined) {
+		const { rail, box } = grounds;
+		const railEnd = { x: rail.right - width, bottom: rail.bottom };
+		const boxStart = { x: box.left, bottom: box.bottom };
+
+		if (goal.ground.name === "rail") {
+			walk(boxStart.x);
+			hop(railEnd, "rail");
+		} else {
+			walk(railEnd.x);
+			hop(boxStart, box.name);
+		}
+	} else {
+		hop({ x: goal.ground.left, bottom: end.bottom }, goal.ground.name);
+	}
+
+	walk(end.x);
+
+	if (HOLDS.has(goal.mood) && mood !== goal.mood && mood !== "calm") {
+		add("stand", last, ground, "calm", BEAT_MS);
+	}
+
+	const isTurning = goal.left !== undefined && goal.left !== left;
+
+	if (mood !== goal.mood || isTurning) {
+		legs.push({ kind: "stand", to: end, ground, mood: goal.mood, left: goal.left ?? left, ms: 0 });
+	}
+
+	return {
+		...at,
+		spot,
+		legs,
+		...(isInAir ? {} : { from: start, since: now }),
+		isThere: legs.length === 0,
+	};
+}
+
+function isSameFloor(one: Ground["name"], other: Ground["name"]): boolean {
+	return (one === "rail") === (other === "rail");
+}
+
+/** Where a pet is once what it stands on has moved under it; still there if that went too far. */
+function carried({ spot, legs }: Going, end: Spot): Spot {
+	if (Math.abs(end.bottom - spot.bottom) >= CARRIED) {
+		return spot;
+	}
+
+	return legs.length > 0 || Math.abs(end.x - spot.x) >= CARRIED ? { x: spot.x, bottom: end.bottom } : end;
+}
+
+/** How long its steps are, so that it never stops with a foot in the air. */
+function strideOf(pet: Pet): number {
+	const isWhole = "sheet" in pet || pet.gait === "hop" || pet.gait === "roll";
+
+	return cycleOf(pet, "walk") / (isWhole ? 1 : 2);
 }
 
 const STILL = "(prefers-reduced-motion: reduce)";

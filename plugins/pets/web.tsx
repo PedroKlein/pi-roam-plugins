@@ -14,6 +14,7 @@ import { toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { Hatchery } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { petsPlugin } from "./plugin.ts";
+import { CallOver, SendHome } from "./src/commands.ts";
 import { HatchedCard } from "./src/hatched-card.tsx";
 import { PetsHere } from "./src/pets-here.tsx";
 import { PetsPage } from "./src/pets-page.tsx";
@@ -32,6 +33,8 @@ export default defineFacet((_host, self) => {
 	pageHold(self, PetsHere);
 	modalRouteView(self, { id: PetsModalRoute, component: PetsPage });
 	command(self, OpenPets);
+	command(self, CallOver);
+	command(self, SendHome);
 	pageHold(self, PetsCommand);
 	thingPage(self, Hatchery, { title: messages.message("pets"), icon: AutoAwesomeIcon, views: [] });
 
