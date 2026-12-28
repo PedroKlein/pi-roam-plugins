@@ -1,5 +1,7 @@
 // The agent of a routine: each run is a session of its own in the routine, shared with the people there.
 import {
+	arr,
+	bool,
 	type FacetHost,
 	forbidden,
 	idOf,
@@ -17,7 +19,7 @@ import {
 	until,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { type Location, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { makeWorkspace, ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
 	AgentKind,
@@ -33,6 +35,7 @@ import { filled } from "./blanks.ts";
 import type { ServerCtx } from "./people.ts";
 
 const NOTE_MAX = 200;
+const OVER_KEPT = 10;
 
 /** How long a model that failed is left alone: rate limits count by the minute. */
 const RETRY_MS = 60_000;
@@ -46,19 +49,31 @@ const TaskValue = routinesPlugin.thingValue(Agent, "task", {
 	migrate: (old) => old as Static<typeof Task>,
 });
 
-const Made = obj({ run: str(), session: str(), round: int(), answered: int(), failed: int() });
+const Made = obj({ run: str(), session: str(), round: int(), answered: int(), failed: int(), over: bool() });
 
 type Made = Static<typeof Made>;
 
 /**
- * The session of the newest run, stored before its message goes, the time of the newest answer it was told to go
- * on after, and of the failure it was told to go on after (0: none yet).
+ * The session of each run, the newest first, stored before its message goes, the time of the newest answer it was told
+ * to go on after, and of the failure it was told to go on after (0: none yet).
  */
 const MadeValue = routinesPlugin.thingValue(Agent, "made", {
-	version: 1,
-	schema: Made,
-	empty: { run: "", session: "", round: 0, answered: 0, failed: 0 },
+	version: 2,
+	schema: arr(Made),
+	empty: [],
+	migrate: (old) => {
+		const one = old as unknown as Omit<Made, "over">;
+
+		return one.run === "" ? [] : [{ ...one, over: false }];
+	},
 });
+
+/** `all` with a new one: those under way, and enough of the others to answer again after a crash. */
+function withMade(all: readonly Made[], next: Made): Made[] {
+	const over = new Set(all.filter((each) => each.over).slice(0, OVER_KEPT));
+
+	return [next, ...all.filter((each) => !each.over || over.has(each))];
+}
 
 /** Serves every routine's agent. */
 export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
@@ -87,19 +102,36 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 				await control.send({ text, author, requestId: `${run}:${String(round)}:${String(failed)}` }, ctx);
 			};
 
-			const sessionFor = async (run: string, person: Parameters<typeof begun>[0], ctx: ServerCtx): Promise<Made> => {
-				const known = made.value.value;
+			const madeFor = (run: string): Made | undefined => made.value.value.find((each) => each.run === run);
 
-				if (known.run === run) {
-					return { ...known };
+			const change = async (run: string, next: Partial<Made>, ctx: ServerCtx): Promise<void> => {
+				await made.update((all) => all.map((each) => (each.run === run ? { ...each, ...next } : each)), ctx);
+			};
+
+			const sessionFor = async (
+				run: string,
+				person: Parameters<typeof begun>[0],
+				location: Location | null,
+				ctx: ServerCtx,
+			): Promise<Made> => {
+				const known = madeFor(run);
+
+				if (known !== undefined) {
+					return known;
 				}
 
 				const { model } = task.value.value;
-				const input = { shared: true, ...(model === undefined ? {} : { model }) };
+
+				const input = {
+					shared: true,
+					...(model === undefined ? {} : { model }),
+					...(location === null ? {} : { location: { kind: "folder", location } as const }),
+				};
+
 				const at = { workspace, name: sessionName(), input, by: begun(person) };
 				const { workspace: session } = await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, at, ctx);
-				const next = { run, session: sessionOf(session), round: 1, answered: 0, failed: 0 };
-				await made.update(() => next, ctx);
+				const next = { run, session: sessionOf(session), round: 1, answered: 0, failed: 0, over: false };
+				await made.update((all) => withMade(all, next), ctx);
 
 				return next;
 			};
@@ -108,19 +140,19 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 				label: () => self.derive([task.value], ([{ prompt }]) => prompt.split("\n", 1)[0] ?? ""),
 				task: () => task.value,
 				setTask: async (next, ctx) => task.update(() => next, ctx),
-				begin: async ({ run, text, person, values }, given) =>
+				begin: async ({ run, text, person, values, at }, given) =>
 					asServer(async (ctx) => {
-						const now = await sessionFor(run, person, ctx);
+						const now = await sessionFor(run, person, at, ctx);
 						await say(now, messageOf(filled(task.value.value.prompt, values), text), ctx);
 
 						return { session: now.session as SessionId };
 					}, given),
 				follow: async ({ run, finished }, given) =>
 					asServer(async (ctx) => {
-						const now = made.value.value;
+						const now = madeFor(run);
 
-						if (now.run !== run) {
-							throw invalid("args", "This isn't the newest run.");
+						if (now === undefined) {
+							throw invalid("args", "This run isn't known here.");
 						}
 
 						const { rounds } = task.value.value;
@@ -128,7 +160,7 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 
 						if (!finished && (await isAsking(now.session as SessionId, runtime.value, ctx))) {
 							// What it said before it was answered doesn't end the run.
-							await made.update((was) => ({ ...was, answered: Math.max(was.answered, answeredAt) }), ctx);
+							await change(run, { answered: Math.max(now.answered, answeredAt) }, ctx);
 
 							return { ...followed, state: "asks", note: "" };
 						}
@@ -140,7 +172,7 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 
 							const next = { ...now, failed: failedAt };
 							await say(next, TRY_AGAIN, ctx);
-							await made.update(() => next, ctx);
+							await change(run, next, ctx);
 
 							return { ...followed, state: "running", note: "" };
 						}
@@ -148,9 +180,13 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 						if (followed.state === "done" && !finished && now.round < rounds) {
 							const next = { ...now, round: now.round + 1, answered: answeredAt };
 							await say(next, GO_ON(next.round, rounds), ctx);
-							await made.update(() => next, ctx);
+							await change(run, next, ctx);
 
 							return { ...followed, state: "running" };
+						}
+
+						if (followed.state !== "running") {
+							await change(run, { over: true }, ctx);
 						}
 
 						return followed.state === "done" && !finished && rounds > 1
@@ -159,10 +195,11 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 					}, given),
 				halt: async ({ run }, given) =>
 					asServer(async (ctx) => {
-						const { run: newest, session } = made.value.value;
+						const mine = madeFor(run);
 
-						if (newest === run) {
-							await (await ctx.get(SessionControl, { session: session as SessionId })).stop({}, ctx);
+						if (mine !== undefined) {
+							await (await ctx.get(SessionControl, { session: mine.session as SessionId })).stop({}, ctx);
+							await change(run, { over: true }, ctx);
 						}
 
 						return null;

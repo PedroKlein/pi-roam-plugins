@@ -30,8 +30,10 @@ import {
 	thingAs,
 	thingServer,
 } from "@earendil-works/pi-roam/v1/server";
+import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import {
 	Condition,
+	type Copy,
 	LEAST,
 	Paused,
 	type PausedWhy,
@@ -52,6 +54,7 @@ import {
 import { routinesPlugin } from "../plugin.ts";
 import { valuesOf, valuesProblem } from "./blanks.ts";
 import { Clock } from "./clock.ts";
+import { copyFor, dropCopy } from "./copies.ts";
 import { asPerson, mayMakeIn, type ServerCtx, whoIs } from "./people.ts";
 import {
 	changed,
@@ -61,6 +64,7 @@ import {
 	goingOn,
 	isEnded,
 	isOpen,
+	nextRuns,
 	overLimit,
 	startedIn,
 	withAsked,
@@ -83,8 +87,6 @@ const SESSIONS_KEPT = 20;
 const Book = obj({
 	status: Status,
 	looked: int(),
-	/** When the open run was looked at last. */
-	followed: int(),
 	runs: arr(Run),
 	/** What lists were told of it last. */
 	told: str(),
@@ -101,24 +103,35 @@ const NOBODY: Status = {
 	does: [],
 };
 
-const UNTOLD = { values: [], asker: null, report: "" } satisfies Partial<Run>;
+const OLD = {
+	values: [],
+	asker: null,
+	report: "",
+	told: true,
+	followedAt: 0,
+	copy: null,
+	branch: "",
+} satisfies Partial<Run>;
 
 const BookValue = routinesPlugin.thingValue(Rules, "book", {
-	version: 2,
+	version: 3,
 	schema: Book,
-	empty: { status: NOBODY, looked: 0, followed: 0, runs: [], told: "" },
+	empty: { status: NOBODY, looked: 0, runs: [], told: "" },
 	migrate: (old) => {
-		const book = old as unknown as Omit<Book, "runs"> & { readonly runs: readonly Omit<Run, "told">[] };
+		const { followed, runs, ...book } = old as unknown as Omit<Book, "runs"> & {
+			readonly followed: number;
+			readonly runs: readonly Omit<Run, keyof typeof OLD>[];
+		};
 
-		return { ...book, runs: book.runs.map((run) => ({ ...run, ...UNTOLD, told: true })) };
+		return { ...book, runs: runs.map((run) => ({ ...OLD, followedAt: followed, ...run })) };
 	},
 });
 
 const SetupValue = routinesPlugin.thingValue(Rules, "setup", {
-	version: 2,
+	version: 3,
 	schema: Setup,
 	empty: LEAST,
-	migrate: (old) => ({ ...(old as unknown as Setup), ...UNUSED }),
+	migrate: (old) => ({ ...UNUSED, ...(old as unknown as Setup) }),
 });
 
 const NotesValue = routinesPlugin.thingValue(Rules, "notes", { version: 1, schema: str(), empty: "" });
@@ -132,7 +145,7 @@ export function serveRules(host: FacetHost<PiRoamPrincipal>): void {
 			const at = Date.now();
 
 			await SetupValue.start(thing, input.setup, ctx);
-			await BookValue.start(thing, { status, looked: at, followed: 0, runs: [], told: "" }, ctx);
+			await BookValue.start(thing, { status, looked: at, runs: [], told: "" }, ctx);
 			await (await ctx.get(Clock, {})).set({ thing, workspace, kind: "routine", at }, ctx);
 		},
 		implement: rulesOf,
@@ -145,6 +158,7 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 	const notes = NotesValue.at(self, thing);
 	const clock = self.get(Clock, {});
 	const runtime = self.registry(ServerRuntime);
+	const machines = self.registry(MachineConnections);
 	const asTrigger = thingAs(self, Trigger);
 	const asWork = thingAs(self, Work);
 	const asCondition = thingAs(self, Condition);
@@ -292,9 +306,14 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		return told.filter((text) => text !== "").join("\n\n");
 	};
 
-	const settled = async (run: string, ctx: ServerCtx): Promise<void> => {
+	const settled = async ({ run, state }: Run, ctx: ServerCtx): Promise<void> => {
+		const well = state === "done" || state === "nothing";
+
 		for (const each of await kindsOf(Condition.name, ctx)) {
-			await withTicks(await asCondition({ workspace, thing: each as never }, ctx), "work")?.settled({ run }, ctx);
+			await withTicks(await asCondition({ workspace, thing: each as never }, ctx), "work")?.settled(
+				{ run, well },
+				ctx,
+			);
 		}
 	};
 
@@ -349,19 +368,31 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 
 		try {
 			const held = await workOf(work.thing, ctx);
-			const started = { run: run.run, title: run.why, text, person: as.person, values };
-			const { session } = await held.begin(started, ctx);
+			const copy = await copyOf(run, as.person, ctx);
+			const at = copy?.at ?? null;
 
-			await write(
-				({ runs }) => ({
-					followed: Date.now(),
-					runs: changed(runs, run.run, (now) => (now.state === "starting" ? startedIn(now, session) : now)),
-				}),
+			const { session } = await held.begin(
+				{ run: run.run, title: run.why, text, person: as.person, values, at },
 				ctx,
 			);
+
+			await writeRun(run.run, (now) => (now.state === "starting" ? startedIn(now, session) : now), ctx);
 		} catch (error) {
 			await close(run, "failed", `Couldn't start: ${words(error)}`, 0, ctx);
 		}
+	};
+
+	/** The copy of the code `run` works in, when its routine wants one for each. */
+	const copyOf = async (run: Run, person: Who["person"], ctx: ServerCtx): Promise<Copy | null> => {
+		if (run.copy !== null || setup.value.value.apart !== true) {
+			return run.copy;
+		}
+
+		const { name } = (await ctx.get(Workspace, { workspace })).info.value;
+		const copy = await copyFor({ workspace, person, run: run.run, name }, machines.value, ctx);
+		await writeRun(run.run, (now) => ({ ...now, copy, branch: copy.branch }), ctx);
+
+		return copy;
 	};
 
 	const follow = async (run: Run, ctx: ServerCtx): Promise<void> => {
@@ -384,14 +415,8 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 
 		const now = Date.now();
 
-		await write(({ runs, followed: before }) => {
-			const since = now - before > GAP_MS ? 0 : now - before;
-
-			return {
-				followed: now,
-				runs: changed(runs, run.run, (each) => (isOpen(each) ? goingOn(each, followed, since) : each)),
-			};
-		}, ctx);
+		const since = now - run.followedAt > GAP_MS ? 0 : now - run.followedAt;
+		await writeRun(run.run, (each) => (isOpen(each) ? goingOn(each, followed, now, since) : each), ctx);
 
 		const next = book.value.value.runs.find((each) => each.run === run.run);
 		const over = next === undefined || !isOpen(next) ? undefined : overLimit(next, setup.value.value);
@@ -412,17 +437,10 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 	): Promise<void> => {
 		await writeRun(run, (now) => (isEnded(now) ? now : ended(now, state, note, { cost, report })), ctx);
 		const { runs, status } = book.value.value;
-		const ending = runs.find((each) => each.run === run)?.state;
-
-		if (ending === "done" || ending === "nothing") {
-			await settled(run, ctx);
-		}
 
 		if (status.on && failuresInARow(runs) >= setup.value.value.failures) {
 			await pause("failures", ctx);
 		}
-
-		await archiveOld(ctx);
 	};
 
 	const pause = async (why: PausedWhy, ctx: ServerCtx): Promise<void> => {
@@ -495,9 +513,11 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		}
 	};
 
-	const archiveOld = async (ctx: ServerCtx): Promise<void> => {
+	/** Clears up after ended runs: the sessions of the older ones, and the copies of the code nobody works in. */
+	const tidy = async (ctx: ServerCtx): Promise<void> => {
 		const { runs, status } = book.value.value;
-		const old = runs.filter((run) => isEnded(run) && run.session !== null).slice(SESSIONS_KEPT);
+		const done = runs.filter(isEnded);
+		const old = done.filter(({ session }) => session !== null).slice(SESSIONS_KEPT);
 
 		for (const { run, session } of old) {
 			try {
@@ -505,7 +525,28 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 			} catch (error) {
 				reportError(`routines: archiving the session of run ${run}`, error, ctx);
 			}
+		}
 
+		const unused = done.filter((run) => run.copy?.left === false && (run.session === null || old.includes(run)));
+
+		for (const { run, copy } of unused) {
+			if (copy !== null) {
+				const { removed, branch } = await dropCopy(
+					copy,
+					{ workspace, person: status.as.person },
+					machines.value,
+					ctx,
+				).catch((error: unknown) => {
+					reportError(`routines: removing the copy of run ${run}`, error, ctx);
+
+					return { removed: false, branch: copy.branch };
+				});
+
+				await writeRun(run, (now) => ({ ...now, branch, copy: removed ? null : { ...copy, left: true } }), ctx);
+			}
+		}
+
+		for (const { run } of old) {
 			await writeRun(run, (now) => ({ ...now, session: null }), ctx);
 		}
 	};
@@ -517,12 +558,13 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		}
 	};
 
-	/** Lets everyone hear of the runs that ended. One who can't be reached any more doesn't hold up the others. */
+	/** Lets the conditions and everyone else hear of the runs that ended. One who can't be reached any more doesn't hold up the others. */
 	const tellEnded = async (ctx: ServerCtx): Promise<void> => {
 		const { runs, status } = book.value.value;
 
 		for (const run of runs.filter((each) => isEnded(each) && !each.told).reverse()) {
 			try {
+				await settled(run, ctx);
 				const { name } = (await ctx.get(Workspace, { workspace })).info.value;
 				await tellOf({ run, routine: { workspace, name, as: status.as }, setup: setup.value.value }, ctx);
 			} catch (error) {
@@ -666,27 +708,31 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 			return asServer(async (ctx) => {
 				await look(ctx);
 
-				if (book.value.value.status.paused === null) {
-					const { runs } = book.value.value;
-					const open = runs.find(isOpen);
-					const first = open ?? runs.findLast(({ state }) => state === "waiting");
-
-					if (open !== undefined && open.state !== "starting") {
-						await follow(open, ctx);
-					} else if (first !== undefined) {
-						await begin(first, ctx);
-					}
-				} else {
-					await askAbout(ctx);
+				for (const run of book.value.value.runs.filter(({ state }) => state === "running" || state === "asks")) {
+					await follow(run, ctx);
 				}
 
+				// What a run was told is dealt with before the next one is asked for.
 				await tellEnded(ctx);
+
+				for (const run of nextRuns(book.value.value.runs, setup.value.value.atOnce ?? 1)) {
+					if (book.value.value.status.paused === null) {
+						await begin(run, ctx);
+					}
+				}
+
+				await askAbout(ctx);
+				await tellEnded(ctx);
+				await tidy(ctx);
 				await tell(ctx);
 				const { runs, status } = book.value.value;
-				const soon = runs.some((run) => !isEnded(run)) ? FOLLOW_MS : undefined;
-				const again = status.paused === null ? soon : PAUSED_MS;
+				const open = runs.some(isOpen);
 
-				return again === undefined ? status.next : Date.now() + again;
+				if (open || (status.paused === null && runs.some((run) => !isEnded(run)))) {
+					return Date.now() + FOLLOW_MS;
+				}
+
+				return status.paused === null ? status.next : Date.now() + PAUSED_MS;
 			}, given);
 		},
 	};
@@ -714,7 +760,7 @@ const ATTENTION: Record<RoutineSummary["state"], "failed" | "needs-you" | "none"
 };
 
 function summaryOf(rules: ThingId, status: Status, runs: readonly Run[]): RoutineSummary {
-	const run = runs.find(isOpen) ?? runs[0];
+	const run = runs.find(({ state }) => state === "asks") ?? runs.find(isOpen) ?? runs[0];
 	const state = run?.state === "starting" ? "running" : (run?.state ?? "none");
 
 	return {

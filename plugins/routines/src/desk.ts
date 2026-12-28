@@ -55,6 +55,7 @@ import {
 	type Who,
 } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
+import { clashes } from "./at-once.ts";
 import { blanksProblem, valuesProblem } from "./blanks.ts";
 import { type Part, thingOf, thingsOf } from "./parts.ts";
 import { asPerson, mayMakeIn, type ServerCtx, whoIs } from "./people.ts";
@@ -246,18 +247,20 @@ async function saveAs(
 
 /** Refuses a draft that couldn't work. */
 async function fits(
-	{ prompt, command, blanks, starts, tells, routine }: Draft,
+	draft: Draft,
 	how: DraftAnswer["how"],
 	runtime: ServerRuntime,
 	who: Who,
 	ctx: ServerCtx,
 ): Promise<void> {
+	const { prompt, command, blanks, starts, tells, routine } = draft;
 	const runs = how === "once" || (how === "on" && starts.length > 0);
 
 	const problem =
 		(prompt.trim() === "" && command === undefined ? "It has nothing to do yet." : undefined) ??
 		blanksProblem(blanks) ??
-		(runs ? valuesProblem(blanks, []) : undefined);
+		(runs ? valuesProblem(blanks, []) : undefined) ??
+		(clashes(draft) ? "Several runs that change files at the same time need `apart`." : undefined);
 
 	if (problem !== undefined) {
 		throw invalid("args", problem);
@@ -286,7 +289,23 @@ const setupOf = ({
 	tells,
 	callable,
 	needs,
-}: Draft): Setup => ({ level, tools, bans, memory, minutes, dollars, failures, blanks, tells, callable, needs });
+	atOnce,
+	apart,
+}: Draft): Setup => ({
+	level,
+	tools,
+	bans,
+	memory,
+	minutes,
+	dollars,
+	failures,
+	blanks,
+	tells,
+	callable,
+	needs,
+	...(atOnce === undefined ? {} : { atOnce }),
+	...(apart === undefined ? {} : { apart }),
+});
 
 const isTime = (start: Starting): start is When => start.kind !== "session" && start.kind !== "routine";
 
