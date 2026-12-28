@@ -23,16 +23,17 @@ import { type MyPets, useAsked, useEnded, useMine, usePlaces, useSessions, useSh
 import { keeperOf } from "./care.ts";
 import { CallOver, SendHome } from "./commands.ts";
 import { useMeeting, Visitors } from "./meeting.tsx";
-import { TRICKS_MAX, type Trick } from "./pet.ts";
+import { useMemories } from "./memory.ts";
+import { isSame, TRICKS_MAX, type Trick } from "./pet.ts";
 import { type Errand, Resident, type ResidentProps } from "./resident.tsx";
 import { type Freedom, useTypingSense } from "./routine.ts";
 import { isWorking } from "./runs.ts";
+import { useTalking } from "./talking.ts";
 import { type Grounds, useGrounds } from "./walk.ts";
 
 const CURRENT = ["current"] as const;
 const SHOWN_MAX = 4;
 const LATER_MS = 15 * 60_000;
-const HOUR_MS = 3_600_000;
 
 export const SCALES = { small: 2, normal: 3, large: 4 } as const;
 
@@ -188,19 +189,25 @@ function Residents(props: {
 		return { slot: row.findIndex(({ owned }) => owned.id === id), isAlone: row.length === 1 };
 	};
 
+	const thinksIn = (here ?? rows?.[0])?.row as WorkspaceId | undefined;
+	const talking = useTalking();
+	const memories = useMemories();
+	const [visits, setVisits] = useState<Partial<Record<string, number>>>({});
+
 	const keyOf = (id: string) => (id === keptId ? "" : id);
 
-	const learn = ({ id, pet, place }: Owned, trick: Trick) => {
-		const others = (pet.tricks ?? []).filter(({ name }) => name !== trick.name);
-		const tricks = [...others, trick].slice(-TRICKS_MAX);
+	const keepTricks = ({ id, pet, place }: Owned, tricks: Trick[]) => {
 		const kept = id === "" ? uuidv7() : id;
 		void saving.overlap(async (ctx) => mine.keep({ id: kept, pet: { ...pet, tricks }, place }, ctx));
 
 		if (kept !== id) {
 			setKept(kept);
 			post(kept, { ...postOf(id), pet: kept });
+			memories.move(id, kept);
 		}
 	};
+
+	const tricksWithout = ({ pet }: Owned, trick: string) => (pet.tricks ?? []).filter(({ name }) => name !== trick);
 
 	return (
 		<div data-pets="">
@@ -217,29 +224,77 @@ function Residents(props: {
 					}}
 					onOpen={(isOpen) => {
 						setOpen(isOpen ? keyOf(owned.id) : undefined);
+
+						if (isOpen) {
+							talking.leave(owned.id);
+						}
 					}}
 					onPost={(change) => {
 						post(owned.id, change);
 					}}
 					onLearn={(trick) => {
-						learn(owned, trick);
+						keepTricks(owned, [...tricksWithout(owned, trick.name), trick].slice(-TRICKS_MAX));
 					}}
-					onSleep={(sleeps) => {
-						void saving.overlap(async (ctx) => setAsleepUntil(sleeps ? Date.now() + HOUR_MS : 0, ctx));
+					onForget={(name) => {
+						keepTricks(owned, tricksWithout(owned, name));
+					}}
+					onVisit={({ name, isTold, ...visit }) => {
+						const host = all.find((one) => one.owned.id !== owned.id && isSame(one.owned.pet.name, name));
+
+						if (host !== undefined && isAtEase(host.errand)) {
+							const { id } = host.owned;
+							setVisits((before) => ({ ...before, [id]: (before[id] ?? 0) + 1 }));
+
+							talking.meet({
+								...visit,
+								isTold,
+								pair: [owned, host.owned],
+								memoryOf: memories.toldOf,
+								onTalked: (talk) => {
+									memories.talked([owned.id, id], talk);
+								},
+								thinksIn: isTold || thinks ? thinksIn : undefined,
+							});
+						}
+					}}
+					company={all
+						.filter((one) => one.owned.id !== owned.id && one.isOver === isOver && isAtEase(one.errand))
+						.map((one) => one.owned.pet.name)}
+					memory={memories.toldOf(owned.id)}
+					onRemember={(text) => {
+						memories.remember(owned.id, text);
+					}}
+					onUnremember={(gone) => {
+						if (gone === undefined) {
+							memories.forgetAll(owned.id);
+						} else {
+							memories.forget(owned.id, (at) => gone.includes(at + 1));
+						}
+					}}
+					part={talking.partOf(owned.id)}
+					others={all.filter((one) => one.owned.id !== owned.id).map((one) => one.owned.pet)}
+					visits={visits[owned.id] ?? 0}
+					onSleep={(ms) => {
+						void saving.overlap(async (ctx) => setAsleepUntil(ms === 0 ? 0 : Date.now() + ms, ctx));
 					}}
 					onTold={told}
 					open={noteOf(owned.id)}
 					owned={owned}
 					post={isNarrow ? undefined : postOf(owned.id)}
 					scale={SCALES[size]}
-					thinksIn={(here ?? rows?.[0])?.row as WorkspaceId | undefined}
-					watched={thinks && here !== undefined && of(here.row as WorkspaceId) === owned.id ? here : undefined}
+					thinksIn={thinksIn}
+					thinks={thinks}
+					watched={here !== undefined && of(here.row as WorkspaceId) === owned.id ? here : undefined}
 					{...rowOf(owned, isOver)}
 				/>
 			))}
 			<Visitors grounds={grounds} scale={SCALES[size]} visitors={meeting.visitors} />
 		</div>
 	);
+}
+
+function isAtEase({ kind }: Errand): boolean {
+	return kind === "free" || kind === "work";
 }
 
 function freedomOf(free: FreeTime, { stays }: Post): Freedom {
@@ -266,7 +321,8 @@ function usePosts() {
 
 	const set = (changed: readonly Post[]) => {
 		const next = [...posts.filter(({ pet }) => !changed.some((one) => one.pet === pet)), ...changed].filter(
-			({ over, stays, at, without = [] }) => over || stays || at !== undefined || without.length > 0,
+			({ over, stays, at, without = [], busy }) =>
+				over || stays || at !== undefined || without.length > 0 || busy !== undefined,
 		);
 
 		setOwn({ posts: next, over: saved });

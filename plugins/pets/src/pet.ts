@@ -261,3 +261,8 @@ export function isEmpty(key: string): boolean {
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+/** Whether two names of pets or tricks are the same to a person. */
+export function isSame(one: string, other: string): boolean {
+	return one.toLowerCase() === other.toLowerCase();
+}

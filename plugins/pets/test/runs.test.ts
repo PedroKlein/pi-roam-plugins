@@ -5,7 +5,7 @@ import type { SelectionRow } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import type { Owned } from "../contract.ts";
 import { keeperOf } from "../src/care.ts";
-import { Runs } from "../src/runs.ts";
+import { Runs, sessionStateOf } from "../src/runs.ts";
 import { FIRST } from "../src/starters.ts";
 
 const MINUTE = 60_000;
@@ -65,4 +65,12 @@ it("leaves a session to the pet nearest above it", () => {
 	assert.equal(keeperOf(pets, [setup])?.id, "rest");
 	assert.equal(keeperOf([owned("only", shop)], [setup])?.id, "only");
 	assert.equal(keeperOf([], [setup]), undefined);
+});
+
+it("says how a session's agent is doing", () => {
+	const stateOf = (rows: readonly SelectionRow[]) => rows.map((row) => sessionStateOf(row, 5 * MINUTE)).join("");
+	assert.match(stateOf(list(1, 9)), /works right now/);
+	assert.match(stateOf(list(0, 9, "failed")), /last run failed/);
+	assert.match(stateOf(list(0, 2 * MINUTE)), /finished its answer 3 minutes ago/);
+	assert.match(stateOf(list(0, 0)), /asked nothing yet/);
 });

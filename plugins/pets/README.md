@@ -41,8 +41,12 @@ again. Several questions become one list.
 A click also opens a small chat above it. Tell it what you want:
 
 - "come here", "go home", "climb the sessions list", "go sit in the corner", "stay", "do what you like"
-- "jump", "dance", "moonwalk", "flip", "spin", "sit", "read", "nap"
+- "go and annoy Pip", "talk to Pip about the build": it goes to another of your pets, and they have a word
+- "run", "jump", "dance", "moonwalk", "flip", "spin", "sit", "read", "nap"
 - "take off your hat", "put it back on": it stays off until you say so
+- "forget the juggle trick": it never does that again
+- "run for 10 minutes", "stay for an hour", "take off your hat for 5 minutes, then dance": it goes on until the time is up,
+  also when the page reloads; "stop" ends it
 - "good night" lets it sleep for an hour, "wake up" ends that
 
 ![The cat on the first session of the sidebar, with its small chat open](images/chat.webp)
@@ -50,22 +54,38 @@ A click also opens a small chat above it. Tell it what you want:
 It understands these by itself, at once. Anything else goes to the model of the session on your screen, or of the one you
 used last: "how is it going?", "juggle three oranges", "play the drums in a top hat". When you ask for a movement
 it doesn't know, it makes one up, with what it needs to hold or wear for it. The new trick is kept with the pet, so it
-knows it from then on, and takes it along when you share the pet.
+knows it from then on, and takes it along when you share the pet. When the model takes longer than seven seconds, the pet
+asks a second time and takes the first answer, so a slow model may count two requests.
 
 A pet only moves and talks. It can't write to a session, answer for you or change anything.
 
 **Call pets over** and **Send pets home**, in Pi's commands, tell all of them at once.
 
+### It remembers you
+
+A pet keeps up to 24 short notes about you, itself and the other pets: what to call you, what you like, a joke you share.
+The model writes them when you tell the pet something worth keeping, or say "remember that I like green tea". What looks like
+a password or a key isn't kept. "Forget everything" clears them. In **Pets** you see all notes of a pet and can delete each. Only you see them, they aren't part
+of the pet you share, and they go to the session's model along with what you tell your pet. Letting a pet go deletes them.
+
 ### It has a mind of its own
 
 What a pet does next comes from how tired, curious and lonely it is, from its nature, and from what goes on: whether
 agents work, whether you type, whether it is night. It sees where the messages, code blocks and sessions on the page are
-and climbs them, but by itself never sits on words or buttons.
+and climbs them, but by itself never sits on words or buttons. When the agent on your screen answers it cheers, and when
+a run fails it sighs.
 
 Now and then it says something about the work on your screen. The session's own model writes three such lines at a time,
 from the end of the chat, at most every six minutes, only after the agent answered and only while you are at the page.
 That is a short request, around two thousand tokens, and counts towards the session's usage. Turn off **Talk about the
 work** and it only says the lines in its own file.
+
+### They know each other
+
+With two or more pets on the same ground, one walks over to another now and then and they talk: four short lines in turn,
+each in its own voice, about what they see on your screen. The session's model writes a whole talk in one request, at
+most every ten minutes unless you send a pet yourself. In between, or with **Talk about the work** turned off, they
+say lines from their own files. A pet remembers its last talk, so you can ask what the other said.
 
 ![Three pets: a teapot holds up a question from Shop, a robot has one from My setup, an axolotl stays in the sidebar](images/several.webp)
 
