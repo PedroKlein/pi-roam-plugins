@@ -17,7 +17,7 @@ const COUNT: Record<Mood, number> = {
 };
 
 /** How far around its place an orbiting part goes. */
-const ORBIT = { wide: 11, high: 5 } as const;
+const ORBIT = { wide: 11, high: 4 } as const;
 
 const JUMP = [0, -2, -5, -6, -4, -1] as const;
 const PROP = { ink: "#2b2233", paper: "#fffdf5", seal: "#d64550", line: "#b9b2a3", metal: "#c9cfdb", edge: "#8a93a6" };

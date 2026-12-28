@@ -211,15 +211,11 @@ it("likes to be stroked", { skip: BROWSER_SKIP }, async () => {
 });
 
 it("asks the session's model what it doesn't understand, and learns a new trick", { skip: BROWSER_SKIP }, async () => {
-	const orange = { where: "around", rows: [".jj.", "jjjj", "jjjj", ".jj."] };
-
 	const juggle = {
 		name: "juggle",
-		needs: "three limes",
-		colours: [{ key: "j", hex: "#7bd85a" }],
-		wears: ["one", "two", "three"].map((name) => ({ name, ...orange })),
+		needs: "three limes in a hat",
+		wears: [{ thing: "fruit", colour: "#7bd85a", count: 3 }, { thing: "top hat" }],
 		steps: [{ ms: 300, by: [0, -3] }, { ms: 300 }],
-		times: 5,
 	};
 
 	const wrong = JSON.stringify({ acts: [], learned: { ...juggle, wears: [] } });
@@ -232,7 +228,7 @@ it("asks the session's model what it doesn't understand, and learns a new trick"
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground^=ledge] [data-trick=juggle]")`);
 	await browser.screenshot(join(SHOTS, "pets-juggle.png"));
 
-	await mine((pets) => pets.some(({ tricks }) => tricks?.[0]?.parts?.length === 3));
+	await mine((pets) => pets.some(({ tricks }) => tricks?.[0]?.parts?.length === 4));
 	await setTimeout(1000);
 	assert.deepEqual(await browser.evaluate("window.leaps"), []);
 
@@ -341,6 +337,7 @@ it("stays where a hand puts it", { skip: BROWSER_SKIP }, async () => {
 
 it("says from the sidebar that a run failed", { skip: BROWSER_SKIP }, async () => {
 	const { browser, ...pi } = await at(DESKTOP, [BROKEN]);
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=free]")`);
 	const other = await pi.sessionIn(pi.shop, "Clean up shell aliases");
 	await say(other, "Clean up.");
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=told][data-ground=rail] [data-pet-note]")`);

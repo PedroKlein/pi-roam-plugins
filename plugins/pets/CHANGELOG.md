@@ -5,7 +5,8 @@
 - Click a pet and it reacts, stroke it and it enjoys that.
 - A small chat opens above it: "come here", "climb the sessions list", "go sit in the corner", "dance". What it doesn't
   know itself, the session's model understands.
-- Ask for a movement it doesn't know and it makes one up, and keeps it. Pet files can hold such `tricks`.
+- Ask for a movement it doesn't know and it makes one up, and keeps it. There is a drawer of hats,
+  drums, rods and fruit for that, and what isn't in it gets drawn. Pet files can hold such `tricks`.
 - Pets see the page: they climb the sidebar, sit on sessions, messages and code, and fall when those go away.
 - What a pet does next comes from its needs, its `nature` and what goes on around it, instead of chance alone.
 - Now and then a pet says something about the work on your screen, written by the session's model. "Talk about the work"

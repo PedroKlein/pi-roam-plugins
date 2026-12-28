@@ -40,6 +40,8 @@ const ASK_HEAR = `The person tells you something. Do it, or answer it, or both:
 
 { "say": "at most 120 characters, or leave it out", "acts": [...], "learned": {...} or leave it out }
 
+say is a new line about what they asked, in your voice, not one of the lines you often say.
+
 acts, in order, at most 8, each one of:
 - { "go": "box" } the message box, "home" the foot of the sidebar, "corner" the window's lower left corner,
   "sessions" up into the list of sessions, "top" as high as it gets, "chat" onto something in the chat, "around" wherever
