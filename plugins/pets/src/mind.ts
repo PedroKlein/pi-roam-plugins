@@ -21,6 +21,8 @@ export interface Senses {
 	readonly mayClimb: boolean;
 	/** Sits on something, away from its own ground. */
 	readonly isUp: boolean;
+	/** Another pet it could walk to. */
+	readonly hasCompany: boolean;
 	/** Has something new to tell. */
 	readonly hasNews: boolean;
 }
@@ -36,6 +38,7 @@ export type Urge =
 	| "sit"
 	| "nap"
 	| "talk"
+	| "visit"
 	| "work";
 
 /** How it starts its day. */
@@ -52,6 +55,7 @@ const TOLL: Record<Urge, Needs> = {
 	sit: { energy: 0.12, curiosity: 0.08, company: 0.05 },
 	nap: { energy: 0.7, curiosity: 0.3, company: 0.1 },
 	talk: { energy: 0, curiosity: 0, company: -0.7 },
+	visit: { energy: -0.08, curiosity: -0.1, company: -0.9 },
 	work: { energy: -0.08, curiosity: -0.05, company: 0.06 },
 };
 
@@ -83,7 +87,7 @@ export function needsAfter(needs: Needs, urge: Urge): Needs {
 
 function urgesOf(needs: Needs, nature: Nature, senses: Senses): Record<Urge, number> {
 	const { energy, curiosity, company } = needs;
-	const { isWorking, isTyping, isNight, mayWalk, mayPace, mayClimb, isUp, hasNews } = senses;
+	const { isWorking, isTyping, isNight, mayWalk, mayPace, mayClimb, isUp, hasCompany, hasNews } = senses;
 	const trait = (name: keyof Nature) => (nature[name] ?? 5) / 5;
 	const calm = isTyping ? 0.2 : 1;
 	const tired = 1 - energy;
@@ -99,6 +103,7 @@ function urgesOf(needs: Needs, nature: Nature, senses: Senses): Record<Urge, num
 		sit: 1 + 2 * tired,
 		nap: 10 * tired ** 3 * trait("sleepy") * (isNight ? 2 : 1),
 		talk: isTyping ? 0 : (company + (hasNews ? 2 : 0)) * trait("friendly"),
+		visit: hasCompany && mayWalk && !isTyping ? 2 * company * trait("friendly") * energy : 0,
 		work: isWorking ? 8 : 0,
 	};
 }

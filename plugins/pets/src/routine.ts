@@ -40,6 +40,7 @@ const HABITS: Record<Urge, { readonly mood: Mood; readonly ms: readonly [number,
 	sit: { mood: "calm", ms: [8000, 16_000] },
 	nap: { mood: "sleep", ms: [12_000, 28_000] },
 	talk: { mood: "calm", ms: [LINE_MS, LINE_MS] },
+	visit: { mood: "calm", ms: [3000, 5000] },
 	work: { mood: "work", ms: [12_000, 30_000] },
 };
 
@@ -72,6 +73,9 @@ interface Life {
 	/** Walks along what it is on; whether there is room. */
 	readonly pace: () => boolean;
 	readonly comeDown: () => void;
+	readonly hasCompany: boolean;
+	/** Goes to another pet. */
+	readonly visit: () => void;
 	/** What it would say now. */
 	readonly line: () => { readonly say: string; readonly mood: Mood } | undefined;
 }
@@ -180,6 +184,7 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 			mayPace: isUp && freedom !== "stay",
 			mayClimb: freedom === "explore",
 			isUp,
+			hasCompany: life.hasCompany,
 			hasNews,
 		};
 
@@ -198,6 +203,10 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 		}
 
 		const goes = (urge === "stroll" && !paces && freedom !== "pace") || (urge === "explore" && !life.explore());
+
+		if (urge === "visit") {
+			life.visit();
+		}
 
 		if (urge === "play") {
 			perform(

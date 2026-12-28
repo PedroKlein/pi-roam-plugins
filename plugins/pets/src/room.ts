@@ -1,4 +1,5 @@
 // Whether a pet stands in the way: over a button or a field somebody may want to press.
+import { isSame } from "./pet.ts";
 import type { Ground } from "./walk.ts";
 
 const IN_USE = "button, a, input, textarea, select, [role=button], [contenteditable=true]";
@@ -46,4 +47,11 @@ export function freeSpot(
 	return Array.from({ length: SPOTS + 1 }, (_spot, index) => index / SPOTS)
 		.sort((a, b) => Math.abs(a - at) - Math.abs(b - at))
 		.find((spot) => isWanted(ground.left + spot * reach) && isOutOfTheWay(ground, ground.left + spot * reach, pet));
+}
+
+/** A pet on the page, by name. */
+export function petOnPage(name: string): HTMLElement | undefined {
+	return [...document.querySelectorAll<HTMLElement>("[data-pet]")].find(({ dataset }) =>
+		isSame(dataset["pet"] ?? "", name),
+	);
 }

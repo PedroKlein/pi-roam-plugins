@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0]
+
+- Pets talk to each other. One walks over to the other, and they take turns, each in its own voice, about what goes on.
+- "Go talk to Pip about the build" sends one, and you can ask it afterwards what the other said.
+- They also look for company by themselves, at most every ten minutes with lines that a model writes.
+
 ## [0.5.0]
 
 - "Run for 10 minutes", "dance for a minute", "sleep for 20 minutes": pets do things for as long as you say, also after

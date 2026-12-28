@@ -27,6 +27,7 @@ import { isSame, TRICKS_MAX, type Trick } from "./pet.ts";
 import { type Errand, Resident, type ResidentProps } from "./resident.tsx";
 import { type Freedom, useTypingSense } from "./routine.ts";
 import { isWorking } from "./runs.ts";
+import { useTalking } from "./talking.ts";
 import { type Grounds, useGrounds } from "./walk.ts";
 
 const CURRENT = ["current"] as const;
@@ -187,6 +188,8 @@ function Residents(props: {
 		return { slot: row.findIndex(({ owned }) => owned.id === id), isAlone: row.length === 1 };
 	};
 
+	const thinksIn = (here ?? rows?.[0])?.row as WorkspaceId | undefined;
+	const talking = useTalking();
 	const [visits, setVisits] = useState<Partial<Record<string, number>>>({});
 
 	const keyOf = (id: string) => (id === keptId ? "" : id);
@@ -218,6 +221,10 @@ function Residents(props: {
 					}}
 					onOpen={(isOpen) => {
 						setOpen(isOpen ? keyOf(owned.id) : undefined);
+
+						if (isOpen) {
+							talking.leave(owned.id);
+						}
 					}}
 					onPost={(change) => {
 						post(owned.id, change);
@@ -228,14 +235,26 @@ function Residents(props: {
 					onForget={(name) => {
 						keepTricks(owned, tricksWithout(owned, name));
 					}}
-					onVisit={(name) => {
-						const host = all.find((one) => one.owned.id !== owned.id && isSame(one.owned.pet.name, name))?.owned
-							.id;
+					onVisit={({ name, isTold, ...visit }) => {
+						const host = all.find((one) => one.owned.id !== owned.id && isSame(one.owned.pet.name, name));
 
-						if (host !== undefined) {
-							setVisits((before) => ({ ...before, [host]: (before[host] ?? 0) + 1 }));
+						if (host !== undefined && isAtEase(host.errand)) {
+							const { id } = host.owned;
+							setVisits((before) => ({ ...before, [id]: (before[id] ?? 0) + 1 }));
+
+							talking.meet({
+								...visit,
+								isTold,
+								pair: [owned, host.owned],
+								thinksIn: isTold || thinks ? thinksIn : undefined,
+							});
 						}
 					}}
+					company={all
+						.filter((one) => one.owned.id !== owned.id && one.isOver === isOver && isAtEase(one.errand))
+						.map((one) => one.owned.pet.name)}
+					heard={talking.heardBy(owned.id)}
+					part={talking.partOf(owned.id)}
 					others={all.filter((one) => one.owned.id !== owned.id).map((one) => one.owned.pet)}
 					visits={visits[owned.id] ?? 0}
 					onSleep={(ms) => {
@@ -246,7 +265,7 @@ function Residents(props: {
 					owned={owned}
 					post={isNarrow ? undefined : postOf(owned.id)}
 					scale={SCALES[size]}
-					thinksIn={(here ?? rows?.[0])?.row as WorkspaceId | undefined}
+					thinksIn={thinksIn}
 					thinks={thinks}
 					watched={here !== undefined && of(here.row as WorkspaceId) === owned.id ? here : undefined}
 					{...rowOf(owned, isOver)}
@@ -255,6 +274,10 @@ function Residents(props: {
 			<Visitors grounds={grounds} scale={SCALES[size]} visitors={meeting.visitors} />
 		</div>
 	);
+}
+
+function isAtEase({ kind }: Errand): boolean {
+	return kind === "free" || kind === "work";
 }
 
 function freedomOf(free: FreeTime, { stays }: Post): Freedom {

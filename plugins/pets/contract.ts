@@ -123,6 +123,8 @@ const Act = obj({
 	on: opt(PartNames),
 	/** The name of the pet it goes to. */
 	visit: opt(str({ min: 1, max: 40 })),
+	/** What it talks about with that pet. */
+	about: opt(str({ min: 1, max: 200 })),
 	/** The name of a trick it no longer does. */
 	forget: opt(str({ min: 1, max: 30 })),
 	/** For how many seconds it goes on. */
@@ -185,9 +187,20 @@ const Mused = obj({ pet: Self, scene: str({ max: 2000 }) });
 
 export type Mused = Static<typeof Mused>;
 
+/** One line of what two pets say to each other: `who` is 0 for the one that came, 1 for the other. */
+const Banter = obj({ who: int({ min: 0, max: 1 }), say: str({ min: 1, max: 120 }) });
+
+export type Banter = Static<typeof Banter>;
+
+export const Banters = arr(Banter, { max: 6 });
+
+const Met = obj({ pets: arr(Self, { min: 2, max: 2 }), scene: str({ max: 2000 }), about: opt(str({ max: 200 })) });
+
+export type Met = Static<typeof Met>;
+
 /** A session's model, thinking for a person's pet. */
 export const Brain = petsPlugin.remote("brain", {
-	version: 4,
+	version: 5,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
@@ -196,8 +209,10 @@ export const Brain = petsPlugin.remote("brain", {
 		hear: method(Heard, Answer),
 		/** Says what the pet makes of what goes on in the session. */
 		muse: method(Mused, Thoughts),
+		/** Writes what two pets say to each other. */
+		banter: method(Met, Banters),
 	},
-	ticks: { send: { gives: ["hear", "muse"] } },
+	ticks: { send: { gives: ["hear", "muse", "banter"] } },
 });
 
 const Way = oneOf("over", "home", "off");

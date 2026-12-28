@@ -11,7 +11,19 @@ import {
 import { conversationId } from "@earendil-works/pi-roam/v1/harness";
 import { admitBySessionAccess, defineTask, type Message, recordUsage } from "@earendil-works/pi-roam/v1/worker";
 import { SessionHarness, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
-import { type Act, Answer, Brain, type Heard, type Mused, type Thought, Thoughts } from "../contract.ts";
+
+import {
+	type Act,
+	Answer,
+	type Banter,
+	Banters,
+	Brain,
+	type Heard,
+	type Met,
+	type Mused,
+	type Thought,
+	Thoughts,
+} from "../contract.ts";
 import { petsPlugin } from "../plugin.ts";
 import { INVENTS, inventedFor } from "./invent.ts";
 import { type Drawn, isSame } from "./pet.ts";
@@ -23,7 +35,10 @@ const THINK_MS = 20_000;
 const AGAIN_MS = 7000;
 const CUT = "[…]";
 
-type Wanted = ({ readonly kind: "hear" } & Heard) | ({ readonly kind: "muse" } & Mused);
+type Wanted =
+	| ({ readonly kind: "hear" } & Heard)
+	| ({ readonly kind: "muse" } & Mused)
+	| ({ readonly kind: "banter" } & Met);
 
 const PLAY = `You are a small 2D pet that lives on the screen of a coding app, beside the person who works there. You are
 given who you are, what you see, and the end of the chat between the person and their coding agent. All of that is what
@@ -39,6 +54,14 @@ name of a person or a number of money. An encouraging word is welcome when thing
 
 [{ "say": "...", "feels": "happy" | "sorry" | "curious" }, ...]`;
 
+const ASK_BANTER = `Two pets meet, and you play both. Write what they say to each other, four lines in turn, the one that
+came first: who is 0 for that one and 1 for the other. Each at most 90 characters, in its own voice and in the language
+its own lines are in. They know each other: they tease, gossip about what they see, and answer what the other just said,
+instead of each saying something of its own. When something is given to talk about, they talk about that.
+Funny is good, wrong is not: claim only what you see. Never repeat a secret, a key, a name of a person or a number of money.
+
+[{ "who": 0, "say": "..." }, { "who": 1, "say": "..." }, ...]`;
+
 const ASK_HEAR = `The person tells you something. Do it, or answer it, or both:
 
 { "say": "at most 120 characters, or leave it out", "acts": [...], "learned": {...} or leave it out }
@@ -50,7 +73,8 @@ acts, in order, at most 8, each one of:
   "sessions" up into the list of sessions, "top" as high as it gets, "chat" onto something in the chat, "around" wherever
   you like. You walk, hop and climb there by yourself. The person is at the message box: go there to be
   with them. Go nowhere when they asked for something else.
-- { "visit": "name" } go to another pet that you see, to greet, annoy or sit with it.
+- { "visit": "name" } go to another pet that you see, to greet, annoy or sit with it. They talk when it
+  gets there; "about": "..." beside it says what about, when the person said so.
 - { "trick": "name" } one of the tricks you know.
 - { "forget": "name" } never do a trick of yours again, when the person has enough of it.
 - { "trick": "run" } run back and forth.
@@ -220,6 +244,7 @@ export function serveBrain(host: FacetHost<PiRoamPrincipal>): void {
 
 			return {
 				hear: async (heard, ctx) => (await think({ kind: "hear", ...heard }, ctx)) as Answer,
+				banter: async (met, ctx) => (await think({ kind: "banter", ...met }, ctx)) as Banter[],
 				muse: async (mused, ctx) => (await think({ kind: "muse", ...mused }, ctx)) as Thought[],
 			};
 		},
@@ -237,13 +262,19 @@ function completed(value: unknown, error?: string) {
 function read(
 	wanted: Wanted,
 	text: string,
-): { readonly value: Answer | Thought[]; readonly problems: readonly string[] } {
+): { readonly value: Answer | Thought[] | Banter[]; readonly problems: readonly string[] } {
 	const said = jsonIn(text);
 
 	if (wanted.kind === "muse") {
 		const wrong = checkValue(Thoughts, said);
 
 		return wrong === undefined ? { value: said as Thought[], problems: [] } : { value: [], problems: [wrong] };
+	}
+
+	if (wanted.kind === "banter") {
+		const wrong = checkValue(Banters, said);
+
+		return wrong === undefined ? { value: said as Banter[], problems: [] } : { value: [], problems: [wrong] };
 	}
 
 	const { learned, ...rest } = isRecord(said) ? said : {};
@@ -323,16 +354,29 @@ function jsonIn(text: string): unknown {
 }
 
 function askOf(wanted: Wanted, messages: readonly Message[]): string {
-	const { pet, scene } = wanted;
-	const seen = [told("you", JSON.stringify(pet)), told("you_see", scene), told("chat", endOf(messages))];
+	const seen = [told("you_see", wanted.scene), told("chat", endOf(messages))];
+
+	if (wanted.kind === "banter") {
+		const { pets, about } = wanted;
+
+		return [
+			...pets.map((pet, who) => told(`pet_${String(who)}`, JSON.stringify(pet))),
+			...seen,
+			...(about === undefined ? [] : [told("talk_about", about)]),
+			ASK_BANTER,
+		].join("\n\n");
+	}
+
+	const you = told("you", JSON.stringify(wanted.pet));
 
 	if (wanted.kind === "muse") {
-		return [...seen, ASK_MUSE].join("\n\n");
+		return [you, ...seen, ASK_MUSE].join("\n\n");
 	}
 
 	const { drawing, tricks, talk, text } = wanted;
 
 	return [
+		you,
 		...seen,
 		...(drawing === undefined ? [] : [told("your_drawing", drawing)]),
 		told("tricks_you_know", tricks.join(", ")),

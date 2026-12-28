@@ -349,6 +349,36 @@ it("goes to another pet, and never stands in one", { skip: BROWSER_SKIP }, async
 	assert.deepEqual(browser.errors, []);
 });
 
+it("talks to another pet, in turn, and lets the model write that", { skip: BROWSER_SKIP }, async () => {
+	const lines = [
+		{ who: 0, say: "Your antenna is crooked." },
+		{ who: 1, say: "It points at your tests." },
+	];
+
+	const { browser, ...pi } = await at(DESKTOP, [JSON.stringify(lines)]);
+	await keep(STARTERS[0], null);
+	await keep(STARTERS[2], pi.setup);
+	await browser.wait(`document.querySelector("[data-pet=Bolt]")`);
+	await tell("go talk to Bolt about the tests");
+	await browser.wait(`document.querySelector("[data-pet=Pip]").innerText.includes("Your antenna is crooked.")`);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet=Bolt]").innerText`), "");
+	await browser.screenshot(join(SHOTS, "pets-talk.png"));
+	await browser.wait(`document.querySelector("[data-pet=Bolt]").innerText.includes("It points at your tests.")`);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet=Pip]").innerText`), "");
+	assert.deepEqual(browser.errors, []);
+});
+
+it("looks for company by itself, without leaving where it was told to live", { skip: BROWSER_SKIP }, async () => {
+	const { browser, ...pi } = await at(DESKTOP, [JSON.stringify([{ who: 0, say: "Anything new?" }])]);
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: ALWAYS_TALKS });
+	await keep(STARTERS[0], null);
+	await keep(STARTERS[2], pi.setup);
+	await browser.call("Page.reload");
+	await browser.wait(`document.querySelector("[data-pets]")?.innerText.includes("Anything new?")`);
+	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-pet][data-ground=rail]").length`), 2);
+	assert.deepEqual(browser.errors, []);
+});
+
 it("goes on with what it is told for as long as it is told, also after a reload", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(DESKTOP);
 

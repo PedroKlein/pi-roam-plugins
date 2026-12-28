@@ -66,6 +66,8 @@ const RUNS = /^(?:go |keep )?(?:(?:for )?a )?(?:run|running|jog|jogging)(?: arou
 const VISIT =
 	/^(?:go |come |run )?(?:over )?(?:to|visit|greet|meet|see|annoy|poke|bother|tease|hug|wake|play with|say (?:hi|hello) to|(?:sit |stand |sleep )?(?:next to|beside|with|by|near)) (.+)$/;
 
+const TALK = /^(?:go )?(?:and )?(?:talk|speak|chat|have a (?:chat|talk|word)) (?:to|with) (.+?)(?: about (.+))?$/;
+
 const FORGET = /^forget (?:about |how to (?:do )?)?(?:the |your |that )?(.+?)(?: trick)?$/;
 const HATS = ["hat", "cap", "crown", "brim", "helmet"];
 
@@ -111,6 +113,13 @@ function actIn(part: string, pet: Pet, others: readonly string[]): readonly Act[
 
 	if (forget !== undefined) {
 		return [{ forget }];
+	}
+
+	const [, partner = "", about] = TALK.exec(part) ?? [];
+	const heard = others.find((name) => isSame(name, partner));
+
+	if (heard !== undefined) {
+		return [{ visit: heard, ...(about === undefined ? {} : { about }) }];
 	}
 
 	const visit = others.find((name) => isSame(name, VISIT.exec(part)?.[1] ?? ""));

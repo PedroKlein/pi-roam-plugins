@@ -3,7 +3,7 @@ import { type SelectionRow, sessionOf, type WorkspaceId, withTicks } from "@eare
 import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import { useAction, useHost } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useEffectEvent, useState } from "react";
-import { type Answer, Brain, type Heard, type Thought } from "../contract.ts";
+import { type Answer, type Banter, Brain, type Heard, type Met, type Thought } from "../contract.ts";
 import type { Pet } from "./pet.ts";
 import { trickNames } from "./tricks.ts";
 
@@ -14,6 +14,7 @@ const MUSE_MS = 6 * 60_000;
 const STALE_MS = 20 * 60_000;
 const DRAWING_MAX = 40_000;
 
+type ToldMet = Omit<Met, "pets"> & { readonly pets: readonly [Pet, Pet] };
 type ToldPet = Pick<Heard, "text" | "talk" | "scene" | "others">;
 
 /** Asks a session's model what it makes of what a pet was told. */
@@ -54,6 +55,24 @@ export function useHear(): {
 
 			return done?.kind === "done" ? done.value : undefined;
 		},
+	};
+}
+
+/** Asks a session's model what two pets say to each other; `undefined` when it couldn't. */
+export function useBanter(): (session: WorkspaceId, met: ToldMet) => Promise<readonly Banter[] | undefined> {
+	const host = useHost();
+	const thinking = useAction();
+
+	return async (session, { pets, ...met }) => {
+		const done = await thinking.overlap(async (context) =>
+			host.root(async (ctx) => {
+				const brain = withTicks(await ctx.get(Brain, { session: sessionOf(session) }), "send");
+
+				return brain?.banter({ ...met, pets: pets.map(selfOf) }, ctx);
+			}, context),
+		);
+
+		return done.kind === "done" ? done.value : undefined;
 	};
 }
 
