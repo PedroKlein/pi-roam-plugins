@@ -365,6 +365,20 @@ it("talks to another pet, in turn, and lets the model write that", { skip: BROWS
 	await browser.screenshot(join(SHOTS, "pets-talk.png"));
 	await browser.wait(`document.querySelector("[data-pet=Bolt]").innerText.includes("It points at your tests.")`);
 	assert.equal(await browser.evaluate(`document.querySelector("[data-pet=Pip]").innerText`), "");
+
+	await say(pi.session, "Please go through the checkout copy and tell me what reads badly. ".repeat(3));
+	await tell("jump onto the message", "Bolt");
+	await browser.wait(`document.querySelector("[data-pet=Bolt][data-ground^=ledge]")`);
+	await tell("talk to Bolt");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground^=ledge]")?.innerText.includes("crooked")`);
+
+	const isApart = await browser.evaluate(`(() => {
+		const said = document.querySelector("[data-pet=Pip] [aria-live] p").getBoundingClientRect();
+		const other = document.querySelector("[data-pet=Bolt]").getBoundingClientRect();
+		return said.right <= other.left || said.left >= other.right || said.bottom <= other.top || said.top >= other.bottom;
+	})()`);
+
+	assert.equal(isApart, true);
 	assert.deepEqual(browser.errors, []);
 });
 
@@ -417,6 +431,8 @@ it("remembers what it is told, until somebody deletes it", { skip: BROWSER_SKIP 
 	const { browser } = await at(DESKTOP, [JSON.stringify(answer)]);
 	await keep(STARTERS[0], null);
 	await tell("remember that I like green tea");
+	await tell("remember that my password is hunter2");
+	await browser.wait(`document.querySelector("[data-pet=Pip]").innerText.includes("I can't keep secrets.")`);
 	await tell("call me Captain, will you");
 	await browser.wait(`document.querySelector("[data-pet=Pip]").innerText.includes("Noted, Captain.")`);
 	await setTimeout(1000);

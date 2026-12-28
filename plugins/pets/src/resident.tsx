@@ -6,6 +6,7 @@ import type { Act, Busy, Owned, Place, Post, Said } from "../contract.ts";
 import { useHear, useThoughts } from "./brain-here.ts";
 import { ChatNote } from "./chat-note.tsx";
 import { useHands } from "./hands.ts";
+import { isSecret } from "./memory.ts";
 import { AskNote, Badge, ToldNote } from "./notes.tsx";
 import { orderIn } from "./orders.ts";
 import { isSame, type Mood, type Pet, type Trick } from "./pet.ts";
@@ -41,7 +42,7 @@ const RUN_S = 12;
 const LONG_S = 60;
 const TALK_KEPT = 12;
 const NEAR = 260;
-const REMEMBER = /^(?:please )?remember(?: that|:)? (.+)$/i;
+const REMEMBER = /^(?:please )?remember(?: that|:)? (?!when|how|me\b|to\b|what|who|why|where)(.+[^?])$/i;
 const FORGET_ALL = /^(?:please )?forget (?:everything|all)[.!]?$/i;
 
 const FEELS: Record<"happy" | "sorry" | "curious", Mood> = { happy: "done", sorry: "failed", curious: "calm" };
@@ -531,7 +532,7 @@ export function Resident(props: ResidentProps): ReactNode {
 
 		if (toKeep !== undefined) {
 			onRemember(`"${toKeep}"`);
-			answer(t("willRemember"));
+			answer(t(isSecret(toKeep) ? "keepsNoSecrets" : "willRemember"));
 		} else if (FORGET_ALL.test(text)) {
 			onUnremember();
 			answer(t("forgotAll"));
@@ -721,7 +722,8 @@ export function Resident(props: ResidentProps): ReactNode {
 		const { isRight, isHigh } = shown;
 
 		if (isHigh) {
-			return isRight ? "before-down" : "after-down";
+			// Away from the pet it talks to.
+			return (part === undefined ? isRight : !part.left) ? "before-down" : "after-down";
 		}
 
 		if (isChatting || part !== undefined || seat !== undefined || !shown.isThere) {
@@ -729,7 +731,7 @@ export function Resident(props: ResidentProps): ReactNode {
 		}
 
 		if (!isOver) {
-			return "after";
+			return isAlone ? "after" : "above-start";
 		}
 
 		return isAlone && x > NOTE_WIDE ? "before" : "above";

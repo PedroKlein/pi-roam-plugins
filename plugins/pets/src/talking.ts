@@ -71,6 +71,11 @@ export function useTalking(): {
 	}, [talk]);
 
 	const meet = async ({ pair, about, scene, isTold, thinksIn, memoryOf, onTalked }: Meet) => {
+		// Both had the idea at once.
+		if (!isTold && talk !== undefined) {
+			return;
+		}
+
 		const [one, other] = pair;
 		const waiting: Talk = { pair: [one.id, other.id], isRight: xOf(one.pet) > xOf(other.pet), lines: [] };
 		const now = performance.now();

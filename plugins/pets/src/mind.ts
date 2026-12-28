@@ -103,7 +103,7 @@ function urgesOf(needs: Needs, nature: Nature, senses: Senses): Record<Urge, num
 		sit: 1 + 2 * tired,
 		nap: 10 * tired ** 3 * trait("sleepy") * (isNight ? 2 : 1),
 		talk: isTyping ? 0 : (company + (hasNews ? 2 : 0)) * trait("friendly"),
-		visit: hasCompany && mayWalk && !isTyping ? 2 * company * trait("friendly") * energy : 0,
+		visit: hasCompany && mayWalk && !isTyping ? 3 * company * trait("friendly") * energy : 0,
 		work: isWorking ? 8 : 0,
 	};
 }

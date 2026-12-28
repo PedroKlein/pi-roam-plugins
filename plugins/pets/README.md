@@ -64,8 +64,8 @@ A pet only moves and talks. It can't write to a session, answer for you or chang
 ### It remembers you
 
 A pet keeps up to 24 short notes about you, itself and the other pets: what to call you, what you like, a joke you share.
-The model writes them when you tell the pet something worth keeping, or say "remember that I like green tea". "Forget
-everything" clears them. In **Pets** you see all notes of a pet and can delete each. Only you see them, they aren't part
+The model writes them when you tell the pet something worth keeping, or say "remember that I like green tea". What looks like
+a password or a key isn't kept. "Forget everything" clears them. In **Pets** you see all notes of a pet and can delete each. Only you see them, they aren't part
 of the pet you share, and they go to the session's model along with what you tell your pet. Letting a pet go deletes them.
 
 ### It has a mind of its own
