@@ -138,8 +138,9 @@ export function serveWatches(host: FacetHost<PiRoamPrincipal>): void {
 						const before = seen.value.value;
 
 						try {
-							const values = valuesOf(rules.setup.value.blanks, []);
-							await look({ person: rules.status.value.as.person, values }, ctx);
+							const { blanks, at: where } = rules.setup.value;
+							const { person } = rules.status.value.as;
+							await look({ person, at: where, values: valuesOf(blanks, []) }, ctx);
 						} catch (error) {
 							const problem = error instanceof Error ? error.message : String(error);
 							await seen.update((now) => ({ ...now, problem: problem.slice(0, 300) }), ctx);
@@ -159,12 +160,12 @@ export function serveWatches(host: FacetHost<PiRoamPrincipal>): void {
 	});
 }
 
-type ThingRules = Pick<Parameters<typeof ranBy>[0], "person" | "values">;
+type ThingRules = Pick<Parameters<typeof ranBy>[0], "person" | "values" | "at">;
 
 /** What is there now, and whether there is more. */
 async function itemsNow(
 	watched: Watched,
-	where: Pick<Parameters<typeof ranBy>[0], "person" | "values" | "workspace">,
+	where: Pick<Parameters<typeof ranBy>[0], "person" | "values" | "at" | "workspace">,
 	keep: MachineKeep,
 	ctx: ServerCtx,
 ): Promise<{ readonly items: Item[]; readonly full: boolean }> {

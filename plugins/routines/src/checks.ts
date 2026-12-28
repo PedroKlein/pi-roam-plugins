@@ -69,13 +69,13 @@ export function serveChecks(host: FacetHost<PiRoamPrincipal>): void {
 
 					return checking.update(() => next, ctx);
 				},
-				ask: async ({ run, person, values }, ctx) => {
+				ask: async ({ run, person, values, at }, ctx) => {
 					onlyServer();
 					const { command, changed } = checking.value.value;
 					let printed: string;
 
 					try {
-						const order = { command, workspace, person, values, seconds: SECONDS };
+						const order = { command, workspace, person, at, values, seconds: SECONDS };
 						const said = await runtime.value.host.root(async (root) => ranBy(order, machines.value, root), ctx);
 
 						// Tools that look for something end with 1 when there is nothing.

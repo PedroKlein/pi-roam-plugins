@@ -22,14 +22,17 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { Machines, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import {
 	makeThing,
 	makeWorkspace,
+	OneThing,
 	RequestOutcomeOf,
 	ServerRuntime,
 	Things,
 	thingServer,
 } from "@earendil-works/pi-roam/v1/server";
+import { placedLocation } from "@earendil-works/pi-roam/v1/server/environments";
 import { RoutineTemplates } from "../contract.server.ts";
 import {
 	Agent,
@@ -169,6 +172,27 @@ export function serveDesk(host: FacetHost<PiRoamPrincipal>): void {
 
 					return template;
 				},
+				folder: async ({ machine, folder }, ctx) => {
+					if (caller.kind !== "agent") {
+						throw forbidden("A person picks the folder on the card.");
+					}
+
+					const { machines } = await ctx.get(Machines, { workspace: caller.session });
+					const { rows } = await until(machines, () => true, ctx);
+					const device = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
+					const usable = rows.filter(({ access }) => access === "use");
+
+					const found = usable.find((row) =>
+						machine === undefined ? row.machine === device : [row.machine, row.name].includes(machine),
+					);
+
+					if (found === undefined) {
+						const names = usable.map(({ name }) => name).join(", ");
+						throw invalid("args", `You can work on no such machine. Those here: ${names || "none"}.`);
+					}
+
+					return placedLocation(caller.session, { machine: found.machine, folder }, ctx);
+				},
 				run: async ({ routine, values }, ctx) => {
 					if (caller.kind !== "agent") {
 						throw forbidden("A person starts a run on the routine's page.");
@@ -290,6 +314,7 @@ const setupOf = ({
 	needs,
 	atOnce,
 	apart,
+	at,
 }: Draft): Setup => ({
 	level,
 	tools,
@@ -304,6 +329,7 @@ const setupOf = ({
 	needs,
 	...(atOnce === undefined ? {} : { atOnce }),
 	...(apart === undefined ? {} : { apart }),
+	...(at === undefined ? {} : { at }),
 });
 
 interface Input<K extends Part> {

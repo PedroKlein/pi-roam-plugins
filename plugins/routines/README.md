@@ -170,6 +170,15 @@ banned commands and [Guard](../guard/README.md) don't stop it, so read it on the
 A run stops after 30 minutes of work or one dollar, unless you say otherwise. Time spent waiting for your answer doesn't
 count, but a question nobody answers for 8 hours fails the run.
 
+## Where it works
+
+A routine works where new sessions of its place do. **Works in** gives it another folder, on this device or on any other
+machine that Pi knows, such as an SSH host you added under Settings,
+Machines. Its runs, its check, what it watches and each run's own copy of the code are all there.
+
+The person it runs as needs the right to use that machine. While the machine can't be reached, runs fail, and after three
+the routine pauses and asks. A template doesn't carry the folder, since that is yours.
+
 ## Several runs at once
 
 A routine does one run at a time, and the next ones wait. **Runs at the same time** lets up to ten go on together, for a

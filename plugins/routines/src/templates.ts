@@ -112,7 +112,20 @@ export const SHIPPED: readonly Template[] = [
 
 /** `draft` as a template, and whether a start had to stay behind because it names a routine here. */
 export function templateOf(draft: Draft): { readonly template: Template; readonly tied: boolean } {
-	const { place: _place, routine: _routine, zone: _zone, model: _model, starts, tells, blanks, ...rest } = draft;
+	const {
+		place: _place,
+		routine: _routine,
+		zone: _zone,
+		model: _model,
+		at: _at,
+		atOnce: _atOnce,
+		apart: _apart,
+		starts,
+		tells,
+		blanks,
+		...rest
+	} = draft;
+
 	const kept = starts.filter((start) => start.kind !== "routine");
 
 	return {

@@ -128,7 +128,7 @@ const BookValue = routinesPlugin.thingValue(Rules, "book", {
 });
 
 const SetupValue = routinesPlugin.thingValue(Rules, "setup", {
-	version: 3,
+	version: 4,
 	schema: Setup,
 	empty: LEAST,
 	migrate: (old) => ({ ...UNUSED, ...(old as unknown as Setup) }),
@@ -294,7 +294,7 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 				throw new Error("it isn't there now");
 			}
 
-			const { go, text } = await held.ask({ run: run.run, person, values }, ctx);
+			const { go, text } = await held.ask({ run: run.run, person, values, at: setup.value.value.at ?? null }, ctx);
 
 			if (!go && run.trigger !== null) {
 				return undefined;
@@ -369,7 +369,7 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		try {
 			const held = await workOf(work.thing, ctx);
 			const copy = await copyOf(run, as.person, ctx);
-			const at = copy?.at ?? null;
+			const at = copy?.at ?? setup.value.value.at ?? null;
 
 			const { session } = await held.begin(
 				{ run: run.run, title: run.why, text, person: as.person, values, at },
@@ -389,7 +389,8 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		}
 
 		const { name } = (await ctx.get(Workspace, { workspace })).info.value;
-		const copy = await copyFor({ workspace, person, run: run.run, name }, machines.value, ctx);
+		const { at } = setup.value.value;
+		const copy = await copyFor({ workspace, person, at, run: run.run, name }, machines.value, ctx);
 		await writeRun(run.run, (now) => ({ ...now, copy, branch: copy.branch }), ctx);
 
 		return copy;

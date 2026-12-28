@@ -1,8 +1,10 @@
 // The fields of a routine, the same on an agent's draft, on one built by hand and on one that is changed.
 import { Input, TextArea } from "@earendil-works/elanor-react";
-import { ErrorLine, PickRow, RowList, SwitchRow } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, PickRow, RowList, SwitchRow, ValueRow } from "@earendil-works/pi-roam/v1/web";
+import { LocationPicker, useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useState } from "react";
 import type { Draft, Level } from "../contract.ts";
+import { messages } from "../messages.ts";
 import { clashes } from "./at-once.ts";
 import { BlanksField } from "./blanks-field.tsx";
 import { Labelled } from "./labelled.tsx";
@@ -43,6 +45,7 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 				}}
 			/>
 			<WorkField draft={draft} onChange={onChange} />
+			<WhereField draft={draft} onChange={onChange} />
 			<BlanksField
 				blanks={draft.blanks}
 				onChange={(blanks) => {
@@ -89,6 +92,41 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 			<LimitFields draft={draft} onChange={onChange} />
 			<ErrorLine text={clashes(draft) ? t("needsApart") : undefined} />
 		</div>
+	);
+}
+
+function WhereField({ draft, onChange }: FieldsProps): ReactNode {
+	const t = useWords();
+	const usual = useNearestDefaults(draft.place);
+	const { at, ...rest } = draft;
+
+	const back = {
+		title: messages.message("placeFolder"),
+		value: usual.kind === "ready" ? (usual.defaults?.location ?? null) : null,
+		onPick: () => {
+			onChange(rest);
+		},
+	};
+
+	return (
+		<RowList>
+			<ValueRow
+				control={
+					<LocationPicker
+						empty={messages.message("placeFolder")}
+						look="row"
+						onChange={(next) => {
+							onChange({ ...rest, at: next });
+						}}
+						preset={back}
+						value={at ?? null}
+						workspace={draft.place}
+					/>
+				}
+				data={{ "data-routine-at": "" }}
+				label={t("worksIn")}
+			/>
+		</RowList>
 	);
 }
 

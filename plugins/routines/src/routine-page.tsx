@@ -15,6 +15,7 @@ import {
 	useWorkspace,
 	type WorkspaceViewProps,
 } from "@earendil-works/pi-roam/v1/web";
+import { LocationPicker } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useState } from "react";
 import {
 	Agent,
@@ -254,6 +255,14 @@ function Body({
 									</li>
 								))}
 								{(setup.atOnce ?? 1) > 1 ? <li>{t("atOnceLine", setup.atOnce ?? 1)}</li> : null}
+								{setup.at === undefined ? null : (
+									<li className={styles["folder"]} data-routine-at="">
+										<b>{t("worksIn")}</b>
+										<p className={styles["quiet"]}>
+											<LocationPicker look="row" value={setup.at} workspace={draft.place} />
+										</p>
+									</li>
+								)}
 								{setup.apart === true ? (
 									<li>
 										<b>{t("apart")}</b>

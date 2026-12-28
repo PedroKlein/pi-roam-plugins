@@ -144,7 +144,7 @@ it("lets nobody have it run as somebody else", async () => {
 	await assert.rejects(
 		as(world, ana, async (ctx) =>
 			withTicks(await held(Check, routine, ctx), "work")?.ask(
-				{ run: "mine", person: world.owner.person, values: [] },
+				{ run: "mine", person: world.owner.person, values: [], at: null },
 				ctx,
 			),
 		),
