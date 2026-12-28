@@ -65,6 +65,7 @@ Open **Sandbox** in Pi's settings. You can add more sandboxes, in any place, for
 | Start | A script that runs each time a sandbox starts, in the folder of the code, for what has to be running. |
 | Also copy | Files git ignores that the code needs, such as `.env.test`. The agent can read them. |
 | Limits | CPUs and memory of each session, and after how many quiet minutes it stops. |
+| Runs on | This device, or [another computer](#on-another-computer). |
 | Code | Whether sessions may start on a copy of a folder of This device, whether their work comes back by itself each time they stop, and who may bring it back. |
 
 **Try it** prepares the image and shows what went wrong, before you save. A change is for new sessions: those you have keep
@@ -108,6 +109,37 @@ run made waits for you as a branch.
 
 This is for routines whose work one agent does. A routine with a command, several steps, an "only if" check or a start from
 what a command prints isn't saved with a folder there. Starts from GitHub work.
+
+## On another computer
+
+A sandbox can run on a second computer, such as a bigger machine or one that stays on. That computer runs a small program,
+the runner. It connects to Pi by itself, so no port has to be open there.
+
+1. Open **Runners** in Pi's settings and press **Show the commands**.
+2. Run them on the other computer. It needs Docker and Node 22 or newer. The code in them works once, for ten minutes.
+3. In the settings of a sandbox, choose that computer under **Runs on**.
+
+![The Runners page: this device, a connected computer, one that is away, and the commands that add another](images/runners.webp)
+
+![Runs on, in the settings of a sandbox: this device, two other computers, and the way to add one](images/runs-on.webp)
+
+The computer has to reach Pi at the address in the commands. A Pi that you only open on its own device, at `localhost`,
+can't be reached from anywhere else. Use an address with HTTPS: without it, the network in between can read the code and the
+work.
+
+The runner has to keep running. After a restart of the computer, start it again without `--code`: it keeps its token in
+`~/.local/share/pi-sandbox-runner`. Two computers with the same host name each need a `--name` of their own.
+
+Copying the folder, **Bring back** and what other plugins put in work the same as on this device.
+
+**If the connection breaks**, a command that is running goes on, as long as the computer is back within five minutes. After
+that, or when Pi or the runner restarts, the command ends, but the sandbox and its files stay. The Sandbox tab says that the
+session waits.
+
+<img src="./images/away.webp" alt="The Sandbox tab while its computer is away: when it was last seen, and that the session waits for it" width="420">
+
+**Whoever controls your Pi controls that computer too**, as far as its Docker reaches, which is usually everything. The
+runner does only what Pi asks. Add only computers for which that is fine, and press **Remove** when you no longer need one.
 
 ## When it stops
 
@@ -186,4 +218,5 @@ A container is a good fence against mistakes, not against someone who attacks it
   plugin can change that, see below.
 - Pi doesn't remove old images. `docker image ls pi-sandbox` lists them, and `docker image prune -a` removes all that no
   container uses.
-- It uses the Docker of the device Pi runs on. Other computers and clusters aren't supported yet.
+- Clusters aren't supported yet.
+- The files of a sandbox are only on the computer it runs on. A session can't move to another one.

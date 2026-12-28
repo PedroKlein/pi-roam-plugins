@@ -10,9 +10,10 @@ import {
 } from "@earendil-works/pi-roam/v1/worker";
 import { MachineEnvs } from "@earendil-works/pi-roam/v1/worker/environments";
 import { thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
-import { Box, type BoxId, Sandbox } from "./contract.ts";
+import { Box, type BoxId, Sandbox, type Ticket } from "./contract.ts";
 import { sandboxesPlugin } from "./plugin.ts";
 import { filesOf, UPLOADS } from "./src/inside.ts";
+import { relayed } from "./src/relayed.ts";
 
 const INSTRUCTIONS = `You work in a container made for this session, on a copy of the person's code. You are root there and may install, change
 and delete what you need.
@@ -52,6 +53,9 @@ export default defineFacet((host, self) => {
 			},
 		);
 
+		/** The last one for each box on a runner: Pi's server gives new ones after it started again. */
+		const tickets = new Map<string, Ticket>();
+
 		/** The connection to the box, which runs then. Asked for each time: the server says who may, and starts it again. */
 		const ready = async (machine: string, workspace: WorkspaceId, context: Context): Promise<Open> => {
 			// `chord` can't be used: Roam reads some files under a context that has no way to the server.
@@ -62,8 +66,12 @@ export default defineFacet((host, self) => {
 					throw new Error("This session may not work in the sandbox");
 				}
 
-				return (await box.ready({}, ctx)).inside;
+				return box.ready({}, ctx);
 			}, context);
+
+			if ("relay" in inside) {
+				tickets.set(machine, inside.relay);
+			}
 
 			const known = opened.value.get(machine);
 
@@ -71,7 +79,12 @@ export default defineFacet((host, self) => {
 				return known;
 			}
 
-			const connection = new Connection({ command: inside });
+			const connection = new Connection(
+				"relay" in inside
+					? { transport: async (...at) => relayed(tickets.get(machine) ?? inside.relay, ...at) }
+					: { command: inside.inside },
+			);
+
 			const made = { connection, http: connectionFetch(connection) };
 			opened.value.set(machine, made);
 
