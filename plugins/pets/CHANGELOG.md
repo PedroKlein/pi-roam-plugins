@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0]
+
+- "Run for 10 minutes", "dance for a minute", "sleep for 20 minutes": pets do things for as long as you say, also after
+  the page reloads, and tell you when the time is up. "Stop" ends it.
+- "Take off your hat for 10 minutes" puts it on again by itself.
+- Every pet can run.
+
 ## [0.4.0]
 
 - "Go and annoy Pip": a pet goes to another one, which reacts. "Come sit next to me" works too.

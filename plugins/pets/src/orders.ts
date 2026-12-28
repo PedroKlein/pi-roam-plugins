@@ -1,7 +1,7 @@
 // The orders a pet understands by itself, at once and without a model.
 import type { Act, Place } from "../contract.ts";
 import { isSame, type Pet } from "./pet.ts";
-import { trickOf } from "./tricks.ts";
+import { RUN, trickOf } from "./tricks.ts";
 
 const POLITE =
 	/\b(?:please|now|hey|ok|okay|for a (?:while|bit|moment)|can you|could you|will you|go and|a bit|for me|then|little one)\b/g;
@@ -32,7 +32,8 @@ const PLACES: readonly (readonly [RegExp, Place])[] = [
 ];
 
 const STATES: readonly (readonly [RegExp, NonNullable<Act["be"]>])[] = [
-	[/^(?:stay|wait|don't move|stand still|stay (?:here|there|put)|freeze|stop(?: it| that)?)$/, "stay"],
+	[/^(?:stay|wait|don't move|stand still|stay (?:here|there|put)|freeze)$/, "stay"],
+	[/^(?:stop(?: it| that| running)?|(?:that's )?enough)$/, "done"],
 	[/^(?:do (?:what|whatever|as) you (?:like|want)|walk about|you're free|be free|go play|off you go|free)$/, "free"],
 	[/^(?:good ?night|sleep for an hour|go to (?:sleep|bed)|sleep|be quiet|quiet|shush)$/, "asleep"],
 	[/^(?:wake(?: up)?|good morning)$/, "awake"],
@@ -43,6 +44,24 @@ const PETTED =
 
 const TAKEN_OFF = /^(?:take off (.+)|(?:take|remove|lose|drop) (.+?)(?: off)?|(.+) off)$/;
 const PUT_ON = /^(?:put on (.+)|(?:put|wear) (.+?)(?: back)?(?: on)?(?: again)?)$/;
+
+const LASTS =
+	/^(.+?) for (?:about |another |the next )?(\d+|an?|one|two|three|four|five|ten|twenty|thirty|half an) ?(s|m|h)(?:ec(?:ond)?s?|in(?:ute)?s?|(?:ou)?rs?)?$/;
+
+const NUMBERS: Partial<Record<string, number>> = {
+	two: 2,
+	three: 3,
+	four: 4,
+	five: 5,
+	ten: 10,
+	twenty: 20,
+	thirty: 30,
+	"half an": 0.5,
+};
+
+const SECONDS: Partial<Record<string, number>> = { s: 1, m: 60, h: 3600 };
+const LONGEST_S = 12 * 3600;
+const RUNS = /^(?:go |keep )?(?:(?:for )?a )?(?:run|running|jog|jogging)(?: around| about| back and forth| laps)?$/;
 
 const VISIT =
 	/^(?:go |come |run )?(?:over )?(?:to|visit|greet|meet|see|annoy|poke|bother|tease|hug|wake|play with|say (?:hi|hello) to|(?:sit |stand |sleep )?(?:next to|beside|with|by|near)) (.+)$/;
@@ -66,9 +85,25 @@ export function orderIn(text: string, pet: Pet, others: readonly string[]): read
 		return "petted";
 	}
 
-	const acts = parts.map((part) => actIn(part, pet, others));
+	const acts = parts.map((part) => actForIn(part, pet, others));
 
 	return acts.length > 0 && acts.every((act) => act !== undefined) ? acts.flat() : undefined;
+}
+
+/** As `actIn`, also for a time: "run for ten minutes". */
+function actForIn(part: string, pet: Pet, others: readonly string[]): readonly Act[] | undefined {
+	const [, what = part, many = "", unit = ""] = LASTS.exec(part) ?? [];
+	const acts = actIn(what, pet, others);
+	const last = acts?.at(-1);
+
+	if (many === "" || acts === undefined || last === undefined) {
+		return acts;
+	}
+
+	const seconds = (NUMBERS[many] ?? (Number.parseInt(many, 10) || 1)) * (SECONDS[unit] ?? 1);
+	const lasting = { ...last, for: Math.min(LONGEST_S, Math.max(1, seconds)) };
+
+	return [...acts.slice(0, -1), lasting, ...(last.off === undefined ? [] : [{ on: last.off }])];
 }
 
 function actIn(part: string, pet: Pet, others: readonly string[]): readonly Act[] | undefined {
@@ -83,6 +118,10 @@ function actIn(part: string, pet: Pet, others: readonly string[]): readonly Act[
 
 	if (visit !== undefined) {
 		return [{ visit }, ...sits];
+	}
+
+	if (RUNS.test(part)) {
+		return [{ trick: RUN }];
 	}
 
 	const worn = wornIn(part, pet);

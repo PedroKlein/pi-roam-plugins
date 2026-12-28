@@ -42,9 +42,11 @@ A click also opens a small chat above it. Tell it what you want:
 
 - "come here", "go home", "climb the sessions list", "go sit in the corner", "stay", "do what you like"
 - "go and annoy Pip", "sit next to Pip": it goes to another of your pets, which reacts
-- "jump", "dance", "moonwalk", "flip", "spin", "sit", "read", "nap"
+- "run", "jump", "dance", "moonwalk", "flip", "spin", "sit", "read", "nap"
 - "take off your hat", "put it back on": it stays off until you say so
 - "forget the juggle trick": it never does that again
+- "run for 10 minutes", "stay for an hour", "take off your hat for 5 minutes, then dance": it goes on until the time is up,
+  also when the page reloads; "stop" ends it
 - "good night" lets it sleep for an hour, "wake up" ends that
 
 ![The cat on the first session of the sidebar, with its small chat open](images/chat.webp)

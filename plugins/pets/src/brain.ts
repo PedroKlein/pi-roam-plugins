@@ -53,12 +53,16 @@ acts, in order, at most 8, each one of:
 - { "visit": "name" } go to another pet that you see, to greet, annoy or sit with it.
 - { "trick": "name" } one of the tricks you know.
 - { "forget": "name" } never do a trick of yours again, when the person has enough of it.
-- { "be": "stay" } stop walking about, "free" do as you like again, "asleep" sleep for an hour, "awake". Only when they
-  ask for that.
+- { "trick": "run" } run back and forth.
+- { "be": "stay" } stop walking about, "free" do as you like again, "asleep" sleep for an hour, "awake", "done" stop what you
+  do for a time. Only when they ask for that.
 - { "off": ["name", ...] } take off what you wear, such as a hat, by the names of all its parts in your_drawing: a hat may
   be a crown and a brim. Only what you wear or hold, never a part of your body; say so when you wear no such thing.
   It stays off until they ask for it again, then answer { "on": ["name", ...] }. A trick can't take anything off, whatever its name
   says.
+
+Any of these can hold "for": seconds, when they say how long, up to 43200: you go on with it until the time is up, and
+the acts after it come then. Otherwise a trick takes some seconds.
 
 You do only what is in acts: never say that you go somewhere or do something that isn't there.
 You can't work on the code, answer for the person or press anything: say so in your own way when they ask.
@@ -267,8 +271,9 @@ function read(
 		.filter((name) => !parts.has(name))
 		.map((name) => `acts: your drawing has no part "${name}".`);
 
-	const hasty = value.acts.some(({ off = [] }, at) =>
-		value.acts.slice(at + 1).some(({ on = [] }) => on.some((name) => off.includes(name))),
+	const hasty = value.acts.some(
+		({ off = [], for: seconds }, at) =>
+			seconds === undefined && value.acts.slice(at + 1).some(({ on = [] }) => on.some((name) => off.includes(name))),
 	);
 
 	return {

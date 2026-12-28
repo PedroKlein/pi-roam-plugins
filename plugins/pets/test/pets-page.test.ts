@@ -344,6 +344,39 @@ it("goes to another pet, and never stands in one", { skip: BROWSER_SKIP }, async
 	assert.deepEqual(browser.errors, []);
 });
 
+it("goes on with what it is told for as long as it is told, also after a reload", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+
+	const turns = async () =>
+		browser.evaluate<number>(`new Promise((done) => {
+			const spots = [];
+			const timer = setInterval(() => spots.push(document.querySelector("[data-pet=Pip]").getBoundingClientRect().left), 50);
+			setTimeout(() => {
+				clearInterval(timer);
+				const ways = spots.map((at, index) => Math.sign(at - (spots[index - 1] ?? at))).filter((way) => way !== 0);
+				done(ways.filter((way, index) => index > 0 && way !== ways[index - 1]).length);
+			}, 4000);
+		})`);
+
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: ALWAYS_STROLLS });
+	await browser.call("Page.reload");
+	await tell("run for 10 minutes!");
+	assert.ok((await turns()) >= 2);
+	await setTimeout(500);
+	await browser.call("Page.reload");
+	await browser.wait(`document.querySelector("[data-pet=Pip]")`);
+	assert.ok((await turns()) >= 2);
+	await tell("stop");
+	await setTimeout(1500);
+	assert.ok((await turns()) <= 1);
+	await tell("jump for 5 seconds, then moonwalk");
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-trick=jump]")`);
+	await setTimeout(3000);
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-trick=jump]")`);
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-trick=moonwalk]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
 it("forgets a trick when it is told to", { skip: BROWSER_SKIP }, async () => {
 	await at(DESKTOP);
 	assert.ok(STARTERS[0] !== undefined);

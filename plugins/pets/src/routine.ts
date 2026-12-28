@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type Needs, needsAfter, RESTED, type Senses, type Urge, urgeOf } from "./mind.ts";
 import type { Mood, Pet, Step, Trick } from "./pet.ts";
-import { trickOf } from "./tricks.ts";
+import { RUN, trickOf } from "./tricks.ts";
 import { useStill } from "./walk.ts";
 
 type Doing = "asleep" | "ask" | "nap" | "told" | "failed" | "meet" | "work" | "free";
@@ -21,6 +21,10 @@ const MOOD: Record<Doing, Mood> = {
 const LINE_MS = 6000;
 /** Between something it did and its next idea. */
 const PAUSE_MS = 2000;
+/** The same while it is busy. */
+const BREATH_MS = 300;
+const REST_MS = 4000;
+const RESTS = 0.15;
 const SETTLE_MS = 350;
 const TYPING_MS = 4000;
 
@@ -59,6 +63,9 @@ interface Life {
 	/** Where it starts, from 0 to 1 of its ground. */
 	readonly start: number | undefined;
 	readonly isUp: boolean;
+	/** What it was told to go on with, over and over. */
+	readonly busy: Trick | undefined;
+	readonly isThere: () => boolean;
 	readonly hasNews: boolean;
 	/** Looks for something to climb; whether there is anything. */
 	readonly explore: () => boolean;
@@ -101,7 +108,7 @@ function backFrom(trick: Trick): readonly Beat[] {
 
 /** What `pet` does now. */
 export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
-	const { freedom, isHeld, start, isUp, hasNews } = life;
+	const { freedom, isHeld, start, isUp, hasNews, busy } = life;
 	const isStill = useStill();
 	const [idle, setIdle] = useState<Now>({ mood: "calm", at: start });
 	const [beats, setBeats] = useState<readonly Beat[]>([]);
@@ -110,6 +117,7 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 	const [beat] = beats;
 	const isFree = doing === "free" || doing === "work";
 	const isIdle = isFree && freedom !== "still" && !isStill;
+	const isBusy = busy !== undefined;
 	const isWaiting = freedom === "still" || isStill || isHeld || beat !== undefined;
 
 	const perform = (trick: Trick) => {
@@ -132,8 +140,34 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 		};
 	}, [beat]);
 
+	/** One more round of what it is busy with, or a short rest; answers for how long. */
+	const goOn = (trick: Trick): number => {
+		if (!life.isThere()) {
+			return BREATH_MS;
+		}
+
+		if (Math.random() < RESTS) {
+			setIdle(({ at }) => ({ mood: "calm", at, line: life.line()?.say }));
+
+			return REST_MS;
+		}
+
+		if (trick.name !== RUN) {
+			perform(trick);
+		} else if (!isUp || !life.pace()) {
+			life.comeDown();
+			setIdle(({ at = 0 }) => ({ mood: "calm", at: at < 0.5 ? 0.6 + Math.random() * 0.4 : Math.random() * 0.4 }));
+		}
+
+		return BREATH_MS;
+	};
+
 	/** Does the next thing that comes to its mind, and answers for how long. */
 	const live = useEffectEvent((): number => {
+		if (busy !== undefined) {
+			return goOn(busy);
+		}
+
 		const senses: Senses = {
 			isWorking: doing === "work",
 			isTyping: isTyping(),
@@ -190,12 +224,12 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 			timer = setTimeout(next, live());
 		};
 
-		timer = setTimeout(next, PAUSE_MS);
+		timer = setTimeout(next, isBusy ? BREATH_MS : PAUSE_MS);
 
 		return () => {
 			clearTimeout(timer);
 		};
-	}, [doing, isWaiting]);
+	}, [doing, isWaiting, isBusy]);
 
 	const usual = isIdle ? idle : { mood: MOOD[doing], at: isFree ? idle.at : undefined };
 	const { step, trick } = isFree || doing === "asleep" ? (beat ?? {}) : {};

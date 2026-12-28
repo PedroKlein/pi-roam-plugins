@@ -4,6 +4,9 @@ import { cycleOf } from "./sprite.tsx";
 
 const TURNS = 6;
 
+/** Not on the spot, but back and forth on its ground. */
+export const RUN = "run";
+
 /** The trick of `pet` called `name`: one it learned, else one every pet can do. */
 export function trickOf(pet: Pet, name: string): Trick | undefined {
 	const wanted = name.trim().toLowerCase();
@@ -37,6 +40,7 @@ function usualTricks(pet: Pet): readonly Trick[] {
 	const [hop, done] = [cycleOf(pet, "hop"), cycleOf(pet, "done")];
 
 	return [
+		{ name: RUN, steps: [{ mood: "walk", ms: 400 }] },
 		{ name: "jump", times: 2, steps: [{ mood: "hop", ms: hop }] },
 		{
 			name: "dance",

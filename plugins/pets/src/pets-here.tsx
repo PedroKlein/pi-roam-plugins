@@ -32,7 +32,6 @@ import { type Grounds, useGrounds } from "./walk.ts";
 const CURRENT = ["current"] as const;
 const SHOWN_MAX = 4;
 const LATER_MS = 15 * 60_000;
-const HOUR_MS = 3_600_000;
 
 export const SCALES = { small: 2, normal: 3, large: 4 } as const;
 
@@ -239,8 +238,8 @@ function Residents(props: {
 					}}
 					others={all.filter((one) => one.owned.id !== owned.id).map((one) => one.owned.pet)}
 					visits={visits[owned.id] ?? 0}
-					onSleep={(sleeps) => {
-						void saving.overlap(async (ctx) => setAsleepUntil(sleeps ? Date.now() + HOUR_MS : 0, ctx));
+					onSleep={(ms) => {
+						void saving.overlap(async (ctx) => setAsleepUntil(ms === 0 ? 0 : Date.now() + ms, ctx));
 					}}
 					onTold={told}
 					open={noteOf(owned.id)}
@@ -282,7 +281,8 @@ function usePosts() {
 
 	const set = (changed: readonly Post[]) => {
 		const next = [...posts.filter(({ pet }) => !changed.some((one) => one.pet === pet)), ...changed].filter(
-			({ over, stays, at, without = [] }) => over || stays || at !== undefined || without.length > 0,
+			({ over, stays, at, without = [], busy }) =>
+				over || stays || at !== undefined || without.length > 0 || busy !== undefined,
 		);
 
 		setOwn({ posts: next, over: saved });

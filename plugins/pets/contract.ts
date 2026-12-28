@@ -116,7 +116,8 @@ const Act = obj({
 	go: opt(Place),
 	/** The name of a trick. */
 	trick: opt(str({ min: 1, max: 30 })),
-	be: opt(oneOf("stay", "free", "asleep", "awake")),
+	/** `done` ends what it was told to do for a time. */
+	be: opt(oneOf("stay", "free", "asleep", "awake", "done")),
 	/** Parts it takes off, until it puts them on again. */
 	off: opt(PartNames),
 	on: opt(PartNames),
@@ -124,10 +125,17 @@ const Act = obj({
 	visit: opt(str({ min: 1, max: 40 })),
 	/** The name of a trick it no longer does. */
 	forget: opt(str({ min: 1, max: 30 })),
+	/** For how many seconds it goes on. */
+	for: opt(int({ min: 1, max: 12 * 3600 })),
 });
 
 /** One thing a pet was told to do. */
 export type Act = Static<typeof Act>;
+
+const Busy = obj({ act: Act, until: int({ min: 0 }), next: arr(Act, { max: 8 }) });
+
+/** What a pet was told to do for a time, and what comes after that. */
+export type Busy = Static<typeof Busy>;
 
 export const Answer = obj({
 	say: opt(str({ max: 200 })),
@@ -179,7 +187,7 @@ export type Mused = Static<typeof Mused>;
 
 /** A session's model, thinking for a person's pet. */
 export const Brain = petsPlugin.remote("brain", {
-	version: 3,
+	version: 4,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
@@ -234,6 +242,7 @@ const Post = obj({
 	at: opt(num({ min: 0, max: 1 })),
 	/** The parts it took off. */
 	without: opt(PartNames),
+	busy: opt(Busy),
 });
 
 /** Where a person told a pet to be. */

@@ -2,7 +2,7 @@
 import type { RequestView, SelectionRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import type { Act, Owned, Place, Post, Said } from "../contract.ts";
+import type { Act, Busy, Owned, Place, Post, Said } from "../contract.ts";
 import { useHear, useThoughts } from "./brain-here.ts";
 import { ChatNote } from "./chat-note.tsx";
 import { useHands } from "./hands.ts";
@@ -15,7 +15,7 @@ import { freeSpot, isOutOfTheWay, othersOn } from "./room.ts";
 import { anyOf, type Freedom, msOf, useRoutine } from "./routine.ts";
 import { type Ended, sessionStateOf } from "./runs.ts";
 import { spriteSize } from "./sprite.tsx";
-import { CHEER, PONDER, PURR, pokeOf, REST, SIGH, trickOf } from "./tricks.ts";
+import { CHEER, PONDER, PURR, pokeOf, REST, RUN, SIGH, trickOf } from "./tricks.ts";
 import { type Ground, type Grounds, useWalk } from "./walk.ts";
 import { useWords } from "./words.ts";
 import { type Aloft, isLedge, useWorld } from "./world.ts";
@@ -35,6 +35,9 @@ const POKES_MS = 4000;
 const OBEYS_MS = 3 * 60_000;
 const ACT_LOOK_MS = 120;
 const GO_LEAST_MS = 400;
+const SLEEP_S = 3600;
+const RUN_S = 12;
+const LONG_S = 60;
 const TALK_KEPT = 12;
 const NEAR = 260;
 
@@ -75,7 +78,8 @@ export interface ResidentProps {
 	readonly onLater: () => void;
 	readonly onPost: (change: Partial<Post>) => void;
 	readonly onTold: (ended: Ended) => void;
-	readonly onSleep: (isAsleep: boolean) => void;
+	/** For that long; wakes it with 0. */
+	readonly onSleep: (ms: number) => void;
 	readonly onLearn: (trick: Trick) => void;
 	readonly onForget: (name: string) => void;
 	readonly onVisit: (name: string) => void;
@@ -91,6 +95,8 @@ export function Resident(props: ResidentProps): ReactNode {
 	const worn = useMemo(() => withoutParts(pet, without), [pet, without]);
 	const isOpen = open !== undefined;
 	const [width, height] = spriteSize(pet, scale);
+	const busy = post?.busy;
+	const hasOrder = isBound(busy?.act);
 	const world = useWorld({ width, height });
 	const isFree = errand.kind === "free" || errand.kind === "work";
 	const seat = isFree ? world.seat : undefined;
@@ -113,22 +119,34 @@ export function Resident(props: ResidentProps): ReactNode {
 	const visited = useRef<string>(undefined);
 
 	const scene = () =>
-		sceneOf({ errand, watched, without, others, where: seat === undefined ? floor.name : "something on the page" });
+		sceneOf({
+			errand,
+			watched,
+			without,
+			others,
+			busy,
+			where: seat === undefined ? floor.name : "something on the page",
+		});
 
 	const { hasThought, takeThought } = useThoughts(pet, thinks ? watched : undefined, scene);
 
 	const isChatting = open === "pressed" && (isFree || errand.kind === "asleep");
 	const isActing = acts.length > 0;
-	const isHeld = !isActing && (open === "pressed" || (isReached && isFree));
+	const isHeld = !isActing && ((open === "pressed" && !hasOrder) || (isReached && isFree));
+
+	const mayStroll = props.freedom === "explore" || props.freedom === "wander";
+	const ownFreedom = isObeying && mayStroll ? "pace" : props.freedom;
 
 	const routine = useRoutine(
 		pet,
 		errand.kind === "told" && errand.ended.failed !== undefined ? "failed" : errand.kind,
 		{
-			freedom: isObeying && (props.freedom === "explore" || props.freedom === "wander") ? "pace" : props.freedom,
-			isHeld: isOpen || isActing || isThinking || isReached,
+			freedom: hasOrder ? "stay" : ownFreedom,
+			isHeld: (isOpen && !hasOrder) || isActing || isThinking || isReached,
 			start: post?.at,
 			isUp: seat !== undefined,
+			busy: busy?.act.trick === undefined ? undefined : trickOf(pet, busy.act.trick),
+			isThere: () => shown.isThere,
 			hasNews: hasThought,
 			explore: () => world.seek("around", false),
 			pace: world.pace,
@@ -153,7 +171,7 @@ export function Resident(props: ResidentProps): ReactNode {
 	const x = seat === undefined ? onFloor : ground.left + seat.offset;
 	const glance = useGlance(x + width / 2, ground.bottom + height / 2);
 	const left = now.left ?? (isFree && now.mood === "calm" ? glance : undefined);
-	const goal = { ground, x, mood: now.mood, left, look: world.look };
+	const goal = { ground, x, mood: now.mood, left, look: world.look, isHurried: busy?.act.trick === RUN };
 	const { shown, body, carry, drop } = useWalk(pet, goal, grounds, width, { isHeld });
 
 	const { leave } = world;
@@ -272,16 +290,18 @@ export function Resident(props: ResidentProps): ReactNode {
 	};
 
 	/** Starts `act`, and answers how long it takes at least. */
-	const begin = useEffectEvent(({ go, trick, be, off = [], on = [], visit, forget }: Act): number => {
+	const begin = useEffectEvent((what: Act): number => {
+		const { go, trick, be, off = [], on = [], visit, forget, for: seconds } = what;
+
 		if (go !== undefined) {
 			goTo(go);
 		}
 
 		if (be === "asleep" || be === "awake") {
-			onSleep(be === "asleep");
+			onSleep(be === "asleep" ? (seconds ?? SLEEP_S) * 1000 : 0);
 		}
 
-		if (be === "stay" || be === "free") {
+		if ((be === "stay" && seconds === undefined) || be === "free") {
 			obey(undefined);
 			onPost({ stays: be === "stay" });
 		}
@@ -304,7 +324,7 @@ export function Resident(props: ResidentProps): ReactNode {
 
 		const known = [learned].find((one) => one?.name === trick) ?? trickOf(pet, trick ?? "");
 
-		if (known !== undefined) {
+		if (known !== undefined && known.name !== RUN) {
 			perform(known);
 		}
 
@@ -320,7 +340,14 @@ export function Resident(props: ResidentProps): ReactNode {
 			return;
 		}
 
-		setActs(rest);
+		const seconds = done.for ?? (done.trick === RUN ? RUN_S : undefined);
+
+		if (seconds === undefined || done.be === "asleep") {
+			setActs(rest);
+		} else {
+			setActs([]);
+			onPost({ busy: { act: done, until: Date.now() + seconds * 1000, next: rest } });
+		}
 
 		if (done.visit !== undefined && visited.current === done.visit) {
 			onVisit(done.visit);
@@ -352,6 +379,56 @@ export function Resident(props: ResidentProps): ReactNode {
 			clearInterval(timer);
 		};
 	}, [act]);
+
+	const endBusy = useEffectEvent(() => {
+		if (busy === undefined) {
+			return;
+		}
+
+		onPost({ busy: undefined });
+		setActs(busy.next);
+
+		if (isFree && isBound(busy.act) && (busy.act.for ?? 0) >= LONG_S) {
+			perform(REST);
+			say(t("timeIsUp"));
+		}
+	});
+
+	const until = busy?.until;
+
+	useEffect(() => {
+		if (until === undefined) {
+			return undefined;
+		}
+
+		const timer = setTimeout(endBusy, Math.max(0, until - Date.now()));
+
+		return () => {
+			clearTimeout(timer);
+		};
+	}, [until]);
+
+	/** Does `next` instead of what it was at. */
+	const start = (next: readonly Act[]) => {
+		if (next.length === 0) {
+			return;
+		}
+
+		const isStop = next[0]?.be === "done";
+		const isReplaced = hasOrder || isStop || next.some((one) => one.for !== undefined || one.trick === RUN);
+
+		if (busy === undefined || !isReplaced) {
+			setActs(next.map((one) => (one.be === "done" ? { be: "stay" } : one)));
+
+			return;
+		}
+
+		// What it took off for a time it doesn't lose.
+		const back = busy.act.off === undefined ? [] : busy.next;
+		perform(REST);
+		onPost({ busy: undefined });
+		setActs([...back, ...(isStop ? next.slice(1) : next)]);
+	};
 
 	const answer = (text: string | undefined) => {
 		say(text);
@@ -397,7 +474,7 @@ export function Resident(props: ResidentProps): ReactNode {
 			stroke();
 		} else if (order !== undefined) {
 			answer(anyOf([t("okay"), t("onMyWay"), t("yesBoss")]));
-			setActs(order);
+			start(order);
 		} else if (thinksIn === undefined) {
 			say(t("cantThink"));
 		} else {
@@ -427,7 +504,7 @@ export function Resident(props: ResidentProps): ReactNode {
 			const isShown = made === undefined || told.acts.some(({ trick }) => trick === made.name);
 			setLearned(made);
 			answer(told.say);
-			setActs(isShown ? told.acts : [...told.acts, { trick: made.name }]);
+			start(isShown ? told.acts : [...told.acts, { trick: made.name }]);
 		}
 	};
 
@@ -633,6 +710,14 @@ function Hearts(): ReactNode {
 	);
 }
 
+/** Whether it can't do as it likes meanwhile. */
+function isBound(act: Act | undefined): boolean {
+	return (
+		act !== undefined &&
+		(act.trick !== undefined || act.go !== undefined || act.visit !== undefined || act.be === "stay")
+	);
+}
+
 function withoutParts(pet: Pet, without: readonly string[]): Pet {
 	return without.length === 0 || "sheet" in pet
 		? pet
@@ -645,9 +730,10 @@ function sceneOf(props: {
 	readonly watched: SelectionRow | undefined;
 	readonly without: readonly string[];
 	readonly others: readonly Pet[];
+	readonly busy: Busy | undefined;
 	readonly where: string;
 }): string {
-	const { errand, watched, without, others, where } = props;
+	const { errand, watched, without, others, busy, where } = props;
 	const spots: Partial<Record<string, string>> = { rail: "the foot of the sidebar", box: "the message box" };
 	const working = errand.kind === "work" ? errand.working.map(({ name }) => `"${name}"`) : [];
 	const now = new Date().toLocaleString("en", { weekday: "long", hour: "2-digit", minute: "2-digit" });
@@ -660,6 +746,9 @@ function sceneOf(props: {
 		others.length === 0
 			? "No other pet is here."
 			: `Other pets here: ${others.map(({ name, about }) => `${name} (${about})`).join("; ")}.`,
+		busy === undefined
+			? ""
+			: `You were told to do this for a time: ${JSON.stringify(busy.act)}. Left: ${String(Math.ceil((busy.until - Date.now()) / 60_000))} minutes.`,
 		without.length === 0 ? "" : `You took off: ${without.join(", ")}.`,
 		working.length === 0 ? "No agent works right now." : `Agents work in: ${working.join(", ")}.`,
 	]

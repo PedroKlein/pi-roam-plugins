@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "pedroklein.pets",
-	"version": "0.4.0",
+	"version": "0.5.0",
 	"title": "Pets",
 	"description": "A small pet lives in your sidebar, brings you the questions your agents ask, and does its own thing meanwhile. Describe any creature or thing and an agent draws it.",
 	"requires": ["pi.coding", "pi.harness", "pi.preferences", "pi.sessions", "pi.transcript"]
