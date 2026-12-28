@@ -6,6 +6,7 @@ import {
 	EpochMs,
 	epochNow,
 	eq,
+	evolveTable,
 	type FacetHost,
 	forbidden,
 	invalid,
@@ -18,30 +19,37 @@ import {
 	queries,
 	query,
 	str,
+	unknown,
 	uuidv7,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Hatchery, Look, Mine, OWNED } from "../contract.ts";
 import { petsPlugin } from "../plugin.ts";
+import { FirstPet } from "./first-pet.ts";
 import { Pet, problemsOf } from "./pet.ts";
 
 /** Each is looked at by every page of its person. */
 const PETS_MAX = 8;
 const DRAWN_MAX = 500;
 
-const Kept = petsPlugin.table("kept", {
+const KeptV1 = petsPlugin.table("kept", {
 	version: 1,
-	columns: { id: str(), person: PersonId, place: opt(WorkspaceId), pet: json(Pet, { version: 1 }), at: EpochMs },
+	columns: { id: str(), person: PersonId, place: opt(WorkspaceId), pet: json(FirstPet, { version: 1 }), at: EpochMs },
 	key: ["id"],
 	indexes: { by_person: ["person", "id"] },
 });
 
-const Drawings = petsPlugin.table("drawings", {
+const DrawingsV1 = petsPlugin.table("drawings", {
 	version: 1,
-	columns: { id: str(), pet: json(Pet, { version: 1 }) },
+	columns: { id: str(), pet: json(FirstPet, { version: 1 }) },
 	key: ["id"],
 });
+
+/** Any pet, which is checked before it is kept: what a pet can have grows without another version. */
+const AnyPet = json(unknown(), { version: 2, migrate: (first) => first });
+const Kept = evolveTable(KeptV1, (table) => table.json("pet", AnyPet));
+const Drawings = evolveTable(DrawingsV1, (table) => table.json("pet", AnyPet));
 
 const PetStore = petsPlugin.local("pets", {
 	version: 1,
@@ -68,12 +76,12 @@ export function servePets(host: FacetHost<PiRoamPrincipal>): void {
 		return {
 			kept: self.queries(
 				kept,
-				{ map: ({ person: _person, ...pet }) => pet },
+				{ map: ({ person: _person, pet, ...rest }) => ({ ...rest, pet: pet as Pet }) },
 				{ of, by: ({ id }: { id: string }) => query(Kept).where((row) => eq(row.id, id)) },
 			),
 			drawn: self.queries(
 				drawings,
-				{ map: ({ pet }) => ({ pet }) },
+				{ map: ({ pet }) => ({ pet: pet as Pet }) },
 				{ by: ({ id }: { id: string }) => query(Drawings).where((row) => eq(row.id, id)) },
 			),
 			keep: async ({ person, id, pet, place }, ctx) => {
