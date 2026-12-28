@@ -65,10 +65,6 @@ export function StartWhere({
 	const away = clones && local !== undefined ? repos.filter((each) => !isLocal(each)) : [];
 
 	const why = (): string | undefined => {
-		if (cloning !== undefined) {
-			return t("cloningRepo", repoWords(cloning).name);
-		}
-
 		if (pick !== undefined) {
 			return t("startChosen");
 		}
@@ -174,7 +170,11 @@ export function StartWhere({
 					</Menu.Positioner>
 				</Menu.Portal>
 			</Menu.Root>
-			<span className={styles["quiet"]}>{why()}</span>
+			{cloning === undefined ? (
+				<span className={styles["quiet"]}>{why()}</span>
+			) : (
+				<output>{t("cloningRepo", repoWords(cloning).name)}</output>
+			)}
 			{pick !== undefined && cloning === undefined && (
 				<Button
 					hierarchy="tertiary"

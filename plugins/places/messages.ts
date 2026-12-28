@@ -57,7 +57,7 @@ export const messages = placesPlugin.messages({
 		notLocal: "not on this machine",
 		onThisDevice: "On this device",
 		clonedAtStart: "On GitHub, cloned when the session starts",
-		cloningRepo: (name: string) => `Cloning ${name}…`,
+		cloningRepo: (name: string) => `Cloning ${name}… Your message is sent after that.`,
 		findRepo: "Find another repo…",
 		anotherFolder: "Another folder…",
 		scratchFolder: "a scratch folder",

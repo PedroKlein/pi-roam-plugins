@@ -44,7 +44,7 @@ const LOGIN_SHELL = process.env["SHELL"];
 /** A login shell that answers `repos list`, and `repos resolve --clone` after a second. */
 const REPOS_COMMAND = `#!/bin/sh
 case "$*" in
-	*resolve*) sleep 1; cat "FOLDER/infra.json" 2>/dev/null || { echo "infra can't be cloned" >&2; exit 1; } ;;
+	*resolve*) sleep 1; cat "FOLDER/infra.json" 2>/dev/null || { echo "can't change option: zle" >&2; echo '{ "error": "infra not found" }'; exit 1; } ;;
 	*) while [ -e "FOLDER/slow" ]; do sleep 0.1; done; cat "FOLDER/repos.json" ;;
 esac
 `;
@@ -181,13 +181,13 @@ it("says that it is checking while the repos of this machine are read", { skip: 
 	noErrors();
 });
 
-it("keeps the message when the repo can't be cloned", { skip: BROWSER_SKIP }, async () => {
+it("keeps the message and says why when the repo can't be cloned", { skip: BROWSER_SKIP }, async () => {
 	await rm(join(folder, "infra.json"));
 	await startsIn("storefront");
 	await page.browser.type(FIELD, "Why does the backup skip Sundays?");
 	await pick("infra");
 	await page.browser.click('button[aria-label="Send"]');
-	await page.browser.wait(shows("infra can't be cloned"));
+	await page.browser.wait(shows("infra not found"));
 	await page.browser.wait(`document.querySelector('${FIELD}').innerText.includes("skip Sundays?")`);
 	await startsIn("infra");
 	await page.browser.screenshot(join(SHOTS, "places-clone-failed.png"));

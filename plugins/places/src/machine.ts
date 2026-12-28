@@ -258,13 +258,25 @@ async function shell(command: string, timeout = 20_000): Promise<string> {
 				return;
 			}
 
-			reject(new Error(`${command}: ${stderr.trim() === "" ? error.message : stderr.trim()}`));
+			const said = saidError(stdout) ?? (stderr.trim() === "" ? error.message : stderr.trim());
+			reject(new Error(`${command}: ${said}`));
 		});
 	});
 }
 
 function workFolder(entry: ReposEntry): string {
 	return entry.worktree === undefined || entry.worktree === "" ? entry.fullPath : entry.worktree;
+}
+
+/** The error `repos --json` answers. A login shell's startup files can write to the error output, so that comes second. */
+function saidError(out: string): string | undefined {
+	try {
+		const { error } = parseJson(out) as { readonly error?: unknown };
+
+		return typeof error === "string" ? error : undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 /** JSON from a command's output, skipping anything the login shell printed before it. */
