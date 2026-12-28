@@ -97,7 +97,8 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 	);
 }
 
-function WhereField({ draft, onChange }: FieldsProps): ReactNode {
+/** The folder and the machine its runs work on. */
+export function WhereField({ draft, onChange }: FieldsProps): ReactNode {
 	const t = useWords();
 	const usual = useNearestDefaults(draft.place);
 	const { at, ...rest } = draft;

@@ -10,12 +10,16 @@ import {
 	sleep,
 	ThingsList,
 	until,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { SignInFlow, SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { Browser, targetPath, type Viewport, within } from "@earendil-works/pi-roam/v1/testing";
 import { OidcSettings } from "../plugins/oidc/contract.ts";
 import { rememberGroups } from "../plugins/oidc/src/access.ts";
 import { Kept } from "../plugins/oidc/src/kept.ts";
+import { bench, share } from "../plugins/oidc/test/bench.ts";
 import { providerOf, type Roam, roamWith } from "../plugins/oidc/test/roam.ts";
 import { pluginFolder } from "./stage.ts";
 
@@ -212,4 +216,27 @@ void it("settings", async (t) => {
 	await page.press("Create link");
 	await page.reads("People join by signing in");
 	await page.shot("no-invites");
+});
+
+void it("a session that loses This device", async (t) => {
+	const { roam, ben, project, session, agentWrites } = await bench(t, true);
+	const own = await session(roam.owner, "Fix the checkout form");
+	const workspace = own as string as WorkspaceId;
+
+	await roam.as(roam.owner, async (ctx) => {
+		await withTicks(await ctx.get(Workspace, { workspace }), "share")?.setPrivate({ private: true }, ctx);
+	});
+
+	await agentWrites(own, roam.owner);
+	const page = await pageOf(t, { width: 1000, height: 640, phone: false });
+	const at = [roam.pi, project, workspace];
+	await openAsOwner(roam, page, targetPath(at, { kind: "workspace", workspace }));
+	await page.reads("That is all.");
+	await page.browser.evaluate(`document.querySelector("[aria-label*='Invite people']").click()`);
+	await page.reads("Agents lose This device for good");
+	await page.shot("device-at-risk");
+	await share(roam, workspace, { kind: "person", person: ben.person }, "participant");
+	await openAsOwner(roam, page, targetPath(at, { kind: "workspace", workspace }));
+	await page.reads("Agents here can't use This device");
+	await page.shot("device-lost");
 });

@@ -29,7 +29,7 @@ export const messages = oidcPlugin.messages({
 			`You signed in with ${provider} as ${name}, who isn't in a group that may use ${server}. Ask for one of these:`,
 		removed: (name: string) => `${name} was removed from this server. Ask one of its owners.`,
 		noGroups: (name: string, provider: string) =>
-			`${provider} didn't say which groups ${name} is in. Ask whoever runs this server to check its sign-in settings.`,
+			`You signed in with ${provider} as ${name}, and it named no group that you are in. If you are in one of these, ask whoever runs this server to check its sign-in settings. Otherwise ask for one:`,
 		unreachable: (provider: string) => `${provider} can't be reached now. Try again in a moment.`,
 		notStarted: "This sign-in is too old, was used already or wasn't started in this browser.",
 		signInFailed: "The provider's answer couldn't be accepted.",
@@ -87,7 +87,13 @@ export const messages = oidcPlugin.messages({
 		sameNameHint: (name: string) =>
 			`Another group in the file is called ${name} too. Share couldn't tell them apart.`,
 		noGroupsTitle: "The last sign-in came without groups",
-		noGroupsHint: "Have the provider send them to this app, or name another claim or scope in the file.",
+		noGroupsHint:
+			"That person may be in no group. If they are in one, have the provider send groups to this app, or name another claim or scope in the file.",
+		deviceLost:
+			"Agents here can't use This device, because someone other than owners and Admins at Global could write here. To work on it, start a session that only they can write in.",
+		deviceAtRisk:
+			"Agents lose This device for good in every session where someone other than owners and Admins at Global gets a role above Viewer.",
+
 		viewer: "Viewer",
 		participant: "Participant",
 		editor: "Editor",

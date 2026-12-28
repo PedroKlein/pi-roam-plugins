@@ -36,7 +36,8 @@ they start with what new sessions in the place start with.
 ## Start from a template
 
 The **Templates** tab of the Routines page has a few that come with the plugin, those of other plugins, and the ones you keep. **Use** asks for
-what is missing and shows the whole routine, with your words in it, before you turn it on.
+what is missing, lets you choose the folder it works in, and shows the whole routine, with your words in it, before you
+turn it on.
 
 ![Templates, what each may do and what it asks for](images/templates.webp)
 

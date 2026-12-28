@@ -1,76 +1,21 @@
 // The pages in a browser: signing in and coming back, being refused, and what the owner sees.
 import assert from "node:assert/strict";
-import { it, type TestContext } from "node:test";
+import { it } from "node:test";
 import {
-	BACKGROUND_CONTEXT as context,
 	idOf,
 	SIGN_IN_STORAGE,
-	sleep,
 	ThingsList,
 	until,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { BROWSER_SKIP, Browser, DESKTOP, targetPath, within } from "@earendil-works/pi-roam/v1/testing";
+import { BROWSER_SKIP, targetPath, within } from "@earendil-works/pi-roam/v1/testing";
 import { OidcSettings } from "../contract.ts";
+import { bench, share } from "./bench.ts";
+import { openAsOwner, pageOf } from "./page.ts";
 import type { FakeProvider } from "./provider.ts";
 import { eventually, providerOf, type Roam, roamWith } from "./roam.ts";
-
-interface Page {
-	readonly browser: Browser;
-	readonly wait: (condition: string) => Promise<void>;
-	readonly press: (label: string) => Promise<void>;
-	readonly reads: (text: string) => Promise<void>;
-	/** Goes to a path without waiting for that very page: a browser that isn't signed in ends up elsewhere. */
-	readonly visit: (path: string) => Promise<void>;
-}
-
-async function pageOf(t: TestContext, { origin }: Roam): Promise<Page> {
-	const browser = await Browser.start();
-	t.after(async () => browser.close());
-	await browser.size(DESKTOP);
-	await browser.open(`${origin}/_pi-roam/signed-in`);
-
-	/** Fails with what the page shows instead, since the browser itself waits without end. */
-	const wait = async (condition: string): Promise<void> => {
-		const shows = async (): Promise<unknown> => browser.evaluate(`location.href + "\\n" + document.body.innerText`);
-
-		const late = sleep(15_000, context).then(async () =>
-			assert.fail(`${condition}, but the page shows ${String(await shows())}`),
-		);
-
-		await Promise.race([browser.wait(condition), late]);
-	};
-
-	const found = (label: string): string =>
-		`[...document.querySelectorAll("button, a, [role=button]")].find((e) => e.checkVisibility() && (e.innerText.includes(${JSON.stringify(label)}) || e.ariaLabel === ${JSON.stringify(label)}))`;
-
-	return {
-		browser,
-		wait,
-		press: async (label) => {
-			await wait(`document.readyState === "complete" && ${found(label)}`);
-			await browser.evaluate(`void ${found(label)}.click()`);
-		},
-		reads: async (text) => wait(`document.body.innerText.includes(${JSON.stringify(text)})`),
-		visit: async (path) => {
-			await browser.evaluate(`void setTimeout(() => location.assign(${JSON.stringify(path)}))`);
-		},
-	};
-}
-
-async function openAsOwner(roam: Roam, { browser }: Page, path: string): Promise<void> {
-	const { person } = roam.owner;
-
-	const { token } = await roam.asServer(async (ctx) =>
-		(await ctx.get(SignIns, {})).issue(
-			{ person, name: "Pat", provider: "owner", subject: "owner", label: "", kind: "browser" },
-			ctx,
-		),
-	);
-
-	await browser.evaluate(`localStorage.setItem(${JSON.stringify(SIGN_IN_STORAGE)}, ${JSON.stringify(token)})`);
-	await browser.open(`${roam.origin}${path}`);
-}
 
 async function settingsPath(roam: Roam): Promise<string> {
 	const thing = await roam.as(roam.owner, async (ctx) => {
@@ -190,3 +135,52 @@ void it(
 		assert.equal(await page.browser.evaluate(`document.body.innerText.includes("People join by signing in")`), false);
 	},
 );
+
+void it(
+	"warns in Share that agents can lose This device, and says so in a session where they did",
+	{ skip: BROWSER_SKIP },
+	async (t) => {
+		const { roam, ben, project, session, agentWrites } = await bench(t, true);
+		const own = await session(roam.owner, "Own");
+		const workspace = own as string as WorkspaceId;
+
+		await roam.as(roam.owner, async (ctx) => {
+			await withTicks(await ctx.get(Workspace, { workspace }), "share")?.setPrivate({ private: true }, ctx);
+		});
+
+		assert.equal(await agentWrites(own, roam.owner), true);
+		const page = await pageOf(t, roam);
+		const at = [roam.pi, project, workspace];
+		const [warning, loss] = ["Agents lose This device for good", "Agents here can't use This device"];
+
+		const shows = async (text: string): Promise<unknown> =>
+			page.browser.evaluate(`document.body.innerText.includes(${JSON.stringify(text)})`);
+
+		await openAsOwner(roam, page, targetPath(at, { kind: "workspace", workspace }, { kind: "settings" }));
+		await page.reads(warning);
+		await openAsOwner(roam, page, targetPath(at, { kind: "workspace", workspace }));
+		await page.reads("That is all.");
+		assert.equal(await shows(loss), false);
+		await share(roam, workspace, { kind: "person", person: ben.person }, "participant");
+		await page.reads(loss);
+		await openAsOwner(roam, page, targetPath(at, { kind: "workspace", workspace }, { kind: "settings" }));
+		await page.reads("Ben");
+		assert.equal(await shows(warning), false, "there is nothing left to lose");
+		assert.deepEqual(page.browser.errors, []);
+	},
+);
+
+void it("says nothing about This device while the option is off", { skip: BROWSER_SKIP }, async (t) => {
+	const { roam, project, session, agentWrites } = await bench(t, false);
+	const open = await session(roam.owner, "Open");
+	const workspace = open as string as WorkspaceId;
+	assert.equal(await agentWrites(open, roam.owner), true);
+	const page = await pageOf(t, roam);
+	const at = [roam.pi, project, workspace];
+	await openAsOwner(roam, page, targetPath(at, { kind: "workspace", workspace }));
+	await page.reads("That is all.");
+	assert.equal(await page.browser.evaluate(`document.body.innerText.includes("can't use This device")`), false);
+	await openAsOwner(roam, page, targetPath(at, { kind: "workspace", workspace }, { kind: "settings" }));
+	await page.reads("Ben");
+	assert.equal(await page.browser.evaluate(`document.body.innerText.includes("Agents lose This device")`), false);
+});
