@@ -111,6 +111,27 @@ The first three count for every session in the routine's place and below it. Pri
 everyone in the place, and neither do the runs of routines, so a routine never sets itself off. A run that starts other
 sessions still can, so don't give those tools to a routine that waits for answers.
 
+### For something new on GitHub
+
+**Something new on GitHub** starts a run for each new pull request, new commits in one, a review that is asked of you, a
+new issue, or a failed check. Limit it to a label or a branch, so that putting the label `agent` on an issue hands it to
+your routine. Pi asks every minute with the `gh` of the person the routine runs as, so nothing has to reach your machine
+from outside. Install `gh` there and sign in once with `gh auth login`.
+
+### For each new line of a command
+
+**A command prints something new** is for everything else: GitLab, a feed, a folder of scans. It runs a command every few
+minutes, and each line that wasn't there before starts a run, which is told that line.
+
+What is there when you turn the routine on starts nothing, and neither does what came while it was off. What came while Pi
+was closed does. When it can't look, the routine's page says why. For many starts at once, see
+[several runs at once](#several-runs-at-once).
+
+Issues and pull requests are written by others, and the agent reads them. Somebody could write one that tries to have the
+agent do something else, so give such a routine as little as it needs, and limit it to a label that only you can set.
+
+### One after the other
+
 Routines that follow each other make a chain: one collects, the next one writes, a third one tells you when either
 failed. A circle of them is refused. Routines look around every five seconds, so a start takes a moment.
 
@@ -245,6 +266,7 @@ server part. Give each a name of its own, since a second one with the same name 
 - The sidebar's **Routines** page is for people with a role on the whole Pi. Someone invited to one place finds its
   routines there.
 - The page makes and edits routines that run an agent or a command. Those with another plugin's parts are put together in code.
-- Nothing starts from the web, mail or chat yet. That takes a plugin with a `Trigger`.
+- No start comes from the web by itself: Pi goes and looks. Mail and chat take a command that lists them, or a plugin with a
+  `Trigger`.
 - A run that only reads can't list a folder, since Pi's only tool for that is a command.
 - Routines need Pi running. On a Mac that sleeps, they wait until it wakes.

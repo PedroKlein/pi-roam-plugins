@@ -27,6 +27,7 @@ import { serveSchedules } from "./src/schedules.ts";
 import { serveShelf } from "./src/shelf.ts";
 import { composeTemplates } from "./src/templates.ts";
 import { serveWakeUps } from "./src/wake-ups.ts";
+import { serveWatches } from "./src/watch.ts";
 
 export default defineFacet((host, facet) => {
 	serveRequestTypes(facet, [NewRoutine, Paused, Told]);
@@ -53,6 +54,7 @@ export default defineFacet((host, facet) => {
 	serveSchedules(host);
 	serveChecks(host);
 	serveEvents(host);
+	serveWatches(host);
 	serveAgents(host);
 	serveCommands(host);
 	serveShelf(host);

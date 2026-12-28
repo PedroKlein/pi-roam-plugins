@@ -6,8 +6,10 @@ import { CheckLine } from "./check-line.tsx";
 import { levelWords } from "./draft-fields.tsx";
 import { HappeningLine } from "./happening-field.tsx";
 import styles from "./routines.module.css";
+import { isHappening, isWatched } from "./start-kinds.ts";
 import { NextTimes, timeIn } from "./starts-field.tsx";
 import { TellsLine } from "./tells-field.tsx";
+import { watchWords } from "./watch-words.ts";
 import { whenWords } from "./when-words.ts";
 import { dollars, useWords } from "./words.ts";
 
@@ -26,7 +28,8 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 
 					return (
 						<div key={JSON.stringify(start)}>
-							{start.kind === "session" || start.kind === "routine" ? <HappeningLine on={start} /> : null}
+							{isHappening(start) ? <HappeningLine on={start} /> : null}
+							{isWatched(start) ? watchWords(start) : null}
 							{when === undefined ? null : (
 								<>
 									{whenWords(when)}
@@ -69,6 +72,7 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 					<Codes label={t("bannedHere")} names={bans} />
 				) : null}
 				{command === undefined && tools.length > 0 ? <Codes label={t("tools")} names={tools} /> : null}
+				{level !== "read" && command === undefined && starts.some(isWatched) ? <p>{t("othersWrite")}</p> : null}
 				{memory ? <p>{t("withMemory")}</p> : null}
 				{callable ? <p>{t("callableLine")}</p> : null}
 				{(draft.atOnce ?? 1) > 1 ? <p>{t("atOnceLine", draft.atOnce ?? 1)}</p> : null}
