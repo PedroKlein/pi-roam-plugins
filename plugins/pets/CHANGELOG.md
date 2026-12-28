@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.1]
+
+- Pets kept with 0.1.0 open again. In 0.2.0 the plugin's server refused to start when there were any.
+
 ## [0.2.0]
 
 - Click a pet and it reacts, stroke it and it enjoys that.
