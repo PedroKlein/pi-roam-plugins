@@ -215,17 +215,20 @@ it("asks the session's model what it doesn't understand, and learns a new trick"
 		name: "juggle",
 		needs: "three limes in a hat",
 		wears: [{ thing: "fruit", colour: "#7bd85a", count: 3 }, { thing: "top hat" }],
-		steps: [{ ms: 300, by: [0, -3] }, { ms: 300 }],
+		steps: [{ ms: 300, left: true, by: [6, -3] }, { ms: 300 }],
 	};
 
+	const missing = JSON.stringify({ say: "Watch this.", acts: [{ trick: "juggle" }] });
 	const wrong = JSON.stringify({ acts: [], learned: { ...juggle, wears: [] } });
 	const right = JSON.stringify({ say: "Behold.", acts: [{ go: "sessions" }], learned: juggle });
-	const { browser } = await at(DESKTOP, [wrong, `Sure:\n${right}`]);
+	const { browser } = await at(DESKTOP, [missing, wrong, `Sure:\n${right}`]);
 	await browser.wait(`document.querySelector("[data-pet=Pip]")`);
 	await watchLeaps();
 	await tell("juggle some oranges for my demo");
 	await browser.wait(`document.querySelector("[data-pet=Pip]").innerText.includes("Behold.")`);
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground^=ledge] [data-trick=juggle]")`);
+	// To the right, also while it looks left.
+	await browser.wait(`Number.parseFloat(document.querySelector("[data-trick=juggle]").style.translate) > 0`);
 	await browser.screenshot(join(SHOTS, "pets-juggle.png"));
 
 	await mine((pets) => pets.some(({ tricks }) => tricks?.[0]?.parts?.length === 4));

@@ -23,7 +23,7 @@ export const INVENTS = `{ "name", "needs", "says"?, "wears"?, "colours"?, "times
   head: { "thing": "fruit", "colour": "#ff9a1f", "count": 3 } is three oranges juggled. The drum comes with its sticks and
   the rod with its fish.
   Only for something not in that list draw it yourself: { "name", "where", and "rows" or "frames" }. where is one of
-  "head" on top of your head, centred; "left" and "right" beside you on the ground; "front" before your belly;
+  "head" on top of your head, centred; "left" and "right" beside you on the ground; "front" before your belly; "under" beneath your feet;
   "around" flying in a ring over your head.
   rows: ["..aa..", ".abba.", ...], a letter per pixel and "." for nothing, all equally long, 5 to 12 pixels wide and 5
   to 10 high. frames: [rows, rows, ...] for what moves by itself. Give it a clear outer shape and two or three colours.
@@ -32,7 +32,8 @@ export const INVENTS = `{ "name", "needs", "says"?, "wears"?, "colours"?, "times
 - steps: 1 to 24 of { "ms", "mood"?, "by"?, "turn"?, "stretch"?, "left"? }. Each says how you are at its end, and you
   glide there in its ms, 40 to 4000. Several short ones look alive: crouch, leap, land, settle.
   mood: ${MOODS.join(", ")}. by: [right, down] from where you stood
-  before the trick, not from the last step, -40 to 40, up is negative: a walk is [8, 0], [16, 0], [24, 0], and back. turn: degrees, 360 is a
+  before the trick, not from the last step, -40 to 40, up is negative: a walk is [8, 0], [16, 0], [24, 0], and back.
+  A moonwalk is that with left: true. turn: degrees, 360 is a
   whole turn, end on a multiple of it. stretch: [width, height] in percent, [115, 80] is squashed. left: true looks left.
 - times: 1 to 8. All of it together takes 4 to 10 seconds.
 
@@ -117,7 +118,7 @@ function drawnThing(
 		const key = Array.from(LETTERS).find((one) => !taken.has(one)) ?? letter;
 		taken.add(key);
 
-		return { letter, key, hex: at === 0 && colour !== undefined ? colour : hex };
+		return { letter, key, hex: at === 0 && isBright(colour) ? colour : hex };
 	});
 
 	const letters = new Map(named.map(({ letter, key }) => [letter, key]));
@@ -149,6 +150,7 @@ function putOn(pet: Drawn, { where, ...look }: Worn): Part {
 		left: [Math.max(-edge, left - width + 2), floor - height + 1],
 		right: [Math.min((pet.size[0] ?? 1) + edge - width, right - 1), floor - height + 1],
 		front: [centred, floor - height],
+		under: [centred, floor - height + 1],
 		around: [centred, head - Math.round(height / 2) - 3],
 	}[where ?? "front"];
 
@@ -196,8 +198,6 @@ function looksOf(pet: Drawn, { colours = [] }: Trick, part: Part): readonly stri
 		return [`${part.name}: it is empty.`];
 	}
 
-	const [red, green, blue] = rgbOf(main);
-	const light = red * 0.3 + green * 0.59 + blue * 0.11;
 	const contrast = Math.hypot(...rgbOf(own).map((value, at) => value - (rgbOf(main)[at] ?? 0)));
 
 	const isRagged = (part.frames ?? [part.rows ?? []]).some((rows) => new Set(rows.map((row) => row.length)).size > 1);
@@ -205,7 +205,7 @@ function looksOf(pet: Drawn, { colours = [] }: Trick, part: Part): readonly stri
 	return [
 		...(isRagged ? [`${part.name}: make its rows equally long.`] : []),
 		...(width < LEAST || height < LEAST ? [`${part.name}: too small to see. Make it at least 4 by 4 pixels.`] : []),
-		...(light < LEAST_LIGHT ? [`${part.name}: too dark for a dark page. Use a lighter main colour.`] : []),
+		...(!isBright(main) ? [`${part.name}: too dark for a dark page. Use a lighter main colour.`] : []),
 		...(contrast < LEAST_CONTRAST ? [`${part.name}: it has the colour of your body. Use another main colour.`] : []),
 	];
 }
@@ -220,6 +220,17 @@ function mostOf(colours: readonly (string | undefined)[]): string | undefined {
 	}
 
 	return [...counts].sort(([, a], [, b]) => b - a)[0]?.[0];
+}
+
+/** Whether `hex` is a colour that shows on a dark page. */
+function isBright(hex: string | undefined): hex is string {
+	if (hex === undefined || !/^#[0-9a-f]{6}$/i.test(hex)) {
+		return false;
+	}
+
+	const [red, green, blue] = rgbOf(hex);
+
+	return red * 0.3 + green * 0.59 + blue * 0.11 >= LEAST_LIGHT;
 }
 
 function rgbOf(hex: string): readonly [number, number, number] {

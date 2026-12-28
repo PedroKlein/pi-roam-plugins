@@ -190,9 +190,15 @@ function read(
 	const drawn = wanted.drawing === undefined ? undefined : (JSON.parse(wanted.drawing) as Drawn);
 	const { trick, problems } = learned === undefined ? NOTHING : inventedFor(drawn, learned);
 
+	const missing = value.acts.flatMap((act) =>
+		act.trick !== undefined && act.trick !== trick?.name && !wanted.tricks.includes(act.trick)
+			? [`acts: you know no trick "${act.trick}". Make it up in learned, with that name.`]
+			: [],
+	);
+
 	return {
 		value: trick === undefined ? value : { ...value, learned: trick },
-		problems: wrong === undefined ? problems : [wrong, ...problems],
+		problems: [...(wrong === undefined ? [] : [wrong]), ...problems, ...missing],
 	};
 }
 

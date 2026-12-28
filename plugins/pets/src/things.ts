@@ -1,6 +1,6 @@
 // Things a pet can wear or hold in a trick, drawn well once, since models are bad at pixels.
 
-export type Where = "head" | "left" | "right" | "front" | "around";
+export type Where = "head" | "left" | "right" | "front" | "under" | "around";
 
 interface Thing {
 	readonly where: Where;
@@ -71,6 +71,11 @@ export const THINGS: Readonly<Record<string, Thing>> = {
 			[...ROD, "b.......", "b......."],
 			[...ROD.slice(0, 6), ".b...ff.", "b...ffef", "b...ffff", "b....ff.", "b...f..f", "b......."],
 		],
+	},
+	skateboard: {
+		where: "under",
+		colours: { a: "#3fc1b0", w: "#ffe9b0" },
+		frames: [["a..............a", ".aaaaaaaaaaaaaa.", "...ww......ww..."]],
 	},
 	umbrella: {
 		where: "right",

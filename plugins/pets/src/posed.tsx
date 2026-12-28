@@ -21,7 +21,7 @@ export function Posed(props: {
 
 	const [x, y, degrees] = shown.isClimbing
 		? [(width - height) / 2, 0, -90]
-		: [way * right * scale, down * scale, way * turn];
+		: [right * scale, down * scale, way * turn];
 
 	const transitionDuration = `${String(shown.isClimbing ? CLIMB_MS : ms)}ms`;
 
