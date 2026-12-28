@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { afterEach, it } from "node:test";
+import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type KindName, ThingsList, until } from "@earendil-works/pi-roam/v1";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
@@ -13,24 +13,38 @@ import { draftIn, endWorld, later, must, newWorld, runEnds, save, type World } f
 
 const SANDBOXES = fileURLToPath(new URL("../../sandboxes/", import.meta.url));
 const realPath = process.env["PATH"];
+const realShell = process.env["SHELL"];
 const realNow = Date.now;
 
 let w: World | undefined;
-let bin: string | undefined;
+let bin = "";
+
+// No container is made: the model asks for nothing there.
+beforeEach(async () => {
+	bin = await mkdtemp(join(tmpdir(), "bin-"));
+	await writeFile(join(bin, "docker"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+	// The plugin asks the login shell for its PATH, which could find the real one.
+	process.env["SHELL"] = "/usr/bin/false";
+	process.env["PATH"] = `${bin}${delimiter}${realPath ?? ""}`;
+});
 
 afterEach(async () => {
 	Date.now = realNow;
-	process.env["PATH"] = realPath;
 
 	if (w !== undefined) {
 		await endWorld(w);
 		w = undefined;
 	}
 
-	if (bin !== undefined) {
-		await rm(bin, { recursive: true, force: true });
-		bin = undefined;
+	process.env["PATH"] = realPath;
+
+	if (realShell === undefined) {
+		delete process.env["SHELL"];
+	} else {
+		process.env["SHELL"] = realShell;
 	}
+
+	await rm(bin, { recursive: true, force: true });
 });
 
 /** A world with a sandbox, and its place's folder there. */
@@ -60,10 +74,10 @@ it("refuses there what isn't one agent's work", async () => {
 	const command = "echo hi";
 
 	const refused: readonly (readonly [Partial<Draft>, RegExp])[] = [
-		[{ prompt: "", command }, /without a command\. Choose another folder/],
-		[{ prompt: "", steps: [{ kind: "command", name: "Say", command }] }, /without several steps/],
-		[{ check: { command, changed: false } }, /without a check/],
-		[{ starts: [{ kind: "lines", command, minutes: 5 }] }, /without a start from what a command prints/],
+		[{ prompt: "", command }, /can't run in a sandbox: a command\. Choose another folder/],
+		[{ prompt: "", steps: [{ kind: "command", name: "Say", command }] }, /sandbox: several steps\./],
+		[{ check: { command, changed: false } }, /sandbox: a check\./],
+		[{ starts: [{ kind: "lines", command, minutes: 5 }] }, /sandbox: a start from what a command prints\./],
 	];
 
 	for (const [change, why] of refused) {
@@ -72,11 +86,9 @@ it("refuses there what isn't one agent's work", async () => {
 });
 
 it("asks GitHub from This device and starts its agent there", async () => {
-	bin = await mkdtemp(join(tmpdir(), "gh-"));
 	const answers = join(bin, "out");
 	await writeFile(answers, "[]");
 	await writeFile(join(bin, "gh"), '#!/bin/sh\ncat "$(dirname "$0")/out"\n', { mode: 0o755 });
-	process.env["PATH"] = `${bin}${delimiter}${realPath ?? ""}`;
 	const [world, at] = await sandboxed();
 	const starts: Draft["starts"] = [{ kind: "github", repo: "acme/shop", is: "issue" }];
 	const routine = await save(world, "on", draftIn(world, { at, starts }));

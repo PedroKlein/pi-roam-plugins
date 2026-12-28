@@ -295,18 +295,18 @@ async function fits(
 		throw invalid("args", problem);
 	}
 
-	const alone = [
+	const outside = [
 		...(command === undefined ? [] : ["a command"]),
 		...(steps === undefined ? [] : ["several steps"]),
 		...(check === undefined ? [] : ["a check"]),
 		...(starts.some(({ kind }) => kind === "lines") ? ["a start from what a command prints"] : []),
 	];
 
-	if (alone.length > 0 && (await runtime.host.root(async (root) => inSandbox({ workspace: place, at }, root), ctx))) {
-		throw invalid(
-			"args",
-			`In a sandbox only one agent can work, without ${alone.join(" and ")}. Choose another folder.`,
-		);
+	if (
+		outside.length > 0 &&
+		(await runtime.host.root(async (root) => inSandbox({ workspace: place, at }, root), ctx))
+	) {
+		throw invalid("args", `This can't run in a sandbox: ${outside.join(", ")}. Choose another folder.`);
 	}
 
 	const session = tells.to.kind === "session" && routine === undefined ? tells.to.session : undefined;
