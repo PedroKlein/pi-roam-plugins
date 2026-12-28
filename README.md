@@ -20,6 +20,7 @@ for, how to use it, and pictures of it.
 | Plugin | What it does |
 | --- | --- |
 | [Guard](plugins/guard/README.md) | Risky commands (force push, recursive delete, secret files) wait until you allow or deny them. |
+| [Sandboxes](plugins/sandboxes/README.md) | Sessions that work in a container of their own, on a copy of your code. You bring their work back as a branch. |
 | [Coordinator](plugins/coordinator/README.md) | One long chat that hands work to sessions of their own and gets their results back. |
 | [Routines](plugins/routines/README.md) | Work that starts by itself, on a schedule or when something happens, with limits on what each run may do. |
 | [Web](plugins/web/README.md) | Agents search the web with the providers you choose. Each number in an answer opens the passage behind it. |

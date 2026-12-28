@@ -8,7 +8,7 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Fifteen plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
+Eighteen plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
 [Install a plugin](/install#install-a-plugin)
 
 ## Decide and steer
@@ -25,6 +25,7 @@ Fifteen plugins for [Pi Roam](https://pi.dev). Take the ones you need: each work
 
 <div class="plugins">
 <a href="./guard"><img src="../plugins/guard/images/card.webp" alt=""><strong>Guard</strong><span>Risky commands wait until you allow or deny them.</span></a>
+<a href="./sandboxes"><img src="../plugins/sandboxes/images/sandbox.webp" alt=""><strong>Sandboxes</strong><span>Sessions that work in a container of their own, on a copy of your code.</span></a>
 <a href="./web"><img src="../plugins/web/images/sources.webp" alt=""><strong>Web</strong><span>Web search with the providers you choose, and the passage behind each answer.</span></a>
 <a href="./browser"><img src="../plugins/browser/images/pane.webp" alt=""><strong>Browser</strong><span>A browser for agents, which you can watch and take over.</span></a>
 <a href="./coordinator"><img src="../plugins/coordinator/images/coordinator.webp" alt=""><strong>Coordinator</strong><span>One long chat that hands work to sessions of their own and gets their results back.</span></a>

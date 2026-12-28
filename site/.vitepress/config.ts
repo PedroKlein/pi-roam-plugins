@@ -43,6 +43,7 @@ const groups = [
 		text: "Let agents work, safely",
 		items: [
 			{ text: "Guard", link: "/guard" },
+			{ text: "Sandboxes", link: "/sandboxes" },
 			{ text: "Coordinator", link: "/coordinator" },
 			{ text: "Routines", link: "/routines" },
 			{ text: "Web", link: "/web" },
@@ -65,7 +66,7 @@ const groups = [
 
 export default defineConfig({
 	title: "Pi Roam plugins",
-	description: "Fifteen plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
+	description: "Eighteen plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
 	base: "/pi-roam-plugins/",
 	srcDir: "..",
 	srcExclude: ["AGENTS.md", "**/CHANGELOG.md", "**/node_modules/**"],

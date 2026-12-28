@@ -1,0 +1,18 @@
+// The plugin on the server: the sandboxes people pick, the sessions' boxes, and what moves a session into one.
+import { defineFacet } from "@earendil-works/pi-roam/v1";
+import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
+import { serveBox } from "./src/box.ts";
+import { Boxes, serveBoxes } from "./src/kept.ts";
+import { serveSandbox } from "./src/sandbox.ts";
+import { contributeSettling } from "./src/settle.ts";
+
+export default defineFacet((host, self) => {
+	serveBoxes(host);
+	serveBox(host);
+	serveSandbox(host);
+	contributeSettling(host);
+
+	self.contribute(SessionRemoved, async (session, ctx) => {
+		await (await ctx.get(Boxes, {})).removed({ session }, ctx);
+	});
+});
