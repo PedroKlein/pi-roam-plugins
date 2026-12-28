@@ -53,6 +53,7 @@ export const messages = placesPlugin.messages({
 		onCopy: "On a copy",
 		onUsual: (line: string) => `${line}, the usual one here`,
 		onlyMachine: "the only machine here",
+		checkingRepos: "checking…",
 		notLocal: "not on this machine",
 		onThisDevice: "On this device",
 		clonedAtStart: "On GitHub, cloned when the session starts",

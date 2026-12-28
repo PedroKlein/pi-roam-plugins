@@ -39,7 +39,8 @@ export function StartWhere({
 }: {
 	readonly workspace: WorkspaceId;
 	readonly repos: readonly string[];
-	readonly local: readonly LocalRepo[];
+	/** None while they are being read. */
+	readonly local: readonly LocalRepo[] | undefined;
 	/** Whether the person may clone the repos that aren't local. */
 	readonly clones: boolean;
 	/** The repo being cloned for the message just sent. */
@@ -56,11 +57,12 @@ export function StartWhere({
 	const popup = usePopup();
 	const open = useOpenCommandMenu();
 	const text = Field.useValue((value) => value.filter((part) => typeof part === "string").join(" "));
-	const start = startPlace({ text, repos, local, machines, usual, pick, on });
+	const start = startPlace({ text, repos, local: local ?? [], machines, usual, pick, on });
 	const { named, repo, usualRepo, location, runsOn } = start;
-	const isLocal = (each: string): boolean => local.some((l) => l.identity === each);
+	const isLocal = (each: string): boolean => local?.some((l) => l.identity === each) === true;
+	const picks = (each: string): boolean => local !== undefined && (clones || isLocal(each));
 
-	const away = clones ? repos.filter((each) => !isLocal(each)) : [];
+	const away = clones && local !== undefined ? repos.filter((each) => !isLocal(each)) : [];
 
 	const why = (): string | undefined => {
 		if (cloning !== undefined) {
@@ -79,6 +81,10 @@ export function StartWhere({
 	};
 
 	const noteOf = (each: string): string | undefined => {
+		if (local === undefined) {
+			return t("checkingRepos");
+		}
+
 		if (!isLocal(each)) {
 			return clones ? undefined : t("notLocal");
 		}
@@ -93,7 +99,7 @@ export function StartWhere({
 	const item = (each: string): JSX.Element => (
 		<Menu.Item
 			key={each}
-			disabled={!isLocal(each) && !clones}
+			disabled={!picks(each)}
 			icon={each === repo ? <CheckIcon /> : <span />}
 			onClick={() => {
 				onPick({ repo: each });
@@ -110,7 +116,7 @@ export function StartWhere({
 					render={
 						<Button hierarchy="tertiary" iconEnd={<ExpandMoreIcon />} data-places-starts-in="">
 							<span className={styles["quiet"]}>{t("startsIn")}</span>{" "}
-							{repo !== undefined && !isLocal(repo) && <DownloadIcon />}{" "}
+							{repo !== undefined && local !== undefined && !isLocal(repo) && <DownloadIcon />}{" "}
 							<strong>
 								{repo === undefined ? folderName(location, t("scratchFolder")) : repoWords(repo).name}
 							</strong>

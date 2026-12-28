@@ -45,7 +45,7 @@ const LOGIN_SHELL = process.env["SHELL"];
 const REPOS_COMMAND = `#!/bin/sh
 case "$*" in
 	*resolve*) sleep 1; cat "FOLDER/infra.json" 2>/dev/null || { echo "infra can't be cloned" >&2; exit 1; } ;;
-	*) cat "FOLDER/repos.json" ;;
+	*) while [ -e "FOLDER/slow" ]; do sleep 0.1; done; cat "FOLDER/repos.json" ;;
 esac
 `;
 
@@ -164,6 +164,20 @@ it("clones a repo that isn't on this machine when the session starts", { skip: B
 	await page.browser.screenshot(join(SHOTS, "places-cloning.png"));
 	await page.browser.wait(shows("On it."));
 	assert.equal((await sessionLocation()).folder, join(folder, "infra"));
+	noErrors();
+});
+
+it("says that it is checking while the repos of this machine are read", { skip: BROWSER_SKIP }, async () => {
+	await writeFile(join(folder, "slow"), "");
+	await page.browser.evaluate("location.reload()");
+	await page.browser.wait(`document.querySelector("${STARTS_IN}") !== null`);
+	await page.browser.click(STARTS_IN);
+	await page.browser.wait(`${item("storefront")}?.innerText.includes("checking…")`);
+	assert.equal(await page.browser.evaluate(shows("not on this machine")), false);
+	assert.equal(await page.browser.evaluate(shows("On GitHub")), false);
+	await rm(join(folder, "slow"));
+	await page.browser.wait(shows("On GitHub, cloned when the session starts"));
+	await page.browser.wait(`!${shows("checking…")}`);
 	noErrors();
 });
 
@@ -313,7 +327,11 @@ const asOwner = async (work: (ctx: Ctx<PiRoamPrincipal>) => Promise<void>): Prom
 
 async function pick(repo: string): Promise<void> {
 	await page.browser.click(STARTS_IN);
-	await page.browser.wait(`${item(repo)} !== undefined`);
+
+	await page.browser.wait(
+		`${item(repo)}?.getAttribute("aria-disabled") === "false" || ${item(repo)}?.ariaDisabled === null`,
+	);
+
 	await page.browser.evaluate(`${item(repo)}.click()`);
 	await startsIn(repo);
 }

@@ -246,8 +246,8 @@ function RepoStart({
 								<StartWhere
 									workspace={workspace}
 									repos={repos}
-									local={local ?? []}
-									clones={clones && local !== undefined}
+									local={local}
+									clones={clones}
 									cloning={cloning}
 									onFind={
 										clones
