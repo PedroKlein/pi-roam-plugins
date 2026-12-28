@@ -17,6 +17,7 @@ import type { Owned } from "../contract.ts";
 import { type MyPets, useMine, usePlaces } from "./around.ts";
 import { HatchBox } from "./hatch-box.tsx";
 import { petFrom, petIn, type Read } from "./import.ts";
+import { useMemories } from "./memory.ts";
 import type { Pet } from "./pet.ts";
 import styles from "./pets-page.module.css";
 import { Preview } from "./preview.tsx";
@@ -113,6 +114,7 @@ function Mine({ mine, owned, close }: MineProps): ReactNode {
 	const t = useWords();
 	const places = usePlaces();
 	const acting = useAction();
+	const { forgetAll } = useMemories();
 	const [isChanging, setChanging] = useState(false);
 	const { id, pet, place } = owned;
 	const isCompany = place === null && mine.pets.find((each) => each.place === null)?.id !== id;
@@ -155,6 +157,7 @@ function Mine({ mine, owned, close }: MineProps): ReactNode {
 							value={place ?? EVERYTHING}
 						/>
 					</RowList>
+					<Memory of={owned} />
 					<div className={styles["acts"]}>
 						{"sheet" in pet ? null : (
 							<Button
@@ -170,7 +173,10 @@ function Mine({ mine, owned, close }: MineProps): ReactNode {
 						<Button
 							density="compact"
 							hierarchy="tertiary"
-							onClick={() => void acting.run(async (context) => mine.send.letGo({ id }, context))}
+							onClick={() => {
+								forgetAll(id);
+								void acting.run(async (context) => mine.send.letGo({ id }, context));
+							}}
 							pending={acting.pending}
 						>
 							{t("letGo")}
@@ -181,6 +187,34 @@ function Mine({ mine, owned, close }: MineProps): ReactNode {
 			)}
 			<ErrorLine text={acting.error} />
 		</li>
+	);
+}
+
+function Memory({ of: { id, pet } }: { readonly of: Owned }): ReactNode {
+	const t = useWords();
+	const { notesOf, forget } = useMemories();
+	const notes = notesOf(id);
+
+	return notes.length === 0 ? null : (
+		<details className={styles["memory"]} data-pet-memory="">
+			<summary>{t("remembers", pet.name, notes.length)}</summary>
+			<ul>
+				{notes.map(({ text, at }, place) => (
+					<li key={`${String(at)} ${text}`}>
+						<span className={styles["grow"]}>{text}</span>
+						<IconButton
+							aria-label={t("forgetThis", text)}
+							hierarchy="tertiary"
+							onClick={() => {
+								forget(id, (one) => one === place);
+							}}
+						>
+							<CloseIcon />
+						</IconButton>
+					</li>
+				))}
+			</ul>
+		</details>
 	);
 }
 

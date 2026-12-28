@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type Needs, needsAfter, RESTED, type Senses, type Urge, urgeOf } from "./mind.ts";
 import type { Mood, Pet, Step, Trick } from "./pet.ts";
-import { trickOf } from "./tricks.ts";
+import { RUN, trickOf } from "./tricks.ts";
 import { useStill } from "./walk.ts";
 
 type Doing = "asleep" | "ask" | "nap" | "told" | "failed" | "meet" | "work" | "free";
@@ -21,6 +21,10 @@ const MOOD: Record<Doing, Mood> = {
 const LINE_MS = 6000;
 /** Between something it did and its next idea. */
 const PAUSE_MS = 2000;
+/** The same while it is busy. */
+const BREATH_MS = 300;
+const REST_MS = 1500;
+const RESTS_EVERY_MS = 15_000;
 const SETTLE_MS = 350;
 const TYPING_MS = 4000;
 
@@ -36,6 +40,7 @@ const HABITS: Record<Urge, { readonly mood: Mood; readonly ms: readonly [number,
 	sit: { mood: "calm", ms: [8000, 16_000] },
 	nap: { mood: "sleep", ms: [12_000, 28_000] },
 	talk: { mood: "calm", ms: [LINE_MS, LINE_MS] },
+	visit: { mood: "calm", ms: [3000, 5000] },
 	work: { mood: "work", ms: [12_000, 30_000] },
 };
 
@@ -49,8 +54,8 @@ interface Now {
 	readonly left?: boolean | undefined;
 }
 
-/** How free a pet is: to go anywhere, to walk about on its ground, to do as it likes on the spot, or to do nothing. */
-export type Freedom = "explore" | "wander" | "stay" | "still";
+/** How free a pet is: to go anywhere, to walk about on its ground or only on what it climbed, on the spot, or not at all. */
+export type Freedom = "explore" | "wander" | "pace" | "stay" | "still";
 
 interface Life {
 	readonly freedom: Freedom;
@@ -59,10 +64,18 @@ interface Life {
 	/** Where it starts, from 0 to 1 of its ground. */
 	readonly start: number | undefined;
 	readonly isUp: boolean;
+	/** What it was told to go on with, over and over. */
+	readonly busy: Trick | undefined;
+	readonly isThere: () => boolean;
 	readonly hasNews: boolean;
 	/** Looks for something to climb; whether there is anything. */
 	readonly explore: () => boolean;
+	/** Walks along what it is on; whether there is room. */
+	readonly pace: () => boolean;
 	readonly comeDown: () => void;
+	readonly hasCompany: boolean;
+	/** Goes to another pet. */
+	readonly visit: () => void;
 	/** What it would say now. */
 	readonly line: () => { readonly say: string; readonly mood: Mood } | undefined;
 }
@@ -99,15 +112,17 @@ function backFrom(trick: Trick): readonly Beat[] {
 
 /** What `pet` does now. */
 export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
-	const { freedom, isHeld, start, isUp, hasNews } = life;
+	const { freedom, isHeld, start, isUp, hasNews, busy } = life;
 	const isStill = useStill();
 	const [idle, setIdle] = useState<Now>({ mood: "calm", at: start });
 	const [beats, setBeats] = useState<readonly Beat[]>([]);
 	const needs = useRef<Needs>(RESTED);
 	const last = useRef<Urge>("idle");
+	const restedAt = useRef<number>(undefined);
 	const [beat] = beats;
 	const isFree = doing === "free" || doing === "work";
 	const isIdle = isFree && freedom !== "still" && !isStill;
+	const isBusy = busy !== undefined;
 	const isWaiting = freedom === "still" || isStill || isHeld || beat !== undefined;
 
 	const perform = (trick: Trick) => {
@@ -130,15 +145,46 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 		};
 	}, [beat]);
 
+	/** One more round of what it is busy with, or now and then a short rest; answers for how long. */
+	const goOn = (trick: Trick): number => {
+		if (!life.isThere()) {
+			return BREATH_MS;
+		}
+
+		restedAt.current ??= performance.now();
+
+		if (performance.now() - restedAt.current > RESTS_EVERY_MS) {
+			restedAt.current = performance.now();
+			setIdle(({ at }) => ({ mood: "calm", at }));
+
+			return REST_MS;
+		}
+
+		if (trick.name !== RUN) {
+			perform(trick);
+		} else if (!isUp || !life.pace()) {
+			life.comeDown();
+			setIdle(({ at = 0 }) => ({ mood: "calm", at: at < 0.5 ? 0.6 + Math.random() * 0.4 : Math.random() * 0.4 }));
+		}
+
+		return BREATH_MS;
+	};
+
 	/** Does the next thing that comes to its mind, and answers for how long. */
 	const live = useEffectEvent((): number => {
+		if (busy !== undefined) {
+			return goOn(busy);
+		}
+
 		const senses: Senses = {
 			isWorking: doing === "work",
 			isTyping: isTyping(),
 			isNight: isNight(),
 			mayWalk: freedom === "wander" || freedom === "explore",
+			mayPace: isUp && freedom !== "stay",
 			mayClimb: freedom === "explore",
 			isUp,
+			hasCompany: life.hasCompany,
 			hasNews,
 		};
 
@@ -148,11 +194,19 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 		const { mood, ms } = HABITS[urge];
 		const said = urge === "talk" ? life.line() : undefined;
 
-		if (urge === "return" || (urge === "stroll" && isUp)) {
+		const paces = urge === "stroll" && isUp && life.pace();
+
+		const comesDown = urge === "return" || (urge === "stroll" && isUp && !paces);
+
+		if (comesDown && freedom !== "pace") {
 			life.comeDown();
 		}
 
-		const goes = urge === "stroll" || (urge === "explore" && !life.explore());
+		const goes = (urge === "stroll" && !paces && freedom !== "pace") || (urge === "explore" && !life.explore());
+
+		if (urge === "visit") {
+			life.visit();
+		}
 
 		if (urge === "play") {
 			perform(
@@ -183,12 +237,12 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 			timer = setTimeout(next, live());
 		};
 
-		timer = setTimeout(next, PAUSE_MS);
+		timer = setTimeout(next, isBusy ? BREATH_MS : PAUSE_MS);
 
 		return () => {
 			clearTimeout(timer);
 		};
-	}, [doing, isWaiting]);
+	}, [doing, isWaiting, isBusy]);
 
 	const usual = isIdle ? idle : { mood: MOOD[doing], at: isFree ? idle.at : undefined };
 	const { step, trick } = isFree || doing === "asleep" ? (beat ?? {}) : {};

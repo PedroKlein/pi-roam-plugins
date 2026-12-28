@@ -67,3 +67,20 @@ export class Runs {
 export function isWorking(row: SelectionRow): boolean {
 	return ((row.summary as SessionSummary | null)?.busy ?? 0) > 0;
 }
+
+/** How the agent of a session is doing, in words for a model. */
+export function sessionStateOf({ summary }: SelectionRow, now: number): string {
+	const { busy = 0, answeredAt = 0, run } = (summary ?? {}) as Partial<SessionSummary>;
+
+	if (busy > 0) {
+		return "Its agent works right now.";
+	}
+
+	if (run === "failed") {
+		return "Its agent's last run failed.";
+	}
+
+	return answeredAt === 0
+		? "Its agent was asked nothing yet."
+		: `Its agent finished its answer ${String(Math.round((now - answeredAt) / LONG_MS))} minutes ago and does nothing now.`;
+}

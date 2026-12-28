@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.7.0]
+
+- Pets have a memory. They keep what matters from your chats, such as what to call you, and their last talk with another
+  pet, also after a reload.
+- "Remember that I like green tea", "forget everything". **Pets** shows what each one remembers, to delete it there.
+
+## [0.6.0]
+
+- Pets talk to each other. One walks over to the other, and they take turns, each in its own voice, about what goes on.
+- "Go talk to Pip about the build" sends one, and you can ask it afterwards what the other said.
+- They also look for company by themselves, at most every ten minutes with lines that a model writes.
+
+## [0.5.0]
+
+- "Run for 10 minutes", "dance for a minute", "sleep for 20 minutes": pets do things for as long as you say, also after
+  the page reloads, and tell you when the time is up. "Stop" ends it.
+- "Take off your hat for 10 minutes" puts it on again by itself.
+- Every pet can run.
+
+## [0.4.0]
+
+- "Go and annoy Pip": a pet goes to another one, which reacts. "Come sit next to me" works too.
+- The chat above a pet stays open while the pet walks, and keeps what you wrote until you send it.
+- A pet cheers when the agent on your screen answers, and sighs when its run fails.
+- Up on a message, a pet walks along it instead of sitting on one spot.
+- Pets no longer stand inside each other. One you send somewhere covers text only when there is no other spot.
+- "Forget the hat off trick" makes a pet forget a trick.
+- The model is told how the session is doing, not to make up facts, and not to promise what a pet doesn't do.
+- When a model takes longer than seven seconds, the pet asks a second time and takes the first answer.
+
 ## [0.3.0]
 
 - "Take off your hat": pets take off what they wear, and put it on again when you say so.

@@ -116,20 +116,38 @@ const Act = obj({
 	go: opt(Place),
 	/** The name of a trick. */
 	trick: opt(str({ min: 1, max: 30 })),
-	be: opt(oneOf("stay", "free", "asleep", "awake")),
+	/** `done` ends what it was told to do for a time. */
+	be: opt(oneOf("stay", "free", "asleep", "awake", "done")),
 	/** Parts it takes off, until it puts them on again. */
 	off: opt(PartNames),
 	on: opt(PartNames),
+	/** The name of the pet it goes to. */
+	visit: opt(str({ min: 1, max: 40 })),
+	/** What it talks about with that pet. */
+	about: opt(str({ min: 1, max: 200 })),
+	/** The name of a trick it no longer does. */
+	forget: opt(str({ min: 1, max: 30 })),
+	/** For how many seconds it goes on. */
+	for: opt(int({ min: 1, max: 12 * 3600 })),
 });
 
 /** One thing a pet was told to do. */
 export type Act = Static<typeof Act>;
+
+const Busy = obj({ act: Act, until: int({ min: 0 }), next: arr(Act, { max: 8 }) });
+
+/** What a pet was told to do for a time, and what comes after that. */
+export type Busy = Static<typeof Busy>;
 
 export const Answer = obj({
 	say: opt(str({ max: 200 })),
 	acts: arr(Act, { max: 8 }),
 	/** A trick it just made up. */
 	learned: opt(Trick),
+	/** Something to keep in mind from now on. */
+	remember: opt(str({ min: 1, max: 160 })),
+	/** What it no longer remembers, by place in its memory, from 1. */
+	unremember: opt(arr(int({ min: 1, max: 25 }), { max: 25 })),
 });
 
 /** What a pet makes of what it was told. */
@@ -146,6 +164,8 @@ const Self = obj({
 	name: str({ max: 40 }),
 	about: str({ max: 200 }),
 	nature: opt(Nature),
+	/** What it remembers. */
+	memory: opt(arr(str({ max: 1000 }), { max: 25 })),
 	/** How it talks. */
 	lines: arr(str({ max: 80 }), { max: 12 }),
 });
@@ -159,6 +179,8 @@ const Heard = obj({
 	text: str({ min: 1, max: 500 }),
 	pet: Self,
 	tricks: arr(str({ max: 30 }), { max: 40 }),
+	/** The names of the pets it can go to. */
+	others: arr(str({ max: 40 }), { max: 8 }),
 	/** The pet's description, for drawing something it can hold; none when it is a picture. */
 	drawing: opt(str({ max: 40_000 })),
 	talk: arr(Said, { max: 12 }),
@@ -171,9 +193,20 @@ const Mused = obj({ pet: Self, scene: str({ max: 2000 }) });
 
 export type Mused = Static<typeof Mused>;
 
+/** One line of what two pets say to each other: `who` is 0 for the one that came, 1 for the other. */
+const Banter = obj({ who: int({ min: 0, max: 1 }), say: str({ min: 1, max: 120 }) });
+
+export type Banter = Static<typeof Banter>;
+
+export const Banters = arr(Banter, { max: 6 });
+
+const Met = obj({ pets: arr(Self, { min: 2, max: 2 }), scene: str({ max: 2000 }), about: opt(str({ max: 200 })) });
+
+export type Met = Static<typeof Met>;
+
 /** A session's model, thinking for a person's pet. */
 export const Brain = petsPlugin.remote("brain", {
-	version: 2,
+	version: 6,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
@@ -182,8 +215,10 @@ export const Brain = petsPlugin.remote("brain", {
 		hear: method(Heard, Answer),
 		/** Says what the pet makes of what goes on in the session. */
 		muse: method(Mused, Thoughts),
+		/** Writes what two pets say to each other. */
+		banter: method(Met, Banters),
 	},
-	ticks: { send: { gives: ["hear", "muse"] } },
+	ticks: { send: { gives: ["hear", "muse", "banter"] } },
 });
 
 const Way = oneOf("over", "home", "off");
@@ -228,6 +263,7 @@ const Post = obj({
 	at: opt(num({ min: 0, max: 1 })),
 	/** The parts it took off. */
 	without: opt(PartNames),
+	busy: opt(Busy),
 });
 
 /** Where a person told a pet to be. */
@@ -239,6 +275,22 @@ export const Posts = petsPlugin.preference<Post[]>("posts", {
 	default: [],
 });
 
+const Memory = obj({
+	pet: str({ max: 100 }),
+	notes: arr(obj({ text: str({ min: 1, max: 160 }), at: int({ min: 0 }) }), { max: 24 }),
+	/** Its last talk with another pet. */
+	talk: opt(str({ max: 900 })),
+});
+
+/** What a pet remembers. */
+export type Memory = Static<typeof Memory>;
+
+export const Memories = petsPlugin.preference<Memory[]>("memories", {
+	version: 1,
+	schema: arr(Memory, { max: 20 }),
+	default: [],
+});
+
 /** Until when pets sleep and bring nothing. */
 export const AsleepUntil = petsPlugin.preference<number>("asleep-until", {
 	version: 1,
@@ -246,4 +298,15 @@ export const AsleepUntil = petsPlugin.preference<number>("asleep-until", {
 	default: 0,
 });
 
-export const PREFERENCES = [Questions, Finished, Failed, Free, Thinks, Size, Meets, Posts, AsleepUntil] as const;
+export const PREFERENCES = [
+	Questions,
+	Finished,
+	Failed,
+	Free,
+	Thinks,
+	Size,
+	Meets,
+	Posts,
+	Memories,
+	AsleepUntil,
+] as const;

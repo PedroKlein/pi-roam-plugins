@@ -16,6 +16,9 @@ export function ChatNote(props: {
 	readonly pet: Pet;
 	/** What it says now. */
 	readonly line: string | undefined;
+	/** What was written to it and not sent. */
+	readonly text: string;
+	readonly onText: (text: string) => void;
 	readonly isThinking: boolean;
 	readonly isAsleep: boolean;
 	readonly working: readonly SelectionRow[];
@@ -24,11 +27,10 @@ export function ChatNote(props: {
 	readonly onTell: (text: string) => void;
 	readonly onClose: () => void;
 }): ReactNode {
-	const { pet, line, isThinking, isAsleep, working, pokes, onTell, onClose } = props;
+	const { pet, line, text, onText, isThinking, isAsleep, working, pokes, onTell, onClose } = props;
 	const t = useWords();
 	const links = useLinks();
 	const href = useModalRouteHref();
-	const [text, setText] = useState("");
 	const [hint] = useState(() => HINTS[Math.floor(Math.random() * HINTS.length)] ?? "hintClimb");
 	const input = useRef<HTMLInputElement>(null);
 
@@ -47,7 +49,7 @@ export function ChatNote(props: {
 
 				if (text.trim() !== "") {
 					onTell(text.trim());
-					setText("");
+					onText("");
 				}
 			}}
 		>
@@ -57,7 +59,7 @@ export function ChatNote(props: {
 				autoComplete="off"
 				maxLength={500}
 				onChange={(event) => {
-					setText(event.currentTarget.value);
+					onText(event.currentTarget.value);
 				}}
 				placeholder={t(hint)}
 				ref={input}

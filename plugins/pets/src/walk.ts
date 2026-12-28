@@ -7,6 +7,7 @@ import { cycleOf } from "./sprite.tsx";
 import { isLedge } from "./world.ts";
 
 const SPEED = 0.2;
+const HURRY = 2;
 const HOP_HIGH = 34;
 const FALL = 0.0025;
 const CLIMB = 0.11;
@@ -44,6 +45,7 @@ export interface Goal {
 	readonly left?: boolean | undefined;
 	/** The ledges there are now, to find a way over them. */
 	readonly look?: (() => readonly Ground[]) | undefined;
+	readonly isHurried?: boolean;
 }
 
 export interface Grounds {
@@ -211,7 +213,7 @@ export function useWalk(
 	const [shown, setShown] = useState(() => shownOf(start));
 	const frame = useRef(0);
 	const known = useRef({ grounds, ground: goal.ground });
-	const { ground, x, mood, left, look } = goal;
+	const { ground, x, mood, left, look, isHurried = false } = goal;
 
 	const place = useCallback(() => {
 		const { spot } = going.current;
@@ -250,7 +252,7 @@ export function useWalk(
 	}, [place]);
 
 	useEffect(() => {
-		const next = { ground, x, mood, left, look };
+		const next = { ground, x, mood, left, look, isHurried };
 		const was = known.current;
 		const isMoved = was.grounds !== grounds;
 		known.current = { grounds, ground };
@@ -277,7 +279,7 @@ export function useWalk(
 					});
 
 		go();
-	}, [ground, x, mood, left, look, grounds, width, pet, isStill, isHeld, go]);
+	}, [ground, x, mood, left, look, isHurried, grounds, width, pet, isStill, isHeld, go]);
 
 	useEffect(
 		() => () => {
@@ -465,13 +467,14 @@ function planned(going: Going, goal: Goal, { grounds, isMoved, width, pet }: Way
 
 		if (far >= 1) {
 			const stride = strideOf(pet);
+			const speed = SPEED * (goal.isHurried === true ? HURRY : 1);
 
 			add(
 				"walk",
 				{ x, bottom: last.bottom },
 				ground,
 				"walk",
-				Math.max(1, Math.round(far / SPEED / stride)) * stride,
+				Math.max(1, Math.round(far / speed / stride)) * stride,
 			);
 		}
 	};
