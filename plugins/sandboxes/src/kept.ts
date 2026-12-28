@@ -1,4 +1,5 @@
 // What the server keeps of each session's box, and the one place that starts, stops and empties them.
+import { basename } from "node:path";
 import {
 	arr,
 	bool,
@@ -21,7 +22,7 @@ import {
 import { Things } from "@earendil-works/pi-roam/v1/server";
 import { FIRST_MAKING, Making, Seen } from "../contract.ts";
 import { sandboxesPlugin } from "../plugin.ts";
-import { bringBack, bringIn, keepSafe, look, type Source, sourceOf, treeOf } from "./code.ts";
+import { bringBack, bringIn, keepSafe, look, type Source, sourceOf } from "./code.ts";
 import * as docker from "./docker.ts";
 
 const MINUTE = 60_000;
@@ -162,7 +163,7 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 				throw new Error(`${box.name} doesn't start from folders of This device`);
 			}
 
-			const from = filled ? undefined : await checkout(source);
+			const from = filled ? undefined : await checkout(box);
 
 			const isNew = !(await docker.isRunning(name));
 
@@ -188,14 +189,14 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 			setRunning(session, true);
 		};
 
-		const checkout = async (source: string) => {
+		const checkout = async ({ source, tree }: Pick<Kept, "source" | "tree">) => {
 			const found = source === "" ? undefined : await sourceOf(source);
 
 			if (source !== "" && found === undefined) {
 				throw new Error(`${source} isn't in a Git repository`);
 			}
 
-			return found;
+			return found === undefined ? undefined : { ...found, tree };
 		};
 
 		const isWorking = async (session: string, ctx: Ctx<PiRoamPrincipal>): Promise<boolean> => {
@@ -222,7 +223,7 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 		};
 
 		const stop = async (session: string, name: docker.Name, box: Kept, ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
-			const source = box.filled ? await checkout(box.source).catch(() => undefined) : undefined;
+			const source = box.filled ? await checkout(box).catch(() => undefined) : undefined;
 
 			if (source !== undefined) {
 				const isNew = await keepSafe(name, box.making, source);
@@ -316,8 +317,8 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 						ctx,
 					);
 
-					const from = source === "" ? undefined : ((await sourceOf(source)) ?? { top: source, below: "" });
-					const tree = from === undefined ? docker.WORK : treeOf(from);
+					const from = source === "" ? undefined : await sourceOf(source);
+					const tree = from?.tree ?? (source === "" ? docker.WORK : `${docker.WORK}/${basename(source)}`);
 					await keep(session, { name: sandbox, making, source, tree }, ctx);
 
 					return from === undefined || from.below === "" ? tree : `${tree}/${from.below}`;
@@ -339,14 +340,14 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 			look: async ({ session }, ctx) =>
 				inTurn(session, async () => {
 					const { box, name } = await boxOf(session, ctx);
-					const source = await checkout(box.source);
+					const source = await checkout(box);
 
 					return source === undefined ? { commits: 0, files: [], more: 0 } : look(name, box.making, source);
 				}),
 			bringBack: async ({ session }, ctx) =>
 				inTurn(session, async () => {
 					const { box, name } = await boxOf(session, ctx);
-					const source = await checkout(box.source);
+					const source = await checkout(box);
 
 					if (source === undefined) {
 						throw invalid("args", "An empty sandbox has no folder to bring work back to.");

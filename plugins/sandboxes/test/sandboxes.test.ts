@@ -276,6 +276,19 @@ it("starts empty in a new folder", { skip }, async () => {
 	);
 });
 
+it("names the copy after the repository, not after a worktree's branch", { skip }, async () => {
+	const at = await world([runs("pwd; echo x > x.txt"), "Done."]);
+	const bare = join(at.code, "../orders-api/.bare");
+	git(at.code, "clone", "-q", "--bare", at.code, bare);
+	const main = join(bare, "../main");
+	git(bare, "worktree", "add", "-q", main, "main");
+	const session = await startAt(at, join(main, "src"));
+	await say(at, session, "Hi");
+	assert.match(await talkWith(at, session, "Done."), /\/work\/orders-api\/src\n/u);
+	const { branch } = await withBox(at, session, async (box, ctx) => box.bringBack({}, ctx));
+	assert.equal(git(main, "show", `${branch}:src/x.txt`), "x");
+});
+
 it("copies a shallow clone", { skip }, async () => {
 	const at = await world([runs("git log --oneline | wc -l; echo x > x.txt"), "Done."]);
 	git(at.code, "add", ".");
