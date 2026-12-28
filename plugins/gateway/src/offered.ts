@@ -18,6 +18,7 @@ import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { ModelDefinitions, ModelRows, modelInfo, modelRows } from "@earendil-works/pi-roam/v1/server/providers";
 import { GatewayId, GatewayKind, Setup } from "../contract.ts";
 import { gatewayPlugin } from "../plugin.ts";
+import { FileValue, followFile } from "./settings-file.ts";
 import { candidates, EMPTY_SETUP } from "./setup.ts";
 
 /** A gateway's configuration, kept with the thing. */
@@ -43,6 +44,7 @@ export const GatewayModels = gatewayPlugin.local("models", {
 export function serveGatewayModels(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(GatewayModels, ({ gateway }, self) => {
 		const setup = SetupValue.at(self, gateway);
+		const file = FileValue.at(self, gateway);
 		const sources = self.registry(ModelDefinitions);
 		const runtime = self.registry(ServerRuntime);
 		const things = self.get(Things, {});
@@ -91,6 +93,21 @@ export function serveGatewayModels(host: FacetHost<PiRoamPrincipal>): void {
 			async (context) => runtime.value.host.root(refresh, context),
 			() => undefined,
 		);
+
+		let changed = Promise.withResolvers<unknown>();
+
+		self.on(file.value, () => {
+			changed.resolve(undefined);
+			changed = Promise.withResolvers();
+		});
+
+		self.onLive(async (context) => {
+			await followFile(
+				{ gateway, setup, file, host: () => runtime.value.host },
+				async () => changed.promise,
+				context,
+			);
+		});
 
 		self.on(setup.value, async (_change, ctx) => refresh(ctx));
 

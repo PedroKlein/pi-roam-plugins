@@ -7,21 +7,23 @@ import { type ReactNode, useEffect, useState } from "react";
 import { GatewayKind, type Rest } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { AliasList } from "./aliases.tsx";
+import { SettingsFile } from "./file.tsx";
 import styles from "./page.module.css";
 import { ProviderList } from "./providers.tsx";
 import { inOrder, restingAt } from "./setup.ts";
 import { type Open, OpenSheet } from "./sheets.tsx";
 
-export const PAGE_READ = ["setup", "resting"] as const;
+export const PAGE_READ = ["setup", "resting", "file"] as const;
 
 type Props = ThingViewProps<typeof GatewayKind, typeof PAGE_READ>;
 export type Configure = NonNullable<Props["held"]["can"]["configure"]>;
+export type KeepInFile = NonNullable<Props["held"]["can"]["keep"]>;
 
 type Tab = "aliases" | "providers";
 
 export function GatewayPage({ workspace, thing, held }: Props): ReactNode {
 	const { t } = useMessages(messages);
-	const { setup, resting } = held.data;
+	const { setup, resting, file } = held.data;
 	const configure = held.can.configure;
 	const offered = useSessionModels(workspace, "new");
 	const rows = offered.kind === "ready" ? offered.rows.filter(({ provider }) => provider !== thing) : [];
@@ -61,8 +63,14 @@ export function GatewayPage({ workspace, thing, held }: Props): ReactNode {
 
 	return (
 		<div className={styles["page"]} data-gateway-page="">
-			<h1 className={styles["title"]}>{name === undefined || name === "" ? t("gateway") : name}</h1>
+			<header className={styles["head"]}>
+				<h1 className={styles["title"]}>{name === undefined || name === "" ? t("gateway") : name}</h1>
+				<SettingsFile keep={held.can.keep} path={file.path} />
+			</header>
 			<p className={styles["status"]}>{status()}</p>
+			{file.missing.length === 0 ? null : (
+				<p className={styles["status"]}>{t("fileMissing", file.missing.join(", "))}</p>
+			)}
 			<Tabs.Root
 				onValueChange={(next) => {
 					setTab(next as Tab);
@@ -91,7 +99,7 @@ export function GatewayPage({ workspace, thing, held }: Props): ReactNode {
 						</Button>
 					)}
 				</div>
-				<ErrorLine text={action.error} />
+				<ErrorLine text={file.problem === "" ? action.error : t("fileProblem", file.problem)} />
 				<Tabs.Panel className={styles["panel"]} value="aliases">
 					<AliasList {...shared} />
 				</Tabs.Panel>

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A settings file: keeps the gateway in a `gateway.json` to commit, written from the page and followed when it changes.
 - A limit whose error names its period (a daily or monthly spending limit) rests its provider until the next UTC day
   or month, whatever the provider's Limit resets setting says.
 
