@@ -314,13 +314,15 @@ it("keeps what somebody writes to it while it walks, and until they send it", { 
 });
 
 it("goes to another pet, and never stands in one", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await at(DESKTOP);
+	const { browser, ...pi } = await at(DESKTOP, ["Sure."]);
+	await say(pi.session, "Please go through the checkout copy and tell me what reads badly. ".repeat(3));
+	await browser.wait(`document.body.innerText.includes("Sure.")`);
 	await keep(STARTERS[0], null);
-	await keep(STARTERS[2], here.setup);
+	await keep(STARTERS[2], pi.setup);
 	await browser.wait(`document.querySelector("[data-pet=Bolt]")`);
 
 	const areBeside = (ground: string) => `(() => {
-		const [one, other] = ["Pip", "Bolt"].map((name) => document.querySelector(\`[data-pet=\${name}][data-ground=${ground}]\`));
+		const [one, other] = ["Pip", "Bolt"].map((name) => document.querySelector(\`[data-pet=\${name}][data-ground^=${ground}]\`));
 		const apart = Math.abs((one?.getBoundingClientRect().left ?? 0) - (other?.getBoundingClientRect().left ?? 0));
 		const isStill = document.querySelectorAll("[data-pet] [data-mood=walk]").length === 0;
 		return one && other && isStill && apart > one.offsetWidth / 2 && apart < one.offsetWidth * 1.5;
@@ -334,6 +336,11 @@ it("goes to another pet, and never stands in one", { skip: BROWSER_SKIP }, async
 	await tell("come here");
 	await setTimeout(3000);
 	await browser.wait(areBeside("box"));
+	await tell("go home", "Bolt");
+	await browser.wait(`document.querySelector("[data-pet=Bolt][data-ground=rail] [data-mood=calm]")`);
+	await tell("jump onto the message", "Bolt");
+	await tell("visit Bolt");
+	await browser.wait(areBeside("ledge"));
 	assert.deepEqual(browser.errors, []);
 });
 

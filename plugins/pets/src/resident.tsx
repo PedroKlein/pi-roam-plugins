@@ -245,18 +245,20 @@ export function Resident(props: ResidentProps): ReactNode {
 			return false;
 		}
 
-		const { left: at } = other.getBoundingClientRect();
+		// Where it is going, when it is on its way.
+		const at = Number(other.dataset["goalX"]);
+		const on = other.dataset["goal"] ?? "";
 		obey(true);
 
-		if (isLedge(other.dataset["ground"] ?? "")) {
+		if (isLedge(on)) {
 			settle(now.at);
 
-			return world.join(other.dataset["ground"] ?? "", at);
+			return world.join(on, at);
 		}
 
 		world.leave();
 		const { rail, box } = grounds;
-		const isHome = rail !== undefined && at < rail.right;
+		const isHome = on === rail?.name;
 		const onto = isHome ? rail : box;
 		const reach = Math.max(1, onto.right - onto.left - width - (isHome ? 0 : CLEAR));
 		const spot = (at + width <= onto.left + reach ? at + width : at - width) - onto.left;
@@ -585,6 +587,8 @@ export function Resident(props: ResidentProps): ReactNode {
 		<div
 			className={styles["resident"]}
 			data-doing={errand.kind}
+			data-goal={ground.name}
+			data-goal-x={x}
 			data-ground={shown.ground}
 			data-pet={pet.name}
 			ref={body}
