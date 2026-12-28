@@ -27,7 +27,8 @@ import { useMemories } from "./memory.ts";
 import { isSame, TRICKS_MAX, type Trick } from "./pet.ts";
 import { type Errand, Resident, type ResidentProps } from "./resident.tsx";
 import { type Freedom, useTypingSense } from "./routine.ts";
-import { isWorking } from "./runs.ts";
+import { type Ended, isWorking } from "./runs.ts";
+import { spotsOf } from "./spots.ts";
 import { useTalking } from "./talking.ts";
 import { type Grounds, useGrounds } from "./walk.ts";
 
@@ -71,7 +72,8 @@ function Residents(props: {
 	const places = usePlaces();
 	const rows = useSessions();
 	const asked = useAsked();
-	const { ended, told } = useEnded(rows);
+	const { ended, told, promise } = useEnded(rows);
+	const spots = useMemo(() => spotsOf(rows ?? [], places), [rows, places]);
 	const [questions] = usePreference(Questions);
 	const [finished] = usePreference(Finished);
 	const [failed] = usePreference(Failed);
@@ -115,6 +117,8 @@ function Residents(props: {
 		};
 	}, [pets, places, rows]);
 
+	const wayOfEnded = (one: Ended) => (one.failed === undefined ? finished : failed);
+
 	const errandOf = ({ id }: Owned): Errand => {
 		if (isAsleep) {
 			return { kind: "asleep" };
@@ -122,9 +126,7 @@ function Residents(props: {
 
 		const own = waiting.filter(({ workspace }) => of(workspace) === id);
 
-		const news = ended.find(
-			(one) => of(one.session) === id && (one.failed === undefined ? finished : failed) !== "off",
-		);
+		const news = ended.find((one) => of(one.session) === id && (one.isPromised || wayOfEnded(one) !== "off"));
 
 		const working = (rows ?? []).filter((row) => isWorking(row) && of(row.row as WorkspaceId) === id);
 
@@ -157,7 +159,7 @@ function Residents(props: {
 			case "nap":
 				return questions;
 			case "told":
-				return errand.ended.failed === undefined ? finished : failed;
+				return wayOfEnded(errand.ended) === "off" ? "home" : wayOfEnded(errand.ended);
 			case "meet":
 				return "over";
 			case "work":
@@ -278,6 +280,9 @@ function Residents(props: {
 						void saving.overlap(async (ctx) => setAsleepUntil(ms === 0 ? 0 : Date.now() + ms, ctx));
 					}}
 					onTold={told}
+					asked={asked}
+					onPromise={promise}
+					spots={spots}
 					open={noteOf(owned.id)}
 					owned={owned}
 					post={isNarrow ? undefined : postOf(owned.id)}

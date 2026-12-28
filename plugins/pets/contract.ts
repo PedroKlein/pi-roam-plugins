@@ -139,11 +139,23 @@ const Busy = obj({ act: Act, until: int({ min: 0 }), next: arr(Act, { max: 8 }) 
 /** What a pet was told to do for a time, and what comes after that. */
 export type Busy = Static<typeof Busy>;
 
+const Job = obj({
+	/** `offer` takes the person to what only they can do; `waits` lists what waits for them. */
+	do: oneOf("open", "offer", "waits", "start", "send"),
+	/** The words for the session or place. */
+	where: opt(str({ max: 200 })),
+	message: opt(str({ max: 4000 })),
+});
+
+/** Something in Pi that a person wants of their pet. */
+export type Job = Static<typeof Job>;
+
 export const Answer = obj({
 	say: opt(str({ max: 200 })),
 	acts: arr(Act, { max: 8 }),
 	/** A trick it just made up. */
 	learned: opt(Trick),
+	job: opt(Job),
 	/** Something to keep in mind from now on. */
 	remember: opt(str({ min: 1, max: 160 })),
 	/** What it no longer remembers, by place in its memory, from 1. */
@@ -206,7 +218,7 @@ export type Met = Static<typeof Met>;
 
 /** A session's model, thinking for a person's pet. */
 export const Brain = petsPlugin.remote("brain", {
-	version: 6,
+	version: 7,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),

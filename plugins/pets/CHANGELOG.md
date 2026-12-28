@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0]
+
+- "Open the Postgres session": a pet takes you to a session or a place, and back.
+- "What waits for me?" lists open questions and answers you haven't seen.
+- "Get someone to fix the cart test", "tell the checkout session to add German": a pet writes the message, and it goes
+  when you press Start or Send. It tells you when there is an answer.
+- Asked to answer or approve something, a pet offers to take you there instead.
+
 ## [0.7.0]
 
 - Pets have a memory. They keep what matters from your chats, such as what to call you, and their last talk with another

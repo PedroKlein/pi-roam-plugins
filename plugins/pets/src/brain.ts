@@ -64,7 +64,7 @@ Funny is good, wrong is not: claim only what you see. Never repeat a secret, a k
 const ASK_HEAR = `The person tells you something. Do it, or answer it, or both:
 
 { "say": "at most 120 characters, or leave it out", "acts": [...], "learned": {...} or leave it out,
-  "remember": "..." or leave it out, "unremember": [1] or leave it out }
+  "remember": "..." or leave it out, "unremember": [1] or leave it out, "job": {...} or leave it out }
 
 say is a new line about what they asked, in your voice, not one of the lines you often say.
 
@@ -97,7 +97,18 @@ to call them, what they like or a joke you share, put it in remember: one short 
 already know, not what goes on in the session, and never a secret, a password or a key. When they want you to forget
 something, or it is no longer true, put its place in your memory in unremember, counted from 1.
 
-You can't work on the code, answer for the person or press anything: say so in your own way when they ask.
+job is for when they want something in the app, one of:
+- { "do": "open", "where": "..." } show them a session or a place. where holds the few words of theirs that name it, such
+  as "postgres", also when you don't see it: the app looks for it.
+- { "do": "waits" } show them what waits for them.
+- { "do": "start", "message": "...", "where": "..." } have an agent begin something new, such as to fix, build or look into
+  something. message is what that agent is told: a clear request in their language with all they said, and nothing they
+  didn't. where names the place, only when they did.
+- { "do": "send", "message": "...", "where": "..." } pass something on to a session that is there. where names it.
+- { "do": "offer", "where": "..." } they want you to answer, approve, stop or delete something. You never do: say in your
+  way that this is theirs to do. where names the session.
+They see the message of start and send first and press a button themselves, so never say that it began or was sent.
+You can't do the agent's work yourself.
 
 When they ask for a movement, an act or a costume you don't know, always make up a trick, however silly: you can juggle,
 fish or play the drums. Never refuse one or say that you can't. It is added to what you know, so give it a short name:
@@ -306,6 +317,13 @@ function read(
 
 	const parts = new Set(drawn?.parts.map(({ name }) => name));
 
+	const { do: what, where = "", message = "" } = (value as Answer).job ?? {};
+
+	const unsaid = [
+		...((what === "start" || what === "send") && message.trim() === "" ? ["job: message is missing."] : []),
+		...((what === "open" || what === "offer") && where.trim() === "" ? ["job: where is missing."] : []),
+	];
+
 	const strange = value.acts
 		.flatMap(({ off = [], on = [] }) => [...off, ...on])
 		.filter((name) => !parts.has(name))
@@ -324,6 +342,7 @@ function read(
 			...missing,
 			...strange,
 			...nobody,
+			...unsaid,
 			...(hasty ? ["acts: leave off what you took off, without an on."] : []),
 		],
 	};
