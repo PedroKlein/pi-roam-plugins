@@ -75,7 +75,7 @@ export const messages = routinesPlugin.messages({
 		placeFolder: "The folder of its place",
 		apart: "Own copy of the code",
 		apartNote:
-			"Each run works in a new git worktree on its own branch, or in a sandbox in the copy there. What it doesn't commit stays there.",
+			"Each run works in a new git worktree, on its own branch. What it doesn't commit stays there. In a sandbox each run has its own copy already, so this changes nothing.",
 		onBranch: (branch: string) => `On branch ${branch}`,
 		leftIn: (folder: string) => `Its changes that are in no commit are in ${folder}`,
 		needsApart: "Several runs that change files at the same time need their own copy of the code.",
