@@ -19,6 +19,8 @@ export async function followActiveTheme(
 		while (!ended) {
 			// Asked for before the read, so a switch during it is read too.
 			const event = events.next();
+			// A missing folder fails it during the read, before the await below: unhandled, that ends the server.
+			event.catch(() => undefined);
 			changed(await activeStyles(folder, ctx));
 			ended = (await event).done === true;
 		}

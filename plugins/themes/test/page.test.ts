@@ -108,3 +108,18 @@ it("leaves Pi's own colours to someone who isn't the owner", { skip: BROWSER_SKI
 	await browser.wait(`document.body.innerText.trim() !== ""`);
 	assert.equal(await browser.evaluate("document.documentElement.style.length"), 0);
 });
+
+it("keeps Pi's own colours on a machine without the themes CLI", { skip: BROWSER_SKIP }, async () => {
+	const none = await mkdtemp(join(tmpdir(), "themes-none-"));
+	process.env["XDG_STATE_HOME"] = none;
+
+	try {
+		const { browser, server } = await open(owner);
+		await browser.wait(`document.body.innerText.trim() !== ""`);
+		assert.equal(await browser.evaluate("document.documentElement.style.length"), 0);
+		assert.deepEqual(server.errors, []);
+	} finally {
+		process.env["XDG_STATE_HOME"] = state;
+		await rm(none, { recursive: true, force: true });
+	}
+});
