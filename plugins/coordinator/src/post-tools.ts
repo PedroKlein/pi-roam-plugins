@@ -16,7 +16,9 @@ import { Posting } from "./posting.ts";
 
 const text = str({ min: 1, max: 20_000 });
 
-const ASKED = "People here now see a card with your message. It leaves only when one of them sends it. End your turn.";
+const ASKED =
+	"Not sent yet. People here now see a card with your message, and only they can send it. Tell them it waits for them, " +
+	"don't say that you asked or wrote, and end your turn.";
 
 const withPost = async <T>(
 	work: (post: Reference<typeof Post>, ctx: Ctx<PiRoamPrincipal>) => Promise<T>,

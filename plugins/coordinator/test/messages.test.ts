@@ -122,7 +122,7 @@ it("tells who there can't open this place, and asks before an answer reaches suc
 	assert.deepEqual(names(card["outsiders"]), ["Carla"]);
 
 	await person(w.server, { name: "Dan", in: [w.place] }, context);
-	assert.match(await does("search", reply("Yes."), "Asked too."), /People here now see a card/);
+	assert.match(await does("search", reply("Yes."), "Asked too."), /Not sent yet\. People here now see a card/);
 	model.next("home", "Good to know.");
 	const back = (await answerFirst(w, { text: "Yes, since today." })) as Record<string, unknown>;
 	assert.deepEqual(names(back["outsiders"]), ["Dan"]);
