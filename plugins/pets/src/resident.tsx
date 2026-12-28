@@ -1,13 +1,13 @@
 // One pet on the page: it lives its life, brings what its errand is, takes a poke or a stroke, and does what it is told.
 import type { RequestView, SelectionRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Act, Owned, Place, Post, Said } from "../contract.ts";
 import { useHear, useThoughts } from "./brain-here.ts";
 import { ChatNote } from "./chat-note.tsx";
 import { useHands } from "./hands.ts";
 import { AskNote, Badge, ToldNote } from "./notes.tsx";
 import { orderIn } from "./orders.ts";
-import type { Mood, Trick } from "./pet.ts";
+import type { Mood, Pet, Trick } from "./pet.ts";
 import styles from "./pets.module.css";
 import { Posed } from "./posed.tsx";
 import { freeSpot, isOutOfTheWay } from "./room.ts";
@@ -76,6 +76,8 @@ export function Resident(props: ResidentProps): ReactNode {
 
 	const t = useWords();
 	const { pet } = owned;
+	const without = post?.without ?? NOTHING;
+	const worn = useMemo(() => withoutParts(pet, without), [pet, without]);
 	const isOpen = open !== undefined;
 	const [width, height] = spriteSize(pet, scale);
 	const world = useWorld({ width, height });
@@ -97,7 +99,9 @@ export function Resident(props: ResidentProps): ReactNode {
 	const { hear, giveUp, isThinking } = useHear();
 	const orders = useRef(0);
 
-	const scene = () => sceneOf({ errand, watched, where: seat === undefined ? floor.name : "something on the page" });
+	const scene = () =>
+		sceneOf({ errand, watched, without, where: seat === undefined ? floor.name : "something on the page" });
+
 	const { hasThought, takeThought } = useThoughts(pet, watched, scene);
 
 	const isChatting = open === "pressed" && (isFree || errand.kind === "asleep");
@@ -197,7 +201,7 @@ export function Resident(props: ResidentProps): ReactNode {
 	};
 
 	/** Starts `act`, and answers how long it takes at least. */
-	const begin = useEffectEvent(({ go, trick, be }: Act): number => {
+	const begin = useEffectEvent(({ go, trick, be, off = [], on = [] }: Act): number => {
 		if (go !== undefined) {
 			goTo(go);
 		}
@@ -209,6 +213,10 @@ export function Resident(props: ResidentProps): ReactNode {
 		if (be === "stay" || be === "free") {
 			obey(undefined);
 			onPost({ stays: be === "stay" });
+		}
+
+		if (off.length > 0 || on.length > 0) {
+			onPost({ without: [...new Set([...without, ...off])].filter((name) => !on.includes(name)) });
 		}
 
 		const known = [learned].find((one) => one?.name === trick) ?? trickOf(pet, trick ?? "");
@@ -485,7 +493,7 @@ export function Resident(props: ResidentProps): ReactNode {
 				}}
 				type="button"
 			>
-				<Posed pet={pet} scale={scale} shown={shown} step={routine.step} trick={routine.trick} />
+				<Posed pet={worn} scale={scale} shown={shown} step={routine.step} trick={routine.trick} />
 				{hearts === 0 ? null : <Hearts key={hearts} />}
 			</button>
 			{waiting.length > 0 && !(isOpen && isThere) ? <Badge count={waiting.length} /> : null}
@@ -497,6 +505,7 @@ export function Resident(props: ResidentProps): ReactNode {
 }
 
 const NONE: readonly RequestView[] = [];
+const NOTHING: readonly string[] = [];
 
 function Hearts(): ReactNode {
 	return (
@@ -508,13 +517,20 @@ function Hearts(): ReactNode {
 	);
 }
 
+function withoutParts(pet: Pet, without: readonly string[]): Pet {
+	return without.length === 0 || "sheet" in pet
+		? pet
+		: { ...pet, parts: pet.parts.filter(({ name }) => !without.includes(name)) };
+}
+
 /** What it sees, in words for a model. */
 function sceneOf(props: {
 	readonly errand: Errand;
 	readonly watched: SelectionRow | undefined;
+	readonly without: readonly string[];
 	readonly where: string;
 }): string {
-	const { errand, watched, where } = props;
+	const { errand, watched, without, where } = props;
 	const spots: Partial<Record<string, string>> = { rail: "the foot of the sidebar", box: "the message box" };
 	const working = errand.kind === "work" ? errand.working.map(({ name }) => `"${name}"`) : [];
 	const now = new Date().toLocaleString("en", { weekday: "long", hour: "2-digit", minute: "2-digit" });
@@ -522,6 +538,7 @@ function sceneOf(props: {
 	return [
 		`It is ${now} where the person is. You are on ${spots[where] ?? where}.`,
 		watched === undefined ? "" : `The session on the screen is "${watched.name}".`,
+		without.length === 0 ? "" : `You took off: ${without.join(", ")}.`,
 		working.length === 0 ? "No agent works right now." : `Agents work in: ${working.join(", ")}.`,
 	]
 		.join(" ")

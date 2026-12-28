@@ -50,6 +50,15 @@ function usualTricks(pet: Pet): readonly Trick[] {
 		{ name: "read", times: 3, steps: [{ mood: "read", ms: 4000 }] },
 		{ name: "work", times: 3, steps: [{ mood: "work", ms: 4000 }] },
 		{ name: "nap", times: 5, steps: [{ mood: "sleep", ms: 4000 }] },
+		{
+			name: "moonwalk",
+			times: 2,
+			// Always away from where it looks.
+			steps: [
+				...[-10, -20, -30].map((x): Step => ({ mood: "walk", ms: 500, left: false, by: [x, 0] })),
+				...[-20, -10, 0].map((x): Step => ({ mood: "walk", ms: 500, left: true, by: [x, 0] })),
+			],
+		},
 		{ name: "celebrate", times: 2, steps: [{ mood: "done", ms: done }] },
 		{ name: "sulk", times: 2, steps: [{ mood: "failed", ms: 1600 }] },
 		{

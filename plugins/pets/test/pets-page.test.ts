@@ -26,7 +26,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { Meeting, Mine } from "../contract.ts";
 import type { Drawn, Pet } from "../src/pet.ts";
-import { STARTERS } from "../src/starters.ts";
+import { FIRST, STARTERS } from "../src/starters.ts";
 import { type Living, living } from "./living.ts";
 
 /** An answer the test model can't read, so its request fails. */
@@ -155,6 +155,16 @@ it("does what it is told", { skip: BROWSER_SKIP }, async () => {
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box][data-doing=free]")`);
 	await tell("dance!");
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-trick=dance] [data-mood=done]")`);
+	await tell("moonwalk");
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-trick=moonwalk] [data-mood=walk]")`);
+
+	const way = await browser.evaluate<readonly number[]>(`new Promise((done) => setTimeout(() => {
+		const pose = document.querySelector("[data-trick=moonwalk]");
+		done([Number.parseFloat(pose.style.translate), Number.parseFloat(getComputedStyle(pose.querySelector("[data-mood]")).scale) || 1]);
+	}, 200))`);
+
+	const [slid = 0, looks = 0] = way;
+	assert.ok(slid < 0 && looks > 0, `It slid ${String(slid)} and looked ${String(looks)}`);
 	await tell("jump");
 	await browser.wait(`document.querySelector("[data-pet=Pip] [data-trick=jump]")`);
 	await browser.wait(`document.querySelector("[data-pet=Pip] [data-mood=calm]:not([data-trick=jump] *)")`);
@@ -192,6 +202,75 @@ it("climbs the sessions list, and falls when what it sits on goes away", { skip:
 	);
 
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("takes off its hat until it is told to put it on again", { skip: BROWSER_SKIP }, async () => {
+	const miner: Drawn = {
+		pet: 1,
+		name: "Pip",
+		about: "Digs.",
+		size: [12, 14],
+		colours: [
+			{ key: "s", hex: "#f0b070" },
+			{ key: "y", hex: "#ffe000" },
+		],
+		gait: "walk",
+		parts: [
+			{ name: "head", at: [1, 4], oval: [10, 10], colour: "s" },
+			{ name: "crown", at: [3, 0], box: [6, 4], colour: "y" },
+			{ name: "brim", at: [1, 4], box: [10, 1], colour: "y" },
+		],
+	};
+
+	const inOtherWords = { say: "Fine.", acts: [{ off: ["brim", "crown"] }] };
+	const atOnce = { say: "Fine.", acts: [{ off: ["brim", "crown"] }, { on: ["brim", "crown"] }] };
+	const strange = { say: "Fine.", acts: [{ off: ["hat"] }] };
+
+	const { browser, server, as } = await at(
+		DESKTOP,
+		[strange, atOnce, inOtherWords].map((answer) => JSON.stringify(answer)),
+	);
+
+	await (await server.client(as, context)).root(async (ctx) => {
+		await (await ctx.get(Mine, {})).keep({ id: "miner", pet: miner, place: null }, ctx);
+	}, context);
+
+	const hasHat = async (): Promise<boolean> =>
+		browser.evaluate(`(async () => {
+			const sprite = document.querySelector("[data-pet=Pip] [data-mood]");
+			const image = new Image();
+			image.src = getComputedStyle(sprite).backgroundImage.slice(5, -2);
+			await image.decode();
+			const canvas = document.createElement("canvas");
+			canvas.width = image.width;
+			canvas.height = image.height;
+			const brush = canvas.getContext("2d");
+			brush.drawImage(image, 0, 0);
+			const { data } = brush.getImageData(0, 0, canvas.width, canvas.height);
+			return data.some((red, at) => at % 4 === 0 && red === 255 && data[at + 1] === 224 && data[at + 2] === 0);
+		})()`);
+
+	const comesTo = async (isOn: boolean) => {
+		while ((await hasHat()) !== isOn) {
+			await setTimeout(100);
+		}
+	};
+
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-mood]")`);
+	await comesTo(true);
+	await tell("can you remove your hat for a while?");
+	await comesTo(false);
+	await setTimeout(500);
+	await browser.call("Page.reload");
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-mood]")`);
+	assert.equal(await hasHat(), false);
+	await tell("put it back on");
+	await comesTo(true);
+	await tell("tira o chapéu, por favor");
+	await comesTo(false);
+	await setTimeout(1000);
+	assert.equal(await hasHat(), false);
 	assert.deepEqual(browser.errors, []);
 });
 
@@ -445,6 +524,25 @@ it("hatches a pet from a description", { skip: BROWSER_SKIP }, async () => {
 	await browser.screenshot(join(SHOTS, "pets-hatched.png"));
 	await browser.click("[data-pet-keep]");
 	await browser.wait(`document.querySelector("[data-pet=Kite]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("puts a changed pet in the place of the old one, beside others", { skip: BROWSER_SKIP }, async () => {
+	const changed = { ...FIRST, about: "Changed." };
+	const code = `const shown = await tools.pedroklein__pets__hatchery__show(${JSON.stringify({ pet: changed })}); image(shown.image);`;
+	const { browser, server, as } = await at(DESKTOP, [callAnswer("codemode", { code }), "Here."]);
+
+	await (await server.client(as, context)).root(async (ctx) => {
+		const pets = await ctx.get(Mine, {});
+		await pets.keep({ id: "one", pet: { ...FIRST, name: "Bolt" }, place: null }, ctx);
+		await pets.keep({ id: "two", pet: FIRST, place: null }, ctx);
+	}, context);
+
+	await openPets();
+	await browser.type("[data-pet-describe]", "change him");
+	await browser.click("[data-pet-hatch]");
+	await browser.click("[data-pet-replace]");
+	await mine((pets) => pets.length === 2 && pets[1]?.about === "Changed.");
 	assert.deepEqual(browser.errors, []);
 });
 

@@ -266,7 +266,7 @@ function usePosts() {
 
 	const set = (changed: readonly Post[]) => {
 		const next = [...posts.filter(({ pet }) => !changed.some((one) => one.pet === pet)), ...changed].filter(
-			({ over, stays, at }) => over || stays || at !== undefined,
+			({ over, stays, at, without = [] }) => over || stays || at !== undefined || without.length > 0,
 		);
 
 		setOwn({ posts: next, over: saved });

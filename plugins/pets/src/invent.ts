@@ -33,7 +33,7 @@ export const INVENTS = `{ "name", "needs", "says"?, "wears"?, "colours"?, "times
   glide there in its ms, 40 to 4000. Several short ones look alive: crouch, leap, land, settle.
   mood: ${MOODS.join(", ")}. by: [right, down] from where you stood
   before the trick, not from the last step, -40 to 40, up is negative: a walk is [8, 0], [16, 0], [24, 0], and back.
-  A moonwalk is that with left: true. turn: degrees, 360 is a
+  A moonwalk is that with left: true, so it looks left and slides right. turn: degrees, 360 is a
   whole turn, end on a multiple of it. stretch: [width, height] in percent, [115, 80] is squashed. left: true looks left.
 - times: 1 to 8. All of it together takes 4 to 10 seconds.
 

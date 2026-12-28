@@ -48,6 +48,10 @@ acts, in order, at most 8, each one of:
   you like. You walk, hop and climb there by yourself.
 - { "trick": "name" } one of the tricks you know.
 - { "be": "stay" } stop walking about, "free" do as you like again, "asleep" sleep for an hour, "awake".
+- { "off": ["name", ...] } take off what you wear, such as a hat, by the names of all its parts in your_drawing: a hat may
+  be a crown and a brim. Only what you wear or hold, never a part of your body; say so when you wear no such thing.
+  It stays off until they ask for it again, then answer { "on": ["name", ...] }. A trick can't take anything off, whatever its name
+  says.
 
 You can't work on the code, answer for the person or press anything: say so in your own way when they ask.
 
@@ -196,9 +200,26 @@ function read(
 			: [],
 	);
 
+	const parts = new Set(drawn?.parts.map(({ name }) => name));
+
+	const strange = value.acts
+		.flatMap(({ off = [], on = [] }) => [...off, ...on])
+		.filter((name) => !parts.has(name))
+		.map((name) => `acts: your drawing has no part "${name}".`);
+
+	const hasty = value.acts.some(({ off = [] }, at) =>
+		value.acts.slice(at + 1).some(({ on = [] }) => on.some((name) => off.includes(name))),
+	);
+
 	return {
 		value: trick === undefined ? value : { ...value, learned: trick },
-		problems: [...(wrong === undefined ? [] : [wrong]), ...problems, ...missing],
+		problems: [
+			...(wrong === undefined ? [] : [wrong]),
+			...problems,
+			...missing,
+			...strange,
+			...(hasty ? ["acts: leave off what you took off, without an on."] : []),
+		],
 	};
 }
 
