@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Getting, searching and listing repos on This device needs Use on it, for people and agents. On a shared Pi, a session
+  anyone started could clone there and read and write its folders.
+
 ## [0.2.0]
 
 - A repo can keep its list in `.roam/repos.json`, notes included. Agents and the page then change that file, and it can

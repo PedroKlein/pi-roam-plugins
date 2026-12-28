@@ -21,6 +21,7 @@ import {
 	writeReposFile,
 } from "./src/machine.ts";
 import { merged, parseReposFile, reposFileText, sameRead } from "./src/repos-file.ts";
+import { checkThisDevice, mayUseThisDevice } from "./src/this-device.ts";
 
 const ReadsValue = reposPlugin.thingValue(ReadsKind, "list", { version: 1, schema: Reads, empty: [] });
 
@@ -47,12 +48,14 @@ interface Place {
 export default defineFacet((host) => {
 	thingServer(host, ReadsKind, {
 		values: [ReadsValue, NotesValue, FoldersValue, FilesValue],
-		implement: ({ thing, self }) => {
+		implement: ({ thing, workspace, caller, self }) => {
 			const reads = ReadsValue.at(self, thing);
 			const notes = NotesValue.at(self, thing);
 			const folders = FoldersValue.at(self, thing);
 			const files = FilesValue.at(self, thing);
 			type Context = Parameters<typeof reads.update>[1];
+
+			const checkDevice = async (ctx: Context): Promise<void> => checkThisDevice(workspace, caller, ctx);
 
 			const folderOf = async ({ repo, version = "" }: Pick<Read, "repo" | "version">): Promise<string> => {
 				const path = folders.value.value.find((f) => sameRepo(f.repo, repo) && f.version === version)?.path ?? "";
@@ -98,6 +101,12 @@ export default defineFacet((host) => {
 
 				return { root: checkout ?? main, kept: undefined };
 			};
+
+			/** `placeOf` for a repo the caller names: nowhere for one who may not read this machine's folders. */
+			const placeFor = async (by: string, at: string | undefined, ctx: Context): Promise<Place> =>
+				(await mayUseThisDevice(workspace, caller, ctx))
+					? placeOf(by, at, ctx)
+					: { root: undefined, kept: undefined };
 
 			const entriesOf = (by: string, { kept }: Place) => {
 				const inFile = kept?.problem === undefined ? (kept?.entries ?? []) : [];
@@ -148,7 +157,7 @@ export default defineFacet((host) => {
 
 			const found = async (repo: string, by: string | undefined, at: string | undefined, ctx: Context) => {
 				if (by !== undefined) {
-					const place = await placeOf(by, at, ctx);
+					const place = await placeFor(by, at, ctx);
 					const { inFile, rest } = entriesOf(by, place);
 					const kept = inFile.find(({ read }) => sameRepo(read.repo, repo));
 					const own = rest.find(({ read }) => sameRepo(read.repo, repo));
@@ -202,6 +211,7 @@ export default defineFacet((host) => {
 			};
 
 			const moveOf = async (by: string, ctx: Context) => {
+				await checkDevice(ctx);
 				const root = await localFolder(by);
 
 				if (root === undefined) {
@@ -230,6 +240,7 @@ export default defineFacet((host) => {
 				notes: () => notes.value,
 				listFiles: () => files.value,
 				add: async ({ by, repo, version, reason, package: given, at }, ctx) => {
+					await checkDevice(ctx);
 					const reader = identified(by);
 					const target = identified(repo);
 
@@ -334,7 +345,7 @@ export default defineFacet((host) => {
 					).then(() => null);
 				},
 				forget: async ({ note, by }, ctx) => {
-					const place = by === undefined ? undefined : await placeOf(by, undefined, ctx);
+					const place = by === undefined ? undefined : await placeFor(by, undefined, ctx);
 					const without = (all: readonly Note[]): Note[] => all.filter(({ id }) => id !== note);
 
 					if (
@@ -364,13 +375,15 @@ export default defineFacet((host) => {
 					);
 				},
 				told: async ({ at, by: given }, ctx) => {
-					const by = given ?? (at === undefined ? undefined : (await repoOf(at))?.repo);
+					const here = at !== undefined && (await mayUseThisDevice(workspace, caller, ctx)) ? at : undefined;
+					const by = given ?? (here === undefined ? undefined : (await repoOf(here))?.repo);
 
 					return by === undefined
 						? { by: "", reads: [] }
-						: readerOf(by, await placeOf(by, at, ctx), async () => Promise.resolve(false));
+						: readerOf(by, await placeFor(by, here, ctx), async () => Promise.resolve(false));
 				},
 				search: async ({ repo, by, text, at }, ctx) => {
+					await checkDevice(ctx);
 					const { read } = await found(repo, by, at, ctx);
 					const path = await folderOf(read);
 
@@ -430,9 +443,13 @@ export default defineFacet((host) => {
 
 					return files.update((all) => all.filter((file) => !sameRepo(file.by, by)), ctx);
 				},
-				save: async ({ folder }) =>
-					writeReposFile(folder, reposFileText({ reads: reads.value.value, notes: notes.value.value })),
+				save: async ({ folder }, ctx) => {
+					await checkDevice(ctx);
+
+					return writeReposFile(folder, reposFileText({ reads: reads.value.value, notes: notes.value.value }));
+				},
 				load: async ({ folder }, ctx) => {
+					await checkDevice(ctx);
 					const text = await readReposFile(folder);
 
 					if (text === undefined) {
