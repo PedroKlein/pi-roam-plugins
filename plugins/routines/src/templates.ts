@@ -32,7 +32,16 @@ export const SHIPPED: readonly Template[] = [
 			"`gh pr diff`. Report {{strict}}. For each: what it does in one line, then what to look at, with the file and why. " +
 			"Say which one to start with. Write nothing on GitHub.",
 		level: "commands",
-		bans: ["git push", "gh pr merge", "gh pr review", "gh pr comment", "gh pr close"],
+		bans: [
+			"git push",
+			"gh pr merge",
+			"gh pr review",
+			"gh pr comment",
+			"gh pr close",
+			"gh pr edit",
+			"gh issue",
+			"gh api",
+		],
 		needs: "It lists and reads the pull requests with gh.",
 		blanks: [
 			text("repo", "Repository, as owner/name"),

@@ -2,7 +2,7 @@
 import { agentTool, withTicks } from "@earendil-works/pi-roam/v1";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing } from "@earendil-works/pi-roam/v1/worker/harness";
-import { Desk } from "../contract.ts";
+import { type Callable, Desk } from "../contract.ts";
 
 const MOST = 10;
 
@@ -25,19 +25,20 @@ export function callableSection(things: readonly HeldThing<typeof Desk>[]): Prom
 			}
 
 			return [
-				`Routines of this place that you may start with ${agentTool(Desk.name, "run")}. When a person asks for what one ` +
-					"of them does, start it instead of doing it yourself, then end your turn: how it ended comes as a message.",
-				...all
-					.slice(0, MOST)
-					.map(
-						({ routine, name, asks }) =>
-							`- ${name} (id ${routine})` +
-							(asks.length === 0
-								? ""
-								: `, asks for ${asks.map(({ key, label }) => `${key} (${label})`).join(", ")}`),
-					),
+				"Routines of this place that you may start. When a person asks now for what one of them does, start it instead " +
+					"of doing it yourself, from a codemode script, then end your turn: how it ended comes as a message.",
+				...all.slice(0, MOST).map(({ routine, name, asks }) => `- ${name}: \`${callOf(routine, asks)}\``),
 				...(all.length > MOST ? [`${String(all.length - MOST)} more: ${agentTool(Desk.name, "list")}.`] : []),
+				"They do only what their names say. What should happen regularly, or whenever something else happens, is a new " +
+					"routine: draft one.",
 			].join("\n");
 		},
 	};
+}
+
+/** The whole call, since models guess at one that is only described. */
+function callOf(routine: string, asks: Callable["asks"]): string {
+	const values = asks.map(({ key, label }) => `{ key: "${key}", value: "<${label}>" }`).join(", ");
+
+	return `await tools.${agentTool(Desk.name, "run")}({ routine: "${routine}", values: [${values}] })`;
 }

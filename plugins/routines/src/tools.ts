@@ -60,7 +60,8 @@ const MINUTE = 60_000;
 const LATER = agentTool(WakeUp.name, "later");
 
 export const DESK_DESCRIPTION =
-	"Routines: work that starts by itself, on a schedule or when something happens, in a session of its own.";
+	'Routines: work that starts by itself, on a schedule or when something happens, in a session of its own. For "every ' +
+	'Monday…" or "tell me when…", see `templates` first, then `draft` from the one that fits.';
 
 export const DESK_INSTRUCTIONS =
 	`Draft a routine with ${agentTool(Desk.name, "draft")} when a person wants something done again and again, or later ` +

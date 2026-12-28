@@ -265,7 +265,8 @@ it("tells agents which routines they may start, and a run nothing of them", asyn
 	const open = await save(world, "on", draftIn(world, { name: "Open", callable: true, blanks }));
 	await save(world, "on", draftIn(world, { name: "Closed" }));
 	const talk = await talkWith(world, await chat(world), "Bye.");
-	assert.match(talk, new RegExp(`- Open \\(id ${open}\\), asks for repo \\(Repository\\)`));
+	const start = `desk__run({ routine: "${open}", values: [{ key: "repo", value: "<Repository>" }] })`;
+	assert.ok(talk.replaceAll('\\"', '"').includes(start));
 	assert.doesNotMatch(talk, /- Closed/);
 	const { session } = await runEnds(world, await save(world, "once", draftIn(world, { name: "Third" })));
 	assert.doesNotMatch(await talkWith(world, must(session), "Bye."), /Routines of this place/);
