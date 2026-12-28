@@ -29,6 +29,7 @@ import {
 	Schedule,
 	Told,
 	WakeUp,
+	Watch,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { routinesPlugin } from "./plugin.ts";
@@ -59,6 +60,7 @@ export default defineFacet((_host, self) => {
 	thingPage(self, Schedule, { title: messages.message("schedule"), icon: CalendarMonthIcon, views: [] });
 	thingPage(self, Check, { title: messages.message("checks"), icon: TerminalIcon, views: [] });
 	thingPage(self, RoamEvent, { title: messages.message("event"), icon: BoltIcon, views: [] });
+	thingPage(self, Watch, { title: messages.message("watch"), icon: BoltIcon, views: [] });
 	thingPage(self, WakeUp, { title: messages.message("wakeUp"), icon: HistoryIcon, views: [] });
 
 	requestForm(self, NewRoutine, DraftForm, { icon: HistoryIcon, keepDraft: true });

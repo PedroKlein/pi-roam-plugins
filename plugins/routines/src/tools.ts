@@ -53,6 +53,7 @@ import { clashes } from "./at-once.ts";
 import { blankDraft } from "./blank-draft.ts";
 import { blanksProblem } from "./blanks.ts";
 import { AskDraft, theDesk } from "./drafting.ts";
+import { isTime } from "./start-kinds.ts";
 import { draftFrom, withValues } from "./templates.ts";
 import { whenWords } from "./when-words.ts";
 
@@ -68,7 +69,7 @@ export const NEW_ROUTINE =
 
 export const DESK_DESCRIPTION =
 	'Routines: work that starts by itself, on a schedule or when something happens, in a session of its own. For "every ' +
-	`Monday…" or "tell me when…", in a codemode script: ${NEW_ROUTINE}. Write no script or cron job for that.`;
+	`Monday…", "for every new issue on GitHub…", "whenever…" or "tell me when…", in a codemode script: ${NEW_ROUTINE}. Write no script or cron job for that.`;
 
 export const DESK_INSTRUCTIONS =
 	`Draft a routine with ${agentTool(Desk.name, "draft")} when a person wants something done again and again, or later ` +
@@ -129,7 +130,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				starts: opt(
 					described(
 						arr(Starting, { max: 10 }),
-						"Each starts it by itself: a time, or what happens in sessions here (`session`) or to another routine here (`routine`). Omit when only a person or an agent starts it.",
+						"Each starts it by itself: a time, what happens in sessions here (`session`) or to another routine here (`routine`), something new on GitHub (`github`, asked for every minute with the person's own `gh`; `repo` as owner/name, empty for that of this folder), or each new line that a command prints (`lines`, for anything else a command can list). What is there already starts nothing. Omit when only a person or an agent starts it.",
 					),
 				),
 				zone: opt(described(str({ min: 1, max: 60 }), "The time zone of its times. Omit for this machine's.")),
@@ -213,7 +214,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 					const all: number[] = [];
 
 					for (const when of starts) {
-						if (when.kind !== "session" && when.kind !== "routine") {
+						if (isTime(when)) {
 							const times = await desk.times({ when, zone: local }, ctx);
 
 							if (times.length === 0) {
@@ -246,7 +247,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 		defineTool({
 			name: "run",
 			description:
-				"Starts a run of a `callable` routine of this place, in a session of its own. Never wait for it: how it ended comes here as a message.",
+				"Starts a run of a `callable` routine of this place, in a session of its own. It does real work at once: only when a person asked for what this routine does, never to see how one works. Never wait for it: how it ended comes here as a message.",
 			parameters: obj({
 				routine: described(WorkspaceId, "Its id, from the list."),
 				values: opt(described(Values, "For each of its blanks with `ask`.")),

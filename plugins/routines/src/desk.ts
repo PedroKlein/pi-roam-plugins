@@ -40,7 +40,6 @@ import {
 	Desk,
 	type Draft,
 	type DraftAnswer,
-	type Happening,
 	type Listed,
 	Making,
 	RoamEvent,
@@ -49,9 +48,8 @@ import {
 	type Run,
 	Schedule,
 	type Setup,
-	type Starting,
 	type Template,
-	type When,
+	Watch,
 	type Who,
 } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
@@ -63,6 +61,7 @@ import { isEnded } from "./runs.ts";
 import { localZone, nextAfter } from "./schedule.ts";
 import { checked } from "./schedules.ts";
 import { Shelf } from "./shelf.ts";
+import { isHappening, isTime, isWatched } from "./start-kinds.ts";
 import { maySpeakIn } from "./telling.ts";
 import { SHIPPED } from "./templates.ts";
 
@@ -307,8 +306,6 @@ const setupOf = ({
 	...(apart === undefined ? {} : { apart }),
 });
 
-const isTime = (start: Starting): start is When => start.kind !== "session" && start.kind !== "routine";
-
 interface Input<K extends Part> {
 	readonly kind: K;
 	readonly name: string;
@@ -327,7 +324,8 @@ const input = <K extends Part, I extends JsonValue>(
 /** The things a draft asks for beside the rules. */
 function partsOf({ starts, zone, prompt, rounds, model, command, check }: Draft): readonly Input<Part>[] {
 	const times = starts.filter(isTime).map((when) => ({ when, zone }));
-	const events = starts.filter((start): start is Happening => !isTime(start));
+	const events = starts.filter(isHappening);
+	const watches = starts.filter(isWatched);
 	const task = { prompt, rounds, ...(model === undefined ? {} : { model }) };
 
 	return [
@@ -343,6 +341,12 @@ function partsOf({ starts, zone, prompt, rounds, model, command, check }: Draft)
 
 			// Setting it again would lose what it has seen.
 			return isDeepStrictEqual(edit?.happening.value, next) ? undefined : edit?.setHappening(next, ctx);
+		}),
+		input(Watch, "Watch", watches, async (held, next, ctx) => {
+			const edit = withTicks(held, "edit");
+
+			// Setting it again would lose what it has seen.
+			return isDeepStrictEqual(edit?.watched.value, next) ? undefined : edit?.setWatched(next, ctx);
 		}),
 		input(Check, "Check", check === undefined ? [] : [check], async (held, next, ctx) =>
 			withTicks(held, "edit")?.setChecking(next, ctx),
@@ -518,6 +522,8 @@ async function listed(
 	const times = await seen(Schedule, (held) => withTicks(held, "see")?.times.value);
 	const events = await seen(RoamEvent, (held) => withTicks(held, "see")?.happening.value);
 
+	const watches = await seen(Watch, (held) => withTicks(held, "see")?.watched.value);
+
 	if (!info.present || info.private || rules === undefined || (task === undefined && command === undefined)) {
 		return undefined;
 	}
@@ -535,7 +541,7 @@ async function listed(
 			place,
 			routine,
 			name,
-			starts: [...times.map(({ when }) => when), ...events],
+			starts: [...times.map(({ when }) => when), ...events, ...watches],
 			zone: times[0]?.zone ?? localZone(),
 			...(check === undefined ? {} : { check }),
 			...(task ?? { prompt: "", rounds: 1 }),

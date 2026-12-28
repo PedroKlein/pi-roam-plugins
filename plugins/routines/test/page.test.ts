@@ -354,6 +354,32 @@ it("gives several runs their own copies of the code, and says why one got none",
 	clean();
 });
 
+it("starts from GitHub and from what a command prints", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(["Looked."]);
+	await press("Routines");
+	await press("Build it by hand");
+	await fill("Name", "Sort issues");
+	await fill("What it does", "Say what kind of issue it is.");
+	await press("Add a start", "[role=dialog]");
+	await press("Starts", "[role=dialog]");
+	await press("Something new on GitHub");
+	await press("What is new", "[role=dialog]");
+	await press("An issue");
+	await fill("Repository", "acme/shop");
+	await fill("Only with the label", "agent");
+	await browser.screenshot(join(SHOTS, "github.png"));
+	await press("Add a start", "[role=dialog]");
+	await press("Starts", "[role=dialog] [data-routine-start=weekly]");
+	await press("A command prints something new");
+	await fill("Command that lists things", "ls scans");
+	await browser.screenshot(join(SHOTS, "lines.png"));
+	await press("Turn on", "[role=dialog]");
+	await reads("[data-routine-page]", "For each new issue in acme/shop with the label agent");
+	await reads("[data-routine-page]", 'For each new line of "ls scans", every 5 minutes');
+	await browser.screenshot(join(SHOTS, "github-page.png"));
+	clean();
+});
+
 it("saves a routine as a template without its values, and takes it back in", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(["Fine."]);
 	const box = `document.querySelector("[role=dialog] textarea")`;
