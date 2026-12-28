@@ -26,6 +26,7 @@ import { OidcMode, OidcSettings } from "./contract.ts";
 import { oidcPlugin } from "./plugin.ts";
 import { checkAgents, rememberGroups, settleAgents, settleDevice, settleRoles } from "./src/access.ts";
 import { AgentGuard } from "./src/agents.ts";
+import { keepsOffDevice, serveAgentsDevice } from "./src/agents-device.ts";
 import { endOld } from "./src/ending.ts";
 import { OidcFile, PROVIDERS_MAX, type Setup, setupOf } from "./src/file.ts";
 import { Flow } from "./src/flow.ts";
@@ -57,6 +58,8 @@ export default defineFacet((host, facet) => {
 		},
 		{ admit: (_params, { kind }) => constant(kind === "person" ? allow({}) : deny("only people sign in")) },
 	);
+
+	serveAgentsDevice(host);
 
 	thingServer(host, OidcSettings, {
 		implement: ({ self }) => {
@@ -277,8 +280,3 @@ export default defineFacet((host, facet) => {
 		);
 	});
 });
-
-/** With a file that can't be read, whoever is kept off already tells that the option was on. */
-function keepsOffDevice({ file, onlyOwners }: Setup, offDevice: readonly PersonId[]): boolean {
-	return file === "unreadable" ? offDevice.length > 0 : onlyOwners;
-}

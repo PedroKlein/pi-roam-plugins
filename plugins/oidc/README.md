@@ -120,6 +120,14 @@ sessions. `onlyOwnersUseThisDevice` stops that:
 - Agents can use it only in sessions where nobody else can write, because an agent does what whoever writes asks. It is
   checked before the agents start and again when the session is shared.
 
+Agents don't get This device back afterwards, so Share warns before you give someone a role:
+
+<img src="./images/device-at-risk.webp" alt="Share of a session: agents lose This device once someone other than owners and Admins at Global can write there" width="620">
+
+A session whose agents lost it says so under the message box:
+
+<img src="./images/device-lost.webp" alt="Under the message box: agents here can't use This device, and why" width="620">
+
 Members then need another machine to work on. With [Sandboxes](../sandboxes/README.md), an owner can add a sandbox for them.
 
 Switching the option off gives This device back to people. Agents that were kept off stay so in their session.
