@@ -155,6 +155,16 @@ it("does what it is told", { skip: BROWSER_SKIP }, async () => {
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box][data-doing=free]")`);
 	await tell("dance!");
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-trick=dance] [data-mood=done]")`);
+	await tell("moonwalk");
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-trick=moonwalk] [data-mood=walk]")`);
+
+	const way = await browser.evaluate<readonly number[]>(`new Promise((done) => setTimeout(() => {
+		const pose = document.querySelector("[data-trick=moonwalk]");
+		done([Number.parseFloat(pose.style.translate), Number.parseFloat(getComputedStyle(pose.querySelector("[data-mood]")).scale) || 1]);
+	}, 200))`);
+
+	const [slid = 0, looks = 0] = way;
+	assert.ok(slid < 0 && looks > 0, `It slid ${String(slid)} and looked ${String(looks)}`);
 	await tell("jump");
 	await browser.wait(`document.querySelector("[data-pet=Pip] [data-trick=jump]")`);
 	await browser.wait(`document.querySelector("[data-pet=Pip] [data-mood=calm]:not([data-trick=jump] *)")`);
@@ -214,8 +224,13 @@ it("takes off its hat until it is told to put it on again", { skip: BROWSER_SKIP
 	};
 
 	const inOtherWords = { say: "Fine.", acts: [{ off: ["brim", "crown"] }] };
+	const atOnce = { say: "Fine.", acts: [{ off: ["brim", "crown"] }, { on: ["brim", "crown"] }] };
 	const strange = { say: "Fine.", acts: [{ off: ["hat"] }] };
-	const { browser, server, as } = await at(DESKTOP, [JSON.stringify(strange), JSON.stringify(inOtherWords)]);
+
+	const { browser, server, as } = await at(
+		DESKTOP,
+		[strange, atOnce, inOtherWords].map((answer) => JSON.stringify(answer)),
+	);
 
 	await (await server.client(as, context)).root(async (ctx) => {
 		await (await ctx.get(Mine, {})).keep({ id: "miner", pet: miner, place: null }, ctx);
@@ -254,6 +269,8 @@ it("takes off its hat until it is told to put it on again", { skip: BROWSER_SKIP
 	await comesTo(true);
 	await tell("tira o chapéu, por favor");
 	await comesTo(false);
+	await setTimeout(1000);
+	assert.equal(await hasHat(), false);
 	assert.deepEqual(browser.errors, []);
 });
 

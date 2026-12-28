@@ -3,6 +3,7 @@
 ## [0.3.0]
 
 - "Take off your hat": pets take off what they wear, and put it on again when you say so.
+- Every pet can moonwalk, and backwards.
 - A pet you had changed can take the place of the old one also when you have several.
 
 ## [0.2.1]

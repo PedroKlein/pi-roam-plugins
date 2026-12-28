@@ -74,7 +74,7 @@ export const THINGS: Readonly<Record<string, Thing>> = {
 	},
 	skateboard: {
 		where: "under",
-		colours: { a: "#3fc1b0", w: "#ffe9b0" },
+		colours: { a: "#ff4f8b", w: "#ffe9b0" },
 		frames: [["a..............a", ".aaaaaaaaaaaaaa.", "...ww......ww..."]],
 	},
 	umbrella: {

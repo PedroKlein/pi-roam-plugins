@@ -41,14 +41,14 @@ again. Several questions become one list.
 A click also opens a small chat above it. Tell it what you want:
 
 - "come here", "go home", "climb the sessions list", "go sit in the corner", "stay", "do what you like"
-- "jump", "dance", "flip", "spin", "sit", "read", "nap"
+- "jump", "dance", "moonwalk", "flip", "spin", "sit", "read", "nap"
 - "take off your hat", "put it back on": it stays off until you say so
 - "good night" lets it sleep for an hour, "wake up" ends that
 
 ![The cat on the first session of the sidebar, with its small chat open](images/chat.webp)
 
 It understands these by itself, at once. Anything else goes to the model of the session on your screen, or of the one you
-used last: "how is it going?", "juggle three oranges", "do a moonwalk with a top hat". When you ask for a movement
+used last: "how is it going?", "juggle three oranges", "play the drums in a top hat". When you ask for a movement
 it doesn't know, it makes one up, with what it needs to hold or wear for it. The new trick is kept with the pet, so it
 knows it from then on, and takes it along when you share the pet.
 
