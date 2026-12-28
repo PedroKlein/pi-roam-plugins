@@ -36,6 +36,7 @@ for, how to use it, and pictures of it.
 | [Repos](plugins/repos/README.md) | The code your repos depend on, at the version they use, for agents to read and take notes on. |
 | [Gateway](plugins/gateway/README.md) | Stable model names that run on whichever of your providers can answer. |
 | [Titles](plugins/titles/README.md) | Short written session titles, always in sight above the chat. |
+| [OIDC sign-in](plugins/oidc/README.md) | People sign in to a shared Pi at one or more OIDC providers, and their groups there give them their roles. |
 | [Themes](plugins/themes/README.md) | Draws Pi in the colours of your terminal's theme. |
 
 They are tested on Pi Roam 1.12.0. Each works without the others.

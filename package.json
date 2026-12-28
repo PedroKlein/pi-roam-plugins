@@ -7,7 +7,7 @@
 		"node": ">=26.15.1"
 	},
 	"scripts": {
-		"setup": "npm install --ignore-scripts && ./scripts/link-runtime.sh",
+		"setup": "npm install --ignore-scripts && npm ci --ignore-scripts --prefix plugins/oidc && ./scripts/link-runtime.sh",
 		"format": "eslint . --fix --max-warnings 0; biome check --write .",
 		"format:check": "biome format .",
 		"lint": "biome lint --error-on-warnings . && eslint . --max-warnings 0",

@@ -8,7 +8,7 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Eighteen plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
+Nineteen plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
 [Install a plugin](/install#install-a-plugin)
 
 ## Decide and steer
@@ -41,6 +41,7 @@ Eighteen plugins for [Pi Roam](https://pi.dev). Take the ones you need: each wor
 <a href="./repos"><img src="../plugins/repos/images/page.webp" alt=""><strong>Repos</strong><span>The code your repos depend on, for agents to read and take notes on.</span></a>
 <a href="./gateway"><img src="../plugins/gateway/images/aliases.webp" alt=""><strong>Gateway</strong><span>Model names that run on whichever provider can answer.</span></a>
 <a href="./titles"><img src="../plugins/titles/images/title.webp" alt=""><strong>Titles</strong><span>Short written session titles, always in sight.</span></a>
+<a href="./oidc"><img src="../plugins/oidc/images/sign-in.webp" alt=""><strong>OIDC sign-in</strong><span>People sign in to a shared Pi at your OIDC providers, with roles from their groups.</span></a>
 <a href="./themes"><img src="../plugins/themes/images/tokyo-night.webp" alt=""><strong>Themes</strong><span>Pi in the colours of your terminal's theme.</span></a>
 </div>
 
