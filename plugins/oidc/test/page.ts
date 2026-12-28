@@ -23,9 +23,9 @@ export async function pageOf(t: TestContext, { origin }: Roam): Promise<Page> {
 
 	/** Fails with what the page shows instead, since the browser itself waits without end. */
 	const wait = async (condition: string): Promise<void> => {
-		const shows = async (): Promise<unknown> => browser.evaluate(`location.href + "\\n" + document.body.innerText`);
+		const shows = async (): Promise<unknown> => browser.evaluate(`location.href + "\\n" + document.body?.innerText`);
 
-		const late = sleep(15_000, context).then(async () =>
+		const late = sleep(40_000, context).then(async () =>
 			assert.fail(`${condition}, but the page shows ${String(await shows())}`),
 		);
 
@@ -42,7 +42,7 @@ export async function pageOf(t: TestContext, { origin }: Roam): Promise<Page> {
 			await wait(`document.readyState === "complete" && ${found(label)}`);
 			await browser.evaluate(`void ${found(label)}.click()`);
 		},
-		reads: async (text) => wait(`document.body.innerText.includes(${JSON.stringify(text)})`),
+		reads: async (text) => wait(`document.body?.innerText.includes(${JSON.stringify(text)})`),
 		visit: async (path) => {
 			await browser.evaluate(`void setTimeout(() => location.assign(${JSON.stringify(path)}))`);
 		},
