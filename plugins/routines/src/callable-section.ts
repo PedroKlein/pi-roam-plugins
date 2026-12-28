@@ -3,6 +3,7 @@ import { agentTool, withTicks } from "@earendil-works/pi-roam/v1";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing } from "@earendil-works/pi-roam/v1/worker/harness";
 import { type Callable, Desk } from "../contract.ts";
+import { NEW_ROUTINE } from "./tools.ts";
 
 const MOST = 10;
 
@@ -30,7 +31,7 @@ export function callableSection(things: readonly HeldThing<typeof Desk>[]): Prom
 				...all.slice(0, MOST).map(({ routine, name, asks }) => `- ${name}: \`${callOf(routine, asks)}\``),
 				...(all.length > MOST ? [`${String(all.length - MOST)} more: ${agentTool(Desk.name, "list")}.`] : []),
 				"They do only what their names say. What should happen regularly, or whenever something else happens, is a new " +
-					"routine: draft one.",
+					`routine: ${NEW_ROUTINE}.`,
 			].join("\n");
 		},
 	};

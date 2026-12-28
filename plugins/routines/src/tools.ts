@@ -59,9 +59,15 @@ const MINUTE = 60_000;
 
 const LATER = agentTool(WakeUp.name, "later");
 
+/** The two calls that lead to a new routine, whole, since models take what they aren't shown for missing. */
+export const NEW_ROUTINE =
+	`\`await tools.${agentTool(Desk.name, "templates")}({})\`, then ` +
+	`\`await tools.${agentTool(Desk.name, "draft")}({ template: "<id>", values: [{ key: "<key>", value: "<value>" }] })\` ` +
+	"from the one that fits, or with a `name`, `prompt` and `starts` of your own";
+
 export const DESK_DESCRIPTION =
 	'Routines: work that starts by itself, on a schedule or when something happens, in a session of its own. For "every ' +
-	'Monday…" or "tell me when…", see `templates` first, then `draft` from the one that fits.';
+	`Monday…" or "tell me when…", in a codemode script: ${NEW_ROUTINE}. Write no script or cron job for that.`;
 
 export const DESK_INSTRUCTIONS =
 	`Draft a routine with ${agentTool(Desk.name, "draft")} when a person wants something done again and again, or later ` +
