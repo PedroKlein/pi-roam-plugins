@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.containers",
+	"version": "0.1.0",
+	"title": "Containers",
+	"description": "A fresh container for each run of a routine, on Docker or Kubernetes. The code goes in as a copy, and only what a run commits comes back."
+}
