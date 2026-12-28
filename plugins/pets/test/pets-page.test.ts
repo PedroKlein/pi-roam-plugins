@@ -25,12 +25,15 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { Meeting, Mine } from "../contract.ts";
-import type { Drawn } from "../src/pet.ts";
+import type { Drawn, Pet } from "../src/pet.ts";
 import { STARTERS } from "../src/starters.ts";
 import { type Living, living } from "./living.ts";
 
 /** An answer the test model can't read, so its request fails. */
 const BROKEN = callAnswer("codemode", { code: "return 1;" }).slice(0, -1);
+
+/** Makes a pet talk whenever it may. */
+const ALWAYS_TALKS = "Math.random = () => 0.95;";
 
 let page: OpenedPage | undefined;
 
@@ -101,7 +104,7 @@ it("sends the pet that looks after the place", { skip: BROWSER_SKIP }, async () 
 
 it("stays with its note while that is open", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(DESKTOP);
-	await walkAlways();
+	await browser.wait(`document.querySelector("[data-pet=Pip] button")`);
 	await pressSlowly("[data-pet=Pip] button");
 	await browser.wait(`document.querySelector("[data-pet-note]")`);
 
@@ -127,33 +130,19 @@ it("stays with its note while that is open", { skip: BROWSER_SKIP }, async () =>
 it("walks and hops the whole way, also when called away halfway", { skip: BROWSER_SKIP }, async () => {
 	const { browser, ...pi } = await at(DESKTOP);
 	const other = await pi.sessionIn(pi.shop, "Move sessions to Postgres");
-	await walkAlways();
-
-	await browser.evaluate(`{
-		const seen = [];
-		window.leaps = [];
-		const look = () => {
-			const pet = document.querySelector("[data-pet=Pip]");
-			const { left, bottom } = pet.getBoundingClientRect();
-			const now = { at: performance.now(), left, bottom };
-			const before = seen.at(-1);
-			const moved = before && Math.hypot(now.left - before.left, now.bottom - before.bottom);
-			if (before && moved > 20 + (now.at - before.at)) {
-				window.leaps.push({ moved: Math.round(moved), ms: Math.round(now.at - before.at), doing: pet.dataset.doing });
-			}
-			seen.push(now);
-			requestAnimationFrame(look);
-		};
-		look();
-	}`);
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail]")`);
+	await watchLeaps();
 
 	for (const question of ["Which store?", "Drop the old table?"]) {
+		await tell("come here");
 		await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail] [data-mood=walk]")`);
 		await pi.ask(other, question, ["Yes", "No"]);
 		await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-mood=hop]")`);
 		await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-pet-note]")`);
 		await press("Yes");
-		await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=free][data-ground=rail]")`);
+		await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=free]")`);
+		await tell("go home");
+		await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail] [data-mood=calm]")`);
 	}
 
 	assert.deepEqual(await browser.evaluate("window.leaps"), []);
@@ -162,31 +151,145 @@ it("walks and hops the whole way, also when called away halfway", { skip: BROWSE
 
 it("does what it is told", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(DESKTOP);
-
-	const tell = async (order: string) => {
-		await browser.wait(`document.querySelector("[data-pet=Pip] button")`);
-		await pressSlowly("[data-pet=Pip] button");
-		await browser.wait(`document.querySelector("[data-pet-orders]")`);
-		await browser.screenshot(join(SHOTS, "pets-orders.png"));
-		await press(order, "[data-pet-note]");
-	};
-
-	await tell("Come here");
+	await tell("Pip, come here please");
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box][data-doing=free]")`);
-	await tell("Dance");
-	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-mood=done]")`);
+	await tell("dance!");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-trick=dance] [data-mood=done]")`);
 	await setTimeout(500);
 	await browser.call("Page.reload");
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box]")`);
-	await tell("Go home");
+	await tell("go home");
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail]")`);
+	await tell("good night");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=asleep] [data-mood=sleep]")`);
+	await tell("wake up");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=free]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("climbs the sessions list, and falls when what it sits on goes away", { skip: BROWSER_SKIP }, async () => {
+	const { browser, ...pi } = await at(DESKTOP);
+	await pi.sessionIn(pi.shop, "Move sessions to Postgres");
+	await browser.wait(`document.querySelectorAll("[data-coding-item]").length > 3`);
+	await tell("climb the sessions list");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail] [data-climbing]")`);
+	await browser.screenshot(join(SHOTS, "pets-climb.png"));
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground^=ledge]:not(:has([data-climbing]))")`);
+
+	await browser.wait(`(() => {
+		const { bottom } = document.querySelector("[data-pet=Pip]").getBoundingClientRect();
+		return [...document.querySelectorAll("[data-coding-item]")].some((row) => Math.abs(row.getBoundingClientRect().top - bottom) < 2);
+	})()`);
+
+	await browser.screenshot(join(SHOTS, "pets-list.png"));
+
+	await browser.evaluate(
+		`document.querySelectorAll("[data-coding-item]").forEach((row) => { row.style.display = "none"; })`,
+	);
+
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("likes to be stroked", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await browser.wait(`document.querySelector("[data-pet=Pip] button")`);
+	const { x, y } = await middleOf("[data-pet=Pip] button");
+
+	for (const stroke of [0, 20, 0, 20, 0, 20, 0]) {
+		await browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: x - 10 + stroke, y });
+	}
+
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-pet-hearts]")`);
+	await browser.screenshot(join(SHOTS, "pets-hearts.png"));
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet-note]")`), null);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("asks the session's model what it doesn't understand, and learns a new trick", { skip: BROWSER_SKIP }, async () => {
+	const juggle = {
+		name: "juggle",
+		colours: [{ key: "j", hex: "#ff8800" }],
+		parts: [
+			{
+				name: "orange",
+				at: [8, -6],
+				frames: [
+					["jj", "jj"],
+					[".", "jj", "jj"],
+				],
+			},
+		],
+		steps: [{ ms: 300, by: [0, -3] }, { ms: 300 }],
+		times: 3,
+	};
+
+	const wrong = JSON.stringify({ acts: [], learned: { ...juggle, colours: [] } });
+	const right = JSON.stringify({ say: "Behold.", acts: [{ go: "box" }], learned: juggle });
+	const { browser } = await at(DESKTOP, [wrong, `Sure:\n${right}`]);
+	await tell("juggle some oranges for my demo");
+	await browser.wait(`document.querySelector("[data-pet=Pip]").innerText.includes("Behold.")`);
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-trick=juggle]")`);
+	await browser.screenshot(join(SHOTS, "pets-juggle.png"));
+
+	await mine((pets) => pets.some(({ tricks }) => tricks?.[0]?.name === "juggle"));
+
+	assert.deepEqual(browser.errors, []);
+});
+
+it("says what a model makes of the work, once something happened", { skip: BROWSER_SKIP }, async () => {
+	const { browser, ...pi } = await at(DESKTOP, [
+		"I renamed the button.",
+		JSON.stringify([{ say: "They renamed a button. Bold.", feels: "happy" }]),
+	]);
+
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: ALWAYS_TALKS });
+	await browser.call("Page.reload");
+	await browser.call("Emulation.setFocusEmulationEnabled", { enabled: true });
+	await say(pi.session, "Rename the button.");
+	await browser.wait(`document.querySelector("[data-pet=Pip]")?.innerText.includes("They renamed a button.")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("answers a press on its way, and goes on afterwards", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await tell("come here");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail] [data-mood=walk]")`);
+	await pressSlowly("[data-pet=Pip] button");
+	await browser.wait(`document.querySelector("[data-pet-note]")`);
+	await letGo();
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-mood=calm]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("gets out of the way of what somebody may press", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await tell("come here");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-mood=calm]")`);
+
+	const isCovered = `(() => {
+		const { left, top, width, height } = document.querySelector("#there").getBoundingClientRect();
+		return document.elementFromPoint(left + width / 2, top + height / 2).closest("[data-pet]") !== null;
+	})()`;
+
+	await browser.evaluate(`{
+		const { left, top, width } = document.querySelector("[data-pet=Pip]").getBoundingClientRect();
+		const button = document.createElement("button");
+		button.id = "there";
+		button.style = "position:fixed;height:24px;left:" + left + "px;top:" + (top + 45) + "px;width:" + width + "px";
+		document.body.prepend(button);
+	}`);
+
+	assert.equal(await browser.evaluate(isCovered), true);
+	await browser.wait(`!${isCovered}`);
 	assert.deepEqual(browser.errors, []);
 });
 
 it("stays where a hand puts it", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(DESKTOP);
 	const pet = `document.querySelector("[data-pet=Pip]")`;
-	await browser.wait(`${pet}?.querySelector("button")`);
+	await browser.wait(`document.querySelector("[contenteditable=true]") && ${pet}?.querySelector("button")`);
+	await setTimeout(500);
 	const middle = `(({ left, top, width, height }) => ({ x: left + width / 2, y: top + height * 0.7 }))(${pet}.getBoundingClientRect())`;
 	const from = await browser.evaluate<{ x: number; y: number }>(middle);
 
@@ -205,6 +308,11 @@ it("stays where a hand puts it", { skip: BROWSER_SKIP }, async () => {
 	await browser.wait(`${pet}.dataset.ground === "box" && ${pet}.getBoundingClientRect().bottom > 500`);
 	assert.ok(Math.abs((await browser.evaluate<{ x: number }>(middle)).x - 700) < 3);
 	assert.equal(await browser.evaluate(`document.querySelector("[data-pet-note]")`), null);
+
+	await setTimeout(500);
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: "Math.random = () => 0;" });
+	await browser.call("Page.reload");
+	await browser.wait(`${pet}?.dataset.ground === "box" && Math.abs(${middle}.x - 700) < 3`);
 	assert.deepEqual(browser.errors, []);
 });
 
@@ -358,20 +466,54 @@ async function press(label: string, inside = "body"): Promise<void> {
 	await here.browser.evaluate(`${found}.click()`);
 }
 
-/** Loads the page anew with a pet whose every habit is a walk, and waits until it is on one. */
-async function walkAlways(): Promise<void> {
-	const source = `{ const { random } = Math; Math.random = () => 0.3 + random() * 0.25; }`;
-	await here.browser.call("Page.addScriptToEvaluateOnNewDocument", { source });
-	await here.browser.call("Page.reload");
-	await here.browser.wait(`document.querySelector("[data-pet=Pip] [data-mood=walk]")`);
+/** Presses the pet and types something to it. */
+async function tell(text: string): Promise<void> {
+	const { browser } = here;
+	await browser.wait(`document.querySelector("[data-pet=Pip] button")`);
+	await pressSlowly("[data-pet=Pip] button");
+	await browser.wait(`document.activeElement?.closest("[data-pet-note]")`);
+	await browser.call("Input.insertText", { text });
+	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r" });
+	await browser.wait(`(document.querySelector("[data-pet-note] input")?.value ?? "") === ""`);
+	await letGo();
+}
+
+/** Closes the pet's chat and takes the pointer away. */
+async function letGo(): Promise<void> {
+	await here.browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1000, y: 100 });
+	await here.browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+}
+
+/** Notes in `window.leaps` each time the pet moves further than it can between two frames. */
+async function watchLeaps(): Promise<void> {
+	await here.browser.evaluate(`{
+		let before;
+		window.leaps = [];
+		const look = () => {
+			const pet = document.querySelector("[data-pet=Pip]");
+			const { left, bottom } = pet.getBoundingClientRect();
+			const now = { at: performance.now(), left, bottom };
+			const moved = before && Math.hypot(now.left - before.left, now.bottom - before.bottom);
+			if (before && moved > 20 + (now.at - before.at)) {
+				window.leaps.push({ moved: Math.round(moved), ms: Math.round(now.at - before.at), doing: pet.dataset.doing });
+			}
+			before = now;
+			requestAnimationFrame(look);
+		};
+		look();
+	}`);
+}
+
+async function middleOf(selector: string): Promise<{ x: number; y: number }> {
+	return here.browser.evaluate(`(() => {
+		const { left, top, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+		return { x: left + width / 2, y: top + height * 0.7 };
+	})()`);
 }
 
 /** A press as long as a hand's, on what may change under it. */
 async function pressSlowly(selector: string): Promise<void> {
-	const { x, y } = await here.browser.evaluate<{ x: number; y: number }>(`(() => {
-		const { left, top, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
-		return { x: left + width / 2, y: top + height * 0.7 };
-	})()`);
+	const { x, y } = await middleOf(selector);
 
 	const where = { x, y, button: "left", clickCount: 1 };
 	await here.browser.call("Input.dispatchMouseEvent", { type: "mousePressed", ...where });
@@ -393,11 +535,13 @@ async function openPets(): Promise<void> {
 	await here.browser.wait(`document.querySelector("[data-pets-page]")`);
 }
 
-async function mine() {
-	return (await here.server.client(here.as, context)).root(
-		async (ctx) => (await until((await ctx.get(Mine, {})).pets, () => true, ctx)).map(({ pet }) => pet),
-		context,
-	);
+async function mine(isIt: (pets: readonly Pet[]) => boolean = () => true): Promise<readonly Pet[]> {
+	return (await here.server.client(here.as, context)).root(async (ctx) => {
+		const { pets } = await ctx.get(Mine, {});
+		const known = await until(pets, (now) => isIt(now.map(({ pet }) => pet)), within("the pets", ctx));
+
+		return known.map(({ pet }) => pet);
+	}, context);
 }
 
 async function keep(pet: Drawn | undefined, place: WorkspaceId | null): Promise<void> {

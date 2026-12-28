@@ -2,21 +2,29 @@
 // always goes on from where it really is, also when it is called away halfway.
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Mood, Pet } from "./pet.ts";
+import { routeTo } from "./route.ts";
 import { cycleOf } from "./sprite.tsx";
+import { isLedge } from "./world.ts";
 
 const SPEED = 0.2;
 const HOP_HIGH = 34;
 const FALL = 0.0025;
+const CLIMB = 0.11;
+/** Further down than this it falls instead of hopping. */
+const FAR_DOWN = 60;
 const BEAT_MS = 200;
 const FRAME_MOST_MS = 50;
 const TICK_MS = 250;
+const GONE_MS = 1500;
 const RAIL_LEAST = 200;
+const NOTE_ROOM = 300;
 /** What it stands on moves this little when the message box gets a line more; further away it hops after it. */
 const CARRIED = 60;
 
 /** A line a pet can stand on, in the window. */
 export interface Ground {
-	readonly name: "rail" | "box" | "window";
+	/** `rail`, `box` or `window`, or the name of a ledge (see `world.ts`). */
+	readonly name: string;
 	readonly left: number;
 	readonly right: number;
 	/** From the window's lower edge. */
@@ -34,6 +42,8 @@ export interface Goal {
 	readonly mood: Mood;
 	/** Looks to the left; as it came without. */
 	readonly left?: boolean | undefined;
+	/** The ledges there are now, to find a way over them. */
+	readonly look?: (() => readonly Ground[]) | undefined;
 }
 
 export interface Grounds {
@@ -43,32 +53,50 @@ export interface Grounds {
 	readonly box: Ground;
 }
 
-/** The grounds as they are now. Pi has no API for where its parts are, so they are looked at now and then. */
-export function useGrounds(): Grounds {
-	const [grounds, setGrounds] = useState(measured);
+/**
+ * The grounds as they are now; `undefined` while the page loads. Pi has no API for where its parts are, so they are
+ * looked at now and then, and the message box is watched as it grows.
+ */
+export function useGrounds(): Grounds | undefined {
+	const [grounds, setGrounds] = useState<Grounds>();
 
 	useEffect(() => {
-		let last = "";
+		const from = Date.now();
+		let goneAt: number | undefined;
+		let watched: Element | undefined;
 
 		const look = () => {
-			const now = measured();
-			const is = JSON.stringify(now);
-			// A page that loads has no message box for a moment, and a folding sidebar is neither open nor folded.
-			const isSure = is === last;
-			last = is;
+			const element = boxNow();
+
+			if (element !== watched) {
+				observer.disconnect();
+				watched = element;
+
+				if (element !== undefined) {
+					observer.observe(element);
+				}
+			}
+
+			const now = measured(element);
+			const hasBox = now.box.name === "box";
+			goneAt = hasBox ? undefined : (goneAt ?? Date.now());
+			// A page that loads or changes has no message box for a moment.
+			const isSure = hasBox || Date.now() - (goneAt ?? from) >= GONE_MS;
 
 			setGrounds((before) => {
-				const isAlike =
-					now.box.name === before.box.name && (now.rail === undefined) === (before.rail === undefined);
+				const next = isSure || before === undefined ? now : { ...now, box: before.box };
 
-				return JSON.stringify(before) === is || !(isAlike || isSure) ? before : now;
+				return (before === undefined && !isSure) || JSON.stringify(next) === JSON.stringify(before) ? before : next;
 			});
 		};
 
+		const observer = new ResizeObserver(look);
 		const timer = setInterval(look, TICK_MS);
 		window.addEventListener("resize", look);
+		look();
 
 		return () => {
+			observer.disconnect();
 			clearInterval(timer);
 			window.removeEventListener("resize", look);
 		};
@@ -77,10 +105,15 @@ export function useGrounds(): Grounds {
 	return grounds;
 }
 
-function measured(): Grounds {
-	const foot = rectOf(document.querySelector("[data-coding-rail-foot]"));
+function boxNow(): Element | undefined {
 	const editor = document.querySelector("[contenteditable=true]");
-	const box = rectOf(editor?.closest("form") ?? editor);
+
+	return editor?.closest("[data-composer-field], form") ?? editor ?? undefined;
+}
+
+function measured(element: Element | undefined): Grounds {
+	const foot = rectOf(document.querySelector("[data-coding-rail-foot]"));
+	const box = rectOf(element);
 
 	const from = (rect: DOMRect, name: Ground["name"]): Ground => ({
 		name,
@@ -110,7 +143,7 @@ function rectOf(element: Element | null | undefined): DOMRect | undefined {
 
 /** One thing after the other on its way. */
 interface Leg {
-	readonly kind: "stand" | "walk" | "hop" | "fall";
+	readonly kind: "stand" | "walk" | "climb" | "hop" | "fall";
 	readonly to: Spot;
 	readonly ground: Ground["name"];
 	readonly mood: Mood;
@@ -123,15 +156,21 @@ interface Shown {
 	readonly ground: Ground["name"];
 	readonly mood: Mood;
 	readonly left: boolean;
+	readonly isClimbing: boolean;
 	readonly isThere: boolean;
 }
 
+/** Roughly where a pet is in the window, to know where there is room for what it says. */
+interface Area {
+	readonly isRight: boolean;
+	/** Has no room for a note above it. */
+	readonly isHigh: boolean;
+}
+
 interface Walk {
-	readonly shown: Shown;
+	readonly shown: Shown & Area;
 	/** The element that moves. */
 	readonly body: RefObject<HTMLDivElement | null>;
-	/** Keeps it standing where somebody reaches for it. */
-	readonly standStill: () => void;
 	/** Holds it at a spot, off the ground. */
 	readonly carry: (to: Spot) => void;
 	/** Lets it fall from there onto `ground`. */
@@ -150,16 +189,29 @@ interface Going extends Shown {
 const HOLDS: ReadonlySet<Mood> = new Set(["work", "read", "sleep", "ask"]);
 const JUMPS: ReadonlySet<Mood> = new Set(["hop", "done"]);
 
-/** Takes a `pet` that is `width` wide to `goal` whenever that changes; without `from` it appears there. */
-export function useWalk(pet: Pet, goal: Goal, grounds: Grounds, width: number, from?: Goal): Walk {
+interface WalkOptions {
+	/** Where it comes from; without, it appears where it should be. */
+	readonly from?: Goal;
+	/** Stands still, such as where somebody reaches for it, and goes on afterwards. */
+	readonly isHeld?: boolean;
+}
+
+/** Takes a `pet` that is `width` wide to `goal` whenever that changes. */
+export function useWalk(
+	pet: Pet,
+	goal: Goal,
+	grounds: Grounds,
+	width: number,
+	{ from, isHeld = false }: WalkOptions = {},
+): Walk {
 	const isStill = useStill();
 	const body = useRef<HTMLDivElement>(null);
 	const [start] = useState(() => standing(from ?? goal));
 	const going = useRef(start);
-	const [shown, setShown] = useState<Shown>(start);
+	const [shown, setShown] = useState(() => shownOf(start));
 	const frame = useRef(0);
-	const known = useRef(grounds);
-	const { ground, x, mood, left } = goal;
+	const known = useRef({ grounds, ground: goal.ground });
+	const { ground, x, mood, left, look } = goal;
 
 	const place = useCallback(() => {
 		const { spot } = going.current;
@@ -179,12 +231,10 @@ export function useWalk(pet: Pet, goal: Goal, grounds: Grounds, width: number, f
 			last = now;
 			going.current = after({ ...going.current, since: going.current.since + missed }, now);
 			place();
-			const { ground: on, mood: looks, left: isLeft, isThere } = going.current;
+			const next = shownOf(going.current);
 
 			setShown((before) =>
-				before.ground === on && before.mood === looks && before.left === isLeft && before.isThere === isThere
-					? before
-					: { ground: on, mood: looks, left: isLeft, isThere },
+				JSON.stringify(Object.values(next)) === JSON.stringify(Object.values(before)) ? before : next,
 			);
 
 			if (going.current.legs.length > 0) {
@@ -200,19 +250,29 @@ export function useWalk(pet: Pet, goal: Goal, grounds: Grounds, width: number, f
 	}, [place]);
 
 	useEffect(() => {
-		const next = { ground, x, mood, left };
-		const isMoved = known.current !== grounds;
-		known.current = grounds;
+		const next = { ground, x, mood, left, look };
+		const was = known.current;
+		const isMoved = was.grounds !== grounds;
+		known.current = { grounds, ground };
 
 		if (going.current.isCarried) {
 			return;
 		}
 
+		if (isHeld && !isStill) {
+			going.current = held(after(going.current, performance.now()), next);
+			go();
+
+			return;
+		}
+
 		going.current =
-			isStill || document.hidden ? standing(next) : planned(going.current, next, { grounds, isMoved, width, pet });
+			isStill || document.hidden
+				? standing(next)
+				: planned(ridden(going.current, was.ground, ground), next, { grounds, isMoved, width, pet });
 
 		go();
-	}, [ground, x, mood, left, grounds, width, pet, isStill, go]);
+	}, [ground, x, mood, left, look, grounds, width, pet, isStill, isHeld, go]);
 
 	useEffect(
 		() => () => {
@@ -222,20 +282,21 @@ export function useWalk(pet: Pet, goal: Goal, grounds: Grounds, width: number, f
 	);
 
 	const set = (now: Partial<Going>) => {
-		going.current = { ...going.current, legs: [], isThere: true, since: performance.now(), ...now };
+		going.current = {
+			...going.current,
+			legs: [],
+			isClimbing: false,
+			isThere: true,
+			since: performance.now(),
+			...now,
+		};
+
 		go();
 	};
 
 	return {
 		shown,
 		body,
-		standStill: () => {
-			const [leg] = going.current.legs;
-
-			if (leg?.kind === "walk") {
-				set({ mood: "calm" });
-			}
-		},
 		carry: (to) => {
 			set({ spot: to, mood: "walk", isCarried: true, isThere: false });
 		},
@@ -245,7 +306,7 @@ export function useWalk(pet: Pet, goal: Goal, grounds: Grounds, width: number, f
 			const deep = spot.bottom - onto.bottom;
 
 			const isFall = deep > 0;
-			const ms = isFall ? Math.max(150, Math.sqrt((2 * deep) / FALL)) : cycleOf(pet, "hop");
+			const ms = isFall ? fallMs(deep) : cycleOf(pet, "hop");
 
 			const leg: Leg = {
 				kind: isFall ? "fall" : "hop",
@@ -257,11 +318,18 @@ export function useWalk(pet: Pet, goal: Goal, grounds: Grounds, width: number, f
 			};
 
 			const since = performance.now();
-			const falling = { ...going.current, from: spot, since, isCarried: false, legs: [leg] };
+			const falling = { ...going.current, isClimbing: false, from: spot, since, isCarried: false, legs: [leg] };
 			going.current = planned(falling, goal, { grounds, isMoved: false, width, pet });
 			go();
 		},
 	};
+}
+
+function shownOf({ ground, mood, left, isClimbing, isThere, spot }: Going): Shown & Area {
+	const isRight = spot.x > window.innerWidth / 2;
+	const isHigh = window.innerHeight - spot.bottom < NOTE_ROOM;
+
+	return { ground, mood, left, isClimbing, isThere, isRight, isHigh };
 }
 
 function standing({ ground, x, mood, left = false }: Goal): Going {
@@ -272,6 +340,7 @@ function standing({ ground, x, mood, left = false }: Goal): Going {
 		ground: ground.name,
 		mood,
 		left,
+		isClimbing: false,
 		isThere: true,
 		spot,
 		moodAt: now,
@@ -286,10 +355,12 @@ function standing({ ground, x, mood, left = false }: Goal): Going {
 function after(going: Going, now: number): Going {
 	let { spot, from, since, mood, moodAt, ground, left } = going;
 	let { legs } = going;
+	let isClimbing = false;
 
 	for (let [leg] = legs; leg !== undefined; [leg] = legs) {
 		moodAt = leg.mood === mood ? moodAt : since;
 		({ mood, ground, left } = leg);
+		isClimbing = leg.kind === "climb";
 
 		if (now - since < leg.ms) {
 			spot = between(from, leg, (now - since) / leg.ms);
@@ -311,9 +382,22 @@ function after(going: Going, now: number): Going {
 		moodAt,
 		ground,
 		left,
+		isClimbing: isClimbing && legs.length > 0,
 		legs,
 		isThere: legs.length === 0 && !going.isCarried,
 	};
+}
+
+/** `going` without what it can put off: it stops walking, but a jump has to land, and a climber holds on. */
+function held(going: Going, { mood, left = going.left }: Pick<Goal, "mood" | "left">): Going {
+	const [leg] = going.legs;
+	const isInAir = leg?.kind === "hop" || leg?.kind === "fall";
+
+	const rest = isInAir
+		? { legs: [leg, { ...leg, kind: "stand", mood, left, ms: 0 } as const] }
+		: { legs: [], mood, left };
+
+	return { ...going, ...rest, isThere: !isInAir };
 }
 
 function between(from: Spot, { kind, to }: Leg, share: number): Spot {
@@ -338,8 +422,12 @@ function planned(going: Going, goal: Goal, { grounds, isMoved, width, pet }: Way
 	const [current] = at.legs;
 	const isInAir = current?.kind === "hop" || current?.kind === "fall";
 	const legs: Leg[] = isInAir ? [current] : [];
+	const ledges = isLedge(at.ground) || isLedge(goal.ground.name) ? (goal.look?.() ?? []) : [];
 	const end = { x: goal.x, bottom: goal.ground.bottom };
-	const spot = isMoved && !isInAir && isSameFloor(at.ground, goal.ground.name) ? carried(at, end) : at.spot;
+
+	const spot =
+		isMoved && !isInAir && !at.isClimbing && isSameFloor(at.ground, goal.ground.name) ? carried(at, end) : at.spot;
+
 	let last = isInAir ? current.to : spot;
 	const start = last;
 	let { mood, left } = isInAir ? current : at;
@@ -353,8 +441,18 @@ function planned(going: Going, goal: Goal, { grounds, isMoved, width, pet }: Way
 		ground = on;
 	};
 
-	const hop = (to: Spot, on: Ground["name"]) => {
-		add("hop", to, on, "hop", cycleOf(pet, "hop"));
+	const jump = (to: Spot, on: Ground["name"]) => {
+		const deep = last.bottom - to.bottom;
+
+		if (deep > FAR_DOWN) {
+			add("fall", to, on, "hop", fallMs(deep));
+		} else {
+			add("hop", to, on, "hop", cycleOf(pet, "hop"));
+		}
+	};
+
+	const climb = (bottom: number) => {
+		add("climb", { x: last.x, bottom }, ground, "walk", Math.max(1, Math.round((bottom - last.bottom) / CLIMB)));
 	};
 
 	const walk = (x: number) => {
@@ -384,27 +482,36 @@ function planned(going: Going, goal: Goal, { grounds, isMoved, width, pet }: Way
 		add("stand", last, ground, "calm", BEAT_MS);
 	}
 
-	if (isSameFloor(ground, goal.ground.name)) {
-		if (last.bottom !== end.bottom || ground !== goal.ground.name) {
-			hop(
-				{ x: Math.min(Math.max(last.x, goal.ground.left), goal.ground.right - width), bottom: end.bottom },
-				goal.ground.name,
-			);
-		}
-	} else if (grounds.rail !== undefined) {
-		const { rail, box } = grounds;
-		const railEnd = { x: rail.right - width, bottom: rail.bottom };
-		const boxStart = { x: box.left, bottom: box.bottom };
+	const isLost = isLedge(ground) && ledges.every(({ name }) => name !== ground);
 
-		if (goal.ground.name === "rail") {
-			walk(boxStart.x);
-			hop(railEnd, "rail");
-		} else {
-			walk(railEnd.x);
-			hop(boxStart, box.name);
+	if (isLost) {
+		const { rail, box } = grounds;
+		const floor = rail !== undefined && last.x + width / 2 < rail.right ? rail : box;
+		jump({ x: clamp(last.x, floor.left, floor.right - width), bottom: floor.bottom }, floor.name);
+	}
+
+	if (ground === goal.ground.name || (isFloor(ground) && isFloor(goal.ground.name))) {
+		if (last.bottom !== end.bottom || ground !== goal.ground.name) {
+			jump({ x: clamp(last.x, goal.ground.left, goal.ground.right - width), bottom: end.bottom }, goal.ground.name);
 		}
 	} else {
-		hop({ x: goal.ground.left, bottom: end.bottom }, goal.ground.name);
+		const from = [grounds.rail, grounds.box, ...ledges].find((one) => one?.name === ground);
+		const passes = from === undefined ? undefined : routeTo(from, goal.ground, grounds, ledges, width);
+
+		for (const { x, climbs, to, toX } of passes ?? []) {
+			walk(x);
+
+			if (climbs !== undefined) {
+				left = false;
+				climb(climbs);
+			}
+
+			jump({ x: toX, bottom: to.bottom }, to.name);
+		}
+
+		if (passes === undefined) {
+			jump({ x: clamp(last.x, goal.ground.left, goal.ground.right - width), bottom: end.bottom }, goal.ground.name);
+		}
 	}
 
 	walk(end.x);
@@ -428,13 +535,47 @@ function planned(going: Going, goal: Goal, { grounds, isMoved, width, pet }: Way
 	};
 }
 
-function isSameFloor(one: Ground["name"], other: Ground["name"]): boolean {
-	return (one === "rail") === (other === "rail");
+/** What `going` stands on may have moved with it, as a message does when the chat scrolls. */
+function ridden(going: Going, was: Ground, is: Ground): Going {
+	const [leg] = going.legs;
+	const isOnIt = leg === undefined || leg.kind === "stand" || leg.kind === "walk";
+
+	if (!isLedge(is.name) || was.name !== is.name || going.ground !== is.name || !isOnIt) {
+		return going;
+	}
+
+	const ride = ({ x, bottom }: Spot) => ({ x: x + is.left - was.left, bottom: bottom + is.bottom - was.bottom });
+
+	return {
+		...going,
+		spot: ride(going.spot),
+		from: ride(going.from),
+		legs: going.legs.map((one) => ({ ...one, to: ride(one.to) })),
+	};
+}
+
+function isFloor(name: string): boolean {
+	return name === "box" || name === "window";
+}
+
+function isSameFloor(one: string, other: string): boolean {
+	return one === other ? !isLedge(one) : isFloor(one) && isFloor(other);
+}
+
+function fallMs(deep: number): number {
+	return Math.max(150, Math.sqrt((2 * deep) / FALL));
+}
+
+function clamp(value: number, least: number, most: number): number {
+	return Math.min(Math.max(value, least), Math.max(least, most));
 }
 
 /** Where a pet is once what it stands on has moved under it; still there if that went too far. */
 function carried({ spot, legs }: Going, end: Spot): Spot {
-	if (Math.abs(end.bottom - spot.bottom) >= CARRIED) {
+	// A message box that only grows or shrinks takes along whoever stands on it.
+	const isLift = Math.abs(end.x - spot.x) < 1;
+
+	if (!isLift && Math.abs(end.bottom - spot.bottom) >= CARRIED) {
 		return spot;
 	}
 

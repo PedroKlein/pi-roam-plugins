@@ -89,7 +89,7 @@ function Greeting({ visitor, grounds, scale, slot, pet }: GuestProps & { readonl
 	const { box } = grounds;
 	const x = Math.max(box.left, box.right - (slot + 2) * (width + 24) - 100);
 	const [entrance] = useState({ ground: box, x: box.left, mood: "walk" } as const);
-	const { shown, body } = useWalk(pet, { ground: box, x, mood: "done" }, grounds, width, entrance);
+	const { shown, body } = useWalk(pet, { ground: box, x, mood: "done" }, grounds, width, { from: entrance });
 
 	return (
 		<div

@@ -1,7 +1,7 @@
 # Pets
 
-A small pet lives at the foot of your sidebar. While agents work it wanders, reads, naps and types on its own laptop.
-When one of them asks you something, it walks over to the message box and holds up the question, so nothing waits in an
+A small pet lives at the foot of your sidebar. While agents work it wanders, reads, naps, climbs about on
+the page and types on its own laptop. When one of them asks you something, it walks over to the message box and holds up the question, so nothing waits in an
 Inbox you forgot to open.
 
 It can be any creature or thing. Describe one, and an agent draws it.
@@ -29,21 +29,42 @@ again. Several questions become one list.
 - **Later**: the pet goes home and brings it back in 15 minutes. The question stays in your Inbox.
 - **Open**: shows the whole question in its session.
 
-Press a pet that has nothing for you to see which agents are working, to let it sleep for an hour, or to open **Pets**.
+### Play with it
 
-### Tell it what to do
+- **Click it** and it reacts. Keep clicking and it has opinions about that.
+- **Stroke it**: move the pointer back and forth over it.
+- **Pick it up**: drag it and drop it on the message box, the sidebar, a message or a session, and it stays there. If
+  what it sits on goes away, it falls.
 
-The note of a pet that has nothing for you has its orders:
+### Talk to it
 
-- **Come here** brings it to the message box, where it lives until you say **Go home**. It still brings questions, from
-  there.
-- **Stay** keeps it from walking about, **Walk about** lets it go again.
-- **Jump**, **Dance** and **Read** are for fun.
+A click also opens a small chat above it. Tell it what you want:
 
-Or pick it up: drag a pet and drop it on the message box or the sidebar, and it lives there from then on. **Call pets
-over** and **Send pets home**, in Pi's commands, tell all of them at once.
+- "come here", "go home", "climb the sessions list", "go sit in the corner", "stay", "do what you like"
+- "jump", "dance", "flip", "spin", "sit", "read", "nap"
+- "good night" lets it sleep for an hour, "wake up" ends that
 
-![The cat on the message box, with the orders in its note](images/orders.webp)
+![The cat on the first session of the sidebar, with its small chat open](images/chat.webp)
+
+It understands these by itself, at once. Anything else goes to the model of the session on your screen, or of the one you
+used last: "tell me how it's going", "hide behind the code block", "juggle three oranges". When you ask for a movement
+it doesn't know, it makes one up, with what it needs to hold or wear for it. The new trick is kept with the pet, so it
+knows it from then on, and takes it along when you share the pet.
+
+A pet only moves and talks. It can't write to a session, answer for you or change anything.
+
+**Call pets over** and **Send pets home**, in Pi's commands, tell all of them at once.
+
+### It has a mind of its own
+
+What a pet does next comes from how tired, curious and lonely it is, from its nature, and from what goes on: whether
+agents work, whether you type, whether it is night. It sees where the messages, code blocks and sessions on the page are
+and climbs them, but by itself never sits on words or buttons.
+
+Now and then it says something about the work on your screen. The session's own model writes three such lines at a time,
+from the end of the chat, at most every six minutes, only after the agent answered and only while you are at the page.
+That is a short request, around two thousand tokens, and counts towards the session's usage. Turn off **Talk about the
+work** and it only says the lines in its own file.
 
 ![Three pets: a teapot holds up a question from Shop, a robot has one from My setup, an axolotl stays in the sidebar](images/several.webp)
 
@@ -80,7 +101,8 @@ check their licence before you pass one on.
 ## Settings
 
 At the end of **Pets**, and under your name in **Preferences**: whether questions, finished runs and failed runs come
-over to you, are told from the sidebar, or stay silent; what pets do when nothing waits; their size; and whether they meet
+over to you, are told from the sidebar, or stay silent; what pets do when nothing waits (explore the page, wander on
+their own spot, sit still or hide); whether they talk about the work; their size; and whether they meet
 others. Only runs over a minute that finish in a session you aren't looking at are told.
 
 With reduced motion turned on in your system, pets don't walk or wander.
@@ -99,5 +121,7 @@ Turn off **Meet other pets** to keep yours at home.
   there.
 - Questions reach you only while a page of Pi is open. For when you are away from it, see
   [Away](../away/README.md).
+- Sessions on the page and messages are found by looking at the page itself. A Pi that is built differently one day may
+  leave pets with less to climb.
 - A drawn pet is a description of its parts, and the page animates it. No image model is involved, and a pet file runs no
   code.

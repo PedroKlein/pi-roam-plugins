@@ -1,0 +1,570 @@
+// One pet on the page: it lives its life, brings what its errand is, takes a poke or a stroke, and does what it is told.
+import type { RequestView, SelectionRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import type { Act, Owned, Place, Post, Said } from "../contract.ts";
+import { useHear, useThoughts } from "./brain-here.ts";
+import { ChatNote } from "./chat-note.tsx";
+import { useHands } from "./hands.ts";
+import { AskNote, Badge, ToldNote } from "./notes.tsx";
+import { orderIn } from "./orders.ts";
+import type { Mood, Trick } from "./pet.ts";
+import styles from "./pets.module.css";
+import { Posed } from "./posed.tsx";
+import { freeSpot, isOutOfTheWay } from "./room.ts";
+import { anyOf, type Freedom, msOf, useRoutine } from "./routine.ts";
+import type { Ended } from "./runs.ts";
+import { spriteSize } from "./sprite.tsx";
+import { PURR, pokeOf, trickOf } from "./tricks.ts";
+import { type Ground, type Grounds, useWalk } from "./walk.ts";
+import { useWords } from "./words.ts";
+import { type Aloft, useWorld } from "./world.ts";
+
+const GAP = 8;
+const NOTE_WIDE = 340;
+const ASIDE_MS = 1000;
+const ASIDE_LOOKS = 2;
+/** Where a hand holds it, from its feet up. */
+const HELD = 0.5;
+/** Pi shows who is there at the message box's top right corner. */
+const CLEAR = 100;
+const SAID_MS = 9000;
+const POKES_MS = 4000;
+const OBEYS_MS = 3 * 60_000;
+const ACT_LOOK_MS = 120;
+const GO_LEAST_MS = 400;
+const TALK_KEPT = 12;
+const NEAR = 260;
+
+const FEELS: Record<"happy" | "sorry" | "curious", Mood> = { happy: "done", sorry: "failed", curious: "calm" };
+
+/** What a pet is up to, the most pressing first. */
+export type Errand =
+	| { readonly kind: "asleep" }
+	| { readonly kind: "ask" | "nap"; readonly asked: readonly RequestView[] }
+	| { readonly kind: "told"; readonly ended: Ended }
+	| { readonly kind: "meet" }
+	| { readonly kind: "work" | "free"; readonly working: readonly SelectionRow[] };
+
+export interface ResidentProps {
+	readonly owned: Owned;
+	readonly errand: Errand;
+	readonly grounds: Grounds;
+	readonly isOver: boolean;
+	/** Its place among the pets on the same ground. */
+	readonly slot: number;
+	readonly isAlone: boolean;
+	readonly scale: number;
+	readonly freedom: Freedom;
+	readonly post: Post | undefined;
+	/** Whether its note is open, and whether it opened by itself. */
+	readonly open: "itself" | "pressed" | undefined;
+	/** The session on screen when this pet looks after it and may think about it. */
+	readonly watched: SelectionRow | undefined;
+	/** The session whose model it thinks with. */
+	readonly thinksIn: WorkspaceId | undefined;
+	readonly onOpen: (isOpen: boolean) => void;
+	readonly onLater: () => void;
+	readonly onPost: (change: Partial<Post>) => void;
+	readonly onTold: (ended: Ended) => void;
+	readonly onSleep: (isAsleep: boolean) => void;
+	readonly onLearn: (trick: Trick) => void;
+}
+
+export function Resident(props: ResidentProps): ReactNode {
+	const { owned, errand, grounds, isOver, slot, isAlone, scale, post, open, watched, thinksIn } = props;
+	const { onOpen, onLater, onPost, onTold, onSleep, onLearn } = props;
+
+	const t = useWords();
+	const { pet } = owned;
+	const isOpen = open !== undefined;
+	const [width, height] = spriteSize(pet, scale);
+	const world = useWorld({ width, height });
+	const isFree = errand.kind === "free" || errand.kind === "work";
+	const seat = isFree ? world.seat : undefined;
+	const floor = isOver ? grounds.box : (grounds.rail ?? grounds.box);
+	const ground = seat?.ground ?? floor;
+	const room = Math.max(0, floor.right - floor.left - width);
+	const range = isOver ? Math.max(0, room - CLEAR) : room;
+
+	const [acts, setActs] = useState<readonly Act[]>([]);
+	const [learned, setLearned] = useState<Trick>();
+	const [talk, setTalk] = useState<readonly Said[]>([]);
+	const [said, say] = useForAWhile<string>(SAID_MS);
+	const [isObeying, obey] = useForAWhile<true>(OBEYS_MS);
+	const [hearts, setHearts] = useState(0);
+	const [pokes, setPokes] = useState({ count: 0, all: 0, at: 0 });
+	const [isReached, setReached] = useState(false);
+	const { hear, isThinking } = useHear();
+
+	const scene = () => sceneOf({ errand, watched, where: seat === undefined ? floor.name : "something on the page" });
+	const { hasThought, takeThought } = useThoughts(pet, watched, scene);
+
+	const isChatting = open === "pressed" && (isFree || errand.kind === "asleep");
+	const isActing = acts.length > 0;
+	const isHeld = !isActing && (open === "pressed" || (isReached && isFree));
+
+	const routine = useRoutine(
+		pet,
+		errand.kind === "told" && errand.ended.failed !== undefined ? "failed" : errand.kind,
+		{
+			freedom: isObeying && props.freedom !== "still" ? "stay" : props.freedom,
+			isHeld: isOpen || isActing || isThinking || isReached,
+			start: post?.at,
+			isUp: seat !== undefined,
+			hasNews: hasThought,
+			explore: () => world.seek("around", false),
+			comeDown: world.leave,
+			line: () => {
+				const thought = takeThought();
+
+				if (thought !== undefined) {
+					return { say: thought.say, mood: thought.feels === undefined ? "calm" : FEELS[thought.feels] };
+				}
+
+				const own = anyOf(errand.kind === "work" ? pet.says?.work : pet.says?.calm);
+
+				return own === undefined ? undefined : { say: own, mood: "calm" };
+			},
+		},
+	);
+
+	const { now, settle, perform, cheer } = routine;
+	const home = isOver ? room - CLEAR - slot * (width + GAP) : Math.min(room, slot * (width - GAP));
+	const onFloor = Math.round(floor.left + (now.at === undefined ? Math.max(0, home) : now.at * range));
+	const x = seat === undefined ? onFloor : ground.left + seat.offset;
+	const glance = useGlance(x + width / 2, ground.bottom + height / 2);
+	const left = now.left ?? (isFree && now.mood === "calm" ? glance : undefined);
+	const goal = { ground, x, mood: now.mood, left, look: world.look };
+	const { shown, body, carry, drop } = useWalk(pet, goal, grounds, width, { isHeld });
+
+	const { leave } = world;
+
+	useEffect(() => {
+		if (!isFree) {
+			leave();
+		}
+	}, [isFree, leave]);
+
+	const blocked = useRef(0);
+
+	const stepAside = useEffectEvent(() => {
+		const isBlocking = !isOutOfTheWay(floor, x, { width, height });
+		blocked.current = isBlocking ? blocked.current + 1 : 0;
+
+		// A page that loads or changes has things there for a moment.
+		if (blocked.current >= ASIDE_LOOKS) {
+			const at = freeSpot(floor, range, (x - floor.left) / Math.max(1, range), { width, height });
+
+			if (at !== undefined) {
+				settle(at);
+			}
+		}
+	});
+
+	const mayBeInTheWay = isFree && isOver && seat === undefined && !isHeld && !isActing && shown.isThere;
+
+	useEffect(() => {
+		if (!mayBeInTheWay) {
+			return undefined;
+		}
+
+		const timer = setInterval(stepAside, ASIDE_MS);
+
+		return () => {
+			clearInterval(timer);
+		};
+	}, [mayBeInTheWay]);
+
+	const goTo = (place: Place) => {
+		obey(true);
+
+		if (place !== "box" && place !== "home" && place !== "corner") {
+			settle(now.at);
+
+			if (!world.seek(place satisfies Aloft, true)) {
+				say(t("cantGetThere"));
+			}
+
+			return;
+		}
+
+		world.leave();
+		const isLeft = place !== "box" && grounds.rail !== undefined;
+		const at = { box: 0.75, home: undefined, corner: isLeft ? 0 : 1 }[place];
+		settle(at);
+		onPost({ over: !isLeft, at });
+	};
+
+	/** Starts `act`, and answers how long it takes at least. */
+	const begin = useEffectEvent(({ go, trick, be }: Act): number => {
+		if (go !== undefined) {
+			goTo(go);
+		}
+
+		if (be === "asleep" || be === "awake") {
+			onSleep(be === "asleep");
+		}
+
+		if (be === "stay" || be === "free") {
+			obey(undefined);
+			onPost({ stays: be === "stay" });
+		}
+
+		const known = [learned].find((one) => one?.name === trick) ?? trickOf(pet, trick ?? "");
+
+		if (known !== undefined) {
+			perform(known);
+		}
+
+		return Math.max(go === undefined ? 0 : GO_LEAST_MS, known === undefined ? 0 : msOf(known));
+	});
+
+	const isThereNow = useEffectEvent(() => shown.isThere);
+
+	const finish = useEffectEvent((done: Act) => {
+		const [, ...others] = acts;
+
+		if (acts[0] !== done) {
+			return;
+		}
+
+		setActs(others);
+
+		// Kept once it was shown: the first trick turns the pet everyone starts with into one of the person's own.
+		if (learned !== undefined && others.length === 0) {
+			setLearned(undefined);
+			onLearn(learned);
+		}
+	});
+
+	const [act] = acts;
+
+	useEffect(() => {
+		if (act === undefined) {
+			return undefined;
+		}
+
+		const until = performance.now() + begin(act);
+
+		const timer = setInterval(() => {
+			if (performance.now() >= until && (act.go === undefined || isThereNow())) {
+				finish(act);
+			}
+		}, ACT_LOOK_MS);
+
+		return () => {
+			clearInterval(timer);
+		};
+	}, [act]);
+
+	const answer = (text: string | undefined) => {
+		say(text);
+
+		if (text !== undefined) {
+			setTalk((before) => [...before, { who: "pet", text } as const].slice(-TALK_KEPT));
+		}
+	};
+
+	const stroke = () => {
+		setHearts((before) => before + 1);
+		cheer();
+		perform(PURR);
+		say(anyOf(pet.says?.petted));
+	};
+
+	const tell = async (text: string) => {
+		setTalk((before) => [...before, { who: "person", text } as const].slice(-TALK_KEPT));
+		const order = orderIn(text, pet);
+
+		if (order === "petted") {
+			stroke();
+		} else if (order !== undefined) {
+			answer(anyOf([t("okay"), t("onMyWay"), t("yesBoss")]));
+			setActs(order);
+		} else if (thinksIn === undefined) {
+			answer(t("cantThink"));
+		} else {
+			const told = await hear(thinksIn, pet, { text, talk: [...talk], scene: scene() });
+
+			if (told === undefined) {
+				answer(t("cantThink"));
+
+				return;
+			}
+
+			const made = told.learned;
+			const isShown = made === undefined || told.acts.some(({ trick }) => trick === made.name);
+			setLearned(made);
+			answer(told.say);
+			setActs(isShown ? told.acts : [...told.acts, { trick: made.name }]);
+		}
+	};
+
+	const waiting = errand.kind === "ask" || errand.kind === "nap" ? errand.asked : NONE;
+
+	const poke = (at: number) => {
+		if (waiting.length > 0 || errand.kind === "told" || errand.kind === "meet") {
+			onOpen(!isOpen);
+
+			return;
+		}
+
+		const count = at - pokes.at < POKES_MS ? pokes.count + 1 : 1;
+		setPokes({ count, all: pokes.all + 1, at });
+		onOpen(true);
+
+		if (isFree && !isActing) {
+			perform(pokeOf(pet, count));
+			say(anyOf(pet.says?.poked) ?? t("poked"));
+		}
+	};
+
+	const hands = useHands({
+		onPoke: () => {
+			poke(performance.now());
+		},
+		onStroke: () => {
+			if (isFree && !isActing) {
+				stroke();
+			}
+		},
+		onCarry: ({ x: handX, y }) => {
+			setActs([]);
+			onOpen(false);
+			carry({ x: handX - width / 2, bottom: window.innerHeight - y - height * HELD });
+		},
+		onDrop: ({ x: handX, y }) => {
+			const under = isFree ? world.settleUnder(handX, y) : undefined;
+
+			if (under !== undefined) {
+				obey(true);
+				drop(under.ground, under.ground.left + under.offset);
+
+				return;
+			}
+
+			world.leave();
+			const { rail, box } = grounds;
+			const isHome = rail !== undefined && handX < rail.right;
+			const onto: Ground = isHome ? rail : box;
+			const reach = Math.max(1, onto.right - onto.left - width - (isHome ? 0 : CLEAR));
+			const at = Math.min(1, Math.max(0, (handX - width / 2 - onto.left) / reach));
+			settle(at);
+			onPost({ over: !isHome, at });
+			drop(onto, Math.round(onto.left + at * reach));
+		},
+	});
+
+	const leaveOff = useEffectEvent((event: Event) => {
+		const isOutside = !(event.target instanceof Node) || body.current?.contains(event.target) !== true;
+
+		if (event instanceof KeyboardEvent ? event.key === "Escape" : isChatting && isOutside) {
+			onOpen(false);
+		}
+	});
+
+	useEffect(() => {
+		if (!isOpen) {
+			return undefined;
+		}
+
+		document.addEventListener("keydown", leaveOff);
+		document.addEventListener("pointerdown", leaveOff);
+
+		return () => {
+			document.removeEventListener("keydown", leaveOff);
+			document.removeEventListener("pointerdown", leaveOff);
+		};
+	}, [isOpen]);
+
+	const isThere = open === "pressed" || (shown.ground === ground.name && shown.isThere);
+
+	const note = () => {
+		const line = isFree ? (said ?? now.line) : undefined;
+
+		const isOnItsWay = isActing && !shown.isThere;
+
+		if (isChatting && !isOnItsWay) {
+			return (
+				<ChatNote
+					isAsleep={errand.kind === "asleep"}
+					isThinking={isThinking}
+					line={said ?? now.line}
+					onClose={() => {
+						onOpen(false);
+					}}
+					onTell={(text) => void tell(text)}
+					pet={pet}
+					pokes={pokes.all}
+					working={errand.kind === "work" ? errand.working : []}
+				/>
+			);
+		}
+
+		if (!isThere && !isOnItsWay) {
+			return null;
+		}
+
+		if (errand.kind === "told") {
+			return <ToldNote ended={errand.ended} key={errand.ended.session} onDone={onTold} pet={pet} />;
+		}
+
+		if (isOpen && waiting.length > 0) {
+			return (
+				<AskNote
+					asked={waiting}
+					folds={open === "itself"}
+					onClose={() => {
+						onOpen(false);
+					}}
+					onLater={onLater}
+					pet={pet}
+				/>
+			);
+		}
+
+		return line === undefined ? null : <p className={styles["line"]}>{line}</p>;
+	};
+
+	const side = () => {
+		const { isRight, isHigh } = shown;
+
+		if (isHigh) {
+			return isRight ? "before-down" : "after-down";
+		}
+
+		if (isChatting || seat !== undefined || !shown.isThere) {
+			return isRight ? "above" : "above-start";
+		}
+
+		if (!isOver) {
+			return "after";
+		}
+
+		return isAlone && x > NOTE_WIDE ? "before" : "above";
+	};
+
+	const style: CSSProperties & Record<"--above", string> = {
+		inlineSize: width,
+		blockSize: height,
+		"--above": `${String(ground.bottom + height)}px`,
+	};
+
+	return (
+		<div
+			className={styles["resident"]}
+			data-doing={errand.kind}
+			data-ground={shown.ground}
+			data-pet={pet.name}
+			ref={body}
+			style={style}
+		>
+			<button
+				aria-expanded={isOpen}
+				aria-label={waiting.length > 0 ? t("petWaits", pet.name, waiting.length) : pet.name}
+				className={styles["body"]}
+				{...hands}
+				onPointerEnter={() => {
+					setReached(true);
+				}}
+				onPointerLeave={() => {
+					setReached(false);
+				}}
+				type="button"
+			>
+				<Posed pet={pet} scale={scale} shown={shown} step={routine.step} trick={routine.trick} />
+				{hearts === 0 ? null : <Hearts key={hearts} />}
+			</button>
+			{waiting.length > 0 && !(isOpen && isThere) ? <Badge count={waiting.length} /> : null}
+			<div aria-live="polite" className={styles["said"]} data-side={side()}>
+				{note()}
+			</div>
+		</div>
+	);
+}
+
+const NONE: readonly RequestView[] = [];
+
+function Hearts(): ReactNode {
+	return (
+		<span aria-hidden="true" className={styles["hearts"]} data-pet-hearts="">
+			<i>♥</i>
+			<i>♥</i>
+			<i>♥</i>
+		</span>
+	);
+}
+
+/** What it sees, in words for a model. */
+function sceneOf(props: {
+	readonly errand: Errand;
+	readonly watched: SelectionRow | undefined;
+	readonly where: string;
+}): string {
+	const { errand, watched, where } = props;
+	const spots: Partial<Record<string, string>> = { rail: "the foot of the sidebar", box: "the message box" };
+	const working = errand.kind === "work" ? errand.working.map(({ name }) => `"${name}"`) : [];
+	const now = new Date().toLocaleString("en", { weekday: "long", hour: "2-digit", minute: "2-digit" });
+
+	return [
+		`It is ${now} where the person is. You are on ${spots[where] ?? where}.`,
+		watched === undefined ? "" : `The session on the screen is "${watched.name}".`,
+		working.length === 0 ? "No agent works right now." : `Agents work in: ${working.join(", ")}.`,
+	]
+		.join(" ")
+		.slice(0, 2000);
+}
+
+/** A value that is forgotten after `ms`. */
+function useForAWhile<T>(ms: number) {
+	const [held, setHeld] = useState<{ readonly value: T | undefined }>({ value: undefined });
+
+	useEffect(() => {
+		if (held.value === undefined) {
+			return undefined;
+		}
+
+		const timer = setTimeout(setHeld, ms, { value: undefined });
+
+		return () => {
+			clearTimeout(timer);
+		};
+	}, [held, ms]);
+
+	return [
+		held.value,
+		(value: T | undefined) => {
+			setHeld({ value });
+		},
+	] as const;
+}
+
+/** Whether a pointer that comes near is on its left; `undefined` while none is near. */
+function useGlance(x: number, up: number): boolean | undefined {
+	const [isLeft, setLeft] = useState<boolean>();
+	const at = useRef({ x, up });
+
+	useEffect(() => {
+		at.current = { x, up };
+	}, [x, up]);
+
+	useEffect(() => {
+		const look = ({ clientX, clientY }: PointerEvent) => {
+			const { x: own, up: high } = at.current;
+			const far = Math.hypot(clientX - own, window.innerHeight - clientY - high);
+
+			// A pointer right over it is a hand: it holds still for that.
+			if (Math.abs(clientX - own) > 40 || far > NEAR) {
+				setLeft(far > NEAR ? undefined : clientX < own);
+			}
+		};
+
+		document.addEventListener("pointermove", look, { passive: true });
+
+		return () => {
+			document.removeEventListener("pointermove", look);
+		};
+	}, []);
+
+	return isLeft;
+}

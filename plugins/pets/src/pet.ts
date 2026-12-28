@@ -73,12 +73,62 @@ const GAITS = ["walk", "hop", "float", "slide", "roll"] as const;
 
 const Lines = arr(str({ min: 1, max: 80 }), { max: 12 });
 
+const Trait = int({ min: 0, max: 10 });
+
+export const Nature = obj({ lively: opt(Trait), curious: opt(Trait), friendly: opt(Trait), sleepy: opt(Trait) });
+
+/** What a pet is like, each from 0 to 10; 5 without. */
+export type Nature = Static<typeof Nature>;
+
+const Step = obj({
+	ms: int({ min: 40, max: 4000 }),
+	mood: opt(oneOf(...MOODS)),
+	/** Where it is by the end of the step, in its own pixels from where it stands: right, down. */
+	by: opt(arr(int({ min: -40, max: 40 }), { min: 2, max: 2 })),
+	/** How far it is turned by the end of the step, in degrees. */
+	turn: opt(int({ min: -1080, max: 1080 })),
+	/** How wide and how high it is by the end of the step, in percent. */
+	stretch: opt(arr(int({ min: 20, max: 200 }), { min: 2, max: 2 })),
+	left: opt(bool()),
+});
+
+/** One movement of a trick. */
+export type Step = Static<typeof Step>;
+
+/** Something a pet can do on the spot, one step after the other. */
+export const Trick = obj({
+	name: str({ min: 1, max: 30 }),
+	says: opt(str({ min: 1, max: 80 })),
+	/** What it wears or holds meanwhile, with colours of its own. */
+	parts: opt(arr(Part, { max: 20 })),
+	colours: opt(Colours),
+	steps: arr(Step, { min: 1, max: 24 }),
+	times: opt(int({ min: 1, max: 8 })),
+});
+
+export type Trick = Static<typeof Trick>;
+
+export const TRICKS_MAX = 24;
+
 const SHARED = {
 	pet: lit(PETS_VERSION),
 	name: str({ min: 1, max: 40 }),
 	about: str({ max: 200 }),
+	nature: opt(Nature),
 	/** What it says now and then. */
-	says: opt(obj({ calm: opt(Lines), work: opt(Lines), ask: opt(Lines), done: opt(Lines), failed: opt(Lines) })),
+	says: opt(
+		obj({
+			calm: opt(Lines),
+			work: opt(Lines),
+			ask: opt(Lines),
+			done: opt(Lines),
+			failed: opt(Lines),
+			poked: opt(Lines),
+			petted: opt(Lines),
+		}),
+	),
+	/** What it learned to do, beside what every pet can. */
+	tricks: opt(arr(Trick, { max: TRICKS_MAX })),
 };
 
 const Drawn = obj({
@@ -120,10 +170,37 @@ export function problemsOf(value: unknown): readonly string[] {
 		return [typeof wrong === "string" ? wrong : JSON.stringify(wrong)];
 	}
 
-	return "sheet" in (value as Pet) ? [] : problemsIn(value as Drawn);
+	const pet = value as Pet;
+
+	return "sheet" in pet
+		? []
+		: [...problemsIn(pet), ...(pet.tricks ?? []).flatMap((trick) => trickProblems(pet, trick))];
 }
 
-function problemsIn({ colours, outline, parts }: Drawn): readonly string[] {
+/** What keeps `value` from being a trick of `pet`. */
+export function trickProblemsOf(pet: Pick<Drawn, "colours">, value: unknown): readonly string[] {
+	const wrong = checkValue(Trick, value);
+
+	if (wrong !== undefined) {
+		return [typeof wrong === "string" ? wrong : JSON.stringify(wrong)];
+	}
+
+	return trickProblems(pet, value as Trick);
+}
+
+function trickProblems(
+	{ colours }: Pick<Drawn, "colours">,
+	{ name, colours: own = [], parts = [] }: Trick,
+): readonly string[] {
+	const taken = own.filter(({ key, hex }) => colours.some((one) => one.key === key && one.hex !== hex));
+
+	return [
+		...taken.map(({ key }) => `${name}: the pet already has a colour named "${key}".`),
+		...problemsIn({ colours: [...colours, ...own], parts }),
+	];
+}
+
+function problemsIn({ colours, outline, parts }: Pick<Drawn, "colours" | "outline" | "parts">): readonly string[] {
 	const known = new Set(colours.map(({ key }) => key));
 	const problems: string[] = [];
 

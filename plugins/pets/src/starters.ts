@@ -11,6 +11,7 @@ const PIP: Drawn = {
 	pet: 1,
 	name: "Pip",
 	about: "An orange cat who loves mail.",
+	nature: { lively: 6, curious: 9, friendly: 7, sleepy: 5 },
 	says: {
 		calm: [
 			"I sat on the diff. It is warm.",
@@ -21,6 +22,8 @@ const PIP: Drawn = {
 		ask: ["Mail! It's for you."],
 		done: ["All done. Pets, please."],
 		failed: ["It fell. I didn't push it."],
+		poked: ["Do that again and I sit on Enter.", "Mrrp?"],
+		petted: ["Left ear. Left ear!", "Fine. Five more minutes."],
 	},
 	size: [21, 19],
 	colours: [
@@ -51,12 +54,15 @@ const MOSS: Drawn = {
 	pet: 1,
 	name: "Moss",
 	about: "A mossy axolotl who naps a lot.",
+	nature: { lively: 3, curious: 5, friendly: 6, sleepy: 10 },
 	says: {
 		calm: ["Regrew a leg. Slow day.", "Floating counts as working."],
 		work: ["Bubbling along."],
 		ask: ["Someone needs a yes or a no."],
 		done: ["Done. Nap?"],
 		failed: ["It broke. It can grow back."],
+		poked: ["Squish.", "I was nearly asleep."],
+		petted: ["Bloop.", "Mind the gills."],
 	},
 	size: [23, 17],
 	colours: [
@@ -91,12 +97,15 @@ const BOLT: Drawn = {
 	pet: 1,
 	name: "Bolt",
 	about: "A small blue robot with an antenna.",
+	nature: { lively: 7, curious: 7, friendly: 6, sleepy: 2 },
 	says: {
 		calm: ["Dusting the cache.", "Beep. That was a joke."],
 		work: ["Watching the watchers."],
 		ask: ["Input required. Yours."],
 		done: ["Task complete. Lamp on."],
 		failed: ["Error. I turned my lamp red."],
+		poked: ["Button found. It is me.", "Input received."],
+		petted: ["Affection.exe is running.", "My fan just sped up."],
 	},
 	size: [17, 20],
 	colours: [
@@ -141,12 +150,15 @@ const BOO: Drawn = {
 	pet: 1,
 	name: "Boo",
 	about: "A shy ghost who only haunts failing tests.",
+	nature: { lively: 4, curious: 8, friendly: 4, sleepy: 6 },
 	says: {
 		calm: ["Haunting an old branch.", "Boo. Sorry."],
 		work: ["I look over their shoulders. Politely."],
 		ask: ["Boo! A question."],
 		done: ["It passed on. In a good way."],
 		failed: ["It wasn't me this time."],
+		poked: ["You can touch me?!", "Eep."],
+		petted: ["Nobody has done that since 1883.", "Cold hands? Same."],
 	},
 	size: [17, 18],
 	colours: [
@@ -186,12 +198,15 @@ const BREW: Drawn = {
 	pet: 1,
 	name: "Brew",
 	about: "A teapot that boils when somebody has to decide.",
+	nature: { lively: 5, curious: 4, friendly: 9, sleepy: 4 },
 	says: {
 		calm: ["Short and stout. Thanks for asking.", "Steeping."],
 		work: ["Keep it hot, they are at it."],
 		ask: ["I'm boiling over. Please decide."],
 		done: ["Poured. Enjoy."],
 		failed: ["Spilled a bit."],
+		poked: ["Careful, hot.", "Clink."],
+		petted: ["That's my good side.", "Warming up."],
 	},
 	size: [24, 18],
 	colours: [
@@ -239,12 +254,15 @@ const PRICKLE: Drawn = {
 	pet: 1,
 	name: "Prickle",
 	about: "A cactus who is softer than it looks.",
+	nature: { lively: 2, curious: 4, friendly: 5, sleepy: 6 },
 	says: {
 		calm: ["No hugs before standup.", "Watered in spring. I'm good."],
 		work: ["Standing still, professionally."],
 		ask: ["A thorny one for you."],
 		done: ["It bloomed!"],
 		failed: ["Ouch. That was sharp."],
+		poked: ["Bold of you.", "You first. Ow?"],
+		petted: ["Nobody ever does that.", "Mind the... never mind. Go on."],
 	},
 	size: [19, 21],
 	colours: [

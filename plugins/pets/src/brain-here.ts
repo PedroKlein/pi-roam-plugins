@@ -1,0 +1,133 @@
+// The way from the page to the model that thinks for the pets: the one of the session on screen, else of the last used.
+import { type SelectionRow, sessionOf, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
+import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import { useAction, useHost } from "@earendil-works/pi-roam/v1/web";
+import { useEffect, useEffectEvent, useState } from "react";
+import { type Answer, Brain, type Heard, type Thought } from "../contract.ts";
+import type { Pet } from "./pet.ts";
+import { trickNames } from "./tricks.ts";
+
+const LOOK_MS = 5000;
+const MUSE_MS = 6 * 60_000;
+const STALE_MS = 20 * 60_000;
+const DRAWING_MAX = 40_000;
+
+type ToldPet = Pick<Heard, "text" | "talk" | "scene">;
+
+/** Asks a session's model what it makes of what a pet was told. */
+export function useHear(): {
+	readonly isThinking: boolean;
+	/** `undefined` when it couldn't. */
+	readonly hear: (session: WorkspaceId, pet: Pet, heard: ToldPet) => Promise<Answer | undefined>;
+} {
+	const host = useHost();
+	const thinking = useAction();
+
+	return {
+		isThinking: thinking.pending,
+		hear: async (session, pet, heard) => {
+			const done = await thinking.run(async (context) =>
+				host.root(async (ctx) => {
+					const brain = withTicks(await ctx.get(Brain, { session: sessionOf(session) }), "send");
+
+					return brain?.hear({ ...heard, pet: selfOf(pet), tricks: [...trickNames(pet)], ...drawingOf(pet) }, ctx);
+				}, context),
+			);
+
+			return done.kind === "done" ? done.value : undefined;
+		},
+	};
+}
+
+/** What `pet` could say about the session on screen, asked for only after something happened there. */
+export function useThoughts(
+	pet: Pet,
+	shown: SelectionRow | undefined,
+	sceneNow: () => string,
+): {
+	readonly hasThought: boolean;
+	readonly takeThought: () => Thought | undefined;
+} {
+	const host = useHost();
+	const thinking = useAction();
+	const [thoughts, setThoughts] = useState<readonly Thought[]>([]);
+	const session = shown?.row as WorkspaceId | undefined;
+	const answeredAt = (shown?.summary as SessionSummary | null | undefined)?.answeredAt ?? 0;
+
+	const muse = useEffectEvent(() => {
+		const { at, about } = mused;
+
+		if (Date.now() - at > STALE_MS) {
+			setThoughts([]);
+		}
+
+		const now = `${session ?? ""} ${String(answeredAt)}`;
+
+		if (
+			session === undefined ||
+			answeredAt === 0 ||
+			about === now ||
+			Date.now() - at < MUSE_MS ||
+			!document.hasFocus()
+		) {
+			return;
+		}
+
+		mused = { at: Date.now(), about: now };
+
+		void thinking
+			.run(async (context) =>
+				host.root(async (ctx) => {
+					const brain = withTicks(await ctx.get(Brain, { session: sessionOf(session) }), "send");
+
+					return brain?.muse({ pet: selfOf(pet), scene: sceneNow() }, ctx);
+				}, context),
+			)
+			.then((done) => {
+				if (done.kind === "done" && done.value !== undefined) {
+					setThoughts(done.value);
+				}
+			});
+	});
+
+	useEffect(() => {
+		const timer = setInterval(muse, LOOK_MS);
+
+		return () => {
+			clearInterval(timer);
+		};
+	}, []);
+
+	const [next] = mused.about.startsWith(`${session ?? ""} `) ? thoughts : [];
+
+	return {
+		hasThought: next !== undefined,
+		takeThought: () => {
+			setThoughts((before) => before.slice(1));
+
+			return next;
+		},
+	};
+}
+
+/** When and about what a model was last asked for thoughts, for all pets of this page. */
+let mused = { at: 0, about: "" };
+
+function selfOf({ name, about, nature, says }: Pet): Heard["pet"] {
+	const lines = Object.values(says ?? {})
+		.flat()
+		.slice(0, 12);
+
+	return { name, about, lines, ...(nature === undefined ? {} : { nature }) };
+}
+
+function drawingOf(pet: Pet): Pick<Heard, "drawing"> {
+	if ("sheet" in pet) {
+		return {};
+	}
+
+	const { size, colours, parts } = pet;
+	const drawing = JSON.stringify({ size, colours, parts });
+
+	return drawing.length > DRAWING_MAX ? {} : { drawing };
+}

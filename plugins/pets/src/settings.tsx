@@ -8,7 +8,7 @@ import {
 	usePreference,
 } from "@earendil-works/pi-roam/v1/web/preferences";
 import type { ReactElement } from "react";
-import { Failed, Finished, Free, Meets, Questions, Size, type Way } from "../contract.ts";
+import { Failed, Finished, Free, Meets, Questions, Size, Thinks, type Way } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { useWords, type Words } from "./words.ts";
 
@@ -31,11 +31,13 @@ export const SETTINGS: readonly PreferenceView[] = [
 		messages.message("free"),
 		messages.message("freeHint"),
 		choiceOf(Free, [
+			{ value: "explore", label: "wayExplore" },
 			{ value: "wander", label: "wayWander" },
 			{ value: "still", label: "wayStill" },
 			{ value: "hide", label: "wayHide" },
 		]),
 	),
+	row(Thinks, messages.message("thinks"), messages.message("thinksHint"), switchOf(Thinks)),
 	row(
 		Size,
 		messages.message("size"),
@@ -46,7 +48,7 @@ export const SETTINGS: readonly PreferenceView[] = [
 			{ value: "large", label: "wayLarge" },
 		]),
 	),
-	row(Meets, messages.message("meets"), messages.message("meetsHint"), MeetsRow),
+	row(Meets, messages.message("meets"), messages.message("meetsHint"), switchOf(Meets)),
 ];
 
 function row(
@@ -80,25 +82,27 @@ function choiceOf<T extends string>(preference: Preference<T>, options: Options<
 	};
 }
 
-function MeetsRow({ label, description }: PreferenceControlProps): ReactElement {
-	const [on, set] = usePreference(Meets);
-	const saving = useAction();
+function switchOf(preference: Preference<boolean>) {
+	return function Switch({ label, description }: PreferenceControlProps): ReactElement {
+		const [on, set] = usePreference(preference);
+		const saving = useAction();
 
-	return (
-		<>
-			<SwitchRow
-				checked={on}
-				description={description}
-				label={label}
-				onChange={(next) => {
-					void saving.overlap(async (ctx) => set(next, ctx));
-				}}
-			/>
-			{saving.error === undefined ? null : (
-				<li>
-					<ErrorLine text={saving.error} />
-				</li>
-			)}
-		</>
-	);
+		return (
+			<>
+				<SwitchRow
+					checked={on}
+					description={description}
+					label={label}
+					onChange={(next) => {
+						void saving.overlap(async (ctx) => set(next, ctx));
+					}}
+				/>
+				{saving.error === undefined ? null : (
+					<li>
+						<ErrorLine text={saving.error} />
+					</li>
+				)}
+			</>
+		);
+	};
 }

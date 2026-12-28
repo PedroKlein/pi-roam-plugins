@@ -1,62 +1,40 @@
 // The person's pets on whatever page shows: each lives at the sidebar's foot, does its own thing, and comes over to the
 // message box when somebody it looks after has a question.
-import type { RequestView, SelectionRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { useAction, useCommand, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
+import { type RequestView, uuidv7, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
+import { useAction, useCommand, useHeld, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
-import {
-	type CSSProperties,
-	type PointerEvent,
-	type ReactNode,
-	useEffect,
-	useEffectEvent,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
 	AsleepUntil,
 	Failed,
 	Finished,
 	Free,
+	type FreeTime,
 	type Owned,
 	type Post,
 	Posts,
 	Questions,
 	Size,
+	Thinks,
 	type Way,
 } from "../contract.ts";
-import { type PlaceHere, useAsked, useEnded, useMine, usePlaces, useSessions } from "./around.ts";
+import { type MyPets, useAsked, useEnded, useMine, usePlaces, useSessions, useShown } from "./around.ts";
 import { keeperOf } from "./care.ts";
 import { CallOver, SendHome } from "./commands.ts";
 import { useMeeting, Visitors } from "./meeting.tsx";
-import { AskNote, Badge, StatusNote, ToldNote } from "./notes.tsx";
-import styles from "./pets.module.css";
-import { type Freedom, useRoutine } from "./routine.ts";
-import { type Ended, isWorking } from "./runs.ts";
-import { Sprite, spriteSize } from "./sprite.tsx";
-import { type Grounds, useGrounds, useWalk } from "./walk.ts";
-import { useWords } from "./words.ts";
+import { TRICKS_MAX, type Trick } from "./pet.ts";
+import { type Errand, Resident, type ResidentProps } from "./resident.tsx";
+import { type Freedom, useTypingSense } from "./routine.ts";
+import { isWorking } from "./runs.ts";
+import { type Grounds, useGrounds } from "./walk.ts";
 
+const CURRENT = ["current"] as const;
 const SHOWN_MAX = 4;
 const LATER_MS = 15 * 60_000;
-const GAP = 8;
-/** A press that moves further than this carries the pet. */
-const HAND = 6;
-const NOTE_WIDE = 340;
-/** Where a hand holds it, from its feet up. */
-const HELD = 0.5;
-/** Pi shows who is there at the message box's top right corner. */
-const CLEAR = 100;
+const HOUR_MS = 3_600_000;
 
 export const SCALES = { small: 2, normal: 3, large: 4 } as const;
-
-/** What a pet is up to, the most pressing first. */
-type Errand =
-	| { readonly kind: "asleep" }
-	| { readonly kind: "ask" | "nap"; readonly asked: readonly RequestView[] }
-	| { readonly kind: "told"; readonly ended: Ended }
-	| { readonly kind: "meet" }
-	| { readonly kind: "work" | "free"; readonly working: readonly SelectionRow[] };
 
 const PRESSING: readonly Errand["kind"][] = ["ask", "told", "meet", "nap", "work", "free", "asleep"];
 
@@ -65,11 +43,30 @@ export function PetsHere(): ReactNode {
 	const [asleepUntil] = usePreference(AsleepUntil);
 	const isAsleep = useBefore(asleepUntil);
 
-	return mine === undefined ? null : <Residents isAsleep={isAsleep} pets={mine.pets} />;
+	const grounds = useGrounds();
+
+	// Where each was put has to be known before the first look at it.
+	const isPlaced = useHeld(MyPreferences, { key: Posts.name }, CURRENT).kind === "ready";
+	const [wasPlaced, setPlaced] = useState(isPlaced);
+	const posts = usePosts();
+
+	if (isPlaced && !wasPlaced) {
+		setPlaced(true);
+	}
+
+	return mine === undefined || grounds === undefined || !wasPlaced ? null : (
+		<Residents grounds={grounds} isAsleep={isAsleep} mine={mine.send} pets={mine.pets} posts={posts} />
+	);
 }
 
-function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readonly isAsleep: boolean }): ReactNode {
-	const grounds = useGrounds();
+function Residents(props: {
+	readonly pets: readonly Owned[];
+	readonly isAsleep: boolean;
+	readonly grounds: Grounds;
+	readonly mine: MyPets["send"];
+	readonly posts: ReturnType<typeof usePosts>;
+}): ReactNode {
+	const { pets, isAsleep, grounds, mine } = props;
 	const places = usePlaces();
 	const rows = useSessions();
 	const asked = useAsked();
@@ -85,7 +82,15 @@ function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readon
 	const [open, setOpen] = useOpenNote(isNapping ? undefined : waiting.at(-1));
 	const meeting = useMeeting(pets, places, rows, isAsleep || grounds.box.name !== "box");
 
-	const { postOf, post, postAll } = usePosts();
+	const [thinks] = usePreference(Thinks);
+	const [, setAsleepUntil] = usePreference(AsleepUntil);
+	const saving = useAction();
+	const shown = useShown();
+	const here = rows?.find(({ row }) => row === shown);
+
+	useTypingSense();
+
+	const { postOf, post, postAll } = props.posts;
 	const isNarrow = useNarrowViewport();
 
 	useCommand(CallOver, () => {
@@ -181,6 +186,17 @@ function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readon
 		return { slot: row.findIndex(({ owned }) => owned.id === id), isAlone: row.length === 1 };
 	};
 
+	const learn = ({ id, pet, place }: Owned, trick: Trick) => {
+		const others = (pet.tricks ?? []).filter(({ name }) => name !== trick.name);
+		const tricks = [...others, trick].slice(-TRICKS_MAX);
+		const kept = id === "" ? uuidv7() : id;
+		void saving.overlap(async (ctx) => mine.keep({ id: kept, pet: { ...pet, tricks }, place }, ctx));
+
+		if (kept !== id) {
+			post(kept, { ...postOf(id), pet: kept });
+		}
+	};
+
 	return (
 		<div data-pets="">
 			{all.map(({ owned, errand, isOver }) => (
@@ -189,7 +205,7 @@ function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readon
 					grounds={grounds}
 					isOver={isOver}
 					key={owned.id}
-					freedom={free === "wander" ? freedomOf(postOf(owned.id)) : "still"}
+					freedom={freedomOf(free, postOf(owned.id))}
 					onLater={() => {
 						setNapUntil(Date.now() + LATER_MS);
 						setOpen(undefined);
@@ -200,12 +216,19 @@ function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readon
 					onPost={(change) => {
 						post(owned.id, change);
 					}}
+					onLearn={(trick) => {
+						learn(owned, trick);
+					}}
+					onSleep={(sleeps) => {
+						void saving.overlap(async (ctx) => setAsleepUntil(sleeps ? Date.now() + HOUR_MS : 0, ctx));
+					}}
 					onTold={told}
 					open={noteOf(owned.id)}
 					owned={owned}
-					places={places}
 					post={isNarrow ? undefined : postOf(owned.id)}
 					scale={SCALES[size]}
+					thinksIn={(here ?? rows?.[0])?.row as WorkspaceId | undefined}
+					watched={thinks && here !== undefined && of(here.row as WorkspaceId) === owned.id ? here : undefined}
 					{...rowOf(owned, isOver)}
 				/>
 			))}
@@ -214,8 +237,12 @@ function Residents({ pets, isAsleep }: { readonly pets: readonly Owned[]; readon
 	);
 }
 
-function freedomOf({ stays }: Post): Freedom {
-	return stays ? "stay" : "wander";
+function freedomOf(free: FreeTime, { stays }: Post): Freedom {
+	if (free === "still" || free === "hide") {
+		return "still";
+	}
+
+	return stays ? "stay" : free;
 }
 
 /** Where the person told each pet to be. */
@@ -234,7 +261,7 @@ function usePosts() {
 
 	const set = (changed: readonly Post[]) => {
 		const next = [...posts.filter(({ pet }) => !changed.some((one) => one.pet === pet)), ...changed].filter(
-			({ over, stays }) => over || stays,
+			({ over, stays, at }) => over || stays || at !== undefined,
 		);
 
 		setOwn({ posts: next, over: saved });
@@ -253,210 +280,6 @@ function usePosts() {
 }
 
 const NONE: readonly RequestView[] = [];
-
-interface ResidentProps {
-	readonly owned: Owned;
-	readonly errand: Errand;
-	readonly grounds: Grounds;
-	readonly isOver: boolean;
-	/** Its place among the pets on the same ground. */
-	readonly slot: number;
-	readonly isAlone: boolean;
-	readonly scale: number;
-	readonly freedom: Freedom;
-	readonly post: Post | undefined;
-	/** Whether its note is open, and whether it opened by itself. */
-	readonly open: "itself" | "pressed" | undefined;
-	readonly places: readonly PlaceHere[];
-	readonly onOpen: (isOpen: boolean) => void;
-	readonly onLater: () => void;
-	readonly onPost: (change: Partial<Post>) => void;
-	readonly onTold: (ended: Ended) => void;
-}
-
-function Resident(props: ResidentProps): ReactNode {
-	const { owned, errand, grounds, isOver, slot, isAlone, scale, freedom, open, places, post } = props;
-	const { onOpen, onLater, onPost, onTold } = props;
-
-	const t = useWords();
-	const { pet } = owned;
-	const isOpen = open !== undefined;
-	const [width, height] = spriteSize(pet, scale);
-	const ground = isOver ? grounds.box : (grounds.rail ?? grounds.box);
-	const room = Math.max(0, ground.right - ground.left - width);
-
-	const range = isOver ? Math.max(0, room - CLEAR) : room;
-
-	const {
-		now: routine,
-		settle,
-		perform,
-	} = useRoutine(
-		pet,
-		errand.kind === "told" && errand.ended.failed !== undefined ? "failed" : errand.kind,
-		freedom,
-		isOpen,
-	);
-
-	const home = isOver ? room - CLEAR - slot * (width + GAP) : Math.min(room, slot * (width - GAP));
-	const x = Math.round(ground.left + (routine.at === undefined ? Math.max(0, home) : routine.at * range));
-	const goal = { ground, x, mood: routine.mood, left: routine.left };
-	const { shown, body, standStill, carry, drop } = useWalk(pet, goal, grounds, width);
-	const isThere = shown.ground === ground.name && (shown.isThere || open === "pressed");
-	const beside = isAlone && x > NOTE_WIDE ? "before" : "above";
-	const waiting = errand.kind === "ask" || errand.kind === "nap" ? errand.asked : NONE;
-
-	const leave = useEffectEvent((event: KeyboardEvent) => {
-		if (event.key === "Escape") {
-			onOpen(false);
-		}
-	});
-
-	useEffect(() => {
-		if (!isOpen) {
-			return undefined;
-		}
-
-		document.addEventListener("keydown", leave);
-
-		return () => {
-			document.removeEventListener("keydown", leave);
-		};
-	}, [isOpen]);
-
-	const style: CSSProperties & Record<"--above", string> = {
-		inlineSize: width,
-		blockSize: height,
-		"--above": `${String(ground.bottom + height)}px`,
-	};
-
-	const hand = useRef<{ readonly x: number; readonly y: number; readonly isCarrying: boolean }>(undefined);
-	const wasCarried = useRef(false);
-
-	const take = ({ currentTarget, pointerId, clientX, clientY, button }: PointerEvent) => {
-		if (button === 0) {
-			currentTarget.setPointerCapture(pointerId);
-			hand.current = { x: clientX, y: clientY, isCarrying: false };
-		}
-
-		wasCarried.current = false;
-	};
-
-	const move = ({ clientX, clientY }: PointerEvent) => {
-		const { current } = hand;
-
-		if (current === undefined) {
-			return;
-		}
-
-		if (!current.isCarrying) {
-			if (Math.hypot(clientX - current.x, clientY - current.y) < HAND) {
-				return;
-			}
-
-			hand.current = { ...current, isCarrying: true };
-			onOpen(false);
-		}
-
-		carry({ x: clientX - width / 2, bottom: window.innerHeight - clientY - height * HELD });
-	};
-
-	const release = ({ clientX }: PointerEvent) => {
-		const { current } = hand;
-		hand.current = undefined;
-
-		if (current?.isCarrying !== true) {
-			return;
-		}
-
-		wasCarried.current = true;
-		const { rail, box } = grounds;
-		const isHome = rail !== undefined && clientX < rail.right;
-		const onto = isHome ? rail : box;
-		const reach = Math.max(1, onto.right - onto.left - width - (isHome ? 0 : CLEAR));
-		const at = Math.min(1, Math.max(0, (clientX - width / 2 - onto.left) / reach));
-		settle(at);
-		onPost({ over: !isHome });
-		drop(onto, Math.round(onto.left + at * reach));
-	};
-
-	const note = () => {
-		if (!isThere) {
-			return null;
-		}
-
-		if (errand.kind === "told") {
-			return <ToldNote ended={errand.ended} key={errand.ended.session} onDone={onTold} pet={pet} />;
-		}
-
-		if (!isOpen) {
-			return routine.line === undefined ? null : <p className={styles["line"]}>{routine.line}</p>;
-		}
-
-		return waiting.length > 0 ? (
-			<AskNote
-				asked={waiting}
-				folds={open === "itself"}
-				onClose={() => {
-					onOpen(false);
-				}}
-				onLater={onLater}
-				pet={pet}
-			/>
-		) : (
-			<StatusNote
-				isAsleep={errand.kind === "asleep"}
-				onPost={onPost}
-				onTrick={perform}
-				post={post}
-				onClose={() => {
-					onOpen(false);
-				}}
-				owned={owned}
-				places={places}
-				working={errand.kind === "work" ? errand.working : []}
-			/>
-		);
-	};
-
-	return (
-		<div
-			className={styles["resident"]}
-			data-doing={errand.kind}
-			data-ground={shown.ground}
-			data-pet={pet.name}
-			ref={body}
-			style={style}
-		>
-			<button
-				aria-expanded={isOpen}
-				aria-label={waiting.length > 0 ? t("petWaits", pet.name, waiting.length) : pet.name}
-				className={styles["body"]}
-				onClick={() => {
-					if (!wasCarried.current) {
-						onOpen(!isOpen);
-					}
-				}}
-				onPointerCancel={release}
-				onPointerDown={take}
-				onPointerEnter={() => {
-					if (errand.kind === "free" || errand.kind === "work") {
-						standStill();
-					}
-				}}
-				onPointerMove={move}
-				onPointerUp={release}
-				type="button"
-			>
-				<Sprite left={shown.left} mood={shown.mood} pet={pet} scale={scale} />
-			</button>
-			{waiting.length > 0 && !(isOpen && isThere) ? <Badge count={waiting.length} /> : null}
-			<div aria-live="polite" className={styles["said"]} data-side={isOver ? beside : "after"}>
-				{note()}
-			</div>
-		</div>
-	);
-}
 
 /** Which note is open: the one of a new question until it was seen, else the one somebody pressed. */
 function useOpenNote(newest: RequestView | undefined) {

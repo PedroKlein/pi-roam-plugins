@@ -6,10 +6,13 @@ import {
 	int,
 	method,
 	nul,
+	num,
 	obj,
 	oneOf,
+	opt,
 	PersonId,
 	Server,
+	Session,
 	SessionId,
 	type Static,
 	str,
@@ -21,7 +24,7 @@ import {
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { messages } from "./messages.ts";
 import { petsPlugin } from "./plugin.ts";
-import { Pet } from "./src/pet.ts";
+import { Nature, Pet, Trick } from "./src/pet.ts";
 
 const PetId = str({ min: 1, max: 100 });
 
@@ -102,6 +105,82 @@ export const Sessions = petsPlugin.selection("sessions", {
 	sort: [{ by: "touchedAt", dir: "desc" }],
 });
 
+const Place = oneOf("box", "home", "corner", "sessions", "top", "chat", "around");
+
+/** Where a pet can be told to go: Pi's own parts, or anything up there. */
+export type Place = Static<typeof Place>;
+
+const Act = obj({
+	go: opt(Place),
+	/** The name of a trick. */
+	trick: opt(str({ min: 1, max: 30 })),
+	be: opt(oneOf("stay", "free", "asleep", "awake")),
+});
+
+/** One thing a pet was told to do. */
+export type Act = Static<typeof Act>;
+
+export const Answer = obj({
+	say: opt(str({ max: 200 })),
+	acts: arr(Act, { max: 8 }),
+	/** A trick it just made up. */
+	learned: opt(Trick),
+});
+
+/** What a pet makes of what it was told. */
+export type Answer = Static<typeof Answer>;
+
+const Thought = obj({ say: str({ min: 1, max: 120 }), feels: opt(oneOf("happy", "sorry", "curious")) });
+
+/** Something a pet says of what it sees. */
+export type Thought = Static<typeof Thought>;
+
+export const Thoughts = arr(Thought, { max: 3 });
+
+const Self = obj({
+	name: str({ max: 40 }),
+	about: str({ max: 200 }),
+	nature: opt(Nature),
+	/** How it talks. */
+	lines: arr(str({ max: 80 }), { max: 12 }),
+});
+
+const Said = obj({ who: oneOf("person", "pet"), text: str({ max: 500 }) });
+
+/** One line of what a person and a pet said to each other. */
+export type Said = Static<typeof Said>;
+
+const Heard = obj({
+	text: str({ min: 1, max: 500 }),
+	pet: Self,
+	tricks: arr(str({ max: 30 }), { max: 40 }),
+	/** The pet's description, for drawing something it can hold; none when it is a picture. */
+	drawing: opt(str({ max: 40_000 })),
+	talk: arr(Said, { max: 12 }),
+	scene: str({ max: 2000 }),
+});
+
+export type Heard = Static<typeof Heard>;
+
+const Mused = obj({ pet: Self, scene: str({ max: 2000 }) });
+
+export type Mused = Static<typeof Mused>;
+
+/** A session's model, thinking for a person's pet. */
+export const Brain = petsPlugin.remote("brain", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: ({ session }) => Session({ session }),
+	admission: obj({}),
+	methods: {
+		/** Understands what the person told their pet. */
+		hear: method(Heard, Answer),
+		/** Says what the pet makes of what goes on in the session. */
+		muse: method(Mused, Thoughts),
+	},
+	ticks: { send: { gives: ["hear", "muse"] } },
+});
+
 const Way = oneOf("over", "home", "off");
 
 /** Whether a pet brings something to the message box, tells it from the sidebar, or not at all. */
@@ -111,12 +190,19 @@ export const Questions = petsPlugin.preference<Way>("questions", { version: 1, s
 export const Finished = petsPlugin.preference<Way>("finished", { version: 1, schema: Way, default: "home" });
 export const Failed = petsPlugin.preference<Way>("failed", { version: 1, schema: Way, default: "home" });
 
-/** What pets do when nothing waits. */
-export const Free = petsPlugin.preference<"wander" | "still" | "hide">("free", {
+const FreeTime = oneOf("explore", "wander", "still", "hide");
+
+/** What pets do when nothing waits: go anywhere on the page, or only on their own ground. */
+export type FreeTime = Static<typeof FreeTime>;
+
+export const Free = petsPlugin.preference<FreeTime>("free", {
 	version: 1,
-	schema: oneOf("wander", "still", "hide"),
-	default: "wander",
+	schema: FreeTime,
+	default: "explore",
 });
+
+/** Whether pets say things about the work, for which they ask the session's model now and then. */
+export const Thinks = petsPlugin.preference<boolean>("thinks", { version: 1, schema: bool(), default: true });
 
 export const Size = petsPlugin.preference<"small" | "normal" | "large">("size", {
 	version: 1,
@@ -133,6 +219,8 @@ const Post = obj({
 	over: bool(),
 	/** Doesn't walk about. */
 	stays: bool(),
+	/** Where a hand put it, from 0 to 1 of its ground. */
+	at: opt(num({ min: 0, max: 1 })),
 });
 
 /** Where a person told a pet to be. */
@@ -151,4 +239,4 @@ export const AsleepUntil = petsPlugin.preference<number>("asleep-until", {
 	default: 0,
 });
 
-export const PREFERENCES = [Questions, Finished, Failed, Free, Size, Meets, Posts, AsleepUntil] as const;
+export const PREFERENCES = [Questions, Finished, Failed, Free, Thinks, Size, Meets, Posts, AsleepUntil] as const;

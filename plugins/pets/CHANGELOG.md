@@ -2,11 +2,19 @@
 
 ## [0.2.0]
 
-- Tell a pet what to do in its note: Come here, Go home, Stay, Walk about, Jump, Dance and Read. Pi's commands have
-  "Call pets over" and "Send pets home".
-- Drag a pet and drop it on the message box or the sidebar: it lives there from then on.
+- Click a pet and it reacts, stroke it and it enjoys that.
+- A small chat opens above it: "come here", "climb the sessions list", "go sit in the corner", "dance". What it doesn't
+  know itself, the session's model understands.
+- Ask for a movement it doesn't know and it makes one up, and keeps it. Pet files can hold such `tricks`.
+- Pets see the page: they climb the sidebar, sit on sessions, messages and code, and fall when those go away.
+- What a pet does next comes from its needs, its `nature` and what goes on around it, instead of chance alone.
+- Now and then a pet says something about the work on your screen, written by the session's model. "Talk about the work"
+  turns that off.
+- Drag a pet and drop it on the message box, the sidebar or anything it can stand on.
+- Pi's commands have "Call pets over" and "Send pets home".
 - Pets move smoothly. One that is called away halfway goes on from where it is instead of leaping, lands before it leaves,
   and puts its laptop or paper away before it walks.
+- Pets step aside when they cover something to press.
 - A pet's head and letters are no longer cut off when it jumps or sleeps.
 
 ## [0.1.0]
