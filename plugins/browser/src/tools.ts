@@ -29,8 +29,8 @@ import {
 	type BrowserOwner,
 	browserName,
 	dialogArgs,
-	type SignIns,
-	signInArgs,
+	type Launch,
+	launchArgs,
 	startBrowser,
 	tabsOf,
 } from "./agent-browser.ts";
@@ -73,9 +73,9 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 	const run = async (api: ToolApi, args: readonly string[], context: Context) => {
 		const where = machine(api.env);
 		const owner = ownerOf(api);
-		const { signIns } = await untilNoDriver(owner, context);
+		const { launch } = await untilNoDriver(owner, context);
 
-		return agentBrowser(where, browserName(owner), [...signInArgs(signIns), ...args], context);
+		return agentBrowser(where, browserName(owner), [...launchArgs(launch), ...args], context);
 	};
 
 	const did = async (step: Static<typeof StepInput>, api: ToolApi, context: Context) =>
@@ -105,12 +105,12 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			execute: async ({ url }, api, context) => {
 				const env = machine(api.env);
 				const owner = ownerOf(api);
-				const { size, signIns } = await untilNoDriver(owner, context);
+				const { size, launch } = await untilNoDriver(owner, context);
 
 				const started = await startBrowser(
 					async (args) => agentBrowser(env, browserName(owner), args, context),
 					size,
-					signIns,
+					launch,
 				);
 
 				const data = await run(api, ["open", "--", url], context);
@@ -424,9 +424,14 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 	];
 }
 
-/** Waits while a person drives the browser by hand; the size its window has, or starts with, and its sign-ins. */
-async function untilNoDriver(owner: BrowserOwner, context: Context): Promise<{ size: SizeName; signIns: SignIns }> {
-	return chord(async (ctx) => (await ctx.get(BrowserView, { ...owner })).free({}, ctx), context);
+/** Waits while a person drives the browser by hand; the size its window has, or starts with, and how it starts. */
+async function untilNoDriver(owner: BrowserOwner, context: Context): Promise<{ size: SizeName; launch: Launch }> {
+	const { size, signIns, app } = await chord(
+		async (ctx) => (await ctx.get(BrowserView, { ...owner })).free({}, ctx),
+		context,
+	);
+
+	return { size, launch: { signIns, app } };
 }
 
 /** Tells the people at the browser's pane what was done. */

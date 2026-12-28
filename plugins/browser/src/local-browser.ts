@@ -1,22 +1,28 @@
 // agent-browser as the server runs it for the people at a session's pane: on This device, through their login shell
 // (their PATH).
 import { execFile } from "node:child_process";
-import { type Answer, answerOf, dialogArgs } from "./agent-browser.ts";
+import { type Answer, answerOf, closedIfHung, dialogArgs } from "./agent-browser.ts";
 import { type BrowserState, browserState, changeBrowser } from "./browsers.ts";
 
 const NOT_FOUND = 127;
+// Longer than agent-browser's own 30 seconds, so a browser that hung is told by its answer and closed.
+const TIMEOUT_MS = 45_000;
 
 /** agent-browser isn't on the device. */
 export class NotInstalled extends Error {}
 
 /** Runs `agent-browser <args>` in browser `browser`; its answer's data. */
 export async function localBrowser(browser: string, args: readonly string[]): Promise<Answer> {
+	return closedIfHung(async (command) => runOnce(browser, command), args);
+}
+
+async function runOnce(browser: string, args: readonly string[]): Promise<Answer> {
 	const { promise, resolve, reject } = Promise.withResolvers<Answer>();
 
 	execFile(
 		process.env["SHELL"] ?? "/bin/zsh",
 		["-lc", 'exec agent-browser "$@"', "agent-browser", "--session", browser, "--json", ...args],
-		{ timeout: 30_000 },
+		{ timeout: TIMEOUT_MS },
 		(error, stdout, stderr) => {
 			if (error?.code === NOT_FOUND) {
 				reject(new NotInstalled("agent-browser isn't installed"));

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Agents’ browser app** in This Pi's settings (owners): agent-browser's Chrome for Testing, or a Chromium browser
+  installed on This device, such as Microsoft Edge. A managed browser brings the device's policies, so a site that asks
+  for a client certificate opens instead of hanging.
+- A browser whose page doesn't answer within 30 seconds is closed, so the next call starts a new one instead of waiting
+  behind it.
 - Other plugins can open a page in a session's browser for a person, who then has control (`PageOpener`). Web uses it for
   pages that need a sign-in.
 - **Ask for control** while someone else drives the browser: they give it or keep it, and **Take over now** doesn't wait.

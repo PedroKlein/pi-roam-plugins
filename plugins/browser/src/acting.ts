@@ -1,7 +1,7 @@
 // What a person does with a session's browser itself: its address, its history, its tabs and its window's size.
 import type { Static } from "@earendil-works/pi-roam/v1";
 import type { Act } from "../contract.ts";
-import { type SignIns, startBrowser } from "./agent-browser.ts";
+import { type Launch, startBrowser } from "./agent-browser.ts";
 import { browserState, changeBrowser } from "./browsers.ts";
 import { isRunning, localBrowser } from "./local-browser.ts";
 import { type SizeName, sizeArgs } from "./sizes.ts";
@@ -10,11 +10,11 @@ const HAS_SCHEME = /^([a-z][a-z\d+.-]*:\/\/|about:|data:)/i;
 const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|[^/?#]+\.localhost)(?=[:/?#]|$)/i;
 const TAB_ID = /^t\d+$/;
 
-/** Does `act` in browser `browser`, starting it with the sign-ins `signIns` tells to open a page. */
-export async function actIn(browser: string, act: Static<typeof Act>, signIns: SignIns): Promise<void> {
+/** Does `act` in browser `browser`, starting it as `launch` tells to open a page. */
+export async function actIn(browser: string, act: Static<typeof Act>, launch: Launch): Promise<void> {
 	switch (act.action) {
 		case "open":
-			await startBrowser(async (args) => localBrowser(browser, args), browserState(browser).size, signIns);
+			await startBrowser(async (args) => localBrowser(browser, args), browserState(browser).size, launch);
 			await localBrowser(browser, ["open", "--", addressOf(act.url ?? "")]);
 			break;
 		case "back":

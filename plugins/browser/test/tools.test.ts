@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -20,7 +23,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 
-import { BrowserView, ToolsKind } from "../contract.ts";
+import { BrowserApp, BrowserView, ToolsKind } from "../contract.ts";
 import { site } from "./browsing.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -35,6 +38,12 @@ const ASKS =
 const MAIN = "1" as ConversationKey;
 
 const NO_AGENT_BROWSER = installed() ? false : "agent-browser isn't installed";
+
+const EDGE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
+
+const NO_EDGE = existsSync(EDGE) ? NO_AGENT_BROWSER : "Microsoft Edge isn't installed";
+
+const USER_AGENT = "data:text/html,<title>Agent</title><script>document.write(navigator.userAgent)</script>";
 
 let t: TestServer | undefined;
 let h: TestHarness | undefined;
@@ -91,6 +100,56 @@ it(
 		assert.ok(Number(answer["bytes"]) > 100);
 	},
 );
+
+it("closes a browser whose page hangs, so the next call starts a new one", { skip: NO_AGENT_BROWSER }, async () => {
+	const hanging = createServer(() => undefined);
+
+	await new Promise<void>((resolve) => {
+		hanging.listen(0, "127.0.0.1", resolve);
+	});
+
+	try {
+		const url = `http://127.0.0.1:${String((hanging.address() as AddressInfo).port)}/`;
+
+		const answer = await script(`
+			const b = tools.pedroklein__browser__tools;
+			let error = null;
+			try {
+				await b.open({ url: ${JSON.stringify(url)} });
+			} catch (e) {
+				error = String(e);
+			}
+			const started = Date.now();
+			const opened = await b.open({ url: ${JSON.stringify(PAGE)} });
+			return { error, title: opened.title, ms: Date.now() - started };
+		`);
+
+		assert.match(String(answer["error"]), /didn't answer/);
+		assert.equal(answer["title"], "Form");
+		assert.ok(Number(answer["ms"]) < 15_000, `the next open took ${String(answer["ms"])} ms`);
+	} finally {
+		hanging.closeAllConnections();
+		hanging.close();
+	}
+});
+
+it("runs the browser app an owner chose, and only one installed", { skip: NO_EDGE }, async () => {
+	try {
+		const { apps } = await chooseApp(EDGE);
+		assert.ok(apps.some((app) => app.name === "Microsoft Edge" && app.path === EDGE));
+
+		const answer = await script(`
+			const b = tools.pedroklein__browser__tools;
+			await b.open({ url: ${JSON.stringify(USER_AGENT)} });
+			return await b.read({});
+		`);
+
+		assert.match(String(answer["content"]), /Edg\//);
+		await assert.rejects(chooseApp("/bin/sh"), /not a browser app installed/);
+	} finally {
+		await chooseApp(null);
+	}
+});
 
 it("answers agent-browser's error when a ref doesn't exist", { skip: NO_AGENT_BROWSER }, async () => {
 	const answer = await script(`
@@ -290,6 +349,21 @@ async function signsOut(on: boolean): Promise<void> {
 		assert.ok(thing);
 		const switches = await ctx.get(ToolsKind.contract, { workspace, thing });
 		await switches.switchTool?.({ tool: "signout", on }, ctx);
+	}, context);
+}
+
+/** Chooses the browser app as the owner does in This Pi's settings; the apps installed. */
+async function chooseApp(path: string | null): Promise<{ apps: readonly { name: string; path: string }[] }> {
+	assert.ok(t);
+	const link = await t.client(await owner(t, context), context);
+
+	return link.root(async (ctx) => {
+		const app = await ctx.get(BrowserApp, {});
+		await app.choose({ path }, ctx);
+		const apps = await app.installed.watch(ctx);
+		await apps.stop();
+
+		return { apps: apps.value };
 	}, context);
 }
 

@@ -17,6 +17,10 @@ export async function agentBrowser(
 	args: readonly string[],
 	context: Context,
 ): Promise<Answer> {
+	return closedIfHung(async (command) => runOnce(env, browser, command, context), args);
+}
+
+async function runOnce(env: ExecutionEnv, browser: string, args: readonly string[], context: Context): Promise<Answer> {
 	let stdout = "";
 	let stderr = "";
 
@@ -52,6 +56,10 @@ export function answerOf(stdout: string, stderr: string, exitCode: unknown): Ans
 		throw failure("no-answer", `agent-browser exited ${String(exitCode)}: ${(stderr || stdout).trim()}`);
 	}
 
+	if (answer.code === HUNG) {
+		throw failure("hung", "agent-browser: its browser didn't answer");
+	}
+
 	if (answer.success !== true) {
 		throw failure("refused", `agent-browser: ${typeof answer.error === "string" ? answer.error : "failed"}`);
 	}
@@ -59,6 +67,32 @@ export function answerOf(stdout: string, stderr: string, exitCode: unknown): Ans
 	const { lifecycle: _lifecycle, ...data } = (answer.data ?? {}) as Record<string, unknown>;
 
 	return typeof answer.warning === "string" ? { ...data, warning: answer.warning } : data;
+}
+
+/**
+ * Runs `args` through `run`. A browser that hung on them (a page that never loads, a client certificate it can't pick)
+ * would hold every later command, so it is closed and the next command starts a new one.
+ */
+export async function closedIfHung(
+	run: (args: readonly string[]) => Promise<Answer>,
+	args: readonly string[],
+): Promise<Answer> {
+	try {
+		return await run(args);
+	} catch (error) {
+		if (!(error instanceof PluginError) || error.code !== browserPlugin.id("hung")) {
+			throw error;
+		}
+
+		await run(["close"]).catch(() => undefined);
+
+		throw failure(
+			"hung",
+			"agent-browser: the page didn't answer within 30 seconds, so its browser was closed; the next call starts " +
+				"a new one. A site that asks for a client certificate hangs like this: an owner can choose an app that picks " +
+				"it itself in Global's Settings, Agents' browser app.",
+		);
+	}
 }
 
 /** agent-browser's arguments that answer a dialog; `text` is what a prompt asked for. */
@@ -92,7 +126,11 @@ export function asText(value: unknown): string {
 	return typeof value === "string" ? value : "";
 }
 
+// agent-browser's code for a command that reached its browser and got no answer in time.
+const HUNG = "outcome_unknown";
+
 interface Printed {
+	code?: unknown;
 	success?: unknown;
 	data?: unknown;
 	error?: unknown;
@@ -118,26 +156,38 @@ export interface SignIns {
 	readonly keep: boolean;
 }
 
-/** The arguments every command takes: a browser it starts then has the sign-ins kept, and none are saved unless kept. */
-export function signInArgs({ name, keep }: SignIns): string[] {
-	return keep ? ["--restore", name, "--restore-save", "auto"] : ["--restore-save", "never"];
+/** How a browser starts: its sign-ins, and the browser app it runs (`null`: agent-browser's own). */
+export interface Launch {
+	readonly signIns: SignIns;
+	readonly app: string | null;
+}
+
+/**
+ * The arguments every command takes: a browser it starts then has the sign-ins kept and runs the app, and none are
+ * saved unless kept.
+ */
+export function launchArgs({ signIns: { name, keep }, app }: Launch): string[] {
+	return [
+		...(keep ? ["--restore", name, "--restore-save", "auto"] : ["--restore-save", "never"]),
+		...(app === null ? [] : ["--executable-path", app]),
+	];
 }
 
 /** Starts the browser that `run` runs commands in, unless it runs; answers whether it started it. */
 export async function startBrowser(
 	run: (args: readonly string[]) => Promise<Answer>,
 	size: SizeName,
-	signIns: SignIns,
+	launch: Launch,
 ): Promise<boolean> {
 	if ((await run(["stream", "status"]))["connected"] === true) {
 		return false;
 	}
 
-	if (!signIns.keep) {
-		await run(["state", "clear", signIns.name]);
+	if (!launch.signIns.keep) {
+		await run(["state", "clear", launch.signIns.name]);
 	}
 
-	await run([...signInArgs(signIns), ...sizeArgs(size)]);
+	await run([...launchArgs(launch), ...sizeArgs(size)]);
 
 	return true;
 }

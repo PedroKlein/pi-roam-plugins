@@ -104,6 +104,8 @@ export const messages = browserPlugin.messages({
 		phoneHint: "Drag to scroll, pinch to zoom, tap to click.",
 		keyEscape: "Esc",
 		paste: "Paste",
+		browserApp: "Agents’ browser app",
+		ownChrome: "Chrome for Testing",
 		cannotPaste: "This browser doesn’t let the page read your clipboard: paste with the keyboard instead.",
 	},
 });

@@ -98,6 +98,15 @@ with the cookies and local storage of the last one that closed. Before you do:
 Turn it on again and nothing more is saved; what was kept is deleted when the next browser starts there. Only people have
 this switch, not the agents' tools.
 
+**Agents’ browser app**, in Global's Settings under This Pi (owners only), is the browser the agents' browsers run:
+agent-browser's own Chrome for Testing, or a Chromium browser installed on This device (Microsoft Edge, Google Chrome,
+Brave, Chromium, Vivaldi). It stays headless either way. Choose a browser your company manages when sites need its
+policies: one that picks a client certificate by itself opens such a site, where Chrome for Testing waits on a question
+no one can see. A browser that runs starts again in the new app at its next command.
+
+A page that doesn't answer within 30 seconds closes its browser, so the agent's next call starts a new one rather than
+wait behind it.
+
 **Show the live page to Viewers** is on. Turn it off and people who may only watch the session no longer get the picture;
 an open pane stops within 5 seconds. They still see the list of steps. What the agent puts in the conversation, its
 screenshots too, stays visible to everyone there. Only people have this switch.

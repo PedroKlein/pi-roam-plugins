@@ -151,9 +151,9 @@ export const HandedBackEntry = browserPlugin.entry<HandedBack>("handed-back");
  */
 // Version 2 added `fit`, version 3 `dialog`; version 4 has the tabs, the steps and a size of the window's own, not `fit`; version
 // 5 `asked`; version 6 more kinds of steps; version 7 has a browser per conversation, and `free` tells the sign-ins; version 8 has `askers`, and
-// `watch` may answer no address.
+// `watch` may answer no address; version 9's `free` tells the browser app too.
 export const BrowserView = browserPlugin.remote("view", {
-	version: 8,
+	version: 9,
 	params: { session: SessionId, conversation: ConversationKey },
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -176,7 +176,14 @@ export const BrowserView = browserPlugin.remote("view", {
 		act: method(Act, nul()),
 		resize: method(obj({ size: oneOf(...SIZE_NAMES) }), nul()),
 		answerDialog: method(obj({ accept: bool(), text: opt(str({ max: 10_000 })) }), nul()),
-		free: method(obj({}), obj({ size: oneOf(...SIZE_NAMES), signIns: obj({ name: str(), keep: bool() }) })),
+		free: method(
+			obj({}),
+			obj({
+				size: oneOf(...SIZE_NAMES),
+				signIns: obj({ name: str(), keep: bool() }),
+				app: union([str(), nul()]),
+			}),
+		),
 		did: method(StepInput, nul()),
 		asks: method(obj({ request: union([nul(), Asked]) }), nul()),
 	},
@@ -193,6 +200,22 @@ export const PageOpener = browserPlugin.remote("page-opener", {
 	admission: obj({}),
 	state: {},
 	methods: { open: method(obj({ url: str({ min: 1, max: 8000 }) }), nul()) },
+});
+
+/** A browser app installed on This device: its name, and the program agent-browser starts. */
+export const InstalledApp = obj({ name: str(), path: str() });
+
+/**
+ * The browser app the agents' browsers run, for the owners: `null` for agent-browser's own Chrome for Testing, else the
+ * `path` of one of the `installed` apps. A browser that runs starts again in the new app at its next command.
+ */
+export const BrowserApp = browserPlugin.remote("app", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: { chosen: union([str(), nul()]), installed: arr(InstalledApp) },
+	methods: { choose: method(obj({ path: union([str({ min: 1, max: 1000 }), nul()]) }), nul()) },
 });
 
 /** The view socket's path: below it, the session and the conversation. */

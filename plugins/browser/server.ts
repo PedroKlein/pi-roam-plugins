@@ -39,7 +39,8 @@ import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { BrowserView, HandOff, PageOpener, SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
 import { actIn, resize } from "./src/acting.ts";
-import { type BrowserOwner, browserName } from "./src/agent-browser.ts";
+import { type BrowserOwner, browserName, type Launch } from "./src/agent-browser.ts";
+import { ChosenApp, serveBrowserApp } from "./src/browser-app.ts";
 import {
 	addStep,
 	answerAsker,
@@ -80,6 +81,7 @@ export default defineFacet((host, self) => {
 	serveView(host);
 	servePageOpener(host);
 	serveViewSocket(host);
+	serveBrowserApp(host);
 });
 
 function serveView(host: FacetHost<PiRoamPrincipal>): void {
@@ -93,6 +95,7 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 			const signIns = self.get(SignIns, {});
 			const runtime = self.registry(ServerRuntime);
 			const browser = self.writable(browserState(name));
+			const chosen = self.get(ChosenApp, {});
 
 			self.open(
 				async () =>
@@ -190,7 +193,7 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 						throw forbidden("browser: take control first");
 					}
 
-					await actIn(name, act, await signInsOf(session, ctx));
+					await actIn(name, act, await launchOf(session, chosen, ctx));
 
 					return null;
 				},
@@ -214,7 +217,7 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 				free: async (_args, ctx) => {
 					await untilFree(name, ctx.abortSignal);
 
-					return { size: browserState(name).size, signIns: await signInsOf(session, ctx) };
+					return { size: browserState(name).size, ...(await launchOf(session, chosen, ctx)) };
 				},
 				did: async (step, ctx) => {
 					if (ctx.principal?.kind !== "worker") {
@@ -251,6 +254,7 @@ function servePageOpener(host: FacetHost<PiRoamPrincipal>): void {
 			const name = browserName({ session, conversation });
 			const things = self.get(Things, {});
 			const device = self.get(OneThing, { kind: ThisDevice.name });
+			const chosen = self.get(ChosenApp, {});
 
 			return {
 				open: async ({ url }, ctx) => {
@@ -267,7 +271,7 @@ function servePageOpener(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					drive(name, { person: person.person, name: person.name });
-					await actIn(name, { action: "open", url }, await signInsOf(session, ctx));
+					await actIn(name, { action: "open", url }, await launchOf(session, chosen, ctx));
 
 					return null;
 				},
@@ -275,6 +279,15 @@ function servePageOpener(host: FacetHost<PiRoamPrincipal>): void {
 		},
 		{ admit: admitPresent },
 	);
+}
+
+/** How session `session`'s browsers start: with its sign-ins, in the app chosen. */
+async function launchOf(
+	session: SessionId,
+	chosen: { readonly path: { readonly value: string | null } },
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<Launch> {
+	return { signIns: await signInsOf(session, ctx), app: chosen.path.value };
 }
 
 function serveViewSocket(host: FacetHost<PiRoamPrincipal>): void {
