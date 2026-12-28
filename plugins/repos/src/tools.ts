@@ -2,8 +2,9 @@
 import { agentTool, arr, described, obj, opt, str, withTicks } from "@earendil-works/pi-roam/v1";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import { answered, type CodeModeTool, defineTool } from "@earendil-works/pi-roam/v1/worker/harness";
-import { Note, NoteText, PackageName, Read, ReadsKind, Reason, RepoText, Version } from "../contract.ts";
-import { type Held, readsAt } from "./here.ts";
+import { type Found, Note, NoteText, PackageName, Read, ReadsKind, Reason, RepoText, Version } from "../contract.ts";
+import type { Clones } from "./clones.ts";
+import { type Held, readsAt, type WhereOf } from "./here.ts";
 import { identityOf, sameRepo } from "./identity.ts";
 
 type Rendering = Parameters<PromptSection["render"]>;
@@ -12,11 +13,8 @@ type Context = Rendering[1];
 
 const named = (verb: string): string => agentTool(ReadsKind.name, verb);
 
-/** The folder a conversation works in now. */
-export type FolderOf = (conversation: ConversationId, context: Context) => Promise<string | undefined>;
-
 export const READS_DESCRIPTION =
-	"Read-only repos: code that the repo you work in depends on, kept on this machine to read, search and take notes on.";
+	"Read-only repos: code that the repo you work in depends on, kept on your machine to read, search and take notes on.";
 
 export const READS_INSTRUCTIONS =
 	"Add a repo when the answer is in the code of something this repo uses (a library, a framework, an API it calls). " +
@@ -27,12 +25,14 @@ export const READS_INSTRUCTIONS =
 const RepoArg = described(RepoText, "A repo URL or host/owner/repo.");
 const ReaderArg = opt(described(RepoText, "The repo that reads it. Yours, if you leave it out."));
 
-export function readsTools(things: readonly Held[], folderOf: FolderOf): readonly CodeModeTool[] {
+export function readsTools(things: readonly Held[], whereOf: WhereOf): readonly CodeModeTool[] {
 	const readerOf = async (given: string | undefined, conversation: ConversationId, context: Context) => {
-		const by =
-			given === undefined
-				? (await readsAt(things, { at: await folderOf(conversation, context) }, context)).by
-				: (identityOf(given) ?? "");
+		if (given !== undefined) {
+			return identityOf(given);
+		}
+
+		const { at, clones } = await whereOf(conversation, context);
+		const by = clones?.by ?? (await readsAt(things, { at }, context)).by;
 
 		return by === "" ? undefined : by;
 	};
@@ -50,22 +50,24 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 	/** The nearest thing in which `by` reads `repo`, else any repo does. */
 	const holding = async (repo: string, by: string | undefined, conversation: ConversationId, context: Context) => {
 		const target = identityOf(repo) ?? repo;
-		const folder = await folderOf(conversation, context);
-		const { file, reads } = await readsAt(things, { at: folder, by }, context);
+		const { at, clones } = await whereOf(conversation, context);
+		const { file, reads } = await readsAt(things, { at, by }, context);
 
-		const held =
-			reads.find(({ listed }) => sameRepo(listed.read.repo, target))?.held ??
-			things.findLast(({ ref }) =>
-				(withTicks(ref, "edit")?.reads.value ?? []).some((read) => sameRepo(read.repo, target)),
-			);
+		const others = things
+			.toReversed()
+			.flatMap((held) => (withTicks(held.ref, "edit")?.reads.value ?? []).map((read) => ({ held, read })));
 
-		const ref = held === undefined ? undefined : withTicks(held.ref, "edit");
+		const found = [...reads.map(({ held, listed }) => ({ held, read: listed.read })), ...others].find(({ read }) =>
+			sameRepo(read.repo, target),
+		);
 
-		if (ref === undefined) {
+		const ref = found === undefined ? undefined : withTicks(found.held.ref, "edit");
+
+		if (found === undefined || ref === undefined) {
 			throw new Error(file?.problem ?? `No repo here reads ${target}. Add it first.`);
 		}
 
-		return { ref, target, at: folder === undefined ? {} : { at: folder } };
+		return { ref, target, read: found.read, clones, at: at === undefined ? {} : { at } };
 	};
 
 	return [
@@ -101,7 +103,30 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 				}
 
 				const from = await reader(by, conversationId, context);
-				const at = await folderOf(conversationId, context);
+				const { at, clones } = await whereOf(conversationId, context);
+
+				if (clones !== undefined) {
+					const target = identityOf(repo);
+
+					if (target === undefined) {
+						throw new Error(`Not a repo URL or host/owner/repo: ${repo}`);
+					}
+
+					const got = await clones.get({ repo: target, ...(version !== undefined && { version }) }, context);
+					const packageName = name ?? (await clones.packageName(got.path, context));
+
+					const read = {
+						by: from,
+						repo: target,
+						...(got.version !== undefined && { version: got.version }),
+						reason,
+						...(packageName !== undefined && { package: packageName }),
+					};
+
+					await chord(async (ctx) => held.record(read, ctx), context);
+
+					return answered({ read, path: got.path });
+				}
 
 				return answered(
 					await chord(
@@ -153,12 +178,16 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 			replay: "safe",
 			execute: async ({ repo, text, by }, { conversationId }, context) => {
 				const from = await readerOf(by, conversationId, context);
-				const { ref, target, at } = await holding(repo, from, conversationId, context);
+				const { ref, target, read, clones, at } = await holding(repo, from, conversationId, context);
 
-				const { path, lines, more } = await chord(
-					async (ctx) => ref.search({ repo: target, text, ...at, ...(from !== undefined && { by: from }) }, ctx),
-					context,
-				);
+				const { path, lines, more } =
+					clones === undefined
+						? await chord(
+								async (ctx) =>
+									ref.search({ repo: target, text, ...at, ...(from !== undefined && { by: from }) }, ctx),
+								context,
+							)
+						: await searchIn(clones, read, text, context);
 
 				return answered({ path, lines: more ? [...lines, "(more lines match: narrow the search)"] : [...lines] });
 			},
@@ -171,7 +200,7 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 			replay: "safe",
 			execute: async ({ repo }, { conversationId }, context) => {
 				const target = identityOf(repo) ?? repo;
-				const { reads } = await readsAt(things, { at: await folderOf(conversationId, context) }, context);
+				const { reads } = await readsAt(things, { at: (await whereOf(conversationId, context)).at }, context);
 				const own = reads.find(({ listed }) => listed.inFile && sameRepo(listed.read.repo, target));
 
 				const here = things.flatMap(({ ref }) =>
@@ -217,4 +246,10 @@ export function readsTools(things: readonly Held[], folderOf: FolderOf): readonl
 			},
 		}),
 	];
+}
+
+async function searchIn(clones: Clones, read: Read, text: string, context: Context): Promise<Found> {
+	const { path } = await clones.get(read, context);
+
+	return { path, ...(await clones.search(path, text, context)) };
 }

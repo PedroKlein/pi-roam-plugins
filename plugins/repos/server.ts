@@ -21,7 +21,7 @@ import {
 	writeReposFile,
 } from "./src/machine.ts";
 import { merged, parseReposFile, reposFileText, sameRead } from "./src/repos-file.ts";
-import { checkThisDevice, mayUseThisDevice } from "./src/this-device.ts";
+import { checkThisDevice, isThisDevice, mayUseThisDevice } from "./src/this-device.ts";
 
 const ReadsValue = reposPlugin.thingValue(ReadsKind, "list", { version: 1, schema: Reads, empty: [] });
 
@@ -303,6 +303,10 @@ export default defineFacet((host) => {
 
 					return { read, path: got.path, file: join(place.root, LIST_FILE) };
 				},
+				record: async (read, ctx) =>
+					reads.update((all) => [...all.filter((other) => !sameRead(other, read)), read], ctx),
+				reaches: async ({ machine }, ctx) =>
+					(await isThisDevice(machine, ctx)) && (await mayUseThisDevice(workspace, caller, ctx)),
 				remove: async ({ by, repo, at }, ctx) => {
 					const { read, root } = await found(repo, by, at, ctx);
 

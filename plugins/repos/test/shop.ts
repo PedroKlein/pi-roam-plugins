@@ -1,6 +1,6 @@
 // A machine with two repos: `shop`, which works, and `lib`, which it reads. `repos` is a stand-in; `git` is the real one.
 import { execFile } from "node:child_process";
-import { appendFile, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -21,6 +21,8 @@ export interface Shop {
 	readonly commit: (folder: string) => Promise<void>;
 	/** Another working copy of `shop`, on a branch of its own. */
 	readonly branch: (name: string) => Promise<string>;
+	/** Serves `lib` with tags at its address, for a `git` that clones it. */
+	readonly serve: () => Promise<void>;
 	/** Makes a repo public, as `gh` tells it: it finds no other. */
 	readonly publish: (repo: string) => Promise<void>;
 	readonly close: () => Promise<void>;
@@ -97,9 +99,27 @@ echo "gh: Not Found (HTTP 404)" >&2; exit 1
 
 			return at;
 		},
+		serve: async () => {
+			const served = join(folder, "served");
+			await mkdir(served);
+			await repo(served, LIB);
+
+			for (const version of ["1.2.0", "1.3.0"]) {
+				await cp(join(lib(version), "cart.ts"), join(served, "cart.ts"));
+				await cp(join(lib(version), "package.json"), join(served, "package.json"));
+				await git(served, "add", ".");
+				await git(served, "commit", "-qm", version);
+				await git(served, "tag", `v${version}`);
+			}
+
+			process.env["GIT_CONFIG_COUNT"] = "1";
+			process.env["GIT_CONFIG_KEY_0"] = `url.file://${served}.insteadOf`;
+			process.env["GIT_CONFIG_VALUE_0"] = `https://${LIB}.git`;
+		},
 		publish: async (which) => appendFile(join(folder, "public"), `${which.replace("github.com", "repos")}\n`),
 		close: async () => {
 			process.env["SHELL"] = before;
+			delete process.env["GIT_CONFIG_COUNT"];
 			await rm(folder, { recursive: true, force: true });
 		},
 	};

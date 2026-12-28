@@ -7,6 +7,17 @@ const LAST_VERSION = /(\d+)\.(\d+)\.(\d+)(?:[-+][\w.+-]*)?$/;
 
 const DEPENDENCIES = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] as const;
 
+/** The name a package.json's `text` gives its package. */
+export function nameInPackageJson(text: string): string | undefined {
+	try {
+		const { name } = JSON.parse(text) as { name?: unknown };
+
+		return typeof name === "string" && name !== "" ? name : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /** The ranges a package.json's `text` gives package `name`. */
 export function rangesInPackageJson(text: string, name: string): string[] {
 	let json: Record<string, Record<string, unknown> | undefined>;
