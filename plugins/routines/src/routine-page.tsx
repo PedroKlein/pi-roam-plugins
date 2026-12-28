@@ -36,6 +36,7 @@ import { blankDraft } from "./blank-draft.ts";
 import { CheckLine } from "./check-line.tsx";
 import { hasAgent, mostOf } from "./doing.ts";
 import { DraftSheet } from "./draft-sheet.tsx";
+import { Filled } from "./filled.tsx";
 import { levelWords } from "./level-words.ts";
 import { MemorySection } from "./memory-section.tsx";
 import { pausedWords } from "./paused-form.tsx";
@@ -224,7 +225,9 @@ function Body({
 								{first === undefined ? <li>{t("onlyByHand")}</li> : null}
 								{status.starts.map(({ thing, label }) => (
 									<li key={thing}>
-										<b>{label}</b>
+										<b>
+											<Filled blanks={setup.blanks} text={label} />
+										</b>
 									</li>
 								))}
 							</ul>
