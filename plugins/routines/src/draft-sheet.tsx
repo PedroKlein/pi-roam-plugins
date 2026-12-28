@@ -17,7 +17,10 @@ const NO_READ = [] as const;
 
 /** Whether `draft` says all a routine needs, but for its blanks. */
 export const isWhole = (draft: Draft): boolean =>
-	draft.name.trim() !== "" && (draft.command ?? draft.prompt).trim() !== "" && !clashes(draft);
+	draft.name.trim() !== "" &&
+	(draft.command ?? draft.prompt).trim() !== "" &&
+	draft.starts.every((start) => start.kind !== "lines" || start.command.trim() !== "") &&
+	!clashes(draft);
 
 export function DraftSheet({
 	first,

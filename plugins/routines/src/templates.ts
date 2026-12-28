@@ -56,6 +56,19 @@ export const SHIPPED: readonly Template[] = [
 	},
 	{
 		...BASE,
+		name: "Look at new issues",
+		about: "Says what each new issue in the folder's GitHub repository is about, and where in the code to look.",
+		starts: [{ kind: "github", repo: "", is: "issue" }],
+		prompt:
+			"A new issue came in; what started this run says which. Read it with `gh issue view`. Say in one line whether it is " +
+			"a fault, a wish or a question, and whether another open issue is about the same. For a fault, look for the place in " +
+			"the code and name the file and why. Say what is missing to go on. Write nothing on GitHub and change no files.",
+		level: "commands",
+		bans: ["git push", "git commit", "gh issue comment", "gh issue edit", "gh issue close", "gh pr", "gh api"],
+		needs: "It reads issues with gh.",
+	},
+	{
+		...BASE,
 		name: "Weekly digest",
 		about: "Tells people who don't follow every change what was finished this week.",
 		starts: [{ kind: "weekly", days: ["fri"], at: "16:00" }],

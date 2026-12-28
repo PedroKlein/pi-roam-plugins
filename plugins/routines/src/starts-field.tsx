@@ -3,12 +3,14 @@ import { Button, IconButton } from "@earendil-works/elanor-react";
 import { BACKGROUND_CONTEXT, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { AddIcon, CloseIcon, PickRow, RowList, useHeld, useHost } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useState } from "react";
-import { type Draft, type Happening, Making, type Starting, type When } from "../contract.ts";
+import { type Draft, Making, type Starting, type Watched, type When } from "../contract.ts";
 import { HappeningField, type HappeningKind, happeningKind, useRoutinesIn } from "./happening-field.tsx";
 import { NumberField } from "./number-field.tsx";
 import styles from "./routines.module.css";
+import { isHappening, isTime, isWatched } from "./start-kinds.ts";
 import { TypedField } from "./typed-field.tsx";
 import { useNow } from "./use-now.ts";
+import { WatchField } from "./watch-field.tsx";
 import { DAYS } from "./when-words.ts";
 import { comes, dayOf, timeOf, useWords } from "./words.ts";
 
@@ -17,7 +19,7 @@ interface Starts {
 	readonly zone: string;
 }
 
-type Kind = When["kind"] | HappeningKind;
+type Kind = When["kind"] | HappeningKind | Watched["kind"];
 
 const NO_READ = [] as const;
 const WORKDAYS = DAYS.slice(0, 5);
@@ -88,10 +90,8 @@ const tomorrow = (): string => {
 	return `${String(day.getFullYear())}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 };
 
-const isHappening = (start: Starting): start is Happening => start.kind === "session" || start.kind === "routine";
-
 /** The part of `start` that is a time. */
-export const timeIn = (start: Starting): When | undefined => (isHappening(start) ? undefined : start);
+export const timeIn = (start: Starting): When | undefined => (isTime(start) ? start : undefined);
 
 const kindOf = (start: Starting): Kind => (isHappening(start) ? happeningKind(start) : start.kind);
 
@@ -113,6 +113,10 @@ function starting(kind: Kind, before: Starting | undefined, other: WorkspaceId |
 			return { kind: "session", is: kind };
 		case "routine":
 			return other === undefined ? undefined : { kind, routine: other, is: "ended" };
+		case "github":
+			return { kind, repo: "", is: "opened" };
+		case "lines":
+			return { kind, command: "", minutes: 5 };
 	}
 }
 
@@ -126,7 +130,7 @@ export function StartsField({
 	const t = useWords();
 	const { starts, zone } = draft;
 	const others = useRoutinesIn(draft.place).filter(({ routine }) => routine !== draft.routine);
-	const timed = starts.some((start) => !isHappening(start) && start.kind !== "every");
+	const timed = starts.some((start) => isTime(start) && start.kind !== "every");
 
 	return (
 		<div className={styles["starts"]} data-routine-starts={starts.length}>
@@ -197,6 +201,8 @@ function StartField({
 							{ value: "done", label: t("startsDone") },
 							{ value: "failed", label: t("startsFailed") },
 							{ value: "asks", label: t("startsAsks") },
+							{ value: "github", label: t("startsGithub") },
+							{ value: "lines", label: t("startsLines") },
 							...(other === undefined && kind !== "routine"
 								? []
 								: [{ value: "routine" as const, label: t("startsRoutine") }]),
@@ -209,6 +215,7 @@ function StartField({
 				</IconButton>
 			</div>
 			{start.kind === "routine" ? <HappeningField on={start} onChange={onChange} routines={others} /> : null}
+			{isWatched(start) ? <WatchField onChange={onChange} watched={start} /> : null}
 			{start.kind === "session" ? <p className={styles["quiet"]}>{t("sessionsHint")}</p> : null}
 			{when === undefined ? null : <Details onChange={onChange} when={when} />}
 			{when === undefined ? null : <NextTimes when={when} zone={zone} />}

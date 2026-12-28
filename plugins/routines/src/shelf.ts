@@ -13,10 +13,11 @@ import {
 	type PiRoamPrincipal,
 	queries,
 	query,
+	type Static,
 	str,
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
-import { Kept, Template } from "../contract.ts";
+import { FirstTemplate, Kept, Template } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
 
 const KEPT_MAX = 100;
@@ -24,7 +25,7 @@ const Key = { person: PersonId, id: str() };
 
 const RowsV1 = routinesPlugin.table("templates", {
 	version: 1,
-	columns: { ...Key, template: json(Template, { version: 1 }) },
+	columns: { ...Key, template: json(FirstTemplate, { version: 1 }) },
 	key: ["person", "id"],
 });
 
@@ -32,8 +33,12 @@ const RowsV2 = evolveTable(RowsV1, (t) =>
 	t.add("lent", bool({ default: false })).index("by_lent", ["lent", "person", "id"]),
 );
 
-const Rows = evolveTable(RowsV2, (t) =>
-	t.json("template", json(Template, { version: 2, migrate: (old) => old as Template })),
+const RowsV3 = evolveTable(RowsV2, (t) =>
+	t.json("template", json(FirstTemplate, { version: 2, migrate: (old) => old as Static<typeof FirstTemplate> })),
+);
+
+const Rows = evolveTable(RowsV3, (t) =>
+	t.json("template", json(Template, { version: 3, migrate: (old) => old as Template })),
 );
 
 /** Enough for agents to choose from. */

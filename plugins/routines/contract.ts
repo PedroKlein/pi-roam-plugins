@@ -242,6 +242,48 @@ export const RoamEvent = routinesPlugin.thing("event", {
 	input: Happening,
 });
 
+export const Watched = union([
+	/** Asked for every minute with the `gh` of the person the routine runs as. */
+	obj({
+		kind: lit("github"),
+		/** `owner/name`, which may hold blanks; empty for the one the routine's folder is a clone of. */
+		repo: str({ max: 200 }),
+		/** `changed`: opened, or with new commits. */
+		is: oneOf("opened", "changed", "review", "issue", "check"),
+		label: opt(str({ min: 1, max: 100 })),
+		/** What a pull request goes into, or a check ran on. */
+		branch: opt(str({ min: 1, max: 200 })),
+	}),
+	/** Each new line that a command prints. */
+	obj({
+		kind: lit("lines"),
+		command: str({ min: 1, max: 2000 }),
+		minutes: int({ min: 1, max: 1440 }),
+	}),
+]);
+
+/** What a routine looks at from time to time: each new thing there starts a run. */
+export type Watched = Static<typeof Watched>;
+
+/** Something outside of Roam that is looked at from time to time. What is there at first starts nothing. */
+export const Watch = routinesPlugin.thing("watch", {
+	implements: Trigger,
+	version: 1,
+	make: { atLeast: editor, for: "people" },
+	state: { watched: Watched },
+	methods: {
+		setWatched: method(Watched),
+		/** The server only: looks, for the routine's next step; when to come back. */
+		step: method(obj({}), int()),
+	},
+	ticks: {
+		see: { label: messages.message("tickRead"), gives: ["read", "watched"], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["see", "setWatched"], atLeast: editor, for: "people" },
+		serve: { label: messages.message("tickWork"), gives: ["read", "step"], atLeast: admin, for: "people" },
+	},
+	input: Watched,
+});
+
 const TASK = {
 	prompt: str({ min: 1, max: PROMPT_MAX }),
 	/** How often an agent that stops without saying it is done is told to go on: 1 is once through. */
@@ -531,9 +573,9 @@ export const Rules = routinesPlugin.thing("rules", {
 /** The id of a routine's rules. */
 export type RulesId = IdOf<typeof Rules>;
 
-export const Starting = union([When, Happening]);
+export const Starting = union([When, Happening, Watched]);
 
-/** One way a routine starts: at a time, or when something happens. */
+/** One way a routine starts: at a time, when something happens, or for something new somewhere else. */
 export type Starting = Static<typeof Starting>;
 
 const STARTS_MAX = 10;
@@ -583,7 +625,7 @@ export type DraftAnswer = Static<typeof DraftAnswer>;
 
 /** An agent's draft: whoever turns it on is who the routine runs as. */
 export const NewRoutine = routinesPlugin.request("new", {
-	version: 4,
+	version: 5,
 	input: Draft,
 	answer: DraftAnswer,
 	answeredBy: { atLeast: editor },
@@ -661,13 +703,13 @@ export const Told = routinesPlugin.request("told", {
 	describe: ({ name, state, note }) => `${state === "failed" ? "Failed: " : ""}${note === "" ? name : note}`,
 });
 
-/** What a routine is made from, without what belongs to one person or place. Written to files, so `format` stays. */
-export const Template = obj({
+const FromTemplate = { times: When, sessions: obj({ kind: lit("session"), is: oneOf("done", "failed", "asks") }) };
+
+const TemplateRest = {
 	format: lit("pi-routine/1"),
 	name: Name,
 	/** What it is good for, in a line. */
 	about: str({ max: 300 }),
-	starts: arr(union([When, obj({ kind: lit("session"), is: oneOf("done", "failed", "asks") })]), { max: STARTS_MAX }),
 	check: opt(Checking),
 	prompt: str({ max: PROMPT_MAX }),
 	rounds: TASK.rounds,
@@ -678,6 +720,18 @@ export const Template = obj({
 	blanks: Used.blanks,
 	tells: obj({ to: oneOf("nobody", "inbox"), when: News }),
 	callable: bool(),
+};
+
+/** What a routine is made from, without what belongs to one person or place. Written to files, so `format` stays. */
+export const Template = obj({
+	...TemplateRest,
+	starts: arr(union([FromTemplate.times, FromTemplate.sessions, Watched]), { max: STARTS_MAX }),
+});
+
+/** A template as it was kept before it could watch something. Never changes: the store compares it. */
+export const FirstTemplate = obj({
+	...TemplateRest,
+	starts: arr(union([FromTemplate.times, FromTemplate.sessions]), { max: STARTS_MAX }),
 });
 
 export type Template = Static<typeof Template>;
@@ -721,7 +775,7 @@ export type Callable = Static<typeof Callable>;
 
 /** Makes and changes routines from any page. */
 export const Making = routinesPlugin.remote("making", {
-	version: 5,
+	version: 6,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ person: PersonId }),
@@ -744,7 +798,7 @@ export const Making = routinesPlugin.remote("making", {
 
 /** Pi's one desk for routines: agents draft at it, and its view lists them all. */
 export const Desk = routinesPlugin.thing("desk", {
-	version: 5,
+	version: 6,
 	state: {},
 	methods: {
 		times: method(Times, arr(int())),

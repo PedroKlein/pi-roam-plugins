@@ -1,9 +1,16 @@
 // The things a routine is made of, and the places they are in, as the server reads them.
 import { type IdOf, idOf, ThingsList, until, Workspace, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import type { Agent, Check, CommandLine, RoamEvent, Rules, Schedule } from "../contract.ts";
+import type { Agent, Check, CommandLine, RoamEvent, Rules, Schedule, Watch } from "../contract.ts";
 import type { ServerCtx } from "./people.ts";
 
-export type Part = typeof Agent | typeof Check | typeof CommandLine | typeof RoamEvent | typeof Rules | typeof Schedule;
+export type Part =
+	| typeof Agent
+	| typeof Check
+	| typeof CommandLine
+	| typeof RoamEvent
+	| typeof Rules
+	| typeof Schedule
+	| typeof Watch;
 
 /** The things of `kind` in `routine`. */
 export async function thingsOf<K extends Part>(
