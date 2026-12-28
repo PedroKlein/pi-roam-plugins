@@ -89,21 +89,22 @@ function Greeting({ visitor, grounds, scale, slot, pet }: GuestProps & { readonl
 	const { box } = grounds;
 	const x = Math.max(box.left, box.right - (slot + 2) * (width + 24) - 100);
 	const [entrance] = useState({ ground: box, x: box.left, mood: "walk" } as const);
-	const { step } = useWalk({ ground: box, x, mood: "done" }, grounds, width, entrance);
+	const { shown, body } = useWalk(pet, { ground: box, x, mood: "done" }, grounds, width, { from: entrance });
 
 	return (
 		<div
 			className={styles["resident"]}
 			data-visitor={pet.name}
-			style={{
-				insetInlineStart: step.x,
-				insetBlockEnd: step.bottom,
-				inlineSize: width,
-				blockSize: height,
-				transitionDuration: `${String(step.ms)}ms`,
-			}}
+			ref={body}
+			style={{ inlineSize: width, blockSize: height }}
 		>
-			<Sprite label={t("petOf", pet.name, visitor.name)} left={step.left} mood={step.mood} pet={pet} scale={scale} />
+			<Sprite
+				label={t("petOf", pet.name, visitor.name)}
+				left={shown.left}
+				mood={shown.mood}
+				pet={pet}
+				scale={scale}
+			/>
 			<span aria-hidden="true" className={styles["tag"]}>
 				{t("petOf", pet.name, visitor.name)}
 			</span>

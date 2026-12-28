@@ -16,6 +16,9 @@ const COUNT: Record<Mood, number> = {
 	sleep: 6,
 };
 
+/** How far around its place an orbiting part goes. */
+const ORBIT = { wide: 11, high: 4 } as const;
+
 const JUMP = [0, -2, -5, -6, -4, -1] as const;
 const PROP = { ink: "#2b2233", paper: "#fffdf5", seal: "#d64550", line: "#b9b2a3", metal: "#c9cfdb", edge: "#8a93a6" };
 const SLEEPY = "#8d86a8";
@@ -26,6 +29,11 @@ export interface Frame {
 	readonly width: number;
 	readonly height: number;
 	readonly pixels: readonly (string | undefined)[];
+}
+
+/** How many frames show `mood`. */
+export function frameCount(mood: Mood): number {
+	return COUNT[mood];
 }
 
 /** The size of a frame of `pet`. */
@@ -98,6 +106,7 @@ function frameOf(pet: Drawn, mood: Mood, tick: number): Frame {
 }
 
 function bodyShift({ gait }: Drawn, mood: Mood, tick: number): readonly [number, number] {
+	const rest = gait === "float" ? -2 : 0;
 	const hover = gait === "float" ? ([-2, -2, -3, -3, -3, -2][tick % 6] ?? 0) : 0;
 
 	switch (mood) {
@@ -108,13 +117,13 @@ function bodyShift({ gait }: Drawn, mood: Mood, tick: number): readonly [number,
 
 			return [0, gait === "walk" ? ([0, -1, -1, 0][tick % 4] ?? 0) : hover];
 		case "hop":
-			return [0, JUMP[tick] ?? 0];
+			return [0, rest + (JUMP[tick] ?? 0)];
 		case "done":
-			return [0, [0, -2, -4, -5, -4, -2, 0, 0][tick] ?? 0];
+			return [0, rest + ([0, -2, -4, -5, -4, -2, 0, 0][tick] ?? 0)];
 		case "ask":
 			return [0, hover + (tick % 2 === 0 ? 0 : -1)];
 		case "failed":
-			return [[0, -1, 0, 1][tick % 4] ?? 0, 0];
+			return [[0, -1, 0, 1][tick % 4] ?? 0, rest];
 		case "calm":
 		case "work":
 		case "read":
@@ -148,7 +157,10 @@ function drawPart({ canvas, pet, part, side, mood, tick, colours, bodyX, bodyY }
 	const widest = Math.max(0, ...pixels.map((row) => row.length));
 	const [width = 1] = pet.size;
 	const [left = 0, top = 0] = look.at;
-	const [moveX, moveY] = partShift(part, side, mood, tick);
+
+	const [moveX, moveY] =
+		part.moves === "orbit" ? orbitShift(pet, part, mood, tick) : partShift(part, side, mood, tick);
+
 	const startX = side === 0 ? left + moveX : width - left - widest - moveX;
 	// Eyes look where it goes; a mirrored part moves with them, not against them.
 	const glance = part.moves === "blink" && mood === "walk" ? 1 : 0;
@@ -216,6 +228,14 @@ function closed(pixels: readonly (readonly string[])[]): readonly (readonly stri
 	return pixels.map((line, y) => (y === row ? line.map(() => most) : []));
 }
 
+/** Parts that orbit follow each other around, at the same distance. */
+function orbitShift({ parts }: Drawn, part: Part, mood: Mood, tick: number): readonly [number, number] {
+	const all = parts.filter(({ moves }) => moves === "orbit");
+	const turn = 2 * Math.PI * (tick / COUNT[mood] + all.indexOf(part) / all.length);
+
+	return [Math.round(ORBIT.wide * Math.sin(turn)), Math.round(-ORBIT.high * Math.cos(turn))];
+}
+
 function partShift({ moves = "breathe" }: Part, side: 0 | 1, mood: Mood, tick: number): readonly [number, number] {
 	const isBusy = mood === "walk" || mood === "ask" || mood === "done" || mood === "hop";
 	const breath = (mood === "calm" || mood === "sleep" || mood === "read") && tick % 6 >= 2 && tick % 6 <= 4 ? 1 : 0;
@@ -223,6 +243,7 @@ function partShift({ moves = "breathe" }: Part, side: 0 | 1, mood: Mood, tick: n
 
 	switch (moves) {
 		case "still":
+		case "orbit":
 		case "twinkle":
 			return [0, 0];
 		case "breathe":

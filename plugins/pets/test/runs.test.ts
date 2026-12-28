@@ -41,6 +41,21 @@ it("tells of a failure however short, once", () => {
 	assert.deepEqual(runs.ended(list(0, 1, "failed"), 20), []);
 });
 
+it("tells of a run that failed before its new session was seen", () => {
+	const runs = new Runs();
+	runs.ended(list(0, 1), 0);
+	const [row] = list(0, 0, "failed");
+	assert.ok(row !== undefined);
+	const both = [...list(0, 1), { ...row, row: "aliases" as typeof row.row, name: "Aliases" }];
+
+	assert.deepEqual(
+		runs.ended(both, 10).map(({ name }) => name),
+		["Aliases"],
+	);
+
+	assert.deepEqual(runs.ended(both, 20), []);
+});
+
 it("leaves a session to the pet nearest above it", () => {
 	const [team, shop, setup] = [ids.workspace("team"), ids.workspace("shop"), ids.workspace("setup")];
 	const owned = (id: string, place: Owned["place"]): Owned => ({ id, pet: FIRST, place });

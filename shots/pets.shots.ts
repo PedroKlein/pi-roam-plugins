@@ -105,6 +105,20 @@ it("a question, on a desktop and a phone", async (t) => {
 	await at.shot("phone");
 });
 
+it("a pet that was told to climb", async (t) => {
+	const at = await stage(t, "pets", { viewport: VIEW });
+	const { session } = await shop(at);
+	await session("Move sessions to Postgres");
+	await session("Speed up the search");
+	await at.say(ASKED, "names the day");
+	await at.press("[data-pet=Pip] button");
+	await at.browser.wait(`document.activeElement?.closest("[data-pet-note]")`);
+	await at.browser.call("Input.insertText", { text: "climb the sessions list" });
+	await at.browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r" });
+	await at.browser.wait(`document.querySelector("[data-pet=Pip][data-ground^=ledge] [data-pet-note]")`);
+	await at.shot("chat");
+});
+
 it("two pets with questions, and one that knows what goes on", async (t) => {
 	const at = await stage(t, "pets", { viewport: VIEW });
 	const { home, session } = await shop(at);
