@@ -55,7 +55,8 @@ so its searches go only to its own providers.
 
 **Keep in a file** writes the settings to a path of yours, such as `~/my-setup/web.json`, which you can keep in Git. The
 page and the file stay the same whichever you change. Keys are never in it: Roam keeps them encrypted, so each machine
-needs its own. If the file can't be read, the last good settings stay in use and the page says what is wrong.
+needs its own. If the file can't be read, the last good settings stay in use and the page says what is wrong. Choosing
+the file needs Use on This device, as Pi reads and writes it there.
 
 ## When something goes wrong
 
@@ -68,7 +69,8 @@ The agent goes on with the rest while a card waits for you, and gets a message o
 - A page is read as the server sends it. One that builds itself in the browser can come out empty, and PDFs aren't read.
 - Pages read in Browser have no number to cite.
 - SearXNG has no "past week": it searches the past month.
-- Pages on this machine and its network are refused unless you turn on **Read private addresses**.
+- Pages on this machine and its network are refused unless you turn on **Read private addresses**,
+  which needs Use on This device.
 - Agents sometimes write only the number, `[1]`. It still opens its source, but an agent that numbers something else that
   way gets a wrong number linked.
 - Searches from before this version don't open: their results weren't kept. Neither do those of a chat copied into
