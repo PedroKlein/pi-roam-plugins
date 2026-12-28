@@ -165,6 +165,8 @@ export function Resident(props: ResidentProps): ReactNode {
 	const [draft, setDraft] = useState("");
 	/** What its note shows instead of the chat. */
 	const [job, setJob] = useState<Shown>();
+	/** Its chat is open although it brings a question. */
+	const [isAside, setAside] = useState(false);
 	const [talk, setTalk] = useState<readonly Said[]>([]);
 	const [said, say] = useForAWhile<string>(SAID_MS);
 	const [isObeying, obey] = useForAWhile<true>(OBEYS_MS);
@@ -187,7 +189,8 @@ export function Resident(props: ResidentProps): ReactNode {
 
 	const { hasThought, takeThought } = useThoughts({ pet, memory }, thinks ? watched : undefined, scene);
 
-	const isChatting = open === "pressed" && (isFree || errand.kind === "asleep");
+	const isAsking = errand.kind === "ask" || errand.kind === "nap";
+	const isChatting = open === "pressed" && (isFree || errand.kind === "asleep" || (isAsking && isAside));
 	const isActing = acts.length > 0;
 	const isHeld = !isActing && ((open === "pressed" && !hasOrder) || (isReached && isFree));
 
@@ -550,7 +553,20 @@ export function Resident(props: ResidentProps): ReactNode {
 		}
 	};
 
-	const take = (wanted: Job, words: string | undefined) => {
+	/** Says that something is the person's to do, and brings them to it. */
+	const offer = (where: string) => {
+		const [question, more] = asked;
+		const [named] = spotsFor(where, spots);
+		const to = named ?? spots.find(({ workspace }) => workspace === question?.workspace);
+
+		if (named === undefined && more !== undefined) {
+			setJob({ kind: "waits" });
+		} else {
+			setJob({ kind: "offer", to: to?.workspace === here ? undefined : to });
+		}
+	};
+
+	const take = (wanted: Job, text: string, words: string | undefined) => {
 		const { do: what, where = "" } = wanted;
 
 		if (what === "waits") {
@@ -558,13 +574,9 @@ export function Resident(props: ResidentProps): ReactNode {
 		} else if (what === "open") {
 			goToOneOf(spotsFor(where, spots), words);
 		} else if (what === "offer") {
-			const [to] = spotsFor(where, spots);
-
-			if (to !== undefined) {
-				setJob({ kind: "offer", to, say: words });
-			}
+			offer(where);
 		} else {
-			setJob(cardFor(wanted, spots, here === "inbox" ? undefined : here));
+			setJob(cardFor(wanted, text, spots, here === "inbox" ? undefined : here));
 		}
 	};
 
@@ -595,10 +607,12 @@ export function Resident(props: ResidentProps): ReactNode {
 			answer(anyOf([t("okay"), t("onMyWay"), t("yesBoss")]));
 			start(order);
 		} else if (wish !== undefined) {
-			if (wish === "waits") {
-				setJob({ kind: "waits" });
+			if (wish.kind === "waits") {
+				setJob(wish);
+			} else if (wish.kind === "offer") {
+				offer(wish.where);
 			} else {
-				goToOneOf(wish);
+				goToOneOf(wish.among);
 			}
 		} else if (thinksIn === undefined) {
 			say(t("cantThink"));
@@ -644,18 +658,26 @@ export function Resident(props: ResidentProps): ReactNode {
 			answer(told.say);
 
 			if (told.job !== undefined) {
-				take(told.job, told.say);
+				take(told.job, text, told.say);
 			}
 
 			start(isShown ? told.acts : [...told.acts, { trick: made.name }]);
 		}
 	};
 
-	const waiting = errand.kind === "ask" || errand.kind === "nap" ? errand.asked : NONE;
+	const waiting = isAsking ? errand.asked : NONE;
 
 	const poke = (at: number) => {
-		if (waiting.length > 0 || errand.kind === "told" || errand.kind === "meet") {
+		if (errand.kind === "told" || errand.kind === "meet") {
 			onOpen(!isOpen);
+
+			return;
+		}
+
+		setAside(waiting.length > 0 && isOpen);
+
+		if (waiting.length > 0 && !isOpen) {
+			onOpen(true);
 
 			return;
 		}

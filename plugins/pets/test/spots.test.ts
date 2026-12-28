@@ -36,7 +36,7 @@ it("knows by itself what somebody wants to see only when every word fits", () =>
 	const wish = (text: string) => {
 		const wanted = wishIn(text, spots);
 
-		return typeof wanted === "string" ? wanted : wanted?.map(({ name }) => name);
+		return wanted?.kind === "open" ? wanted.among.map(({ name }) => name) : wanted?.kind;
 	};
 
 	assert.deepEqual(wish("Open the Postgres session please"), ["Move sessions to Postgres"]);
@@ -44,4 +44,9 @@ it("knows by itself what somebody wants to see only when every word fits", () =>
 	assert.equal(wish("what waits for me?"), "waits");
 	assert.equal(wish("show me a postgres trick"), undefined);
 	assert.equal(wish("open the door"), undefined);
+	assert.equal(wish("answer the question for me"), "offer");
+	assert.equal(wish("please approve it"), "offer");
+	assert.equal(wish("delete the postgres session"), "offer");
+	assert.equal(wish("stop"), undefined);
+	assert.equal(wish("answer me, how is it going?"), undefined);
 });

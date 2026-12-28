@@ -21,6 +21,16 @@ const OPEN = /^(?:please )?(?:open|show me|show|take me to|bring me to|switch to
 const WAITS =
 	/^(?:(?:what|who|which (?:session|agent)s?)(?:'s| is| are)? (?:waits?|waiting)|(?:is |does )?(?:anything|anyone|anybody) (?:waits?|waiting)|(?:show me )?(?:the |my )?inbox)(?: (?:for|on) me)?(?: right now| now)?[.!?]*$/i;
 
+/** What only a person may do: to answer for them, or to stop or delete something. */
+const THEIRS =
+	/^(?:please |can you |could you )*(?:(?:answer|approve|confirm|reject|decline|accept|deny)\b(?! me\b)(?=.*\b(?:it|that|question|request|for me)\b)|(?:delete|remove|archive|stop|cancel|close)\b(?=.*\bsession\b))(.*)$/i;
+
+/** What the person wants of the app, as far as it takes no model to know. */
+export type Wish =
+	| { readonly kind: "waits" }
+	| { readonly kind: "open"; readonly among: readonly Spot[] }
+	| { readonly kind: "offer"; readonly where: string };
+
 export function spotsOf(rows: readonly SelectionRow[], places: readonly PlaceHere[]): readonly Spot[] {
 	const names = new Map(places.map(({ place, name }) => [place, name]));
 
@@ -35,9 +45,16 @@ export function spotsOf(rows: readonly SelectionRow[], places: readonly PlaceHer
 	];
 }
 
-/** What fits `words` best, several when nothing tells them apart. With `isSure` every word has to fit. */
-export function spotsFor(words: string, spots: readonly Spot[], isSure = false): readonly Spot[] {
-	const wanted = wordsIn(words).filter((word) => !FILLERS.has(word));
+/** Whether both texts have a word in common that says something. */
+export function areAlike(one: string, other: string): boolean {
+	const words = tellingIn(other);
+
+	return tellingIn(one).some((word) => words.some((each) => isAlike(word, each)));
+}
+
+/** What fits `words` best, several when nothing tells them apart; `share` of the words has to fit. */
+export function spotsFor(words: string, spots: readonly Spot[], share = 0.5): readonly Spot[] {
+	const wanted = tellingIn(words);
 
 	const rated = spots.map((spot) => {
 		const own = wordsIn(spot.name);
@@ -51,7 +68,7 @@ export function spotsFor(words: string, spots: readonly Spot[], isSure = false):
 
 	const most = Math.max(0, ...rated.map(({ all }) => all));
 
-	if (most === 0 || most < (isSure ? wanted.length : wanted.length / 2)) {
+	if (most === 0 || most < wanted.length * share) {
 		return [];
 	}
 
@@ -61,16 +78,25 @@ export function spotsFor(words: string, spots: readonly Spot[], isSure = false):
 	return best.filter(({ own }) => own === ownMost).map(({ spot }) => spot);
 }
 
-/** What the person wants to see, when it needs no model to know. */
-export function wishIn(text: string, spots: readonly Spot[]): "waits" | readonly Spot[] | undefined {
+export function wishIn(text: string, spots: readonly Spot[]): Wish | undefined {
 	if (WAITS.test(text.trim())) {
-		return "waits";
+		return { kind: "waits" };
+	}
+
+	const [, theirs] = THEIRS.exec(text.trim()) ?? [];
+
+	if (theirs !== undefined) {
+		return { kind: "offer", where: theirs.replaceAll(/\b(?:it|question|request|for me)\b/gi, "") };
 	}
 
 	const [, words = ""] = OPEN.exec(text.trim()) ?? [];
-	const found = spotsFor(words, spots, true);
+	const found = spotsFor(words, spots, 1);
 
-	return found.length === 0 ? undefined : found;
+	return found.length === 0 ? undefined : { kind: "open", among: found };
+}
+
+function tellingIn(text: string): readonly string[] {
+	return wordsIn(text).filter((word) => !FILLERS.has(word));
 }
 
 function wordsIn(text: string): readonly string[] {

@@ -7,6 +7,7 @@
 - "Get someone to fix the cart test", "tell the checkout session to add German": a pet writes the message, and it goes
   when you press Start or Send. It tells you when there is an answer.
 - Asked to answer or approve something, a pet offers to take you there instead.
+- You can chat with a pet that brings a question: press it once more.
 
 ## [0.7.0]
 

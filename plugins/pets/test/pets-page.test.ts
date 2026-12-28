@@ -545,7 +545,10 @@ it("starts work only when somebody presses the button, and tells when it is done
 	assert.equal(await browser.evaluate(`location.pathname.includes(${JSON.stringify(session)})`), true);
 	await letGo();
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=told] [data-pet-note]")`);
-	await browser.click("[data-pet=Pip] [data-pet-note]");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-doing=free]")`);
+	await order("what waits for me?");
+	await noteSays("One thing waits for you.");
+	await browser.evaluate(`document.querySelector("[data-pet-note] li button").click()`);
 	await browser.wait(`document.querySelector("main")?.innerText.includes("Fix it. Today.")`);
 	assert.deepEqual(browser.errors, []);
 });
@@ -566,13 +569,40 @@ it("passes a message on to a session", { skip: BROWSER_SKIP }, async () => {
 	assert.deepEqual(browser.errors, []);
 });
 
+it("lets the person choose when it isn't clear which session they mean", { skip: BROWSER_SKIP }, async () => {
+	const job = { do: "send", where: "checkout copy", message: "Reply with one word." };
+	const { browser, ...pi } = await at(DESKTOP, [JSON.stringify({ acts: [], job })]);
+	const other = await pi.sessionIn(pi.shop, "Watering roses");
+	await browser.wait(`document.body.innerText.includes("Watering roses")`);
+	await order("ask them to reply with one word");
+	await browser.wait(`document.querySelector("[data-pet-card] select")?.value === ""`);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet-card] [type=submit]").disabled`), true);
+	await press("Not now", "[data-pet-card]");
+	await letGo();
+	await order("ask the watering session to reply with one word");
+	await browser.wait(`document.querySelector("[data-pet-card] select")?.value === ${JSON.stringify(other)}`);
+	assert.deepEqual(browser.errors, []);
+});
+
 it("offers to take somebody to what only they can answer", { skip: BROWSER_SKIP }, async () => {
-	const job = { do: "offer", where: "postgres" };
-	const { browser, ...pi } = await at(DESKTOP, [JSON.stringify({ say: "Not my paw to raise.", acts: [], job })]);
+	const job = { do: "offer", where: "no such thing" };
+	const { browser, ...pi } = await at(DESKTOP, [JSON.stringify({ say: "I said Redis!", acts: [], job })]);
 	const other = await pi.sessionIn(pi.shop, "Move sessions to Postgres");
-	await browser.wait(`document.body.innerText.includes("Move sessions to Postgres")`);
-	await order("say yes to the postgres question");
-	await noteSays("Not my paw to raise.");
+	await order("responde por mim");
+	await noteSays("That has to come from you.");
+	await letGo();
+	await pi.ask(other, "Which store?", ["Postgres", "Redis"]);
+	await noteSays("Which store?");
+	// The first press looks at the question, the next one talks.
+	await order("what waits for me?");
+	await noteSays("One thing waits for you.");
+	await browser.screenshot(join(SHOTS, "pets-waits.png"));
+	await letGo();
+	await pressSlowly("[data-pet=Pip] button");
+	await noteSays("Redis");
+	await order("responde por mim");
+	await noteSays("Shall I take you there?");
+	assert.equal(await waiting(), 1);
 	await browser.screenshot(join(SHOTS, "pets-offer.png"));
 	await press("Take me there", "[data-pet-note]");
 	await browser.wait(`location.pathname.includes(${JSON.stringify(other)})`);

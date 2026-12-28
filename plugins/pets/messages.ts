@@ -44,7 +44,8 @@ export const messages = petsPlugin.messages({
 		backTo: (name: string) => `Back to ${name}`,
 		cantFind: "I can't find that one.",
 		whichOne: "Which one?",
-		yoursToAnswer: "That has to come from you. Shall I take you there?",
+		yoursToDo: "That has to come from you. I only carry things around.",
+		yoursToDoThere: "That has to come from you. Shall I take you there?",
 		takeMeThere: "Take me there",
 		notNow: "Not now",
 		waitsForYou: (count: number) => {
@@ -59,6 +60,7 @@ export const messages = petsPlugin.messages({
 		wouldStart: "I'd send this. Is it right?",
 		wouldPassOn: "I'd pass this on. Is it right?",
 		where: "Where",
+		choose: "Choose…",
 		message: "Message",
 		newSession: "New session",
 		newSessionIn: (place: string) => `New session in ${place}`,

@@ -3,6 +3,7 @@
 import { Button, TextArea } from "@earendil-works/elanor-react";
 import {
 	type EpochMs,
+	MyMarks,
 	PI_WORKSPACE,
 	type RequestView,
 	sessionOf,
@@ -25,18 +26,20 @@ import type { Job } from "../contract.ts";
 import { INBOX_SEGMENT } from "./around.ts";
 import styles from "./pets.module.css";
 import { isWorking } from "./runs.ts";
-import { type Spot, spotsFor } from "./spots.ts";
+import { areAlike, type Spot, spotsFor } from "./spots.ts";
 import { useWords } from "./words.ts";
 
 const NOTHING = [] as const;
 const LISTED = 6;
 const MESSAGE_MAX = 4000;
 const NEVER = 0 as EpochMs;
+const BEFORE_ALL = 1;
+const PI: Spot = { workspace: PI_WORKSPACE, name: "Pi", place: undefined, row: undefined };
 
 /** What a pet's note shows instead of its chat. */
 export type Shown =
 	| { readonly kind: "there"; readonly to: Spot; readonly from: Spot | undefined; readonly say: string | undefined }
-	| { readonly kind: "offer"; readonly to: Spot; readonly say: string | undefined }
+	| { readonly kind: "offer"; readonly to: Spot | undefined }
 	| { readonly kind: "which"; readonly among: readonly Spot[] }
 	| { readonly kind: "waits" }
 	| Card
@@ -44,7 +47,8 @@ export type Shown =
 
 interface Card {
 	readonly kind: "card";
-	readonly to: Target;
+	/** None until the person chose. */
+	readonly to: Target | undefined;
 	readonly among: readonly Target[];
 	readonly message: string;
 }
@@ -56,27 +60,37 @@ interface Target {
 	readonly session: Spot["row"];
 }
 
-/** The card for a message; `here` is the workspace on screen. */
-export function cardFor(job: Job, spots: readonly Spot[], here: WorkspaceId | undefined): Card {
+/** The card for a message that the person asked for with `text`; `here` is the workspace on screen. */
+export function cardFor(job: Job, text: string, spots: readonly Spot[], here: WorkspaceId | undefined): Card {
 	const { do: what, where = "", message = "" } = job;
 	const shown = spots.find(({ workspace }) => workspace === here);
 	const parent = shown?.row?.parent ?? here;
 	const sessions = spots.filter(({ row }) => row !== undefined);
 	const places = spots.filter(({ row }) => row === undefined);
-	const starts = [...places, { workspace: PI_WORKSPACE, name: "Pi", row: undefined }];
+	const starts = [...places, PI];
 
-	const named = spotsFor(where, what === "send" ? sessions : places);
-	const start = named.find(({ row }) => row === undefined) ?? starts.find(({ workspace }) => workspace === parent);
-	const others = what === "send" ? sessions.filter((one) => !named.includes(one)) : [];
+	// A model may name another session than the person did.
+	const heard = areAlike(where, text) ? spotsFor(where, spots) : spotsFor(text, spots, 0);
+	const named = what === "send" ? heard : spotsFor(where, places);
+	const beside = starts.find(({ workspace }) => workspace === parent);
+	const first = [...named, ...(beside === undefined ? [] : [beside])];
+	const [only, more] = named;
 
-	const among = [
-		...(what === "send" ? [...named, ...others].slice(0, LISTED) : []),
-		...(start === undefined ? starts : [start, ...starts.filter((one) => one !== start)]),
-	].map(({ workspace, name, row }) => ({ workspace, name, session: row }));
+	const all = new Set([
+		...(what === "send" ? [...named, ...sessions].slice(0, named.length + LISTED) : []),
+		...first,
+		...starts,
+	]);
 
-	const [to = { workspace: PI_WORKSPACE, name: "Pi", session: undefined }] = among;
+	const known = more === undefined ? only : undefined;
+	const to = known ?? (what === "send" ? undefined : (beside ?? PI));
 
-	return { kind: "card", to, among, message };
+	return {
+		kind: "card",
+		to: to === undefined ? undefined : targetOf(to),
+		among: [...all].map(targetOf),
+		message,
+	};
 }
 
 export function JobNote(props: {
@@ -126,16 +140,22 @@ export function JobNote(props: {
 			);
 		}
 
-		case "offer":
-			return (
+		case "offer": {
+			const { to } = shown;
+
+			return to === undefined ? (
 				<div className={styles["note"]} data-pet-note="">
-					<p>{shown.say ?? t("yoursToAnswer")}</p>
+					<p>{t("yoursToDo")}</p>
+				</div>
+			) : (
+				<div className={styles["note"]} data-pet-note="">
+					<p>{t("yoursToDoThere")}</p>
 					<div className={styles["acts"]}>
 						<Button
 							density="compact"
 							hierarchy="secondary"
 							onClick={() => {
-								onGo(shown.to);
+								onGo(to);
 							}}
 						>
 							{t("takeMeThere")}
@@ -145,6 +165,7 @@ export function JobNote(props: {
 					</div>
 				</div>
 			);
+		}
 
 		case "which":
 			return (
@@ -276,11 +297,12 @@ function SendCard(props: {
 }): ReactNode {
 	const { card, onShow, onSend } = props;
 	const { to, among, message } = card;
-	const { session } = to;
+	const session = to?.session;
+	const isNew = to !== undefined && session === undefined;
 	const t = useWords();
 	const host = useHost();
 	const sending = useAction();
-	const place = useWorkspace(session === undefined ? to.workspace : undefined, NOTHING);
+	const place = useWorkspace(isNew ? to.workspace : undefined, NOTHING);
 	const make = place.kind === "ready" ? place.held.can.make : undefined;
 	const isRefused = place.kind === "ready" && make === undefined;
 	/** The session a first try made, so that a second one doesn't make another. */
@@ -289,6 +311,10 @@ function SendCard(props: {
 	const id = useId();
 
 	const send = async () => {
+		if (to === undefined) {
+			return;
+		}
+
 		const sent = await sending.run(async (context) => {
 			let goal = to.workspace;
 
@@ -312,6 +338,12 @@ function SendCard(props: {
 			}
 
 			await host.root(async (ctx) => {
+				if (isNew) {
+					// Its answer is unread until the person opens it.
+					const mark = { mark: ReadAt.name, value: BEFORE_ALL };
+					await (await ctx.get(MyMarks, {})).set({ workspace: goal, row: goal, ...mark }, ctx);
+				}
+
 				const conversation = session === undefined ? ROOT_MAIN : (summaryOf(session).main ?? ROOT_MAIN);
 
 				const chat = withTicks(
@@ -345,7 +377,7 @@ function SendCard(props: {
 				void send();
 			}}
 		>
-			<p>{t(session === undefined ? "wouldStart" : "wouldPassOn")}</p>
+			<p>{t(isNew ? "wouldStart" : "wouldPassOn")}</p>
 			<label className={styles["field"]}>
 				<small>{t("where")}</small>
 				<select
@@ -357,8 +389,9 @@ function SendCard(props: {
 							onShow({ ...card, to: next });
 						}
 					}}
-					value={to.workspace}
+					value={to?.workspace ?? ""}
 				>
+					{to === undefined ? <option value="">{t("choose")}</option> : null}
 					{among.map(({ workspace, name, session: old }) => (
 						<option key={workspace} value={workspace}>
 							{old === undefined ? t("newSessionIn", name) : name}
@@ -385,12 +418,12 @@ function SendCard(props: {
 			<div className={styles["acts"]}>
 				<Button
 					density="compact"
-					disabled={message.trim() === "" || (session === undefined && make === undefined)}
+					disabled={message.trim() === "" || to === undefined || (isNew && make === undefined)}
 					hierarchy="primary"
 					pending={sending.pending}
 					type="submit"
 				>
-					{t(session === undefined ? "start" : "send")}
+					{t(isNew ? "start" : "send")}
 				</Button>
 				<span className={styles["grow"]} />
 				<NotNow onShow={onShow} />
@@ -400,12 +433,18 @@ function SendCard(props: {
 	);
 
 	function hintOf(): string {
-		if (session === undefined) {
+		if (isNew) {
 			return t(isRefused ? "cantStart" : "startsWith");
 		}
 
-		return isWorking(session) ? t("readsItSoon") : "";
+		return session !== undefined && isWorking(session) ? t("readsItSoon") : "";
 	}
+}
+
+function targetOf(spot: Spot): Target {
+	const { workspace, name, row } = spot;
+
+	return { workspace, name, session: row };
 }
 
 function isUnread({ row }: Spot): boolean {
