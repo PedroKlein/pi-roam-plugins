@@ -1,13 +1,23 @@
 // A Pi with the plugin on the shop's machine: a session's agent with a scripted model, and the Pi's owner.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type WithTicks, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	admin,
+	BACKGROUND_CONTEXT as context,
+	type Party,
+	sessionOf,
+	type WithTicks,
+	Workspace,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { makeThing, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import {
 	builtInPlugin,
 	ids,
 	owner,
+	type PagePerson,
+	person,
 	TEST_MODEL_PROVIDER,
 	type TestHarness,
 	type TestServer,
@@ -30,6 +40,8 @@ export interface World {
 	readonly sessionIn: (folder: string) => Promise<void>;
 	/** Works with the thing as the Pi's owner does on its page. */
 	readonly asOwner: <T>(work: (reads: OwnersReads, ctx: OwnersContext) => Promise<T>) => Promise<T>;
+	/** Works with it as an Admin of the session from whom, like from its agents, the owner took This device. */
+	readonly asGuest: World["asOwner"];
 	/** What a script of the agent answers. */
 	readonly script: (code: string) => Promise<unknown>;
 	readonly call: (tool: string, args: object) => Promise<unknown>;
@@ -77,9 +89,9 @@ export async function world(): Promise<World> {
 		session = { h, thing };
 	};
 
-	const asOwner = async <T>(work: (reads: OwnersReads, ctx: OwnersContext) => Promise<T>): Promise<T> => {
+	const as = async <T>(who: PagePerson, work: (reads: OwnersReads, ctx: OwnersContext) => Promise<T>): Promise<T> => {
 		const { h, thing } = now();
-		const client = await t.client(await owner(t, context), context);
+		const client = await t.client(who, context);
 
 		return client.root(async (ctx) => {
 			const reads = withTicks(await ctx.get(ReadsKind.contract, { workspace: h.workspace, thing }), "files");
@@ -87,6 +99,30 @@ export async function world(): Promise<World> {
 
 			return work(reads, ctx);
 		}, context);
+	};
+
+	const asOwner: World["asOwner"] = async (work) => as(await owner(t, context), work);
+
+	const asGuest: World["asGuest"] = async (work) => {
+		const { workspace } = now().h;
+		const guest = await person(t, { name: "Ana", in: [workspace], role: admin }, context);
+
+		const parties: readonly Party[] = [
+			{ kind: "person", person: guest.person },
+			{ kind: "agent", session: sessionOf(workspace) },
+		];
+
+		await t.host.root(async (ctx) => {
+			const thing = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
+			const pi = await (await ctx.get(Things, {})).pi({}, ctx);
+			const share = withTicks(await ctx.get(Workspace, { workspace: pi }), "share");
+
+			for (const party of parties) {
+				await share?.setRole({ party, role: "none", thing }, ctx);
+			}
+		}, context);
+
+		return as(guest, work);
 	};
 
 	const script = async (code: string): Promise<unknown> => {
@@ -111,6 +147,7 @@ export async function world(): Promise<World> {
 		machine,
 		sessionIn,
 		asOwner,
+		asGuest,
 		script,
 		call: async (tool: string, args: object): Promise<unknown> =>
 			script(`return await tools.pedroklein__repos__reads__${tool}(${JSON.stringify(args)});`),

@@ -77,6 +77,8 @@ its references are what that piece of work needs. What a repo needs whoever work
 
 ## Good to know
 
+- The repos are on This device, so adding, searching and moving a list need Use on it. Someone without it sees the lists
+  that Roam keeps and can add notes to them.
 - Reading only is a rule the agents are told, not a lock on the folder.
 - The folders are on the machine Pi runs on, so this is for sessions that work there.
 - Old versions stay on disk. `repos wt` doesn't list them; delete an `@…` folder yourself.
