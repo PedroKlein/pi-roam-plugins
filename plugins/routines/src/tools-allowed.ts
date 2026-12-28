@@ -1,5 +1,6 @@
 // Which tools a routine's runs may call.
-import type { Setup } from "../contract.ts";
+import type { SessionId } from "@earendil-works/pi-roam/v1";
+import type { Level, Run, Setup } from "../contract.ts";
 import { bannedBy } from "./bans.ts";
 
 /** What every run has: code mode, the docs, a question to a person, and this plugin's own tools but the wake-ups, as a run ends by itself. */
@@ -19,6 +20,10 @@ const LEVELS: Record<Setup["level"], readonly string[]> = {
 
 const matches = (pattern: string, name: string): boolean =>
 	pattern.endsWith("*") ? name.startsWith(pattern.slice(0, -1)) : name === pattern;
+
+/** What `session` may do when it is a step that says so itself. */
+export const levelIn = (runs: readonly Run[], session: SessionId): Level | undefined =>
+	runs.flatMap(({ sessions = [] }) => sessions).find((each) => each.session === session)?.level;
 
 /** Why a run may not make this call, or nothing when it may. */
 export function refusalOf(setup: Setup, name: string, args: { readonly command?: unknown }): string | undefined {

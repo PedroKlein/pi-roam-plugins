@@ -5,6 +5,7 @@ import {
 	HistoryIcon,
 	RefreshIcon,
 	StopCircleIcon,
+	UndoIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 import styles from "./routines.module.css";
@@ -21,6 +22,7 @@ const ICONS: Record<State, typeof CheckIcon> = {
 	failed: CloseIcon,
 	stopped: StopCircleIcon,
 	paused: ErrorIcon,
+	back: UndoIcon,
 };
 
 /** How a run, or the last one of a routine, stands. */

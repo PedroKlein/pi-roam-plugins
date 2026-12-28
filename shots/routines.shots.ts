@@ -294,3 +294,45 @@ it("a result", async (t: TestContext) => {
 	await at.reads("Drop the old price column", "[data-routine-result]");
 	await at.shot("result");
 });
+
+const PLAN = [
+	"1. Keep the filter in the address of the page, in `orders/list.tsx`.",
+	"2. Read it from there when the page opens.",
+	"3. One test: open an order, go back, and the filter is still set.",
+].join("\n");
+
+it("steps", async (t: TestContext) => {
+	const at = await stage(t, "routines", { viewport: VIEW });
+	const { home } = await place(at, "Webshop", [ends("done", "Keep the order filter in the address", PLAN), "Done."]);
+
+	const made = await routineIn(at, home, {
+		draft: {
+			name: "Build an issue",
+			prompt: "",
+			starts: [{ kind: "github", repo: "acme/webshop", is: "issue", label: "build" }],
+			steps: [
+				{ kind: "agent", name: "Plan", prompt: "Read the issue and write a short plan.", level: "read" },
+				{ kind: "approval", name: "Is the plan right?", back: "Plan" },
+				{ kind: "command", name: "Tests", command: "npm test", back: "Plan" },
+			],
+			level: "commands",
+		},
+	});
+
+	await openRoutine(at, home, made);
+	await at.choose("Edit");
+	await at.reads("Sending back goes to", "[role=dialog]");
+	await at.browser.evaluate(`document.querySelector("[role=dialog] [data-routine-step]").scrollIntoView()`);
+	await at.shot("steps");
+	await openRoutine(at, home, made);
+	await at.choose("Run now");
+	await at.reads("Waits for an answer", "[data-routine-page]");
+	const inbox = `[...document.querySelectorAll("a, button")].find((e) => /^inbox/i.test(e.ariaLabel ?? ""))`;
+	const row = `[...document.querySelectorAll("a, button")].find((e) => e.textContent.includes("Build an issue: Is"))`;
+	await at.browser.wait(inbox);
+	await at.browser.evaluate(`${inbox}.click()`);
+	await at.browser.wait(row);
+	await at.browser.evaluate(`${row}.click()`);
+	await at.reads("Keep the filter", "[data-routine-approve]");
+	await at.shot("approve");
+});

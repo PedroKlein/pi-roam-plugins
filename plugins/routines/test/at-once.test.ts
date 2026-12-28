@@ -99,6 +99,21 @@ it("gives each run its own copy of the code, on a branch that keeps what it comm
 	assert.equal(git(code, "status", "--porcelain"), "");
 });
 
+it("has all steps of a run work in one copy", async () => {
+	const [world, code] = await inRepository([callAnswer("bash", { command: "echo made > made.txt" }), "Made it."]);
+
+	const steps: Draft["steps"] = [
+		{ kind: "agent", name: "Build", prompt: "Make it.", level: "commands" },
+		{ kind: "command", name: "Keep", command: "git add made.txt && git commit -qm made && echo Kept" },
+	];
+
+	const routine = await save(world, "once", draftIn(world, { prompt: "", steps, apart: true }));
+	const run = await runEnds(world, routine);
+	assert.deepEqual([run.state, run.note], ["done", "Kept"]);
+	assert.equal(git(code, "show", `${run.branch}:made.txt`), "made");
+	assert.equal(existsSync(join(code, "made.txt")), false);
+});
+
 it("removes a command's copy when it ends, but never changes that are in no commit", async () => {
 	const [world, code] = await inRepository();
 	const how = 'case "$do" in commit) echo x > new && git add new && git commit -qm new;; leave) echo x > new;; esac';

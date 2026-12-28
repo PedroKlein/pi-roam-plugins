@@ -6,8 +6,9 @@ const KEPT = 50;
 const WAITING_MAX = 20;
 const MINUTE = 60_000;
 
-/** How long a run may wait for a person. */
+/** How long a run may wait for a person's answer, and for a yes. */
 const ANSWER_MS = 8 * 60 * MINUTE;
+const APPROVAL_MS = 7 * 24 * 60 * MINUTE;
 
 export const isOpen = ({ state }: Run): boolean => state === "starting" || state === "running" || state === "asks";
 
@@ -99,30 +100,47 @@ export const startedIn = (run: Run, session: SessionId | null): Run => ({
 /** How a run's work can end. */
 export type Ending = "done" | "failed" | "nothing" | "stopped";
 
-/** `run` at its end. What it said of itself stays, unless it was stopped or failed. */
+/** `run` at its end. */
 export function ended(run: Run, state: Ending, note: string, { cost = run.cost, report = "" } = {}): Run {
-	const said = state === "done" ? run.said : null;
+	const { step: _step, approval: _approval, ...rest } = run;
 
-	return {
-		...run,
-		state: said ?? state,
-		note: said === null ? note : run.note,
-		text: "",
-		endedAt: Date.now(),
-		cost,
-		report: said === null ? report : run.report,
-	};
+	return { ...rest, state, note, text: "", endedAt: Date.now(), cost, report };
 }
 
 /** `run` as its work goes on, `ms` after the last look. */
-export const goingOn = (run: Run, { state, cost }: Followed, now: number, ms: number): Run => ({
-	...run,
-	state: state === "asks" ? "asks" : "running",
+export const goingOn = (run: Run, followed: Followed, now: number, ms: number): Run => ({
+	...movedTo(run, followed),
+	state: followed.state === "asks" ? "asks" : "running",
 	workedMs: run.workedMs + (run.state === "asks" ? 0 : ms),
 	askedMs: run.askedMs + (run.state === "asks" ? ms : 0),
 	followedAt: now,
-	cost,
+	cost: followed.cost,
 });
+
+/** `run` where its work is now. What was said in another session isn't its end. */
+function movedTo(run: Run, { session = run.session, level, step, approval = false }: Followed): Run {
+	const at = { ...run, approval, ...(step === undefined ? {} : { step }) };
+
+	if (session === run.session) {
+		return at;
+	}
+
+	const { sessions = [] } = run;
+
+	return {
+		...at,
+		session,
+		sessions: session === null ? sessions : [...sessions, { session, ...(level === undefined ? {} : { level }) }],
+		said: null,
+		note: "",
+		report: "",
+	};
+}
+
+/** Every session that `run` worked in. */
+export const sessionsOf = ({ session, sessions = [] }: Run): SessionId[] => [
+	...new Set([...(session === null ? [] : [session]), ...sessions.map((each) => each.session)]),
+];
 
 /** Why `run` has to stop, in words, or nothing. */
 export function overLimit(run: Run, { minutes, dollars }: Pick<Setup, "minutes" | "dollars">): string | undefined {
@@ -131,6 +149,10 @@ export function overLimit(run: Run, { minutes, dollars }: Pick<Setup, "minutes" 
 	}
 
 	if (run.state === "asks") {
+		if (run.approval === true) {
+			return run.askedMs > APPROVAL_MS ? "Nobody said to go on in 7 days" : undefined;
+		}
+
 		return run.askedMs > ANSWER_MS ? "Nobody answered its question in 8 hours" : undefined;
 	}
 

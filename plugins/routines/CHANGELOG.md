@@ -9,10 +9,12 @@
 - Each routine says what its runs may use. By default they only read files. Banned commands stay banned in scripts and
   subagents.
 - Limits on time, cost and failures in a row. A routine that pauses itself asks in the Inbox what to do.
-- Templates: a routine without your place and values, as a file. Five come with the plugin; make your own from a routine,
+- Templates: a routine without your place and values, as a file. Six come with the plugin; make your own from a routine,
   keep them, share them and import them.
 - Blanks: what differs from use to use is filled in once, or asked for at each Run now.
 - A routine can run a command instead of an agent, without a model and at no cost.
+- Several steps in one run: agents, commands and approvals, one after the other. A step can send the work back to an
+  earlier one, and an approval waits for you in the Inbox.
 - What came out goes to the Inbox or to a session: when there is something to say, always, or only after a failure.
 - Agents can start a routine that allows it, with values, and hear how it ended. They are told which ones they may start.
 - Agents draft from a template when one fits. Yours are only for you until you tick "Agents may use it".

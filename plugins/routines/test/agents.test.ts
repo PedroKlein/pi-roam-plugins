@@ -316,6 +316,38 @@ it("lists the routines of the place to its agents, with the draft to change", as
 	});
 });
 
+it("lets an approval that an agent drafts go back to the work before it", async () => {
+	const steps: Draft["steps"] = [
+		{ kind: "agent", name: "Write", prompt: "Write the changelog." },
+		{ kind: "approval", name: "Good?" },
+		{ kind: "command", name: "Keep", command: "echo kept" },
+		{ kind: "approval", name: "Send it?", back: "Write" },
+	];
+
+	const world = await started([script(call("desk__draft", { name: "Changelog", steps })), "Drafted."]);
+	await talkWith(world, await chat(world), "Drafted.");
+	const { input } = await asked(world);
+
+	assert.deepEqual(
+		(input as Draft).steps?.map(({ back }) => back),
+		[undefined, "Write", undefined, "Write"],
+	);
+});
+
+it("lists a routine of several steps with all of them", async () => {
+	const world = await started([script(call("desk__list", {})), "Bye."]);
+
+	const steps: Draft["steps"] = [
+		{ kind: "command", name: "Count", command: "echo 3" },
+		{ kind: "approval", name: "Enough?", back: "Count" },
+	];
+
+	await save(world, "keep", draftIn(world, { prompt: "", steps }));
+	const talk = await talkWith(world, await chat(world), "Bye.");
+	const [listed] = JSON.parse(/ok (\[.*\])/.exec(talk)?.[1] ?? "[]") as { draft: Draft }[];
+	assert.deepEqual(listed?.draft.steps, steps);
+});
+
 const wakesOf = async (world: World, session: SessionId, count: number) =>
 	as(world, world.owner, async (ctx) => {
 		const { list } = await ctx.get(ThingsList, { workspace: session, kind: WakeUp.name, from: "here" });

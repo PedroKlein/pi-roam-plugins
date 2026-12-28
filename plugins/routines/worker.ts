@@ -1,6 +1,6 @@
 // The plugin on a session's worker: the agents' tools, what a routine's runs are told, and the gate that keeps them to
 // what the routine may use.
-import { agentTool, contribute, defineFacet, withTicks } from "@earendil-works/pi-roam/v1";
+import { agentTool, contribute, defineFacet, sessionOf, withTicks } from "@earendil-works/pi-roam/v1";
 import { defineExtension, hook, type PromptSection, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import {
 	againAll,
@@ -23,7 +23,7 @@ import {
 	WAKE_INSTRUCTIONS,
 	wakeTools,
 } from "./src/tools.ts";
-import { refusalOf } from "./src/tools-allowed.ts";
+import { levelIn, refusalOf } from "./src/tools-allowed.ts";
 
 export default defineFacet((host, self) => {
 	contribute(host, routinesPlugin.id("tasks"), (part) => {
@@ -36,7 +36,7 @@ export default defineFacet((host, self) => {
 
 	thingHarness(self, Desk, (things) => ({ prompt: [callableSection(things)] }));
 
-	thingHarness(self, Rules, (things) => {
+	thingHarness(self, Rules, (things, { here }) => {
 		const nearest = things.at(-1);
 
 		if (nearest === undefined) {
@@ -45,20 +45,22 @@ export default defineFacet((host, self) => {
 
 		const rules = withTicks(nearest.ref, "read");
 
+		const session = sessionOf(here.info.value.workspace);
+
+		const setupHere = (): Setup | undefined =>
+			rules && { ...rules.setup.value, level: levelIn(rules.runs.value, session) ?? rules.setup.value.level };
+
 		return {
-			prompt: [
-				runSection(
-					() => rules?.setup.value,
-					() => rules?.notes.value,
-				),
-			],
+			prompt: [runSection(setupHere, () => rules?.notes.value)],
 			hooks: [
 				hook(ToolTask, {
 					beforeTool: async (call) => {
+						const setup = setupHere();
+
 						const refused =
-							rules === undefined
+							setup === undefined
 								? "This routine's rules can't be read, so nothing may run."
-								: refusalOf(rules.setup.value, call.name, call.arguments);
+								: refusalOf(setup, call.name, call.arguments);
 
 						return Promise.resolve(refused === undefined ? undefined : { block: refused });
 					},
@@ -69,6 +71,7 @@ export default defineFacet((host, self) => {
 				: {
 						again: againAll(
 							againWhen([rules.setup], (setup) => setup),
+							againWhen([rules.runs], (runs) => levelIn(runs, session)),
 							againWhen([rules.notes], (notes) => notes),
 						),
 					}),

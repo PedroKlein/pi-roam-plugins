@@ -28,12 +28,15 @@ import {
 	Rules,
 	type Run,
 	Schedule,
+	Steps,
+	type Walk,
 	Watch,
 } from "../contract.ts";
 import { blankDraft } from "./blank-draft.ts";
 import { CheckLine } from "./check-line.tsx";
-import { levelWords } from "./draft-fields.tsx";
+import { hasAgent, mostOf } from "./doing.ts";
 import { DraftSheet } from "./draft-sheet.tsx";
+import { levelWords } from "./level-words.ts";
 import { MemorySection } from "./memory-section.tsx";
 import { pausedWords } from "./paused-form.tsx";
 import styles from "./routines.module.css";
@@ -41,6 +44,7 @@ import { RunRow } from "./run-row.tsx";
 import { RunSheet } from "./run-sheet.tsx";
 import { failuresInARow } from "./runs.ts";
 import { Section } from "./section.tsx";
+import { StepsList } from "./steps-list.tsx";
 import { TellsLine } from "./tells-field.tsx";
 import { TemplateSheet } from "./template-sheet.tsx";
 import { useNow } from "./use-now.ts";
@@ -50,6 +54,7 @@ const INFO = ["info"] as const;
 const RULES = ["status", "setup", "runs"] as const;
 const TASK = ["task"] as const;
 const COMMAND = ["command", "printed"] as const;
+const STEPS = ["steps", "walks"] as const;
 const TIMES = ["times"] as const;
 const HAPPENING = ["happening"] as const;
 const WATCHED = ["watched"] as const;
@@ -65,6 +70,7 @@ type Part =
 	| typeof RoamEvent
 	| typeof Rules
 	| typeof Schedule
+	| typeof Steps
 	| typeof Watch;
 
 /** The things of `kind` in `workspace`; nothing until known. */
@@ -82,6 +88,8 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 	const agent = useThing(Agent, workspace, agents?.[0], TASK);
 	const commands = useAll(CommandLine, workspace);
 	const command = useThing(CommandLine, workspace, commands?.[0], COMMAND);
+	const stepped = useAll(Steps, workspace);
+	const steps = useThing(Steps, workspace, stepped?.[0], STEPS);
 	const checks = useAll(Check, workspace);
 	const check = useThing(Check, workspace, checks?.[0], CHECKS);
 	const schedules = useAll(Schedule, workspace);
@@ -112,6 +120,7 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 		watches?.length === watched.length &&
 		(checks?.length === 0 || checked !== undefined) &&
 		(commands?.length === 0 || ordered !== undefined) &&
+		(stepped?.length === 0 || steps.kind === "ready") &&
 		(agents?.length === 0 || agent.kind === "ready");
 
 	const draft: Draft = {
@@ -123,6 +132,7 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 		...(checked === undefined ? {} : { check: checked.checking }),
 		...(agent.kind === "ready" ? agent.held.data.task : {}),
 		...(ordered === undefined ? {} : { command: ordered.command }),
+		...(steps.kind === "ready" ? { steps: steps.held.data.steps } : {}),
 		...rules.held.data.setup,
 	};
 
@@ -133,6 +143,7 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 			{...(checked === undefined ? {} : { last: checked.last })}
 			{...(ordered === undefined ? {} : { printed: ordered.printed })}
 			draft={draft}
+			walks={steps.kind === "ready" ? steps.held.data.walks : []}
 			held={rules.held}
 			rulesId={rulesId}
 			key={workspace}
@@ -151,6 +162,7 @@ function Body({
 	place,
 	last,
 	printed,
+	walks,
 	whole,
 }: {
 	readonly workspace: WorkspaceId;
@@ -160,6 +172,7 @@ function Body({
 	readonly place: string;
 	readonly last?: Last;
 	readonly printed?: Printed;
+	readonly walks: readonly Walk[];
 	/** Every part is known. */
 	readonly whole: boolean;
 }): ReactNode {
@@ -167,7 +180,12 @@ function Body({
 	const sheet = useSheet();
 	const { status, setup } = held.data;
 	const { edit } = held.can;
-	const ours = status.does.length === 0 || draft.prompt !== "" || draft.command !== undefined;
+
+	const ours =
+		status.does.length === 0 || draft.prompt !== "" || draft.command !== undefined || draft.steps !== undefined;
+
+	const agent = hasAgent(draft);
+	const level = mostOf(draft);
 
 	const change =
 		edit === undefined || !ours || !whole
@@ -199,7 +217,7 @@ function Body({
 				/>
 				<Banner held={held} />
 				<div className={styles["columns"]}>
-					<RunsSection held={held} />
+					<RunsSection held={held} walks={walks} />
 					<div className={styles["column"]}>
 						<Section actions={changeButton} title={t("startsWhen")}>
 							<ul className={styles["list"]}>
@@ -243,9 +261,12 @@ function Body({
 							}
 							title={t("does")}
 						>
+							{draft.steps === undefined ? null : (
+								<StepsList blanks={setup.blanks} level={setup.level} steps={draft.steps} />
+							)}
 							<ul className={styles["list"]}>
 								{status.does.length === 0 ? <li>{t("nothingYet")}</li> : null}
-								{status.does.map(({ thing, label }) => (
+								{(draft.steps === undefined ? status.does : []).map(({ thing, label }) => (
 									<li key={thing}>
 										{draft.command === undefined && draft.prompt !== "" ? (
 											<Prompt text={draft.prompt} />
@@ -283,12 +304,7 @@ function Body({
 							)}
 							{draft.rounds > 1 ? <p className={styles["quiet"]}>{t("roundsLine", draft.rounds)}</p> : null}
 							<p className={styles["quiet"]}>
-								{t(
-									"limitsLine",
-									setup.minutes,
-									draft.command === undefined ? dollars(setup.dollars) : undefined,
-									setup.failures,
-								)}
+								{t("limitsLine", setup.minutes, agent ? dollars(setup.dollars) : undefined, setup.failures)}
 							</p>
 						</Section>
 						{setup.blanks.length === 0 ? null : (
@@ -318,17 +334,15 @@ function Body({
 								) : null}
 							</ul>
 						</Section>
-						{draft.command === undefined ? (
+						{agent ? (
 							<Section title={t("mayUse")}>
 								<ul className={styles["list"]}>
 									<li>
-										<b>{levelWords(setup.level, t).name}</b>
+										<b>{levelWords(level, t).name}</b>
 										<p className={styles["quiet"]}>
-											{setup.level === "commands"
-												? t("banned", setup.bans.length)
-												: levelWords(setup.level, t).note}
+											{level === "commands" ? t("banned", setup.bans.length) : levelWords(level, t).note}
 										</p>
-										{setup.level === "commands" ? <Names names={setup.bans} /> : null}
+										{level === "commands" ? <Names names={setup.bans} /> : null}
 										{setup.needs === "" ? null : <p className={styles["quiet"]}>{setup.needs}</p>}
 									</li>
 									<li>
@@ -344,9 +358,7 @@ function Body({
 								</ul>
 							</Section>
 						) : null}
-						{draft.command === undefined ? (
-							<MemorySection held={held} rules={rulesId} workspace={workspace} />
-						) : null}
+						{agent ? <MemorySection held={held} rules={rulesId} workspace={workspace} /> : null}
 						<Section title={t("people")}>
 							<Share workspace={workspace} />
 						</Section>
@@ -497,7 +509,7 @@ function Banner({ held }: { readonly held: HeldRules }): ReactNode {
 	);
 }
 
-function RunsSection({ held }: { readonly held: HeldRules }): ReactNode {
+function RunsSection({ held, walks }: { readonly held: HeldRules; readonly walks: readonly Walk[] }): ReactNode {
 	const t = useWords();
 	const [all, setAll] = useState(false);
 	const links = useLinks();
@@ -526,6 +538,7 @@ function RunsSection({ held }: { readonly held: HeldRules }): ReactNode {
 							href={run.session === null ? undefined : links.href({ kind: "workspace", workspace: run.session })}
 							key={run.run}
 							run={run}
+							walk={walks.find((walk) => walk.run === run.run)}
 						/>
 					))}
 				</ul>

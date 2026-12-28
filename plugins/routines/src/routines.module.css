@@ -98,10 +98,14 @@
 	padding: 8px 8px 0;
 }
 
-.list > .runRow {
+.runRow {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+}
+
+.list > .runRow,
+.list > li:has(> .runRow) {
 	padding: 0 8px 0 0;
 }
 
@@ -288,6 +292,61 @@ a.row:hover {
 	gap: 8px;
 	padding-block-end: 12px;
 	border-block-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+.step {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px 14px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+.step .itemHead > :first-child {
+	flex: none;
+}
+
+.step .itemHead > :nth-child(2) {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.stepList {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.stepList > li,
+.mark {
+	display: flex;
+	gap: 10px;
+}
+
+.marks {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0 0 8px 34px;
+	list-style: none;
+}
+
+.mark {
+	padding: 6px 4px;
+	color: inherit;
+	text-decoration: none;
+}
+
+.mark .grow > * {
+	display: block;
+}
+
+a.mark:hover {
+	background: var(--semantic-color-background-fill-ghost-hover);
 }
 
 .blank {

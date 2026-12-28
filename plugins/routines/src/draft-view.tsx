@@ -2,13 +2,16 @@
 import { InlineCode } from "@earendil-works/elanor-react";
 import { LocationPicker } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
-import type { Blank, Draft } from "../contract.ts";
+import type { Draft } from "../contract.ts";
 import { CheckLine } from "./check-line.tsx";
-import { levelWords } from "./draft-fields.tsx";
+import { hasAgent, hasCommand, mostOf } from "./doing.ts";
+import { Filled } from "./filled.tsx";
 import { HappeningLine } from "./happening-field.tsx";
+import { levelWords } from "./level-words.ts";
 import styles from "./routines.module.css";
 import { isHappening, isWatched } from "./start-kinds.ts";
 import { NextTimes, timeIn } from "./starts-field.tsx";
+import { StepsList } from "./steps-list.tsx";
 import { TellsLine } from "./tells-field.tsx";
 import { watchWords } from "./watch-words.ts";
 import { whenWords } from "./when-words.ts";
@@ -16,8 +19,10 @@ import { dollars, useWords } from "./words.ts";
 
 export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly runsAs?: string }): ReactNode {
 	const t = useWords();
-	const { starts, zone, prompt, command, rounds, level, bans, tools, memory, needs, minutes, failures, check } = draft;
+	const { starts, zone, prompt, command, steps, rounds, bans, tools, memory, needs, minutes, failures, check } = draft;
 	const { blanks, tells, callable, model, at } = draft;
+	const agent = hasAgent(draft);
+	const level = mostOf(draft);
 
 	return (
 		<dl className={styles["draft"]}>
@@ -30,7 +35,7 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 					return (
 						<div key={JSON.stringify(start)}>
 							{isHappening(start) ? <HappeningLine on={start} /> : null}
-							{isWatched(start) ? watchWords(start) : null}
+							{isWatched(start) ? <Filled blanks={draft.blanks} text={watchWords(start)} /> : null}
 							{when === undefined ? null : (
 								<>
 									{whenWords(when)}
@@ -51,13 +56,13 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 			)}
 			<dt>{t("does")}</dt>
 			<dd>
-				{command === undefined ? (
+				{steps === undefined ? null : <StepsList blanks={blanks} level={draft.level} steps={steps} whole />}
+				{steps === undefined && command === undefined ? (
 					<p className={styles["prompt"]}>
 						<Filled blanks={blanks} text={prompt} />
 					</p>
-				) : (
-					<InlineCode data-routine-command="">{command}</InlineCode>
-				)}
+				) : null}
+				{command === undefined ? null : <InlineCode data-routine-command="">{command}</InlineCode>}
 				{model === undefined ? null : <p className={styles["quiet"]}>{`${t("model")}: ${model.model}`}</p>}
 				{rounds > 1 ? <p className={styles["quiet"]}>{t("roundsLine", rounds)}</p> : null}
 			</dd>
@@ -75,20 +80,19 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 			</dd>
 			<div className={styles["asks"]} data-routine-asks={level}>
 				<b>{t("asksFor")}</b>
-				<p>{command === undefined ? levelWords(level, t).name : t("commandAsks")}</p>
+				{agent ? <p>{levelWords(level, t).name}</p> : null}
+				{hasCommand(draft) ? <p>{t(steps === undefined ? "commandAsks" : "commandsAsk")}</p> : null}
 				{needs === "" ? null : <p className={styles["quiet"]}>{needs}</p>}
-				{command === undefined && level === "commands" && bans.length > 0 ? (
-					<Codes label={t("bannedHere")} names={bans} />
-				) : null}
-				{command === undefined && tools.length > 0 ? <Codes label={t("tools")} names={tools} /> : null}
-				{level !== "read" && command === undefined && starts.some(isWatched) ? <p>{t("othersWrite")}</p> : null}
+				{agent && level === "commands" && bans.length > 0 ? <Codes label={t("bannedHere")} names={bans} /> : null}
+				{agent && tools.length > 0 ? <Codes label={t("tools")} names={tools} /> : null}
+				{level !== "read" && agent && starts.some(isWatched) ? <p>{t("othersWrite")}</p> : null}
 				{memory ? <p>{t("withMemory")}</p> : null}
 				{callable ? <p>{t("callableLine")}</p> : null}
 				{(draft.atOnce ?? 1) > 1 ? <p>{t("atOnceLine", draft.atOnce ?? 1)}</p> : null}
 				{draft.apart === true ? <p>{t("apartNote")}</p> : null}
 			</div>
 			<dt>{t("limits")}</dt>
-			<dd>{t("limitsLine", minutes, command === undefined ? dollars(draft.dollars) : undefined, failures)}</dd>
+			<dd>{t("limitsLine", minutes, agent ? dollars(draft.dollars) : undefined, failures)}</dd>
 			{runsAs === undefined ? null : (
 				<>
 					<dt>{t("runsAsLabel")}</dt>
@@ -97,21 +101,6 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 			)}
 		</dl>
 	);
-}
-
-/** A prompt with its blanks set apart: each its value, or what it asks for. */
-function Filled({ text, blanks }: { readonly text: string; readonly blanks: readonly Blank[] }): ReactNode {
-	return text.split(/(\{\{\s*[a-z][a-z0-9_]*\s*\}\})/).map((part, at) => {
-		const blank = at % 2 === 1 ? blanks.find(({ key }) => key === part.slice(2, -2).trim()) : undefined;
-
-		return blank === undefined ? (
-			part
-		) : (
-			<mark className={styles["blank"]} key={`${String(at)} ${blank.key}`}>
-				{blank.value || blank.label}
-			</mark>
-		);
-	});
 }
 
 function Codes({ label, names }: { readonly label: string; readonly names: readonly string[] }): ReactNode {

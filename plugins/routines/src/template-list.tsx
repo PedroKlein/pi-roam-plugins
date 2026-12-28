@@ -3,8 +3,9 @@ import { Button, IconButton, TextArea } from "@earendil-works/elanor-react";
 import { DeleteIcon, DraftIcon, ErrorLine, SheetFrame, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useRef, useState } from "react";
 import { Making, type Template } from "../contract.ts";
-import { levelWords } from "./draft-fields.tsx";
+import { mostOf } from "./doing.ts";
 import { Labelled } from "./labelled.tsx";
+import { levelWords } from "./level-words.ts";
 import styles from "./routines.module.css";
 import { Section } from "./section.tsx";
 import { readTemplate, SHIPPED } from "./templates.ts";
@@ -84,7 +85,7 @@ function Row({
 	readonly onLend?: (lent: boolean) => void;
 }): ReactNode {
 	const t = useWords();
-	const { name, about, command, level, blanks } = template;
+	const { name, about, command, steps, blanks } = template;
 
 	return (
 		<li className={styles["template"]} data-routine-template={name}>
@@ -106,7 +107,8 @@ function Row({
 				)}
 			</span>
 			<span className={styles["quiet"]}>
-				{command === undefined ? levelWords(level, t).name : t("aCommand")}
+				{command === undefined ? levelWords(mostOf(template), t).name : t("aCommand")}
+				{steps === undefined ? null : <p>{t("stepsCount", steps.length)}</p>}
 				{blanks.length === 0 ? null : <p>{t("asksForBlanks", blanks.map(({ label }) => label).join(", "))}</p>}
 			</span>
 			<span className={styles["actions"]}>

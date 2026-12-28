@@ -65,6 +65,7 @@ const STATES = {
 	failed: "stateFailed",
 	stopped: "stateStopped",
 	paused: "statePaused",
+	back: "markBack",
 } as const;
 
 export type State = keyof typeof STATES;

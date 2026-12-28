@@ -51,6 +51,7 @@ import {
 	type Run,
 	Schedule,
 	type Setup,
+	Steps,
 	type Template,
 	Watch,
 	type Who,
@@ -67,6 +68,7 @@ import { Shelf } from "./shelf.ts";
 import { isHappening, isTime, isWatched } from "./start-kinds.ts";
 import { maySpeakIn } from "./telling.ts";
 import { SHIPPED } from "./templates.ts";
+import { stepsProblem } from "./walk.ts";
 
 const TIMES = 3;
 const HANDLED = 200;
@@ -276,11 +278,14 @@ async function fits(
 	who: Who,
 	ctx: ServerCtx,
 ): Promise<void> {
-	const { prompt, command, blanks, starts, tells, routine } = draft;
+	const { prompt, command, steps, blanks, starts, tells, routine } = draft;
 	const runs = how === "once" || (how === "on" && starts.length > 0);
 
 	const problem =
-		(prompt.trim() === "" && command === undefined ? "It has nothing to do yet." : undefined) ??
+		(steps === undefined ? undefined : stepsProblem(steps)) ??
+		(steps === undefined && command === undefined && prompt.trim() === ""
+			? "It has nothing to do yet."
+			: undefined) ??
 		blanksProblem(blanks) ??
 		(runs ? valuesProblem(blanks, []) : undefined) ??
 		(clashes(draft) ? "Several runs that change files at the same time need `apart`." : undefined);
@@ -348,18 +353,24 @@ const input = <K extends Part, I extends JsonValue>(
 ): Input<Part> => ({ kind, name, inputs, change }) as unknown as Input<Part>;
 
 /** The things a draft asks for beside the rules. */
-function partsOf({ starts, zone, prompt, rounds, model, command, check }: Draft): readonly Input<Part>[] {
+function partsOf({ starts, zone, prompt, rounds, model, command, steps, check }: Draft): readonly Input<Part>[] {
 	const times = starts.filter(isTime).map((when) => ({ when, zone }));
 	const events = starts.filter(isHappening);
 	const watches = starts.filter(isWatched);
 	const task = { prompt, rounds, ...(model === undefined ? {} : { model }) };
 
 	return [
-		input(Agent, "Agent", command === undefined ? [task] : [], async (held, next, ctx) =>
+		input(Agent, "Agent", command === undefined && steps === undefined ? [task] : [], async (held, next, ctx) =>
 			withTicks(held, "edit")?.setTask(next, ctx),
 		),
-		input(CommandLine, "Command", command === undefined ? [] : [{ command }], async (held, next, ctx) =>
-			withTicks(held, "edit")?.setCommand(next, ctx),
+		input(
+			CommandLine,
+			"Command",
+			command === undefined || steps !== undefined ? [] : [{ command }],
+			async (held, next, ctx) => withTicks(held, "edit")?.setCommand(next, ctx),
+		),
+		input(Steps, "Steps", steps === undefined ? [] : [{ steps }], async (held, next, ctx) =>
+			withTicks(held, "edit")?.setSteps(next, ctx),
 		),
 		input(Schedule, "Schedule", times, async (held, next, ctx) => withTicks(held, "edit")?.setTimes(next, ctx)),
 		input(RoamEvent, "Event", events, async (held, next, ctx) => {
@@ -538,19 +549,20 @@ async function listed(
 			),
 		);
 
-		return all.flatMap((each) => each ?? []);
+		return all.filter((each) => each !== undefined);
 	};
 
 	const [rules] = await seen(Rules, (held) => withTicks(held, "read"));
 	const [task] = await seen(Agent, (held) => withTicks(held, "see")?.task.value);
 	const [command] = await seen(CommandLine, (held) => withTicks(held, "see")?.command.value);
+	const [steps] = await seen(Steps, (held) => withTicks(held, "see")?.steps.value);
 	const [check] = await seen(Check, (held) => withTicks(held, "see")?.checking.value);
 	const times = await seen(Schedule, (held) => withTicks(held, "see")?.times.value);
 	const events = await seen(RoamEvent, (held) => withTicks(held, "see")?.happening.value);
 
 	const watches = await seen(Watch, (held) => withTicks(held, "see")?.watched.value);
 
-	if (!info.present || info.private || rules === undefined || (task === undefined && command === undefined)) {
+	if (!info.present || info.private || rules === undefined || (task ?? command ?? steps) === undefined) {
 		return undefined;
 	}
 
@@ -572,6 +584,7 @@ async function listed(
 			...(check === undefined ? {} : { check }),
 			...(task ?? { prompt: "", rounds: 1 }),
 			...(command === undefined ? {} : { command }),
+			...(steps === undefined ? {} : { steps }),
 			...rules.setup.value,
 		},
 	};

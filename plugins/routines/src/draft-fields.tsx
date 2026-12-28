@@ -7,12 +7,14 @@ import type { Draft, Level } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { clashes } from "./at-once.ts";
 import { BlanksField } from "./blanks-field.tsx";
+import { hasAgent, mostOf } from "./doing.ts";
 import { Labelled } from "./labelled.tsx";
+import { levelWords } from "./level-words.ts";
 import { NumberField } from "./number-field.tsx";
 import styles from "./routines.module.css";
 import { StartsField } from "./starts-field.tsx";
 import { TellsField } from "./tells-field.tsx";
-import { useWords, type Words } from "./words.ts";
+import { useWords } from "./words.ts";
 import { WorkField } from "./work-field.tsx";
 
 interface FieldsProps {
@@ -22,7 +24,7 @@ interface FieldsProps {
 
 export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 	const t = useWords();
-	const agent = draft.command === undefined;
+	const agent = hasAgent(draft);
 
 	return (
 		<div className={styles["fields"]} data-routine-fields="">
@@ -166,32 +168,26 @@ function CheckField({ draft, onChange }: FieldsProps): ReactNode {
 	);
 }
 
-/** What a level lets a run do, in words. */
-export const levelWords = (level: Level, t: Words): { readonly name: string; readonly note: string } =>
-	({
-		read: { name: t("read"), note: t("readNote") },
-		edit: { name: t("editFiles"), note: t("editNote") },
-		commands: { name: t("commands"), note: t("commandsNote") },
-	})[level];
-
 function MayUseFields({ draft, onChange }: FieldsProps): ReactNode {
 	const t = useWords();
 	const levels: readonly Level[] = ["read", "edit", "commands"];
 
 	return (
 		<div className={styles["fields"]}>
-			<RowList>
-				<PickRow<Level>
-					description={levelWords(draft.level, t).note}
-					label={t("level")}
-					onPick={(level) => {
-						onChange({ ...draft, level });
-					}}
-					options={levels.map((value) => ({ value, label: levelWords(value, t).name }))}
-					value={draft.level}
-				/>
-			</RowList>
-			{draft.level === "commands" ? (
+			{draft.steps === undefined ? (
+				<RowList>
+					<PickRow<Level>
+						description={levelWords(draft.level, t).note}
+						label={t("level")}
+						onPick={(level) => {
+							onChange({ ...draft, level });
+						}}
+						options={levels.map((value) => ({ value, label: levelWords(value, t).name }))}
+						value={draft.level}
+					/>
+				</RowList>
+			) : null}
+			{mostOf(draft) === "commands" ? (
 				<LinesField
 					hint={t("bannedHint")}
 					label={t("bannedHere")}
@@ -216,7 +212,7 @@ function MayUseFields({ draft, onChange }: FieldsProps): ReactNode {
 
 function LimitFields({ draft, onChange }: FieldsProps): ReactNode {
 	const t = useWords();
-	const agent = draft.command === undefined;
+	const agent = hasAgent(draft);
 
 	return (
 		<div className={styles["pair"]}>
@@ -259,7 +255,7 @@ function LimitFields({ draft, onChange }: FieldsProps): ReactNode {
 				}}
 				value={draft.failures}
 			/>
-			{agent ? (
+			{agent && draft.steps === undefined ? (
 				<>
 					<NumberField
 						label={t("roundsLabel")}

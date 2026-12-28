@@ -16,6 +16,7 @@ import { CodingRailRows } from "@earendil-works/pi-roam/v1/web/coding";
 import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import {
 	Agent,
+	Approve,
 	Check,
 	CommandLine,
 	Desk,
@@ -27,12 +28,14 @@ import {
 	RoutineView,
 	Rules,
 	Schedule,
+	Steps,
 	Told,
 	WakeUp,
 	Watch,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { routinesPlugin } from "./plugin.ts";
+import { ApproveForm } from "./src/approve-form.tsx";
 import { DraftForm } from "./src/draft-form.tsx";
 import { RoutinesPage, WaitingCount } from "./src/list-page.tsx";
 import { PausedForm } from "./src/paused-form.tsx";
@@ -57,6 +60,7 @@ export default defineFacet((_host, self) => {
 	thingPage(self, Rules, { title: messages.message("rules"), icon: SettingsIcon, views: [] });
 	thingPage(self, Agent, { title: messages.message("agent"), icon: SmartToyIcon, views: [] });
 	thingPage(self, CommandLine, { title: messages.message("commandLabel"), icon: TerminalIcon, views: [] });
+	thingPage(self, Steps, { title: messages.message("severalSteps"), icon: HistoryIcon, views: [] });
 	thingPage(self, Schedule, { title: messages.message("schedule"), icon: CalendarMonthIcon, views: [] });
 	thingPage(self, Check, { title: messages.message("checks"), icon: TerminalIcon, views: [] });
 	thingPage(self, RoamEvent, { title: messages.message("event"), icon: BoltIcon, views: [] });
@@ -65,6 +69,7 @@ export default defineFacet((_host, self) => {
 
 	requestForm(self, NewRoutine, DraftForm, { icon: HistoryIcon, keepDraft: true });
 	requestForm(self, Paused, PausedForm, { icon: HistoryIcon });
+	requestForm(self, Approve, ApproveForm, { icon: HistoryIcon, keepDraft: true });
 	requestForm(self, Told, ResultForm, { icon: HistoryIcon });
 	composerPart(self, { slot: "below", part: routinesPlugin.id("wake-up-line"), component: WakeLine });
 

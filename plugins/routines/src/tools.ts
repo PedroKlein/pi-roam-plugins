@@ -45,6 +45,8 @@ import {
 	Routine,
 	Rules,
 	Starting,
+	type Step,
+	StepsList,
 	type Tells,
 	Values,
 	WAKE_DAYS,
@@ -53,9 +55,11 @@ import {
 import { clashes } from "./at-once.ts";
 import { blankDraft } from "./blank-draft.ts";
 import { blanksProblem } from "./blanks.ts";
+import { backTo } from "./doing.ts";
 import { AskDraft, theDesk } from "./drafting.ts";
 import { isTime } from "./start-kinds.ts";
 import { draftFrom, withValues } from "./templates.ts";
+import { stepsProblem } from "./walk.ts";
 import { whenWords } from "./when-words.ts";
 
 const MINUTE = 60_000;
@@ -92,6 +96,16 @@ const COMMAND =
 	"Instead of `prompt`, for work that needs no model: a shell command each run is, as the person who turns it on, for " +
 	"at most `minutes`. What it prints is the result, its last line the note, so end one that prints nothing with an " +
 	"`echo` of what it did. An error code: a failed run. It has each blank as `$key`, so quote them, and what started it as `$ROUTINE_TEXT`.";
+
+// Agents that look a tool up in code mode see only the first 120 characters.
+const STEPS =
+	"Instead of `prompt`: up to 12 steps in a row. `back`: the earlier step to redo; approvals need it. For code: `apart`. " +
+	"For work that needs more than one hand or a person's yes. Each agent has a session of its own and is told what the " +
+	"steps before it said, so give each its whole task and no more, and the least `level` it needs. A `command` step is " +
+	"for what a script can tell, such as the tests; it has what the step before said as `$step_text`. An `approval`, its " +
+	"name a question, waits in the Inbox for a yes. A step that doesn't find it good goes `back` up to `times`. A usual " +
+	"order: plan (read), approval, build (commands), a test command with `back` to build, review (read) with `back` to " +
+	"build. Steps share a folder, so use `apart` when they change code.";
 
 const BLANKS =
 	"What a person fills in: `{{key}}` in the prompt, `$key` in `check` and `command`. `value`: empty when you don't " +
@@ -138,6 +152,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				check: opt(described(Checking, CHECK)),
 				prompt: opt(described(str({ min: 1, max: 20_000 }), PROMPT)),
 				command: opt(described(str({ min: 1, max: 4000 }), COMMAND)),
+				steps: opt(described(StepsList, STEPS)),
 				blanks: opt(described(arr(Blank, { max: 20 }), BLANKS)),
 				tells: opt(
 					described(
@@ -203,8 +218,9 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 							: draftFrom(await desk.template({ id: template }, ctx), place);
 
 					const whole: Draft = {
-						...base,
+						...(WORK.some((key) => asked[key] !== undefined) ? withoutWork(base) : base),
 						...asked,
+						...(asked.steps === undefined ? {} : { steps: withWayBack(asked.steps) }),
 						...(routine === undefined ? {} : { routine }),
 						...(zone === undefined ? {} : { zone }),
 						...(at === undefined ? {} : { at: await desk.folder(at, ctx) }),
@@ -289,6 +305,23 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 	];
 }
 
+const WORK = ["prompt", "command", "steps"] as const;
+
+/** `draft` without what it does, for a draft that says that itself. */
+function withoutWork(draft: Draft): Draft {
+	const { command: _command, steps: _steps, ...rest } = draft;
+
+	return { ...rest, prompt: "" };
+}
+
+/** `steps` with a step to go back to for each approval that names none, so that a person can do more than stop there. */
+const withWayBack = (steps: readonly Step[]): Step[] =>
+	steps.map((step) => {
+		const back = step.kind === "approval" ? (step.back ?? backTo(steps, step).at(-1)) : undefined;
+
+		return back === undefined ? step : { ...step, back };
+	});
+
 const whom = (to: "here" | "inbox" | "nobody", here: SessionObjects["here"]): Tells["to"] =>
 	to === "here" ? { kind: "session", session: sessionOf(here.info.value.workspace) } : { kind: to };
 
@@ -301,14 +334,20 @@ function filledWith(blanks: readonly Blank[], values: Values): Blank[] {
 }
 
 function draftProblem(draft: Draft): string | undefined {
-	const { name, prompt, command, blanks } = draft;
+	const { name, prompt, command, steps, blanks } = draft;
 
 	if (name.trim() === "") {
 		return "Give it a `name`.";
 	}
 
-	if ((prompt === "") === (command === undefined)) {
-		return "Give `prompt` or `command`, one of them.";
+	if ([prompt !== "", command !== undefined, steps !== undefined].filter((given) => given).length !== 1) {
+		return "Give `prompt`, `command` or `steps`, one of them.";
+	}
+
+	const wrong = steps === undefined ? undefined : stepsProblem(steps);
+
+	if (wrong !== undefined) {
+		return wrong;
 	}
 
 	return clashes(draft)
