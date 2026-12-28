@@ -92,7 +92,7 @@ export interface Asking {
 	ask(text: string): Promise<Answered>;
 }
 
-const BACKEND = "pedroklein.test-backend.backend" as KindName;
+export const BACKEND = "pedroklein.test-backend.backend" as KindName;
 
 export const HEAVY = ids.model("heavy-1");
 

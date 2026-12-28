@@ -113,6 +113,22 @@ writes the file it points to.
 Only an Admin of the gateway can change it. An agent with Admin on it has the same actions as tools
 (`pedroklein__gateway__gateway__*`).
 
+## On a server with a policy
+
+A server's policy file (`/etc/pi/pi.json`) can forbid adding model providers and still allow gateways:
+
+```json
+{
+  "kinds": {
+    "pi.providers.model-provider": { "make": "none" },
+    "pedroklein.gateway.gateway": { "make": "kind" }
+  }
+}
+```
+
+The providers behind the gateway need a line of their own: one the policy forbids stops working, also when it was added
+before.
+
 ## Limits
 
 - **Providers with custom settings** (a base URL, a header, a custom model) and **compatible endpoints** can't be
