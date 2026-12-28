@@ -1,6 +1,6 @@
 // Commands of a routine on the machine its runs work on, as the person it runs as.
 
-import type { PersonId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { callerKeyOf, type PersonId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
@@ -14,6 +14,9 @@ import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import type { Values } from "../contract.ts";
 import type { ServerCtx } from "./people.ts";
 
+/** A machine of the Sandboxes plugin: each session gets a container of its own, and nothing else can work there. */
+const SANDBOX = "pedroklein.sandboxes.sandbox";
+
 /** Enough of the output to tell it from the last, whatever it prints. */
 const KEPT = 1_000_000;
 
@@ -22,6 +25,8 @@ interface Where {
 	readonly person: PersonId;
 	/** Without: where a new session there works. */
 	readonly at?: Location | null | undefined;
+	/** On This device when that is a sandbox, whose folders are This device's. */
+	readonly outside?: boolean;
 }
 
 export interface Order extends Where {
@@ -81,12 +86,36 @@ export async function ranBy(
 	return { stdout: said.stdout.trim(), stderr, problem, exitCode: ran.value.exitCode };
 }
 
-/** Reaches the machine for `person`, who has to be allowed on it. */
-export async function reached({ workspace, person, at }: Where, keep: MachineKeep, ctx: ServerCtx): Promise<Reached> {
+/** The machine and the folder that `at` or the defaults of `workspace` name. */
+async function placeOf({ workspace, at }: Pick<Where, "workspace" | "at">, ctx: ServerCtx) {
 	const { location } = await nearestDefaults(workspace, ctx);
 	const device = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
 	const folder = at ?? (location?.kind === "folder" ? location.location : undefined);
 	const machine = folder?.machine ?? (location?.kind === "scratch" ? location.machine : device);
+	const things = await ctx.get(Things, {});
+	const callerKey = callerKeyOf({ kind: "server" });
+	const answer = await things.answerOf({ workspace, thing: machine, callerKey }, ctx);
+
+	return { device, machine, folder: folder?.folder, sandbox: answer?.kind === SANDBOX };
+}
+
+/** Whether runs work in a sandbox, where only the sessions of agents can. */
+export const inSandbox = async (where: Pick<Where, "workspace" | "at">, ctx: ServerCtx): Promise<boolean> =>
+	(await placeOf(where, ctx)).sandbox;
+
+/** Reaches the machine for `person`, who has to be allowed on it. */
+export async function reached(
+	{ workspace, person, at, outside = false }: Where,
+	keep: MachineKeep,
+	ctx: ServerCtx,
+): Promise<Reached> {
+	const { device, folder, sandbox, ...place } = await placeOf({ workspace, at }, ctx);
+
+	if (sandbox && !outside) {
+		throw new Error("In a sandbox only an agent can work, not a command");
+	}
+
+	const machine = sandbox ? device : place.machine;
 	const things = await ctx.get(Things, {});
 	const caller = { kind: "person", person } as const;
 
@@ -100,7 +129,7 @@ export async function reached({ workspace, person, at }: Where, keep: MachineKee
 		throw new Error("The machine can't be reached");
 	}
 
-	return { host, machine: machine as Location["machine"], folder: folder?.folder ?? host.home };
+	return { host, machine: machine as Location["machine"], folder: folder ?? host.home };
 }
 
 /** That a command ended with `exitCode`, in words. */

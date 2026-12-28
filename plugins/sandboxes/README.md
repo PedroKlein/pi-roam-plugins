@@ -106,7 +106,8 @@ With the [Routines](../routines/README.md) plugin, choose a folder on **Sandbox*
 gets a new container. Switch on **Bring the work back as a branch each time it stops** in the sandbox's settings, and what a
 run made waits for you as a branch.
 
-This is for routines whose work an agent does. A command or an "only if" check of a routine can't run in a sandbox.
+This is for routines whose work one agent does. A routine with a command, several steps, an "only if" check or a start from
+what a command prints isn't saved with a folder there. Starts from GitHub work.
 
 ## When it stops
 

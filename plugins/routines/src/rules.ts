@@ -55,6 +55,7 @@ import { routinesPlugin } from "../plugin.ts";
 import { valuesOf, valuesProblem } from "./blanks.ts";
 import { Clock } from "./clock.ts";
 import { copyFor, dropCopy } from "./copies.ts";
+import { inSandbox } from "./machine.ts";
 import { asPerson, mayMakeIn, type ServerCtx, whoIs } from "./people.ts";
 import {
 	changed,
@@ -395,6 +396,12 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 
 		const { name } = (await ctx.get(Workspace, { workspace })).info.value;
 		const { at } = setup.value.value;
+
+		// Each session there has its own copy already.
+		if (await inSandbox({ workspace, at }, ctx)) {
+			return null;
+		}
+
 		const copy = await copyFor({ workspace, person, at, run: run.run, name }, machines.value, ctx);
 		await writeRun(run.run, (now) => ({ ...now, copy, branch: copy.branch }), ctx);
 

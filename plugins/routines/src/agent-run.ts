@@ -117,7 +117,7 @@ export async function followSession(
 	if (said !== null && (followed.state === "done" || failedAt > 0)) {
 		const { result, note, report } = said;
 
-		return { cost: followed.cost, state: result, note, report };
+		return { cost: followed.cost, state: result, note, report: report || followed.report };
 	}
 
 	if (failedAt > 0 && talk.failed === 0) {
