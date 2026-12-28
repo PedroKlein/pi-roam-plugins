@@ -55,6 +55,7 @@ export default defineFacet((host, self) => {
 	serveGatewayModels(host);
 
 	thingServer(host, GatewayKind, {
+		policy: { restrict: {} },
 		values: [SetupValue, RestingValue, PromptCacheValue, FileValue],
 		implement: ({ thing, workspace, self: object }) => {
 			const setup = SetupValue.at(object, thing);
