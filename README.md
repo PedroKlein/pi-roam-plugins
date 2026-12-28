@@ -5,6 +5,12 @@ for, how to use it, and pictures of it.
 
 ![An agent asks with a form and keeps working](plugins/ask/images/form.webp)
 
+**Start here**
+
+| Plugin | What it does |
+| --- | --- |
+| [Guide](plugins/guide/README.md) | Shows what the other plugins are for, plays a demo you take part in, adds the ones you miss and sets up Gateway with you. |
+
 **Decide and steer**
 
 | Plugin | What it does |
@@ -51,6 +57,8 @@ They are tested on Pi Roam 1.12.0. Each works without the others.
 
 2. In Pi: Plugins → Add plugin → the plugin's folder (`…/pi-roam-plugins/plugins/<name>`), or
    `pi-roam plugin install <folder>`.
+
+Not sure which ones you want? Add [Guide](plugins/guide/README.md) first: it shows the others and adds them for you.
 
 A plugin runs with Pi's own rights on that machine, so read what you install. To update, pull the repository and press
 Apply on the Plugins page.

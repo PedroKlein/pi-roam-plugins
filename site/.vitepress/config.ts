@@ -29,6 +29,7 @@ const linksAsOnGitHub: MarkdownOptions["config"] = (md) => {
 };
 
 const groups = [
+	{ text: "Start here", items: [{ text: "Guide", link: "/guide" }] },
 	{
 		text: "Decide and steer",
 		items: [
@@ -67,7 +68,7 @@ const groups = [
 
 export default defineConfig({
 	title: "Pi Roam plugins",
-	description: "Nineteen plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
+	description: "Twenty plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
 	base: "/pi-roam-plugins/",
 	srcDir: "..",
 	srcExclude: ["AGENTS.md", "**/CHANGELOG.md", "**/node_modules/**"],
