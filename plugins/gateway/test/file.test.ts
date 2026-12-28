@@ -72,6 +72,25 @@ it("takes the settings of a file that exists, and follows its changes", async (t
 	});
 });
 
+it("follows a link that is changed to point to another file", async (t) => {
+	const { w, folder, path, put } = await kept(t);
+	const link = join(folder, "link.json");
+	const elsewhere = await mkdtemp(join(tmpdir(), "gateway-file-"));
+	t.after(async () => rm(elsewhere, { recursive: true, force: true }));
+	await put(BOTH);
+	await symlink(path, link);
+
+	await w.gatewayAs(async (ref, ctx) => {
+		await must(ref.keepIn)({ path: link }, ctx);
+
+		const other = join(elsewhere, "gateway.json");
+		await writeFile(other, JSON.stringify({ ...BOTH, order: ["second", "first"] }));
+		await rm(link);
+		await symlink(other, link);
+		await until(ref.setup, (now) => now.providers[0]?.provider === w.second.provider, within("the change", ctx));
+	});
+});
+
 it("skips a provider nobody here has, and leaves it in the file", async (t) => {
 	const { w, path, put, read } = await kept(t);
 
