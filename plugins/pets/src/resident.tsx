@@ -18,7 +18,7 @@ import { Posed } from "./posed.tsx";
 import { freeSpot, isOutOfTheWay, othersOn, petOnPage } from "./room.ts";
 import { anyOf, type Freedom, msOf, useRoutine } from "./routine.ts";
 import { type Ended, sessionStateOf } from "./runs.ts";
-import { type Spot, spotsFor, wishIn } from "./spots.ts";
+import { areAlike, type Spot, spotsFor, wishIn } from "./spots.ts";
 import { spriteSize } from "./sprite.tsx";
 import type { Part } from "./talking.ts";
 import { CHEER, PONDER, PURR, pokeOf, REST, RUN, SIGH, trickOf } from "./tricks.ts";
@@ -574,7 +574,8 @@ export function Resident(props: ResidentProps): ReactNode {
 		} else if (what === "open") {
 			goToOneOf(spotsFor(where, spots), words);
 		} else if (what === "offer") {
-			offer(where);
+			// A model may name another session than the person did.
+			offer(areAlike(where, text) ? where : "");
 		} else {
 			setJob(cardFor(wanted, text, spots, here === "inbox" ? undefined : here));
 		}

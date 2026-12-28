@@ -585,7 +585,7 @@ it("lets the person choose when it isn't clear which session they mean", { skip:
 });
 
 it("offers to take somebody to what only they can answer", { skip: BROWSER_SKIP }, async () => {
-	const job = { do: "offer", where: "no such thing" };
+	const job = { do: "offer", where: "checkout copy" };
 	const { browser, ...pi } = await at(DESKTOP, [JSON.stringify({ say: "I said Redis!", acts: [], job })]);
 	const other = await pi.sessionIn(pi.shop, "Move sessions to Postgres");
 	await order("responde por mim");
