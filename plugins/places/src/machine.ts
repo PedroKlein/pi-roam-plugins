@@ -258,8 +258,8 @@ async function shell(command: string, timeout = 20_000): Promise<string> {
 				return;
 			}
 
-			const said = saidError(stdout) ?? (stderr.trim() === "" ? error.message : stderr.trim());
-			reject(new Error(`${command}: ${said}`));
+			const said = stderr.trim() === "" ? error.message : stderr.trim();
+			reject(new Error(saidError(stdout) ?? `${command}: ${said}`));
 		});
 	});
 }
