@@ -8,6 +8,7 @@ import {
 	invalid,
 	type PiRoamPrincipal,
 	type Reference,
+	type Source,
 	type Static,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
@@ -50,6 +51,7 @@ import { fingerprintOf, instructionsItem, parsePlaceFile, type WantedLink } from
 import { livePlace, server } from "./src/roam.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
+import { checkThisDevice, mayUseThisDevice } from "./src/this-device.ts";
 
 // Version 2 added the import and export switches, version 3 reference, unreference, connect and disconnect: a stored
 // list of switches off stays as it was.
@@ -70,7 +72,9 @@ export default defineFacet((host) => {
 	serveToolSwitches(host, ToolsKind, TOOL_SWITCHES, ToolSwitches);
 
 	workspaceServer(host, Profile, {
-		making: async ({ workspace, parent, name, input }, ctx) => {
+		making: async ({ workspace, parent, name, input, by }, ctx) => {
+			await checkConfigFolder(parent, input.configFolder, by, ctx);
+
 			await withStore(ctx, async (store) => {
 				if ((await store.kindOf({ workspace: parent }, ctx)) === "workstream") {
 					throw invalid("args", "A profile can't live inside a workstream.");
@@ -92,7 +96,9 @@ export default defineFacet((host) => {
 	});
 
 	workspaceServer(host, Workstream, {
-		making: async ({ workspace, parent, name, input }, ctx) => {
+		making: async ({ workspace, parent, name, input, by }, ctx) => {
+			await checkConfigFolder(parent, input.configFolder, by, ctx);
+
 			await withStore(ctx, async (store) => {
 				await store.putPlace({ workspace, kind: "workstream", parent, name }, ctx);
 
@@ -102,7 +108,7 @@ export default defineFacet((host) => {
 			});
 
 			const repos = input.repos ?? [];
-			const defaults = await startDefaults(parent, repos, ctx);
+			const defaults = await startDefaults(parent, repos, by, ctx);
 
 			const things: WorkspaceThing[] = [
 				...startThings(input),
@@ -133,10 +139,15 @@ export default defineFacet((host) => {
 	});
 
 	thingServer(host, ConfigKind, {
-		making: async ({ thing, workspace, input }, ctx) => {
+		making: async ({ thing, workspace, input, by }, ctx) => {
+			// One made with its place comes before that place is there, and was checked where the place is made.
+			if ((await livePlace(workspace, ctx)) !== undefined) {
+				await checkConfigFolder(workspace, input.folder, by, ctx);
+			}
+
 			await withStore(ctx, async (store) => store.startConfig({ thing, workspace, folder: input.folder }, ctx));
 		},
-		implement: ({ thing, self }) => {
+		implement: ({ thing, workspace, caller, self }) => {
 			keepRoot(self.registry(ServerRuntime));
 			const store = self.get(PlacesStore, {});
 			const row = self.liveQuery(store.configs.one, { thing }, { first: 1 });
@@ -145,7 +156,11 @@ export default defineFacet((host) => {
 			return {
 				folder: () => self.derive([current], ([r]) => r?.folder ?? ""),
 				report: () => self.derive([current], ([r]) => r?.report ?? { at: 0, applied: [], problems: [] }),
-				setFolder: async ({ folder }, ctx) => store.setFolder({ thing, folder }, ctx),
+				setFolder: async ({ folder }, ctx) => {
+					await checkConfigFolder(workspace, folder, caller, ctx);
+
+					return store.setFolder({ thing, folder }, ctx);
+				},
 				apply: async (ctx) => {
 					const r = current.value;
 
@@ -178,11 +193,11 @@ export default defineFacet((host) => {
 
 					try {
 						const own = { instructions: await readInstructions(folder), skills: await readSkills(folder) };
-						const workspace = current.value?.workspace ?? "";
-						await keepInstructions(store, workspace as WorkspaceId, own.instructions, ctx);
+						const at = current.value?.workspace ?? "";
+						await keepInstructions(store, at as WorkspaceId, own.instructions, ctx);
 
 						// A workstream's references and connections are its Repos thing's (set from the file at import).
-						if ((await store.kindOf({ workspace }, ctx)) !== "profile") {
+						if ((await store.kindOf({ workspace: at }, ctx)) !== "profile") {
 							return own;
 						}
 
@@ -232,7 +247,7 @@ export default defineFacet((host) => {
 				await store.setPageLinks({ thing, workspace, links: input.links ?? [] }, ctx);
 			});
 		},
-		implement: ({ thing, workspace, self }) => {
+		implement: ({ thing, workspace, caller, self }) => {
 			const store = self.get(PlacesStore, {});
 			const row = self.liveQuery(store.repoLists.one, { thing }, { first: 1 });
 			const repos = self.derive([row], ([{ rows }]) => rows[0]?.repos ?? []);
@@ -272,6 +287,10 @@ export default defineFacet((host) => {
 			const withRepo = (repo: string) => (all: readonly string[]) =>
 				all.includes(repo) ? [...all] : [...all, repo];
 
+			/** Clones `repo` for someone who may use This device; for others, whose agents work elsewhere, `""`. */
+			const cloned = async (repo: string, ctx: Ctx<PiRoamPrincipal>): Promise<string> =>
+				(await mayUseThisDevice(workspace, caller, ctx)) ? cloneRepo(repo) : "";
+
 			return {
 				repos: () => repos,
 				references: () => references,
@@ -305,7 +324,7 @@ export default defineFacet((host) => {
 						throw invalid("args", `Not a repo URL or host/owner/repo: ${given}`);
 					}
 
-					const path = await cloneRepo(repo);
+					const path = await cloned(repo, ctx);
 					const rest = references.value.filter((r) => r.repo !== repo);
 					await setLinks({ references: [...rest, { repo, reason }] }, ctx);
 
@@ -320,7 +339,11 @@ export default defineFacet((host) => {
 				setLinks: async (wanted, ctx) => setLinks(wanted, ctx),
 				add: async ({ repo }, ctx) => change(withRepo(repo), ctx),
 				remove: async ({ repo }, ctx) => change((all) => all.filter((r) => r !== repo), ctx),
-				local: async ({ query }) => {
+				local: async ({ query }, ctx) => {
+					if (!(await mayUseThisDevice(workspace, caller, ctx))) {
+						return [];
+					}
+
 					const q = query.toLowerCase();
 
 					const found = (await localRepos()).filter((r) => r.identity.toLowerCase().includes(q));
@@ -328,7 +351,11 @@ export default defineFacet((host) => {
 					// A search (the Repos page) answers the first 30; no query, every local repo (the prompt's folders).
 					return q === "" ? found : found.slice(0, 30);
 				},
-				remote: async ({ query }) => remoteRepos(query),
+				remote: async ({ query }, ctx) => {
+					await checkThisDevice(workspace, caller, ctx);
+
+					return remoteRepos(query);
+				},
 				clone: async ({ repo: given }, ctx) => {
 					const repo = identityOf(given);
 
@@ -336,7 +363,7 @@ export default defineFacet((host) => {
 						throw invalid("args", `Not a repo URL or host/owner/repo: ${given}`);
 					}
 
-					const path = await cloneRepo(repo);
+					const path = await cloned(repo, ctx);
 					await change(withRepo(repo), ctx);
 
 					return path;
@@ -346,7 +373,7 @@ export default defineFacet((host) => {
 	});
 
 	thingServer(host, IndexKind, {
-		implement: ({ self }) => {
+		implement: ({ workspace: here, caller, self }) => {
 			keepRoot(self.registry(ServerRuntime));
 			const store = self.get(PlacesStore, {});
 
@@ -399,6 +426,7 @@ export default defineFacet((host) => {
 				},
 				layers: async ({ workspace }, ctx) => configLayers(store, workspace, ctx),
 				importFolder: async ({ folder, parent }, ctx) => {
+					await checkThisDevice(here, caller, ctx);
 					const things = await ctx.get(Things, {});
 
 					try {
@@ -410,6 +438,8 @@ export default defineFacet((host) => {
 					}
 				},
 				exportPlace: async ({ workspace, folder, memory }, ctx) => {
+					await checkThisDevice(here, caller, ctx);
+
 					try {
 						return { folders: await exportPlace({ workspace, folder, memory: memory ?? false }, store, ctx) };
 					} catch (error) {
@@ -736,6 +766,18 @@ async function profileLinks(folder: string): Promise<{
 	};
 }
 
+/** Refuses a config folder from someone who may not read This device's files themselves. */
+async function checkConfigFolder(
+	workspace: WorkspaceId,
+	folder: string | undefined,
+	who: Parameters<typeof checkThisDevice>[1],
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<void> {
+	if (folder !== undefined && folder !== "") {
+		await checkThisDevice(workspace, who, ctx);
+	}
+}
+
 /** A place's own config: its config folder (the one source of its instructions), else an Instructions item. */
 function startThings(input: { readonly configFolder?: string; readonly instructions?: string }): WorkspaceThing[] {
 	const folder = input.configFolder ?? "";
@@ -749,9 +791,10 @@ function startThings(input: { readonly configFolder?: string; readonly instructi
 async function startDefaults(
 	parent: WorkspaceId,
 	repos: readonly string[],
+	by: Source,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<SessionDefaults | undefined> {
-	if (repos.length === 0) {
+	if (repos.length === 0 || !(await mayUseThisDevice(parent, by, ctx))) {
 		return undefined;
 	}
 
