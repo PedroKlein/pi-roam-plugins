@@ -24,6 +24,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const PARTS = fileURLToPath(new URL("../../../testing/routine-parts/", import.meta.url));
 const BOX = '[contenteditable="true"]';
 
 let page: OpenedPage | undefined;
@@ -41,7 +42,10 @@ const script = (tool: string, args: object): string =>
 
 /** A person at a session in Shop / Backend, whose agents say `answers` in turn. */
 async function at(answers: readonly string[]): Promise<OpenedPage> {
-	page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport: DESKTOP }, context);
+	page = await openPage(
+		{ plugins: [ROOT, PARTS, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport: DESKTOP },
+		context,
+	);
 
 	const { server, as } = page;
 	const by = { kind: "person", person: as.person } as const;
@@ -107,6 +111,13 @@ async function fill(label: string, text: string): Promise<void> {
 	await open().wait(field);
 	await open().evaluate(`(${field}.focus(), ${field}.select())`);
 	await open().call("Input.insertText", { text });
+}
+
+/** Presses the switch of the row that starts with `label`. */
+async function turn(label: string): Promise<void> {
+	await open().evaluate(
+		`[...document.querySelectorAll("[role=dialog] [role=switch]")].find((e) => { let row = e; while (row.innerText.trim() === "") row = row.parentElement; return row.innerText.trim().startsWith(${JSON.stringify(label)}); }).click()`,
+	);
 }
 
 async function say(text: string): Promise<void> {
@@ -205,7 +216,7 @@ it("has a routine start after another one", { skip: BROWSER_SKIP }, async () => 
 });
 
 it("says what a routine needs before there is a place for one", { skip: BROWSER_SKIP }, async () => {
-	page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
+	page = await openPage({ plugins: [ROOT, PARTS, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
 	await page.open("/?app=pi.coding.app");
 	await press("Routines");
 	await reads("[data-routines-page]", "make one first");
@@ -323,6 +334,26 @@ it("runs a command with what each run asks for, and puts the result in the Inbox
 	clean();
 });
 
+it("gives several runs their own copies of the code, and says why one got none", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(["Fixed."]);
+	await press("Routines");
+	await press("Build it by hand");
+	await fill("Name", "Fix links");
+	await fill("What it does", "Fix the dead links.");
+	await press("On the machine", "[role=dialog]");
+	await press("Edit files");
+	await fill("Runs at the same time", "2");
+	await reads("[role=dialog]", "need their own copy of the code");
+	await turn("Own copy of the code");
+	await browser.screenshot(join(SHOTS, "at-once.png"));
+	await press("Turn on", "[role=dialog]");
+	await reads("[data-routine-page]", "Up to 2 runs at the same time");
+	await press("Run now");
+	await reads("[data-routine-run-state=failed]", "is in no git repository");
+	await browser.screenshot(join(SHOTS, "at-once-page.png"));
+	clean();
+});
+
 it("saves a routine as a template without its values, and takes it back in", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(["Fine."]);
 	const box = `document.querySelector("[role=dialog] textarea")`;
@@ -358,6 +389,9 @@ it("saves a routine as a template without its values, and takes it back in", { s
 	await press("Routines");
 	await press("Templates");
 	await reads("[data-routine-template=Greet]", "Says hello.");
+	await browser.click("[data-routine-template=Greet] input");
+	await open().wait(`document.querySelector("[data-routine-template=Greet] input").checked`);
+	await reads("[data-routine-template='Sum up new papers']", "Asks for: Folder, Reader");
 	await browser.click('[data-routine-template=Greet] button[aria-label="Remove"]');
 	await gone("[data-routine-template=Greet]");
 	clean();

@@ -1,7 +1,7 @@
 // The check of a routine: a command that decides whether a run is worth starting, before a model is asked anything.
 
 import { createHash } from "node:crypto";
-import { bool, type FacetHost, forbidden, obj, type PiRoamPrincipal, str } from "@earendil-works/pi-roam/v1";
+import { arr, bool, type FacetHost, forbidden, obj, type PiRoamPrincipal, str } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { Check, Last, TEXT_MAX } from "../contract.ts";
@@ -25,11 +25,13 @@ const LastValue = routinesPlugin.thingValue(Check, "last", {
 	empty: NEVER,
 });
 
-/** What the newest run it let start was told, and what the last one that went well was. */
+/** What the runs under way were told, and what the last one that went well was. */
 const ToldValue = routinesPlugin.thingValue(Check, "told", {
-	version: 1,
-	schema: obj({ run: str(), told: str(), settled: str() }),
-	empty: { run: "", told: "", settled: "" },
+	version: 2,
+	schema: obj({ open: arr(obj({ run: str(), told: str() })), settled: str() }),
+	empty: { open: [], settled: "" },
+	// Nothing says whether the run it knew still goes on, so at worst one starts again for the same.
+	migrate: (old) => ({ open: [], settled: (old as unknown as { readonly settled: string }).settled }),
 });
 
 /** Serves every check. */
@@ -89,19 +91,29 @@ export function serveChecks(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					const seen = createHash("sha256").update(printed).digest("hex");
-					const go = printed !== "" && !(changed && seen === told.value.value.settled);
+					const { open, settled } = told.value.value;
+					const known = [settled, ...open.map((each) => each.told)].includes(seen);
+					const go = printed !== "" && !(changed && known);
 
 					if (go) {
-						await told.update((now) => ({ ...now, run, told: seen }), ctx);
+						await told.update((now) => ({ ...now, open: [...now.open, { run, told: seen }] }), ctx);
 					}
 
 					await note(go ? "go" : "nothing", "", ctx);
 
 					return { go, text: printed.slice(0, TEXT_MAX) };
 				},
-				settled: async ({ run }, ctx) => {
+				settled: async ({ run, well }, ctx) => {
 					onlyServer();
-					await told.update((now) => (now.run === run ? { ...now, settled: now.told } : now), ctx);
+
+					await told.update(({ open, settled }) => {
+						const mine = open.find((each) => each.run === run);
+
+						return {
+							open: open.filter((each) => each !== mine),
+							settled: well && mine !== undefined ? mine.told : settled,
+						};
+					}, ctx);
 
 					return null;
 				},

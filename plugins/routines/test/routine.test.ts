@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -158,13 +158,26 @@ it("fails a run that isn't done after its rounds", async () => {
 /** How often the model of `refusing` was asked. */
 let requests = 0;
 
-/** A model that refuses its first `refusals` requests with `message`, then answers. */
-async function refusing(refusals: number, message = "The reply was malformed"): Promise<string> {
+/** A model that refuses its first `refusals` requests with `message`, then answers. `first` is what it says before all that. */
+async function refusing(refusals: number, message = "The reply was malformed", first?: object): Promise<string> {
 	requests = 0;
+
+	const says = (response: ServerResponse, delta: object, reason: string): void => {
+		const choice = { index: 0, delta: { role: "assistant", ...delta }, finish_reason: reason };
+		response.writeHead(200, { "content-type": "text/event-stream" });
+		response.write(`data: ${JSON.stringify({ id: "1", object: "chat.completion.chunk", choices: [choice] })}\n\n`);
+		response.end("data: [DONE]\n\n");
+	};
 
 	http = createServer((request, response) => {
 		request.resume();
 		requests += 1;
+
+		if (requests === 1 && first !== undefined) {
+			says(response, first, "tool_calls");
+
+			return;
+		}
 
 		if (requests <= refusals) {
 			response.writeHead(400, { "content-type": "application/json" });
@@ -173,10 +186,7 @@ async function refusing(refusals: number, message = "The reply was malformed"): 
 			return;
 		}
 
-		const choice = { index: 0, delta: { role: "assistant", content: "Here now." }, finish_reason: "stop" };
-		response.writeHead(200, { "content-type": "text/event-stream" });
-		response.write(`data: ${JSON.stringify({ id: "1", object: "chat.completion.chunk", choices: [choice] })}\n\n`);
-		response.end("data: [DONE]\n\n");
+		says(response, { content: "Here now." }, "stop");
 	});
 
 	http.listen(0, "127.0.0.1");
@@ -198,6 +208,16 @@ it("goes on once when its model fails, a minute later", async () => {
 	sleepFor(60_000);
 	const run = await runEnds(w, routine);
 	assert.deepEqual({ state: run.state, note: run.note }, { state: "done", note: "Here now." });
+});
+
+it("ends at once when its model fails after it said how it went", async () => {
+	const code = 'await tools.pedroklein__routines__rules__finish({ result: "done", note: "Wrote it." })';
+	const ending = { name: "codemode", arguments: JSON.stringify({ code }) };
+	const first = { tool_calls: [{ index: 0, id: "one", type: "function", function: ending }] };
+	w = await newWorld([], await refusing(100, undefined, first));
+	const run = await runEnds(w, await save(w, "once", draftIn(w)));
+	assert.deepEqual({ state: run.state, note: run.note }, { state: "done", note: "Wrote it." });
+	assert.equal(requests, 2);
 });
 
 it("fails when its model fails again, and says why", async () => {
@@ -346,7 +366,10 @@ it("lets nobody start its agent past its rules, as somebody else", async () => {
 		as(world, ana, async (ctx) => {
 			const work = withTicks(await held(Agent, routine, ctx), "work");
 
-			return work?.begin({ run: "mine", title: "", text: "", person: world.owner.person, values: [] }, ctx);
+			return work?.begin(
+				{ run: "mine", title: "", text: "", person: world.owner.person, values: [], at: null },
+				ctx,
+			);
 		}),
 		/Only the routine's own clock/,
 	);

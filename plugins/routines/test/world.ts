@@ -1,5 +1,5 @@
 // A whole Pi Roam with real session workers, a scripted model and one place, for the tests of routines.
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,11 +67,12 @@ export interface World {
 }
 
 /** A place whose agents say `script`, one answer a turn, the last one again and again, or what the model at `baseUrl` does,
- * with `plugins` beside this one. */
+ * with `plugins` beside this one. The place works in the folder `below` its own, for what a run makes beside it. */
 export async function newWorld(
 	script: readonly string[] = ["All good."],
 	baseUrl?: string,
 	plugins: readonly string[] = [],
+	below?: string,
 ): Promise<World> {
 	const folder = ids.folder(await mkdtemp(join(tmpdir(), "routines-")));
 
@@ -94,7 +95,9 @@ export async function newWorld(
 					return (await makeThing(await ctx.get(Things, {}), BackendKind, at, ctx)).thing as ThingId as ProviderId;
 				}, context);
 
-	const input = { folder, model: { provider, model: ids.model("faux-1"), thinking: "off" as const } };
+	const works = below === undefined ? folder : ids.folder(join(folder, below));
+	await mkdir(works, { recursive: true });
+	const input = { folder: works, model: { provider, model: ids.model("faux-1"), thinking: "off" as const } };
 
 	const place = await server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});

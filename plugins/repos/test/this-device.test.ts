@@ -47,6 +47,7 @@ it("keeps a repo's own file from them, and lets them note what Roam keeps", asyn
 		const told = await reads.told({ by: SHOP }, ctx);
 		assert.deepEqual(told, { by: SHOP, reads: [] });
 		assert.deepEqual(await reads.told({ at: w.machine.shop }, ctx), { by: "", reads: [] });
+		assert.deepEqual(await reads.check({}, ctx), [{ by: SHOP, reads: [] }]);
 		await assert.rejects(reads.note({ by: SHOP, repo: LIB, text: NOTE }, ctx), /No repo here reads/);
 	});
 

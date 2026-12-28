@@ -374,7 +374,7 @@ export default defineFacet((host) => {
 
 					return Promise.all(
 						[...readers.values()].map(async (by) =>
-							readerOf(by, await placeOf(by, undefined, ctx), async (repo) => unpublished(by, repo)),
+							readerOf(by, await placeFor(by, undefined, ctx), async (repo) => unpublished(by, repo)),
 						),
 					);
 				},

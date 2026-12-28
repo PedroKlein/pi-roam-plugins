@@ -281,8 +281,8 @@ it("keeps a person's templates, one a name, and nobody else's", async () => {
 
 	await as(world, world.owner, async (ctx) => {
 		const making = await ctx.get(Making, {});
-		await making.keep(template, ctx);
-		await making.keep({ ...template, about: "Looks again" }, ctx);
+		await making.keep({ template, lent: false }, ctx);
+		await making.keep({ template: { ...template, about: "Looks again" }, lent: false }, ctx);
 		const [kept, ...more] = await until(making.kept, (all) => all[0]?.template.about === "Looks again", ctx);
 		assert.deepEqual([kept?.template.name, more.length], ["Release check", 0]);
 	});
