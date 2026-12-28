@@ -113,6 +113,16 @@ it("gives each agent a session of its own, with what it may do and what the ones
 	assert.deepEqual(w.server.errors, []);
 });
 
+it("hands on the last answer of an agent that finished with only a line", async () => {
+	const plan = "Collapse the spaces.\n\n1. Change slug.js.\n2. Add a test.";
+	const code = `await tools.pedroklein__routines__rules__finish({ result: "done", note: "Planned it" }); return "ok";`;
+	w = await newWorld([callAnswer("codemode", { code }), plan]);
+	const go: Step = { kind: "approval", name: "Go on?", back: "Plan" };
+	await save(w, "once", ofSteps(w, [agent("Plan", "Make a plan."), go, command("End", "echo Done")]));
+	const { input } = await waiting(w);
+	assert.equal(input.said, plan);
+});
+
 const APPROVED: readonly Step[] = [
 	BUILD,
 	{ kind: "approval", name: "Is it right?", back: "Build" },
