@@ -165,6 +165,12 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 							return { ...followed, state: "asks", note: "" };
 						}
 
+						if (finished && failedAt > 0) {
+							await change(run, { over: true }, ctx);
+
+							return { ...followed, state: "done", note: "" };
+						}
+
 						if (failedAt > 0 && now.failed === 0) {
 							if (Date.now() < failedAt + RETRY_MS) {
 								return { ...followed, state: "running", note: "" };
