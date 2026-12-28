@@ -14,7 +14,7 @@ const MUSE_MS = 6 * 60_000;
 const STALE_MS = 20 * 60_000;
 const DRAWING_MAX = 40_000;
 
-type ToldPet = Pick<Heard, "text" | "talk" | "scene">;
+type ToldPet = Pick<Heard, "text" | "talk" | "scene" | "others">;
 
 /** Asks a session's model what it makes of what a pet was told. */
 export function useHear(): {

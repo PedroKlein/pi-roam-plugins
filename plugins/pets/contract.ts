@@ -120,6 +120,10 @@ const Act = obj({
 	/** Parts it takes off, until it puts them on again. */
 	off: opt(PartNames),
 	on: opt(PartNames),
+	/** The name of the pet it goes to. */
+	visit: opt(str({ min: 1, max: 40 })),
+	/** The name of a trick it no longer does. */
+	forget: opt(str({ min: 1, max: 30 })),
 });
 
 /** One thing a pet was told to do. */
@@ -159,6 +163,8 @@ const Heard = obj({
 	text: str({ min: 1, max: 500 }),
 	pet: Self,
 	tricks: arr(str({ max: 30 }), { max: 40 }),
+	/** The names of the pets it can go to. */
+	others: arr(str({ max: 40 }), { max: 8 }),
 	/** The pet's description, for drawing something it can hold; none when it is a picture. */
 	drawing: opt(str({ max: 40_000 })),
 	talk: arr(Said, { max: 12 }),
@@ -173,7 +179,7 @@ export type Mused = Static<typeof Mused>;
 
 /** A session's model, thinking for a person's pet. */
 export const Brain = petsPlugin.remote("brain", {
-	version: 2,
+	version: 3,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),

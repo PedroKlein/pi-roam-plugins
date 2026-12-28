@@ -41,8 +41,10 @@ again. Several questions become one list.
 A click also opens a small chat above it. Tell it what you want:
 
 - "come here", "go home", "climb the sessions list", "go sit in the corner", "stay", "do what you like"
+- "go and annoy Pip", "sit next to Pip": it goes to another of your pets, which reacts
 - "jump", "dance", "moonwalk", "flip", "spin", "sit", "read", "nap"
 - "take off your hat", "put it back on": it stays off until you say so
+- "forget the juggle trick": it never does that again
 - "good night" lets it sleep for an hour, "wake up" ends that
 
 ![The cat on the first session of the sidebar, with its small chat open](images/chat.webp)
@@ -50,7 +52,8 @@ A click also opens a small chat above it. Tell it what you want:
 It understands these by itself, at once. Anything else goes to the model of the session on your screen, or of the one you
 used last: "how is it going?", "juggle three oranges", "play the drums in a top hat". When you ask for a movement
 it doesn't know, it makes one up, with what it needs to hold or wear for it. The new trick is kept with the pet, so it
-knows it from then on, and takes it along when you share the pet.
+knows it from then on, and takes it along when you share the pet. When the model takes longer than seven seconds, the pet
+asks a second time and takes the first answer, so a slow model may count two requests.
 
 A pet only moves and talks. It can't write to a session, answer for you or change anything.
 
@@ -60,7 +63,8 @@ A pet only moves and talks. It can't write to a session, answer for you or chang
 
 What a pet does next comes from how tired, curious and lonely it is, from its nature, and from what goes on: whether
 agents work, whether you type, whether it is night. It sees where the messages, code blocks and sessions on the page are
-and climbs them, but by itself never sits on words or buttons.
+and climbs them, but by itself never sits on words or buttons. When the agent on your screen answers it cheers, and when
+a run fails it sighs.
 
 Now and then it says something about the work on your screen. The session's own model writes three such lines at a time,
 from the end of the chat, at most every six minutes, only after the agent answered and only while you are at the page.

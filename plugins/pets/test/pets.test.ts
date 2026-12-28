@@ -23,7 +23,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { Look, Meeting, Mine, type Visitor } from "../contract.ts";
+import { Brain, Look, Meeting, Mine, type Visitor } from "../contract.ts";
 import { framesOf } from "../src/frames.ts";
 import { type Drawn, MOODS, problemsOf } from "../src/pet.ts";
 import { FIRST, STARTERS } from "../src/starters.ts";
@@ -155,6 +155,38 @@ describe("pets on the server", () => {
 
 		assert.match(await ran(`return ${call("show", { pet: { ...KITE, outline: "z" } })}`), /no colour is named "z"/);
 		assert.match(await ran(`return ${call("show", { pet: { ...KITE, parts: [] } })}`), /parts/);
+	});
+
+	it("ask the model again when it takes long, and tell it where a message was cut", async () => {
+		h.respond([fauxAssistantMessage([fauxText(`I renamed ${"the button and ".repeat(80)}done.`)])]);
+		await h.ask("Rename it.", context);
+		let asked = "";
+
+		h.respond([
+			async () => new Promise(() => undefined),
+			(transcript) => {
+				asked = JSON.stringify(transcript);
+
+				return fauxAssistantMessage([fauxText('{"say":"I am back.","acts":[{"visit":"moss"}]}')]);
+			},
+		]);
+
+		const heard = {
+			text: "Go and see Moss",
+			pet: { name: "Kite", about: "A kite", lines: [] },
+			tricks: [],
+			others: ["Moss"],
+			talk: [],
+			scene: "You are on the message box.",
+		};
+
+		const answer = await h.host.root(
+			async (ctx) => withTicks(await ctx.get(Brain, { session: h.session }), "send")?.hear(heard, ctx),
+			context,
+		);
+
+		assert.deepEqual(answer, { say: "I am back.", acts: [{ visit: "moss" }] });
+		assert.match(asked, /I renamed the button.*\[…\]/);
 	});
 
 	it("only meet in a session both may open", async () => {

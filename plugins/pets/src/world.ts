@@ -43,12 +43,14 @@ export interface World {
 	readonly seat: Seat | undefined;
 	/** Every ledge now. */
 	readonly look: () => readonly Ground[];
-	/** Picks a ledge of a kind; whether there is one. By itself a pet only goes where it covers nothing. */
+	/** Picks a ledge of a kind; whether there is one. Only a pet that was told may cover something, if it must. */
 	readonly seek: (where: Aloft, isTold: boolean) => boolean;
 	/** Picks the ledge right under a spot, if there is one. */
 	readonly settleUnder: (x: number, y: number) => Seat | undefined;
 	/** Walks to another spot of the ledge it is on; whether there is one. */
 	readonly pace: () => boolean;
+	/** Goes to a side of the pet that stands at `x` on the ledge of this name; whether there is room. */
+	readonly join: (name: string, x: number) => boolean;
 	readonly leave: () => void;
 }
 
@@ -135,9 +137,8 @@ export function useWorld({ width, height }: Size): World {
 					? open.toSorted((a, b) => b.ground.bottom - a.ground.bottom)
 					: shuffled(open);
 
-			const best = isTold
-				? sorted[0]
-				: sorted.find(({ ground }) => freeSpot(ground, { width, height }) !== undefined);
+			const free = sorted.find(({ ground }) => freeSpot(ground, { width, height }) !== undefined);
+			const best = free ?? (isTold ? sorted[0] : undefined);
 
 			if (best !== undefined) {
 				const { left, right } = best.ground;
@@ -174,6 +175,22 @@ export function useWorld({ width, height }: Size): World {
 			sit(seat, offset);
 
 			return true;
+		},
+		join: (name, x) => {
+			const ledge = ledges({ width, height }).find(({ ground }) => ground.name === name);
+
+			if (ledge === undefined) {
+				return false;
+			}
+
+			const { left, right } = ledge.ground;
+			const offset = [x + width, x - width].find((one) => one >= left && one + width <= right);
+
+			if (offset !== undefined) {
+				sit(ledge, Math.round(offset - left));
+			}
+
+			return offset !== undefined;
 		},
 		leave: useCallback(() => {
 			setSeat(undefined);

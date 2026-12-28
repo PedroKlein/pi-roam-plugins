@@ -23,7 +23,7 @@ import { type MyPets, useAsked, useEnded, useMine, usePlaces, useSessions, useSh
 import { keeperOf } from "./care.ts";
 import { CallOver, SendHome } from "./commands.ts";
 import { useMeeting, Visitors } from "./meeting.tsx";
-import { TRICKS_MAX, type Trick } from "./pet.ts";
+import { isSame, TRICKS_MAX, type Trick } from "./pet.ts";
 import { type Errand, Resident, type ResidentProps } from "./resident.tsx";
 import { type Freedom, useTypingSense } from "./routine.ts";
 import { isWorking } from "./runs.ts";
@@ -188,11 +188,11 @@ function Residents(props: {
 		return { slot: row.findIndex(({ owned }) => owned.id === id), isAlone: row.length === 1 };
 	};
 
+	const [visits, setVisits] = useState<Partial<Record<string, number>>>({});
+
 	const keyOf = (id: string) => (id === keptId ? "" : id);
 
-	const learn = ({ id, pet, place }: Owned, trick: Trick) => {
-		const others = (pet.tricks ?? []).filter(({ name }) => name !== trick.name);
-		const tricks = [...others, trick].slice(-TRICKS_MAX);
+	const keepTricks = ({ id, pet, place }: Owned, tricks: Trick[]) => {
 		const kept = id === "" ? uuidv7() : id;
 		void saving.overlap(async (ctx) => mine.keep({ id: kept, pet: { ...pet, tricks }, place }, ctx));
 
@@ -201,6 +201,8 @@ function Residents(props: {
 			post(kept, { ...postOf(id), pet: kept });
 		}
 	};
+
+	const tricksWithout = ({ pet }: Owned, trick: string) => (pet.tricks ?? []).filter(({ name }) => name !== trick);
 
 	return (
 		<div data-pets="">
@@ -222,8 +224,21 @@ function Residents(props: {
 						post(owned.id, change);
 					}}
 					onLearn={(trick) => {
-						learn(owned, trick);
+						keepTricks(owned, [...tricksWithout(owned, trick.name), trick].slice(-TRICKS_MAX));
 					}}
+					onForget={(name) => {
+						keepTricks(owned, tricksWithout(owned, name));
+					}}
+					onVisit={(name) => {
+						const host = all.find((one) => one.owned.id !== owned.id && isSame(one.owned.pet.name, name))?.owned
+							.id;
+
+						if (host !== undefined) {
+							setVisits((before) => ({ ...before, [host]: (before[host] ?? 0) + 1 }));
+						}
+					}}
+					others={all.filter((one) => one.owned.id !== owned.id).map((one) => one.owned.pet)}
+					visits={visits[owned.id] ?? 0}
 					onSleep={(sleeps) => {
 						void saving.overlap(async (ctx) => setAsleepUntil(sleeps ? Date.now() + HOUR_MS : 0, ctx));
 					}}
