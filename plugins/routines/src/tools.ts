@@ -36,6 +36,7 @@ import {
 	Checking,
 	Desk,
 	type Draft,
+	Elsewhere,
 	Level,
 	LIMITS,
 	Listed,
@@ -176,6 +177,12 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 						"Each run gets a git worktree of its own, on a new branch, so that nothing it does touches the folder people work in. For runs that change code.",
 					),
 				),
+				at: opt(
+					described(
+						Elsewhere,
+						"The folder its runs work in, when it isn't the one of this place, as a full path. `machine`: another machine Pi knows, by name.",
+					),
+				),
 				needs: opt(described(str({ max: 500 }), "Why it needs what it may use, in a line for the person.")),
 				minutes: opt(
 					described(int({ min: 1, max: 1440 }), `The longest a run may work. ${String(LIMITS.minutes)} without.`),
@@ -185,7 +192,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				),
 			}),
 			structuredOutputSchema: obj({ next: arr(str()), shown: str() }),
-			execute: async ({ routine, template, values = [], zone, tells, ...asked }, api, context) => {
+			execute: async ({ routine, template, values = [], zone, tells, at, ...asked }, api, context) => {
 				const { draft, next } = await chord(async (ctx) => {
 					const desk = await theDesk(ctx);
 					const place = await placeOf(routine ?? here.info.value.workspace, ctx);
@@ -200,6 +207,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 						...asked,
 						...(routine === undefined ? {} : { routine }),
 						...(zone === undefined ? {} : { zone }),
+						...(at === undefined ? {} : { at: await desk.folder(at, ctx) }),
 						blanks: filledWith(asked.blanks ?? base.blanks, values),
 						tells: tells === undefined ? base.tells : { when: tells.when, to: whom(tells.to, here) },
 					};
@@ -241,7 +249,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 					context,
 				);
 
-				return answered({ next: next.map((at) => new Date(at).toISOString()), shown: SHOWN });
+				return answered({ next: next.map((each) => new Date(each).toISOString()), shown: SHOWN });
 			},
 		}),
 		defineTool({

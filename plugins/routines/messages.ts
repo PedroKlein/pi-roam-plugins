@@ -70,6 +70,8 @@ export const messages = routinesPlugin.messages({
 		runNow: "Run now",
 		atOnce: "Runs at the same time",
 		atOnceLine: (runs: number) => `Up to ${String(runs)} runs at the same time`,
+		worksIn: "Works in",
+		placeFolder: "The folder of its place",
 		apart: "Own copy of the code",
 		apartNote: "Each run works in a new git worktree, on its own branch. What it doesn't commit stays there.",
 		onBranch: (branch: string) => `On branch ${branch}`,

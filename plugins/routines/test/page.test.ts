@@ -380,6 +380,28 @@ it("starts from GitHub and from what a command prints", { skip: BROWSER_SKIP }, 
 	clean();
 });
 
+it("works in a folder a person picks, and in that of its place again", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(["Looked."]);
+	await press("Routines");
+	await press("Build it by hand");
+	await fill("Name", "Read papers");
+	await fill("What it does", "Read what is new.");
+	await reads("[data-routine-at]", "The folder of its place");
+	await browser.click("[data-routine-at] button");
+	await press("Home");
+	await reads("[data-routine-at]", "~ · This device");
+	await browser.screenshot(join(SHOTS, "folder-form.png"));
+	await press("Turn on", "[role=dialog]");
+	await reads("[data-routine-page] [data-routine-at]", "~ · This device");
+	await browser.screenshot(join(SHOTS, "folder-page.png"));
+	await press("Edit", "[data-routine-page]");
+	await browser.click("[role=dialog] [data-routine-at] button");
+	await press("Scratch folder");
+	await press("Save", "[role=dialog]");
+	await open().wait(`document.querySelector("[data-routine-page] [data-routine-at]") === null`);
+	clean();
+});
+
 it("saves a routine as a template without its values, and takes it back in", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(["Fine."]);
 	const box = `document.querySelector("[role=dialog] textarea")`;
