@@ -62,6 +62,11 @@ interface Held {
 	readonly host: () => ServerRuntime["host"];
 }
 
+interface HeldByCaller extends Held {
+	/** Refuses a caller who may not use This device, where the file is. */
+	readonly checkDevice: (ctx: RootCtx) => Promise<void>;
+}
+
 /** How often the file is looked at. `fs.watch` isn't enough: macOS loses changes, and a link can point elsewhere. */
 const LOOK_MS = 1000;
 
@@ -78,7 +83,7 @@ async function inTurn<T>(gateway: GatewayId, work: () => Promise<T>): Promise<T>
 }
 
 /** Changes the setup, and the file it is kept in. */
-export async function changeSetup(held: Held, change: Change, ctx: RootCtx): Promise<null> {
+export async function changeSetup(held: HeldByCaller, change: Change, ctx: RootCtx): Promise<null> {
 	return inTurn(held.gateway, async () => {
 		const { path, workspace } = held.file.value.value;
 
@@ -104,7 +109,7 @@ export async function changeSetup(held: Held, change: Change, ctx: RootCtx): Pro
 }
 
 /** Keeps the gateway in the file at `path`: what the file holds, or a new file with the setup as it is. */
-export async function keepIn(held: Held, typed: string, workspace: WorkspaceId, ctx: RootCtx): Promise<null> {
+export async function keepIn(held: HeldByCaller, typed: string, workspace: WorkspaceId, ctx: RootCtx): Promise<null> {
 	return inTurn(held.gateway, async () => {
 		if (typed === "") {
 			await held.file.update((now) => ({ ...now, path: "", missing: [], problem: "" }), ctx);
@@ -116,6 +121,8 @@ export async function keepIn(held: Held, typed: string, workspace: WorkspaceId, 
 		fullPath(path);
 
 		return held.host().root(async (root) => {
+			await held.checkDevice(root);
+
 			const before = await readSetup(path).catch((error: unknown) => {
 				if (isMissing(error)) {
 					return undefined;
@@ -304,7 +311,7 @@ async function adopt(
 
 /** Makes `setup` the gateway's, and the file's at `path`. */
 async function write(
-	held: Held,
+	held: HeldByCaller,
 	path: string,
 	workspace: WorkspaceId,
 	setup: Setup,
@@ -328,6 +335,8 @@ async function write(
 	const file = toFile(setup, nameOf, before);
 
 	if (before === undefined || JSON.stringify(file) !== JSON.stringify(before.file)) {
+		await held.checkDevice(ctx);
+
 		await replaceFile(path, fileText(file, before?.text)).catch((error: unknown) => {
 			throw unusable(error);
 		});

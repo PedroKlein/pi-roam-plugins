@@ -98,7 +98,9 @@ writes the file it points to.
   works on Pis with different sign-ins. To share a file, give your providers the same names on each Pi. Two providers with the same name can't be told apart: rename one.
 - While the file is broken or gone, the last good settings stay in use, the page says why, and changes are refused.
 - Sign-ins, keys, the pin and rests are never in the file. Provider and model names are: mind them in a public repo.
-- Only a person with Admin on the gateway chooses the file. **Stop using this file** keeps the settings and the file.
+- Only a person with Admin on the gateway chooses the file. They need Use on This device, as Pi reads and writes the file
+  there. So does everyone, agents too, whose change to the gateway is written to it.
+- **Stop using this file** keeps the settings and the file.
 
 ## Settings
 
