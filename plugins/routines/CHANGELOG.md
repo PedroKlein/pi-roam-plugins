@@ -22,3 +22,4 @@
 - A memory, off by default: a note from one run to the next.
 - A session can wake itself up later. A line under the message box says when, and moves or stops it.
 - Other plugins can add what starts a routine and what it does.
+- Only an Editor of a place makes routines there. A Participant could, once another plugin let them make anything.

@@ -163,7 +163,7 @@ and a line under the message box says when. **Now**, **+10 min** and **Stop** ch
 ## With several people
 
 A routine runs as whoever turned it on, with their access to the machine. Everyone who can open the place sees its
-routines and runs, Participants can start and stop a run, and Editors can change it.
+routines and runs, Participants can start and stop a run, and Editors can make and change them.
 
 When the person it runs as loses the place, it pauses and asks the Editors. One of them takes it over with **Run it as
 me**.

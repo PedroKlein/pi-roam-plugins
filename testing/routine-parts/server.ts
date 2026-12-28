@@ -1,9 +1,11 @@
 import { constant, defineFacet } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
-import { Endless, PaperAdded, Reindex } from "./contract.ts";
+import { Endless, PaperAdded, Reindex, Remark } from "./contract.ts";
 
 export default defineFacet((host) => {
 	const told = new Map<string, string>();
+
+	thingServer(host, Remark, { implement: () => ({}) });
 
 	thingServer(host, PaperAdded, {
 		implement: () => ({
