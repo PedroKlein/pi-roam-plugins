@@ -52,6 +52,18 @@ They are tested on Pi Roam 1.12.0. Each works without the others.
 
 ## Install a plugin
 
+### As a git source (all plugins, with update checks)
+
+In Pi: Plugins → Add plugin → `git:github.com/PedroKlein/pi-roam-plugins`, or:
+
+```sh
+pi-roam plugin install git:github.com/PedroKlein/pi-roam-plugins
+```
+
+Turn off the plugins you do not need on the Plugins page. Updates are checked and applied from there.
+
+### From a local clone (one plugin)
+
 1. Clone this repository on the machine Pi runs on:
 
    ```sh
@@ -63,8 +75,8 @@ They are tested on Pi Roam 1.12.0. Each works without the others.
 
 Start with `plugins/guide`: [Guide](plugins/guide/README.md) then adds the others with a button each.
 
-A plugin runs with Pi's own rights on that machine, so read what you install. To update, pull the repository and press
-Apply on the Plugins page.
+A plugin runs with Pi's own rights on that machine, so read what you install. To update a local clone, pull the
+repository and press Apply on the Plugins page.
 
 ## Develop
 
