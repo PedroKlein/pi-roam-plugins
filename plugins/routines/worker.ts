@@ -79,6 +79,10 @@ export default defineFacet((host, self) => {
 const APART =
 	"This folder is a git worktree of your own, on a new branch. Commit what should stay: people find it on that branch.";
 
+const IN_ROOM =
+	"This machine is yours alone and goes when you are done. In a git repository, commit what should stay: people find it " +
+	"on the branch you are on. What you say at the end stays too, and nothing else.";
+
 const LEVELS: Record<Setup["level"], string> = {
 	read: "You may read files; you can't write them or run commands.",
 	edit: "You may read and write files; you can't run commands.",
@@ -103,7 +107,8 @@ function runSection(setupOf: () => Setup | undefined, notesOf: () => string | un
 				"This session is a run of a routine: it started by itself and nobody is watching. Decide what you can by " +
 					"yourself, ask (pi__things__workspace__ask) only when you can't go on, and don't do more than you are told.",
 				LEVELS[level],
-				...(setup.apart === true && level !== "read" ? [APART] : []),
+				...(setup.room === undefined ? [] : [IN_ROOM]),
+				...(setup.apart === true && setup.room === undefined && level !== "read" ? [APART] : []),
 				...(tools.length === 0 ? [] : [`Other tools you may use: ${tools.join(", ")}.`]),
 				...(bans.length === 0 ? [] : [`Never run: ${bans.join(", ")}.`]),
 				`At the end say what came out, in a codemode script: \`await tools.${finish}({ result: "done", note: "<in one line>" })\`. ` +

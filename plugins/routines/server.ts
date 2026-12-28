@@ -9,6 +9,7 @@ import {
 	LEAST,
 	NewRoutine,
 	Paused,
+	Room,
 	Routine,
 	Rules,
 	SessionsHere,
@@ -36,6 +37,7 @@ export default defineFacet((host, facet) => {
 	thingInterface(host, Trigger);
 	thingInterface(host, Work);
 	thingInterface(host, Condition);
+	thingInterface(host, Room);
 
 	workspaceServer(host, Routine, {
 		making: async ({ by, input: { setup = LEAST, on = false } }) => {

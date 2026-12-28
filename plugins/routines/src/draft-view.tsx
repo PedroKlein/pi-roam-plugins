@@ -17,7 +17,7 @@ import { dollars, useWords } from "./words.ts";
 export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly runsAs?: string }): ReactNode {
 	const t = useWords();
 	const { starts, zone, prompt, command, rounds, level, bans, tools, memory, needs, minutes, failures, check } = draft;
-	const { blanks, tells, callable, model, at } = draft;
+	const { blanks, tells, callable, model, at, room } = draft;
 
 	return (
 		<dl className={styles["draft"]}>
@@ -85,7 +85,8 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 				{memory ? <p>{t("withMemory")}</p> : null}
 				{callable ? <p>{t("callableLine")}</p> : null}
 				{(draft.atOnce ?? 1) > 1 ? <p>{t("atOnceLine", draft.atOnce ?? 1)}</p> : null}
-				{draft.apart === true ? <p>{t("apartNote")}</p> : null}
+				{draft.apart === true && room === undefined ? <p>{t("apartNote")}</p> : null}
+				{room === undefined ? null : <p>{`${t("room")}. ${t("roomNote")}`}</p>}
 			</div>
 			<dt>{t("limits")}</dt>
 			<dd>{t("limitsLine", minutes, command === undefined ? dollars(draft.dollars) : undefined, failures)}</dd>

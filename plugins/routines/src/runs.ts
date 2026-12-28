@@ -46,6 +46,7 @@ function newRun(trigger: ThingId | null, start: Start, values: Values = [], aske
 		told: false,
 		followedAt: 0,
 		copy: null,
+		room: null,
 		branch: "",
 	};
 }

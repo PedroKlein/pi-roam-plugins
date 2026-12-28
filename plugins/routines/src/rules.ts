@@ -20,6 +20,7 @@ import {
 	Workspace,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import {
 	RequestOutcomeOf,
 	raiseAsServer,
@@ -37,6 +38,7 @@ import {
 	LEAST,
 	Paused,
 	type PausedWhy,
+	Room,
 	Routine,
 	type RoutineSummary,
 	Rules,
@@ -74,6 +76,7 @@ import { tellOf } from "./telling.ts";
 
 const FOLLOW_MS = 2000;
 const PAUSED_MS = 5000;
+const CLOSE_AGAIN_MS = 30_000;
 
 /** For a run a person starts although its check holds it back. */
 const NOTHING_FOUND = "Its check found nothing to do. A person started it anyway.";
@@ -110,11 +113,12 @@ const OLD = {
 	told: true,
 	followedAt: 0,
 	copy: null,
+	room: null,
 	branch: "",
 } satisfies Partial<Run>;
 
 const BookValue = routinesPlugin.thingValue(Rules, "book", {
-	version: 3,
+	version: 4,
 	schema: Book,
 	empty: { status: NOBODY, looked: 0, runs: [], told: "" },
 	migrate: (old) => {
@@ -128,7 +132,7 @@ const BookValue = routinesPlugin.thingValue(Rules, "book", {
 });
 
 const SetupValue = routinesPlugin.thingValue(Rules, "setup", {
-	version: 4,
+	version: 5,
 	schema: Setup,
 	empty: LEAST,
 	migrate: (old) => ({ ...UNUSED, ...(old as unknown as Setup) }),
@@ -162,6 +166,7 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 	const asTrigger = thingAs(self, Trigger);
 	const asWork = thingAs(self, Work);
 	const asCondition = thingAs(self, Condition);
+	const asRoom = thingAs(self, Room);
 
 	const asServer = async <T>(work: (ctx: ServerCtx) => Promise<T>, ctx: ServerCtx): Promise<T> =>
 		runtime.value.host.root(work, ctx);
@@ -368,8 +373,11 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 
 		try {
 			const held = await workOf(work.thing, ctx);
-			const copy = await copyOf(run, as.person, ctx);
-			const at = copy?.at ?? setup.value.value.at ?? null;
+			const at = await placeOf(run, as.person, ctx);
+
+			if (at === undefined) {
+				return;
+			}
 
 			const { session } = await held.begin(
 				{ run: run.run, title: run.why, text, person: as.person, values, at },
@@ -379,6 +387,54 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 			await writeRun(run.run, (now) => (now.state === "starting" ? startedIn(now, session) : now), ctx);
 		} catch (error) {
 			await close(run, "failed", `Couldn't start: ${words(error)}`, 0, ctx);
+		}
+	};
+
+	/** Where `run` works; nothing while its room gets ready. */
+	const placeOf = async (run: Run, person: Who["person"], ctx: ServerCtx): Promise<Location | null | undefined> => {
+		const { room, at = null } = setup.value.value;
+
+		if (room === undefined) {
+			return (await copyOf(run, person, ctx))?.at ?? at;
+		}
+
+		await writeRun(run.run, (now) => ({ ...now, room }), ctx);
+		const { name } = (await ctx.get(Workspace, { workspace })).info.value;
+		const opened = await (await roomOf(room, ctx)).open({ run: run.run, name, routine: workspace, person, at }, ctx);
+
+		if (opened === null) {
+			return undefined;
+		}
+
+		await writeRun(run.run, (now) => ({ ...now, branch: opened.branch }), ctx);
+
+		return opened.at;
+	};
+
+	const roomOf = async (room: ThingId, ctx: ServerCtx) => {
+		const held = withTicks(await asRoom({ workspace, thing: room as never }, ctx), "work");
+
+		if (held === undefined) {
+			throw new Error("the machine for its runs isn't there now");
+		}
+
+		return held;
+	};
+
+	/** Closes the rooms of ended runs. One that fails is tried again. */
+	const closeRooms = async (ctx: ServerCtx): Promise<void> => {
+		const { runs, status } = book.value.value;
+
+		for (const { run, room } of runs.filter(isEnded)) {
+			if (room !== null) {
+				try {
+					const held = await roomOf(room, ctx);
+					const { branch } = await held.close({ run, routine: workspace, person: status.as.person }, ctx);
+					await writeRun(run, (now) => ({ ...now, room: null, branch }), ctx);
+				} catch (error) {
+					reportError(`routines: closing the room of run ${run}`, error, ctx);
+				}
+			}
 		}
 	};
 
@@ -725,12 +781,17 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 				await askAbout(ctx);
 				await tellEnded(ctx);
 				await tidy(ctx);
+				await closeRooms(ctx);
 				await tell(ctx);
 				const { runs, status } = book.value.value;
 				const open = runs.some(isOpen);
 
 				if (open || (status.paused === null && runs.some((run) => !isEnded(run)))) {
 					return Date.now() + FOLLOW_MS;
+				}
+
+				if (runs.some(({ room }) => room !== null)) {
+					return Date.now() + CLOSE_AGAIN_MS;
 				}
 
 				return status.paused === null ? status.next : Date.now() + PAUSED_MS;

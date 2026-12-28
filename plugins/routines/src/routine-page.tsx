@@ -263,7 +263,13 @@ function Body({
 										</p>
 									</li>
 								)}
-								{setup.apart === true ? (
+								{setup.room === undefined ? null : (
+									<li>
+										<b>{t("room")}</b>
+										<p className={styles["quiet"]}>{t("roomNote")}</p>
+									</li>
+								)}
+								{setup.apart === true && setup.room === undefined ? (
 									<li>
 										<b>{t("apart")}</b>
 										<p className={styles["quiet"]}>{t("apartNote")}</p>

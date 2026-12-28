@@ -171,6 +171,29 @@ export const Condition = routinesPlugin.interface("condition", {
 	},
 });
 
+/**
+ * Gives each run a place of its own to work in, such as a fresh container. `at` is where the run would work without
+ * it, and `branch` the one that keeps what it commits; empty without a repository. Only the server calls these, and
+ * either may come again for the same `run` after a crash.
+ */
+export const Room = routinesPlugin.interface("room", {
+	version: 1,
+	state: { label: str() },
+	methods: {
+		/** Nothing while it gets ready: the routine asks again. Throws when it can't be had, and the run fails. */
+		open: method(
+			obj({ run: RunId, name: str(), routine: Place, person: PersonId, at: union([Location, nul()]) }),
+			union([obj({ at: Location, branch: str() }), nul()]),
+		),
+		/** After the run: brings its commits back, and removes the place. The branch, or empty when there are none. */
+		close: method(obj({ run: RunId, routine: Place, person: PersonId }), obj({ branch: str() })),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["label"], atLeast: viewer },
+		work: { label: messages.message("tickWork"), gives: ["read", "open", "close"], atLeast: editor, for: "people" },
+	},
+});
+
 export const Checking = obj({
 	/** A run starts only when this prints something. */
 	command: str({ min: 1, max: 2000 }),
@@ -384,6 +407,8 @@ const Used = {
 	apart: opt(bool()),
 	/** Where its runs, checks and watches work; without: where new sessions of its place do. */
 	at: opt(Location),
+	/** The room that gives each run a place of its own, instead of a worktree. */
+	room: opt(Thing),
 };
 
 export const LIMITS = { minutes: 30, dollars: 1, failures: 3 } as const;
@@ -445,6 +470,8 @@ export const Run = obj({
 	/** When it was looked at last. */
 	followedAt: int(),
 	copy: union([Copy, nul()]),
+	/** The room it works in, until that is closed. */
+	room: union([Thing, nul()]),
 	/** Of its own copy; empty without one, and once it went without a commit. */
 	branch: str(),
 });
@@ -525,7 +552,7 @@ export const SessionsHere = routinesPlugin.selection("sessions-here", {
 
 /** A routine's fixed part: whether it is on, what its runs may use, its notes and its runs. */
 export const Rules = routinesPlugin.thing("rules", {
-	version: 4,
+	version: 5,
 	state: { status: Status, setup: Setup, notes: str(), runs: arr(Run) },
 	methods: {
 		setSetup: method(Setup),
@@ -628,7 +655,7 @@ export type DraftAnswer = Static<typeof DraftAnswer>;
 
 /** An agent's draft: whoever turns it on is who the routine runs as. */
 export const NewRoutine = routinesPlugin.request("new", {
-	version: 6,
+	version: 7,
 	input: Draft,
 	answer: DraftAnswer,
 	answeredBy: { atLeast: editor },
@@ -784,7 +811,7 @@ export const Elsewhere = obj({
 
 /** Makes and changes routines from any page. */
 export const Making = routinesPlugin.remote("making", {
-	version: 7,
+	version: 8,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ person: PersonId }),
@@ -807,7 +834,7 @@ export const Making = routinesPlugin.remote("making", {
 
 /** Pi's one desk for routines: agents draft at it, and its view lists them all. */
 export const Desk = routinesPlugin.thing("desk", {
-	version: 7,
+	version: 8,
 	state: {},
 	methods: {
 		times: method(Times, arr(int())),

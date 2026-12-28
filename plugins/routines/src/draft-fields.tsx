@@ -1,9 +1,10 @@
 // The fields of a routine, the same on an agent's draft, on one built by hand and on one that is changed.
 import { Input, TextArea } from "@earendil-works/elanor-react";
-import { ErrorLine, PickRow, RowList, SwitchRow, ValueRow } from "@earendil-works/pi-roam/v1/web";
+import type { ThingId } from "@earendil-works/pi-roam/v1";
+import { ErrorLine, PickRow, RowList, SwitchRow, useThings, ValueRow } from "@earendil-works/pi-roam/v1/web";
 import { LocationPicker, useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useState } from "react";
-import type { Draft, Level } from "../contract.ts";
+import { type Draft, type Level, Room } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { clashes } from "./at-once.ts";
 import { BlanksField } from "./blanks-field.tsx";
@@ -46,6 +47,7 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 			/>
 			<WorkField draft={draft} onChange={onChange} />
 			<WhereField draft={draft} onChange={onChange} />
+			<RoomField draft={draft} onChange={onChange} />
 			<BlanksField
 				blanks={draft.blanks}
 				onChange={(blanks) => {
@@ -72,14 +74,16 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 						}}
 					/>
 				) : null}
-				<SwitchRow
-					checked={draft.apart === true}
-					description={t("apartNote")}
-					label={t("apart")}
-					onChange={(apart) => {
-						onChange({ ...draft, apart });
-					}}
-				/>
+				{draft.room === undefined ? (
+					<SwitchRow
+						checked={draft.apart === true}
+						description={t("apartNote")}
+						label={t("apart")}
+						onChange={(apart) => {
+							onChange({ ...draft, apart });
+						}}
+					/>
+				) : null}
 				<SwitchRow
 					checked={draft.callable}
 					description={t("callableNote")}
@@ -125,6 +129,38 @@ function WhereField({ draft, onChange }: FieldsProps): ReactNode {
 				}
 				data={{ "data-routine-at": "" }}
 				label={t("worksIn")}
+			/>
+		</RowList>
+	);
+}
+
+/** Shown once the place has a room to choose. */
+function RoomField({ draft, onChange }: FieldsProps): ReactNode {
+	const t = useWords();
+	const rooms = useThings(draft.place, { kind: Room });
+	const { room, ...rest } = draft;
+	const options = rooms.kind === "ready" ? rooms.rows.map(({ thing, name }) => ({ value: thing, label: name })) : [];
+
+	if (options.length === 0 && room === undefined) {
+		return null;
+	}
+
+	const known = room === undefined || options.some(({ value }) => value === room);
+
+	return (
+		<RowList>
+			<PickRow<ThingId | "">
+				description={t("roomNote")}
+				label={t("room")}
+				onPick={(next) => {
+					onChange(next === "" ? rest : { ...rest, room: next });
+				}}
+				options={[
+					{ value: "", label: t("noRoom") },
+					...options,
+					...(known ? [] : [{ value: room, label: t("roomGone") }]),
+				]}
+				value={room ?? ""}
 			/>
 		</RowList>
 	);

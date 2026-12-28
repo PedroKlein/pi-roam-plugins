@@ -315,6 +315,7 @@ const setupOf = ({
 	atOnce,
 	apart,
 	at,
+	room,
 }: Draft): Setup => ({
 	level,
 	tools,
@@ -330,6 +331,7 @@ const setupOf = ({
 	...(atOnce === undefined ? {} : { atOnce }),
 	...(apart === undefined ? {} : { apart }),
 	...(at === undefined ? {} : { at }),
+	...(room === undefined ? {} : { room }),
 });
 
 interface Input<K extends Part> {
