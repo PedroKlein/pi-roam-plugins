@@ -66,6 +66,7 @@ import {
 	isOpen,
 	nextRuns,
 	overLimit,
+	sessionsOf,
 	startedIn,
 	withAsked,
 	withStarts,
@@ -114,12 +115,16 @@ const OLD = {
 } satisfies Partial<Run>;
 
 const BookValue = routinesPlugin.thingValue(Rules, "book", {
-	version: 3,
+	version: 4,
 	schema: Book,
 	empty: { status: NOBODY, looked: 0, runs: [], told: "" },
 	migrate: (old) => {
-		const { followed, runs, ...book } = old as unknown as Omit<Book, "runs"> & {
-			readonly followed: number;
+		const {
+			followed = 0,
+			runs,
+			...book
+		} = old as unknown as Omit<Book, "runs"> & {
+			readonly followed?: number;
 			readonly runs: readonly Omit<Run, keyof typeof OLD>[];
 		};
 
@@ -406,7 +411,8 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		}
 
 		const held = await workOf(work.thing, ctx);
-		const followed = await held.follow({ run: run.run, finished: run.said !== null }, ctx);
+		const { said, note, report } = run;
+		const followed = await held.follow({ run: run.run, said: said && { result: said, note, report } }, ctx);
 
 		if (followed.state !== "running" && followed.state !== "asks") {
 			await close(run, followed.state, followed.note, followed.cost, ctx, followed.report);
@@ -518,17 +524,19 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 	const tidy = async (ctx: ServerCtx): Promise<void> => {
 		const { runs, status } = book.value.value;
 		const done = runs.filter(isEnded);
-		const old = done.filter(({ session }) => session !== null).slice(SESSIONS_KEPT);
+		const old = done.filter((run) => sessionsOf(run).length > 0).slice(SESSIONS_KEPT);
 
-		for (const { run, session } of old) {
+		for (const run of old) {
 			try {
-				await asPerson(runtime.value, status.as, async (mine) => archive(session, mine), ctx);
+				await asPerson(runtime.value, status.as, async (mine) => archive(sessionsOf(run), mine), ctx);
 			} catch (error) {
-				reportError(`routines: archiving the session of run ${run}`, error, ctx);
+				reportError(`routines: archiving the sessions of run ${run.run}`, error, ctx);
 			}
 		}
 
-		const unused = done.filter((run) => run.copy?.left === false && (run.session === null || old.includes(run)));
+		const unused = done.filter(
+			(run) => run.copy?.left === false && (sessionsOf(run).length === 0 || old.includes(run)),
+		);
 
 		for (const { run, copy } of unused) {
 			if (copy !== null) {
@@ -548,13 +556,14 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		}
 
 		for (const { run } of old) {
-			await writeRun(run, (now) => ({ ...now, session: null }), ctx);
+			await writeRun(run, (now) => ({ ...now, session: null, sessions: [] }), ctx);
 		}
 	};
 
-	const archive = async (session: SessionId | null, ctx: ServerCtx): Promise<void> => {
-		if (session !== null) {
-			const move = withTicks(await ctx.get(Workspace, { workspace }), "move");
+	const archive = async (sessions: readonly SessionId[], ctx: ServerCtx): Promise<void> => {
+		const move = withTicks(await ctx.get(Workspace, { workspace }), "move");
+
+		for (const session of sessions) {
 			await move?.archiveWorkspace({ workspace: session, archived: true }, ctx);
 		}
 	};

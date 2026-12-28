@@ -17,7 +17,7 @@ import {
 	str,
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
-import { FirstTemplate, Kept, Template } from "../contract.ts";
+import { FirstTemplate, Kept, SecondTemplate, Template } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
 
 const KEPT_MAX = 100;
@@ -37,8 +37,12 @@ const RowsV3 = evolveTable(RowsV2, (t) =>
 	t.json("template", json(FirstTemplate, { version: 2, migrate: (old) => old as Static<typeof FirstTemplate> })),
 );
 
-const Rows = evolveTable(RowsV3, (t) =>
-	t.json("template", json(Template, { version: 3, migrate: (old) => old as Template })),
+const RowsV4 = evolveTable(RowsV3, (t) =>
+	t.json("template", json(SecondTemplate, { version: 3, migrate: (old) => old as Static<typeof SecondTemplate> })),
+);
+
+const Rows = evolveTable(RowsV4, (t) =>
+	t.json("template", json(Template, { version: 4, migrate: (old) => old as Template })),
 );
 
 /** Enough for agents to choose from. */

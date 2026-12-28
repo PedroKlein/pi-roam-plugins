@@ -25,7 +25,7 @@ import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import { type Happening, RoamEvent, Routine, Rules, SessionsHere, type Start, TEXT_MAX } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
-import { isAsking } from "./agent.ts";
+import { isAsking } from "./agent-run.ts";
 import { Clock } from "./clock.ts";
 import { happeningWords } from "./happening-words.ts";
 import { isOpenIn, thingOf } from "./parts.ts";

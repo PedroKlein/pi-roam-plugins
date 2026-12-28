@@ -1,21 +1,10 @@
-// The command of a routine, in place of an agent: it runs beside the clock's steps, which come and ask how it goes.
-import {
-	arr,
-	type Context,
-	contribute,
-	type FacetHost,
-	forbidden,
-	type PiRoamPrincipal,
-	str,
-	withCancel,
-} from "@earendil-works/pi-roam/v1";
+// The command of a routine, in place of an agent.
+import { arr, type FacetHost, forbidden, type PiRoamPrincipal, str } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
-import { CommandLine, type Followed, Printed, REPORT_MAX } from "../contract.ts";
+import { CommandLine, type Followed, Printed } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
-import { endedWith, ranBy } from "./machine.ts";
-
-const NOTE_MAX = 200;
+import { CUT_OFF, commandRuns } from "./command-run.ts";
 
 /** More than can run at the same time. */
 const KEPT = 12;
@@ -32,24 +21,9 @@ const PrintedValue = routinesPlugin.thingValue(CommandLine, "printed", {
 	migrate: (old) => [old as unknown as Printed],
 });
 
-interface Running {
-	readonly cancel: () => void;
-	/** Once it ended. */
-	printed?: Printed;
-}
-
 /** Serves every routine's command. */
 export function serveCommands(host: FacetHost<PiRoamPrincipal>): void {
-	const live = Promise.withResolvers<Context>();
-	const running = new Map<string, Running>();
-
-	contribute(host, routinesPlugin.id("commands"), (self) => {
-		self.onLive(async (context) => {
-			live.resolve(context);
-
-			return Promise.resolve();
-		});
-	});
+	const running = commandRuns(host, "commands");
 
 	thingServer(host, CommandLine, {
 		values: [CommandValue, PrintedValue],
@@ -86,63 +60,48 @@ export function serveCommands(host: FacetHost<PiRoamPrincipal>): void {
 						ctx,
 					);
 
-					const { context, cancel } = withCancel(await live.promise);
-					const mine: Running = { cancel };
-					running.set(run, mine);
 					const order = { command: command.value.value, workspace, person, at, values, text };
-
-					void runtime.value.host
-						.root(async (root) => ranBy(order, machines.value, root), context)
-						.then((said) => (said.exitCode === 0 ? wentWell(run, said.stdout) : failed(run, endedWith(said))))
-						.catch((error: unknown) => failed(run, error instanceof Error ? error.message : String(error)))
-						.then((ended) => {
-							mine.printed = ended;
-						});
+					await running.start(run, order, runtime.value, machines.value);
 
 					return { session: null };
 				},
 				follow: async ({ run }, ctx) => {
 					onlyServer();
-					const ended = running.get(run)?.printed;
+					const stands = running.stands(run);
 
-					if (ended !== undefined) {
+					if (stands === "running") {
+						return { state: "running", note: "", cost: 0 };
+					}
+
+					if (stands !== undefined) {
+						const { note, text } = stands;
+
+						const ended =
+							stands.state === "done"
+								? ({ run, state: "done", note, text } as const)
+								: ({ run, state: "failed", note, text: "" } as const);
+
 						await printed.update((all) => all.map((each) => (each.run === run ? ended : each)), ctx);
-						running.delete(run);
+						running.forget(run);
+
+						return followed(ended);
 					}
 
-					const now = ended ?? printed.value.value.find((each) => each.run === run);
+					const now = printed.value.value.find((each) => each.run === run);
 
-					if (now !== undefined && now.state !== "running") {
-						return followed(now);
-					}
-
-					return running.has(run)
-						? { state: "running", note: "", cost: 0 }
-						: { state: "failed", note: "Pi restarted or updated while it ran", cost: 0 };
+					return now === undefined || now.state === "running"
+						? { state: "failed", note: CUT_OFF, cost: 0 }
+						: followed(now);
 				},
 				halt: async ({ run }) => {
 					onlyServer();
-					running.get(run)?.cancel();
-					running.delete(run);
+					running.cancel(run);
 
 					return Promise.resolve(null);
 				},
 			};
 		},
 	});
-}
-
-const failed = (run: string, note: string): Printed => ({ run, state: "failed", note, text: "" });
-
-function wentWell(run: string, stdout: string): Printed {
-	const last = stdout.split("\n").at(-1) ?? "";
-
-	return {
-		run,
-		state: "done",
-		note: last.length > NOTE_MAX ? `${last.slice(0, NOTE_MAX - 1)}…` : last,
-		text: stdout.slice(-REPORT_MAX),
-	};
 }
 
 const followed = ({ state, note, text }: Printed): Followed => ({

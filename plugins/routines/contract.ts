@@ -109,12 +109,32 @@ export const Trigger = routinesPlugin.interface("trigger", {
 	ticks: { read: { label: messages.message("tickRead"), gives: ["label", "look"], atLeast: viewer } },
 });
 
+export const Level = oneOf("read", "edit", "commands");
+
+/** What a run may do on the machine: read files, also write them, also run commands. */
+export type Level = Static<typeof Level>;
+
+const Note = str({ max: 300 });
+
+const Said = obj({ result: oneOf("done", "nothing", "failed"), note: Note, report: str({ max: REPORT_MAX }) });
+
+/** The end that a run's agent called itself. */
+export type Said = Static<typeof Said>;
+
 const Followed = obj({
 	state: oneOf("running", "asks", "done", "nothing", "failed", "stopped"),
 	note: str(),
 	/** What people read of it, when that is more than the note. */
 	report: opt(str({ max: REPORT_MAX })),
 	cost: num({ min: 0 }),
+	/** Where it works now, when that isn't where it began: only there its agent may say how it went. */
+	session: opt(union([SessionId, nul()])),
+	/** What that session may do, when the routine doesn't say it for the whole run. */
+	level: opt(Level),
+	/** What it is at, when it does several things. */
+	step: opt(str()),
+	/** It waits for a yes, which may take days. */
+	approval: opt(bool()),
 });
 
 /** How a run's work goes; `asks` waits for a person. */
@@ -123,18 +143,19 @@ export type Followed = Static<typeof Followed>;
 /**
  * What a routine does. Several runs may go on at the same time. `at` is where a run works; none: where new sessions of
  * the place do. `begin` may be called again with the same `run` after a crash, and then does nothing twice.
- * `follow` tells how it goes; `finished` says that the run called its own end. Only the server calls these: a kind that
- * does something as `person` refuses every other caller.
+ * `follow` tells how it goes; `said` is the end that its agent called: the work isn't over before its
+ * session is, and ends like that. Only the server calls these: a kind that does something as `person` refuses every
+ * other caller.
  */
 export const Work = routinesPlugin.interface("work", {
-	version: 3,
+	version: 4,
 	state: { label: str() },
 	methods: {
 		begin: method(
 			obj({ run: RunId, title: str(), text: str(), person: PersonId, values: Values, at: union([Location, nul()]) }),
 			obj({ session: union([SessionId, nul()]) }),
 		),
-		follow: method(obj({ run: RunId, finished: bool() }), Followed),
+		follow: method(obj({ run: RunId, said: union([Said, nul()]) }), Followed),
 		halt: method(obj({ run: RunId })),
 	},
 	ticks: {
@@ -298,7 +319,7 @@ const Task = obj(TASK);
 /** An agent: a run is a new session in the routine that gets the prompt. */
 export const Agent = routinesPlugin.thing("agent", {
 	implements: Work,
-	version: 3,
+	version: 4,
 	make: { atLeast: editor },
 	state: { task: Task },
 	methods: { setTask: method(Task) },
@@ -324,7 +345,7 @@ export type Printed = Static<typeof Printed>;
 /** A command instead of an agent: it runs as the person the routine runs as, and no model is asked. */
 export const CommandLine = routinesPlugin.thing("command", {
 	implements: Work,
-	version: 2,
+	version: 3,
 	make: { atLeast: editor, for: "people" },
 	state: { command: str(), printed: Printed },
 	methods: { setCommand: method(obj({ command: Command })) },
@@ -335,10 +356,72 @@ export const CommandLine = routinesPlugin.thing("command", {
 	input: obj({ command: Command }),
 });
 
-export const Level = oneOf("read", "edit", "commands");
+const StepName = str({ min: 1, max: 100 });
 
-/** What a run may do on the machine: read files, also write them, also run commands. */
-export type Level = Static<typeof Level>;
+const Back = {
+	/** The earlier step that the work goes back to when this one doesn't find it good; without: the run failed. */
+	back: opt(StepName),
+	/** How often it may send back in one run; 3 without. */
+	times: opt(int({ min: 1, max: 20 })),
+};
+
+export const Step = union([
+	obj({
+		kind: lit("agent"),
+		name: StepName,
+		prompt: str({ max: PROMPT_MAX }),
+		rounds: opt(TASK.rounds),
+		model: TASK.model,
+		/** Without: what the routine's runs may do. */
+		level: opt(Level),
+		...Back,
+	}),
+	/** An error code means that it isn't good. */
+	obj({ kind: lit("command"), name: StepName, command: str({ max: 4000 }), ...Back }),
+	/** Waits in the Inbox for a yes. A person may send back as often as they like. */
+	obj({ kind: lit("approval"), name: StepName, back: Back.back }),
+]);
+
+/** One of the things that a run does one after the other. */
+export type Step = Static<typeof Step>;
+
+export const StepsList = arr(Step, { max: 12 });
+
+export const MARK = {
+	name: str(),
+	/** Its place in the list of steps, from 0. */
+	at: int(),
+	kind: oneOf("agent", "command", "approval"),
+	/** `back`: it sent the work back. */
+	state: oneOf("running", "asks", "done", "nothing", "back", "failed", "stopped"),
+	session: union([SessionId, nul()]),
+	note: str(),
+	cost: num({ min: 0 }),
+};
+
+export const Mark = obj(MARK);
+
+/** How one step of a run went, or goes. A step that is done again has one for each time. */
+export type Mark = Static<typeof Mark>;
+
+export const Walk = obj({ run: str(), of: int(), marks: arr(Mark) });
+
+/** The steps of a run so far, the first one first. */
+export type Walk = Static<typeof Walk>;
+
+/** Several steps instead of one agent or command. A run keeps the steps that it started with. */
+export const Steps = routinesPlugin.thing("steps", {
+	implements: Work,
+	version: 1,
+	make: { atLeast: editor, for: "people" },
+	state: { steps: StepsList, walks: arr(Walk) },
+	methods: { setSteps: method(obj({ steps: StepsList })) },
+	ticks: {
+		see: { label: messages.message("tickRead"), gives: ["read", "steps", "walks"], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["see", "setSteps"], atLeast: editor, for: "people" },
+	},
+	input: obj({ steps: StepsList }),
+});
 
 const Allowed = {
 	level: Level,
@@ -424,7 +507,12 @@ export const Run = obj({
 	/** What happened, until the run has it. */
 	text: str(),
 	state: oneOf("waiting", "starting", "running", "asks", "done", "nothing", "failed", "stopped"),
+	/** Where it works now. */
 	session: union([SessionId, nul()]),
+	/** All that it worked in, when it does several steps, with what each may do when the routine doesn't say it. */
+	sessions: opt(arr(obj({ session: SessionId, level: opt(Level) }))),
+	step: opt(str()),
+	approval: opt(bool()),
 	startedAt: int(),
 	endedAt: int(),
 	/** How long it worked, and how long it waited for people. A machine asleep counts for neither. */
@@ -525,7 +613,7 @@ export const SessionsHere = routinesPlugin.selection("sessions-here", {
 
 /** A routine's fixed part: whether it is on, what its runs may use, its notes and its runs. */
 export const Rules = routinesPlugin.thing("rules", {
-	version: 4,
+	version: 5,
 	state: { status: Status, setup: Setup, notes: str(), runs: arr(Run) },
 	methods: {
 		setSetup: method(Setup),
@@ -539,7 +627,7 @@ export const Rules = routinesPlugin.thing("rules", {
 		finish: method(
 			obj({
 				result: oneOf("done", "nothing", "failed"),
-				note: str({ max: 300 }),
+				note: Note,
 				report: opt(str({ max: REPORT_MAX })),
 			}),
 		),
@@ -599,6 +687,8 @@ const Draft = obj({
 	prompt: str({ max: PROMPT_MAX }),
 	/** Instead of an agent. */
 	command: opt(Command),
+	/** Instead of an agent or a command. */
+	steps: opt(StepsList),
 	...Allowed,
 	...Limits,
 	...Used,
@@ -628,7 +718,7 @@ export type DraftAnswer = Static<typeof DraftAnswer>;
 
 /** An agent's draft: whoever turns it on is who the routine runs as. */
 export const NewRoutine = routinesPlugin.request("new", {
-	version: 6,
+	version: 7,
 	input: Draft,
 	answer: DraftAnswer,
 	answeredBy: { atLeast: editor },
@@ -680,6 +770,41 @@ export const Paused = routinesPlugin.request("paused", {
 	describe: ({ name }) => name,
 });
 
+const Approving = obj({
+	routine: Place,
+	/** Of the routine. */
+	name: str(),
+	/** The step, as a question. */
+	step: str(),
+	/** What the step before it said, and where. */
+	from: str(),
+	said: str(),
+	session: union([SessionId, nul()]),
+	back: opt(str()),
+});
+
+/** What a run wants a yes for. */
+export type Approving = Static<typeof Approving>;
+
+const Approval = obj({ how: oneOf("on", "back", "stop"), comment: str({ max: 2000 }) });
+
+export type Approval = Static<typeof Approval>;
+
+/** Asks the Editors whether a run goes on. */
+export const Approve = routinesPlugin.request("approve", {
+	version: 1,
+	input: Approving,
+	answer: Approval,
+	answeredBy: { atLeast: editor },
+	title: messages.message("approveTitle"),
+	describe: ({ name, step }) => `${name}: ${step}`,
+	validateAnswer: ({ back }, { how }) => {
+		if (how === "back" && back === undefined) {
+			throw new Error("There is no step to send it back to.");
+		}
+	},
+});
+
 const Result = obj({
 	routine: Place,
 	name: str(),
@@ -728,10 +853,19 @@ const TemplateRest = {
 /** What a routine is made from, without what belongs to one person or place. Written to files, so `format` stays. */
 export const Template = obj({
 	...TemplateRest,
+	steps: opt(StepsList),
+	atOnce: Used.atOnce,
+	apart: Used.apart,
 	starts: arr(union([FromTemplate.times, FromTemplate.sessions, Watched]), { max: STARTS_MAX }),
 });
 
-/** A template as it was kept before it could watch something. Never changes: the store compares it. */
+/** A template as it was kept before it could have steps. Never changes: the store compares it. */
+export const SecondTemplate = obj({
+	...TemplateRest,
+	starts: arr(union([FromTemplate.times, FromTemplate.sessions, Watched]), { max: STARTS_MAX }),
+});
+
+/** The same, before it could watch something. */
 export const FirstTemplate = obj({
 	...TemplateRest,
 	starts: arr(union([FromTemplate.times, FromTemplate.sessions]), { max: STARTS_MAX }),
@@ -784,7 +918,7 @@ export const Elsewhere = obj({
 
 /** Makes and changes routines from any page. */
 export const Making = routinesPlugin.remote("making", {
-	version: 7,
+	version: 8,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ person: PersonId }),
@@ -807,7 +941,7 @@ export const Making = routinesPlugin.remote("making", {
 
 /** Pi's one desk for routines: agents draft at it, and its view lists them all. */
 export const Desk = routinesPlugin.thing("desk", {
-	version: 7,
+	version: 8,
 	state: {},
 	methods: {
 		times: method(Times, arr(int())),

@@ -13,6 +13,8 @@ for others to fill in.
 - **Work until it is done.** Give a run several rounds, and one that stops early is told to go on.
 - **The same work for something else.** Fill in another repository and the routine is yours, or hand it to someone as a
   file.
+- **Work with several hands.** One agent plans, you say yes, another builds it, a command runs the tests, a third one
+  reviews.
 - **Plain scripts.** A backup every night needs no agent, and costs nothing.
 - **Coming back in ten minutes.** Tell the agent to check the build later, and the session wakes itself up.
 
@@ -76,6 +78,36 @@ model, no session, no cost.
 
 Banned commands and [Guard](../guard/README.md) don't look at it, since you see the whole command before you turn it on.
 A command that Pi's restart cuts off isn't run again by itself.
+
+## Several steps, and a yes in between
+
+**Several steps** is for work that one agent shouldn't do alone. A run does up to twelve steps, one after the other:
+
+| Step | What it does |
+| --- | --- |
+| **An agent** | Works in a session of its own, with its own access to the machine, and its own model if you pick one. |
+| **A command** | Runs without a model. An error code means that it isn't good enough. |
+| **Approval** | Shows you in the Inbox what the step before said, and waits. |
+
+![Three steps: an agent plans, a person approves, a command tests](images/steps.webp)
+
+Each agent is told what the steps before it said, not all they did, so ask a step to report what the next one needs. A
+command finds the last of it in `$step_text`.
+
+A command or an agent can **send the work back** to an earlier step when it isn't good enough, three times unless you
+change it. After that the run has failed. The step it goes back to is told what was wrong and does its work again, in a
+new session.
+
+At an approval you go on, send it back with a comment, or stop the run. Nobody's time limit runs while it waits. After
+seven days without an answer the run has failed.
+
+![A plan that waits for a yes in the Inbox](images/approve.webp)
+
+The routine's page shows how far a run is, and each step opens its session. A run keeps the steps it started with, also when
+you change the routine meanwhile. Limits on time and cost are for the whole run, so give one with many steps more of both.
+
+The template **Build an issue** has all of this: put the label `build` on an issue, say yes to the plan, and find the tested
+and reviewed work on a branch. It never pushes.
 
 ## Hear what came out
 
@@ -256,6 +288,20 @@ await tools.pedroklein__routines__desk__draft({
 });
 ```
 
+```js
+await tools.pedroklein__routines__desk__draft({
+	name: "Changelog",
+	steps: [
+		{ kind: "agent", name: "Write", prompt: "Write the changelog of what was merged since the last tag, as your report." },
+		{ kind: "approval", name: "Does it read well?", back: "Write" },
+		{ kind: "agent", name: "Keep", prompt: "Put the changelog into CHANGELOG.md and commit it.", level: "commands" },
+	],
+	starts: [{ kind: "weekly", days: ["fri"], at: "15:00" }],
+	level: "commands",
+	bans: ["git push"],
+});
+```
+
 ## Add to it from another plugin
 
 A routine is put together from things. What starts it implements `Trigger`, what holds a start back implements
@@ -274,8 +320,9 @@ server part. Give each a name of its own, since a second one with the same name 
 
 - The sidebar's **Routines** page is for people with a role on the whole Pi. Someone invited to one place finds its
   routines there.
-- The page makes and edits routines that run an agent or a command. Those with another plugin's parts are put together in code.
+- The page makes and edits routines that run an agent, a command or several steps. Those with another plugin's parts are put together in code.
 - No start comes from the web by itself: Pi goes and looks. Mail and chat take a command that lists them, or a plugin with a
   `Trigger`.
 - A run that only reads can't list a folder, since Pi's only tool for that is a command.
+- Steps go one after the other, never side by side, and there is no other choice in between than going on or back.
 - Routines need Pi running. On a Mac that sleeps, they wait until it wakes.

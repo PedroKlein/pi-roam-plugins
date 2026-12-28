@@ -11,6 +11,7 @@ import { DraftFields } from "./draft-fields.tsx";
 import { DraftView } from "./draft-view.tsx";
 import type { PlaceHere } from "./places-here.ts";
 import styles from "./routines.module.css";
+import { stepsProblem } from "./walk.ts";
 import { useWords } from "./words.ts";
 
 const NO_READ = [] as const;
@@ -18,7 +19,9 @@ const NO_READ = [] as const;
 /** Whether `draft` says all a routine needs, but for its blanks. */
 export const isWhole = (draft: Draft): boolean =>
 	draft.name.trim() !== "" &&
-	(draft.command ?? draft.prompt).trim() !== "" &&
+	(draft.steps === undefined
+		? (draft.command ?? draft.prompt).trim() !== ""
+		: stepsProblem(draft.steps) === undefined) &&
 	draft.starts.every((start) => start.kind !== "lines" || start.command.trim() !== "") &&
 	!clashes(draft);
 

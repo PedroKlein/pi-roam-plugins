@@ -24,7 +24,7 @@ interface Where {
 	readonly at?: Location | null | undefined;
 }
 
-interface Order extends Where {
+export interface Order extends Where {
 	readonly command: string;
 	/** Each is a variable of the command, so that no value is ever read as a part of it. */
 	readonly values: Values;
@@ -36,6 +36,7 @@ interface Order extends Where {
 
 interface Said {
 	readonly stdout: string;
+	readonly stderr: string;
 	/** What it reported first. */
 	readonly problem: string;
 	readonly exitCode: number;
@@ -74,9 +75,10 @@ export async function ranBy(
 		throw new Error(ran.error.code === "timeout" ? `It took over ${String(seconds)} seconds` : ran.error.message);
 	}
 
-	const problem = said.stderr.trim().split("\n", 1)[0]?.slice(0, 200) ?? "";
+	const stderr = said.stderr.trim();
+	const problem = stderr.split("\n", 1)[0]?.slice(0, 200) ?? "";
 
-	return { stdout: said.stdout.trim(), problem, exitCode: ran.value.exitCode };
+	return { stdout: said.stdout.trim(), stderr, problem, exitCode: ran.value.exitCode };
 }
 
 /** Reaches the machine for `person`, who has to be allowed on it. */

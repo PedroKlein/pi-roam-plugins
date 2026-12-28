@@ -105,6 +105,17 @@ async function press(label: string, within = "body"): Promise<void> {
 	await open().evaluate(`${found}.click()`);
 }
 
+/** Picks the folder `label`, which then reads `shown`. The list may show a folder before it takes a press for it. */
+async function pickFolder(label: string, shown: string): Promise<void> {
+	const row = `document.querySelector("[role=dialog] [data-routine-at]")`;
+	await open().wait(`${row}?.querySelector("button")`);
+	await open().evaluate(`${row}.querySelector("button").click()`);
+
+	await open().wait(
+		`${row}?.innerText.includes(${JSON.stringify(shown)}) || ([...document.querySelectorAll("[role=option]")].find((e) => e.checkVisibility() && e.innerText.trim().startsWith(${JSON.stringify(label)}))?.click(), false)`,
+	);
+}
+
 /** Replaces what the field called `label` holds. */
 async function fill(label: string, text: string): Promise<void> {
 	const field = `[...document.querySelectorAll("label")].find((e) => e.innerText === ${JSON.stringify(label)})?.control`;
@@ -387,9 +398,7 @@ it("works in a folder a person picks, and in that of its place again", { skip: B
 	await fill("Name", "Read papers");
 	await fill("What it does", "Read what is new.");
 	await reads("[data-routine-at]", "The folder of its place");
-	await browser.click("[data-routine-at] button");
-	await press("Home");
-	await reads("[data-routine-at]", "~ · This device");
+	await pickFolder("Home", "~ · This device");
 	await browser.screenshot(join(SHOTS, "folder-form.png"));
 	await turn("Own copy of the code");
 	await press("Turn on", "[role=dialog]");
@@ -399,15 +408,70 @@ it("works in a folder a person picks, and in that of its place again", { skip: B
 	await press("Save as template");
 	await reads("[data-routine-template-sheet]", "Read it before you share it");
 	const file = await browser.evaluate(`document.querySelector("[role=dialog] textarea").value`);
-	assert.equal((JSON.parse(String(file)) as { at?: unknown }).at, undefined);
+	const { at: folder, apart } = JSON.parse(String(file)) as { at?: unknown; apart?: boolean };
+	assert.deepEqual([folder, apart], [undefined, true]);
 	await browser.click("[data-routine-keep]");
 	await gone("[data-routine-template-sheet]");
 
 	await press("Edit", "[data-routine-page]");
-	await browser.click("[role=dialog] [data-routine-at] button");
-	await press("Scratch folder");
+	await pickFolder("Scratch folder", "The folder of its place");
 	await press("Save", "[role=dialog]");
 	await open().wait(`document.querySelector("[data-routine-page] [data-routine-at]") === null`);
+	clean();
+});
+
+it("does several steps, and waits for a person's yes in the Inbox", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(["Add a limit to the search page, and a test for it."]);
+
+	/** Replaces what the field number `field` of step `step` holds. */
+	const write = async (step: number, field: number, text: string): Promise<void> => {
+		const found = `document.querySelectorAll("[data-routine-step]")[${String(step)}]?.querySelectorAll("input, textarea")[${String(field)}]`;
+		await browser.wait(found);
+		await browser.evaluate(`(${found}.focus(), ${found}.select())`);
+		await browser.call("Input.insertText", { text });
+	};
+
+	await press("Routines");
+	await press("Build it by hand");
+	await fill("Name", "Build an issue");
+	await press("Several steps", "[role=dialog]");
+	await write(0, 0, "Plan");
+	await write(0, 1, "Read the issue and write a short plan.");
+	await browser.click("[data-routine-add=approval]");
+	await write(1, 0, "Is the plan right?");
+	await browser.click("[data-routine-add=command]");
+	await write(2, 0, "Tests");
+	await write(2, 1, "echo 214 tests passed");
+	await press("When it isn't good enough", "[data-routine-step=command]");
+	await press("Back to Plan");
+	await reads("[data-routine-step=command]", "Times at most");
+	await browser.screenshot(join(SHOTS, "steps.png"));
+	await press("Turn on", "[role=dialog]");
+
+	await reads("[data-routine-page] [data-routine-steps='3']", "Is the plan right?");
+	await press("Run now");
+	await reads("[data-routine-mark=asks]", "Is the plan right?");
+	await browser.screenshot(join(SHOTS, "steps-run.png"));
+
+	await browser.evaluate(
+		`[...document.querySelectorAll("a, button")].find((e) => /^inbox/i.test(e.getAttribute("aria-label") ?? "")).click()`,
+	);
+
+	await press("Build an issue: Is the plan right?");
+	await reads("[data-routine-approve]", "Add a limit to the search page");
+	await browser.wait(`document.querySelector("[data-routine-send-back]").disabled`);
+	await fill("Comment", "Ten a minute is enough.");
+	await browser.wait(`!document.querySelector("[data-routine-send-back]").disabled`);
+	await browser.screenshot(join(SHOTS, "approve.png"));
+	await browser.click("[data-routine-go-on]");
+	await gone("[data-routine-go-on]");
+
+	await press("Routines");
+	await press("Build an issue", "[data-routines-page]");
+	await reads("[data-routine-run-state=done]", "214 tests passed");
+	await press("Steps", "[data-routine-run-state=done]");
+	await reads("[data-routine-marks='3']", "Ten a minute is enough.");
+	await browser.screenshot(join(SHOTS, "steps-done.png"));
 	clean();
 });
 

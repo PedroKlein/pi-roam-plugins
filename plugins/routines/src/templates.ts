@@ -1,6 +1,6 @@
 // Templates: routines without what belongs to one person or place, as files, and the ones that come with the plugin.
 import { type ComposeContext, checkValue, type RegistryTable, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { type Blank, type Draft, LEAST, Template, type Values } from "../contract.ts";
+import { type Blank, type Draft, LEAST, type Step, Template, type Values } from "../contract.ts";
 
 const FORMAT = "pi-routine/1";
 
@@ -70,6 +70,43 @@ export const SHIPPED: readonly Template[] = [
 	},
 	{
 		...BASE,
+		name: "Build an issue",
+		about: "Plans a labelled issue, waits for your yes, builds it on a branch of its own, tests and reviews it.",
+		starts: [{ kind: "github", repo: "{{repo}}", is: "issue", label: "build" }],
+		steps: [
+			{
+				kind: "agent",
+				name: "Plan",
+				prompt:
+					"What started this run names an issue of {{repo}}. Read it with `gh issue view --repo {{repo}}`, and the code it " +
+					"is about. Write a short plan: what changes, in which files, and how a test shows that it works. Give the plan " +
+					"as your report. Change nothing.",
+			},
+			{ kind: "approval", name: "Is the plan right?", back: "Plan" },
+			{
+				kind: "agent",
+				name: "Build",
+				prompt: "Do what the plan says, with a test for it, and commit it here. Say what you changed.",
+			},
+			{ kind: "command", name: "Tests", command: 'eval "$test"', back: "Build" },
+			{
+				kind: "agent",
+				name: "Review",
+				prompt:
+					"Compare the last commits here with the plan. Say what is wrong or missing; leave out matters of taste. Change nothing.",
+				back: "Build",
+			},
+		],
+		level: "commands",
+		bans: ["git push", "gh pr", "gh issue comment", "gh issue edit", "gh issue close", "gh api"],
+		minutes: 90,
+		dollars: 5,
+		apart: true,
+		needs: "It reads issues with gh and works in a git worktree. What it makes stays on a branch there.",
+		blanks: [text("repo", "Repository, as owner/name"), text("test", "Command that runs the tests", "npm test")],
+	},
+	{
+		...BASE,
 		name: "Weekly digest",
 		about: "Tells people who don't follow every change what was finished this week.",
 		starts: [{ kind: "weekly", days: ["fri"], at: "16:00" }],
@@ -110,6 +147,17 @@ export const SHIPPED: readonly Template[] = [
 	},
 ];
 
+/** A model is there for one person and not for another. */
+function withoutModel(step: Step): Step {
+	if (step.kind !== "agent") {
+		return step;
+	}
+
+	const { model: _model, ...rest } = step;
+
+	return rest;
+}
+
 /** `draft` as a template, and whether a start had to stay behind because it names a routine here. */
 export function templateOf(draft: Draft): { readonly template: Template; readonly tied: boolean } {
 	const {
@@ -118,9 +166,8 @@ export function templateOf(draft: Draft): { readonly template: Template; readonl
 		zone: _zone,
 		model: _model,
 		at: _at,
-		atOnce: _atOnce,
-		apart: _apart,
 		starts,
+		steps,
 		tells,
 		blanks,
 		...rest
@@ -133,6 +180,7 @@ export function templateOf(draft: Draft): { readonly template: Template; readonl
 			format: FORMAT,
 			about: "",
 			...rest,
+			...(steps === undefined ? {} : { steps: steps.map(withoutModel) }),
 			starts: kept,
 			// A choice says nothing about whoever chose; what they typed may.
 			blanks: blanks.map((blank) => (blank.choices.length > 0 ? blank : { ...blank, value: "" })),

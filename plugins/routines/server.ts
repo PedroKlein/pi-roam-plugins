@@ -5,6 +5,7 @@ import { serveRequestTypes, serveSelections, thingInterface, workspaceServer } f
 import { RoutineTemplates } from "./contract.server.ts";
 import {
 	AllRoutines,
+	Approve,
 	Condition,
 	LEAST,
 	NewRoutine,
@@ -25,12 +26,13 @@ import { serveEvents } from "./src/events.ts";
 import { serveRules } from "./src/rules.ts";
 import { serveSchedules } from "./src/schedules.ts";
 import { serveShelf } from "./src/shelf.ts";
+import { serveSteps } from "./src/steps.ts";
 import { composeTemplates } from "./src/templates.ts";
 import { serveWakeUps } from "./src/wake-ups.ts";
 import { serveWatches } from "./src/watch.ts";
 
 export default defineFacet((host, facet) => {
-	serveRequestTypes(facet, [NewRoutine, Paused, Told]);
+	serveRequestTypes(facet, [NewRoutine, Paused, Approve, Told]);
 	serveSelections(host, [AllRoutines, SessionsHere]);
 	host.serve(RoutineTemplates, { compose: composeTemplates });
 	thingInterface(host, Trigger);
@@ -57,6 +59,7 @@ export default defineFacet((host, facet) => {
 	serveWatches(host);
 	serveAgents(host);
 	serveCommands(host);
+	serveSteps(host);
 	serveShelf(host);
 	serveWakeUps(host);
 	serveDesk(host);

@@ -50,6 +50,7 @@ import {
 	type Run,
 	type Schedule,
 	type Status,
+	type Steps,
 	UNUSED,
 } from "../contract.ts";
 
@@ -142,7 +143,14 @@ export const draftIn = (w: World, change: Partial<Draft> = {}): Draft => ({
 
 /** The one thing of `kind` held at `workspace`, once it is there. */
 export async function held<
-	K extends typeof Agent | typeof Check | typeof CommandLine | typeof RoamEvent | typeof Rules | typeof Schedule,
+	K extends
+		| typeof Agent
+		| typeof Check
+		| typeof CommandLine
+		| typeof RoamEvent
+		| typeof Rules
+		| typeof Schedule
+		| typeof Steps,
 >(kind: K, workspace: WorkspaceId, ctx: Client): Promise<Reference<K["contract"]>> {
 	const { list } = await ctx.get(ThingsList, { workspace, kind: kind.name, from: "" });
 	const [row] = (await until(list, ({ rows }) => rows.length > 0, within(kind.name, ctx))).rows;
