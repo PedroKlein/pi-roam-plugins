@@ -52,7 +52,8 @@ animates it. This is a whole one:
 And, when you want them:
 
 - `mirror`: `true` draws it a second time on the other side.
-- `moves`: `breathe` (the default), `still`, `step`, `wag`, `flap`, `sway`, `wave`, `bounce`, `blink` or `twinkle`.
+- `moves`: `breathe` (the default), `still`, `step`, `wag`, `flap`, `sway`, `wave`, `bounce`, `blink`, `twinkle` or `orbit` (it
+  goes around its place in a ring; several follow each other).
 - `hidden`: `true` leaves it out.
 - `when`: another look in a mood, with the same fields: `{ "sleep": { "at": [6, 4] } }`. The moods are `calm`, `walk`,
   `hop`, `work`, `ask`, `done`, `failed`, `read` and `sleep`.

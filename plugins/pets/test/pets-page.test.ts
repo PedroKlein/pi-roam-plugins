@@ -211,24 +211,18 @@ it("likes to be stroked", { skip: BROWSER_SKIP }, async () => {
 });
 
 it("asks the session's model what it doesn't understand, and learns a new trick", { skip: BROWSER_SKIP }, async () => {
+	const orange = { where: "around", rows: [".jj.", "jjjj", "jjjj", ".jj."] };
+
 	const juggle = {
 		name: "juggle",
-		colours: [{ key: "j", hex: "#ff8800" }],
-		parts: [
-			{
-				name: "orange",
-				at: [8, -6],
-				frames: [
-					["jj", "jj"],
-					[".", "jj", "jj"],
-				],
-			},
-		],
+		needs: "three limes",
+		colours: [{ key: "j", hex: "#7bd85a" }],
+		wears: ["one", "two", "three"].map((name) => ({ name, ...orange })),
 		steps: [{ ms: 300, by: [0, -3] }, { ms: 300 }],
-		times: 3,
+		times: 5,
 	};
 
-	const wrong = JSON.stringify({ acts: [], learned: { ...juggle, colours: [] } });
+	const wrong = JSON.stringify({ acts: [], learned: { ...juggle, wears: [] } });
 	const right = JSON.stringify({ say: "Behold.", acts: [{ go: "sessions" }], learned: juggle });
 	const { browser } = await at(DESKTOP, [wrong, `Sure:\n${right}`]);
 	await browser.wait(`document.querySelector("[data-pet=Pip]")`);
@@ -238,10 +232,24 @@ it("asks the session's model what it doesn't understand, and learns a new trick"
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground^=ledge] [data-trick=juggle]")`);
 	await browser.screenshot(join(SHOTS, "pets-juggle.png"));
 
-	await mine((pets) => pets.some(({ tricks }) => tricks?.[0]?.name === "juggle"));
+	await mine((pets) => pets.some(({ tricks }) => tricks?.[0]?.parts?.length === 3));
 	await setTimeout(1000);
 	assert.deepEqual(await browser.evaluate("window.leaps"), []);
 
+	assert.deepEqual(browser.errors, []);
+});
+
+it("still obeys while a model doesn't answer, and gives up on it", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: LOSES_UNICORNS });
+	await browser.call("Page.reload");
+	await tell("a unicorn, please");
+	await tell("come here");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box]")`);
+	await tell("another unicorn");
+	await browser.evaluate("window.lost === 2 || Promise.reject(new Error('It was asked ' + window.lost + ' times'))");
+	await pressSlowly("[data-pet=Pip] button");
+	await browser.wait(`document.querySelector("[data-pet=Pip]").innerText.includes("My mind is blank")`);
 	assert.deepEqual(browser.errors, []);
 });
 
@@ -280,14 +288,21 @@ it("gets out of the way of what somebody may press", { skip: BROWSER_SKIP }, asy
 		return document.elementFromPoint(left + width / 2, top + height / 2).closest("[data-pet]") !== null;
 	})()`;
 
-	await browser.evaluate(`{
+	const cover = `{
 		const { left, top, width } = document.querySelector("[data-pet=Pip]").getBoundingClientRect();
 		const button = document.createElement("button");
 		button.id = "there";
 		button.style = "position:fixed;height:24px;left:" + left + "px;top:" + (top + 45) + "px;width:" + width + "px";
 		document.body.prepend(button);
-	}`);
+	}`;
 
+	await browser.evaluate(cover);
+	assert.equal(await browser.evaluate(isCovered), true);
+	await browser.wait(`!${isCovered}`);
+	await browser.evaluate(`document.querySelector("#there").remove()`);
+	await tell("go home");
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=rail] [data-mood=calm]")`);
+	await browser.evaluate(cover);
 	assert.equal(await browser.evaluate(isCovered), true);
 	await browser.wait(`!${isCovered}`);
 	assert.deepEqual(browser.errors, []);
@@ -460,6 +475,19 @@ it("greets the pets of others in the same session", { skip: BROWSER_SKIP }, asyn
 });
 
 let here: Living;
+
+/** What is sent about a unicorn never arrives, so nothing answers it. */
+const LOSES_UNICORNS = `{
+	const send = WebSocket.prototype.send;
+	window.lost = 0;
+	WebSocket.prototype.send = function (data) {
+		if ((typeof data === "string" ? data : new TextDecoder().decode(data)).includes("unicorn")) {
+			window.lost += 1;
+		} else {
+			send.call(this, data);
+		}
+	};
+}`;
 
 async function at(viewport: Parameters<typeof living>[0], script?: readonly string[]): Promise<Living> {
 	here = await living(viewport, script);

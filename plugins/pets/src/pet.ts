@@ -39,7 +39,19 @@ const Look = obj(LOOK);
 /** How a part looks: pixels, or a filled shape. */
 export type Look = Static<typeof Look>;
 
-const MOVES = ["still", "breathe", "step", "wag", "flap", "sway", "wave", "bounce", "blink", "twinkle"] as const;
+const MOVES = [
+	"still",
+	"breathe",
+	"step",
+	"wag",
+	"flap",
+	"sway",
+	"wave",
+	"bounce",
+	"blink",
+	"twinkle",
+	"orbit",
+] as const;
 
 const Part = obj({
 	name: str({ min: 1, max: 40 }),

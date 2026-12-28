@@ -21,11 +21,17 @@ interface Seen {
 	readonly hasFailed: boolean;
 }
 
+const NEW: Seen = { since: undefined, answeredAt: 0, hasFailed: false };
+
 /** Follows the list: `ended` answers the runs that ended since it was last called, short ones only when they failed. */
 export class Runs {
 	readonly #seen = new Map<string, Seen>();
+	#hasLooked = false;
 
 	ended(rows: readonly SelectionRow[], now: number): readonly Ended[] {
+		const isNews = this.#hasLooked;
+		this.#hasLooked ||= rows.length > 0;
+
 		return rows.flatMap(({ row, name, parent, summary: said }) => {
 			const summary = said as SessionSummary | null;
 
@@ -33,7 +39,9 @@ export class Runs {
 				return [];
 			}
 
-			const before = this.#seen.get(row);
+			const known = this.#seen.get(row);
+			// A run may fail before its new session was ever seen without one.
+			const before = known ?? (isNews ? NEW : undefined);
 			const isBusy = summary.busy > 0;
 			const hasFailed = summary.run === "failed" && !isBusy;
 			const since = isBusy ? (before?.since ?? now) : undefined;

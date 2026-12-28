@@ -45,7 +45,7 @@ export function ChatNote(props: {
 			onSubmit={(event) => {
 				event.preventDefault();
 
-				if (text.trim() !== "" && !isThinking) {
+				if (text.trim() !== "") {
 					onTell(text.trim());
 					setText("");
 				}

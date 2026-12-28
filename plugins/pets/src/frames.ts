@@ -16,6 +16,9 @@ const COUNT: Record<Mood, number> = {
 	sleep: 6,
 };
 
+/** How far around its place an orbiting part goes. */
+const ORBIT = { wide: 11, high: 5 } as const;
+
 const JUMP = [0, -2, -5, -6, -4, -1] as const;
 const PROP = { ink: "#2b2233", paper: "#fffdf5", seal: "#d64550", line: "#b9b2a3", metal: "#c9cfdb", edge: "#8a93a6" };
 const SLEEPY = "#8d86a8";
@@ -154,7 +157,10 @@ function drawPart({ canvas, pet, part, side, mood, tick, colours, bodyX, bodyY }
 	const widest = Math.max(0, ...pixels.map((row) => row.length));
 	const [width = 1] = pet.size;
 	const [left = 0, top = 0] = look.at;
-	const [moveX, moveY] = partShift(part, side, mood, tick);
+
+	const [moveX, moveY] =
+		part.moves === "orbit" ? orbitShift(pet, part, mood, tick) : partShift(part, side, mood, tick);
+
 	const startX = side === 0 ? left + moveX : width - left - widest - moveX;
 	// Eyes look where it goes; a mirrored part moves with them, not against them.
 	const glance = part.moves === "blink" && mood === "walk" ? 1 : 0;
@@ -222,6 +228,14 @@ function closed(pixels: readonly (readonly string[])[]): readonly (readonly stri
 	return pixels.map((line, y) => (y === row ? line.map(() => most) : []));
 }
 
+/** Parts that orbit follow each other around, at the same distance. */
+function orbitShift({ parts }: Drawn, part: Part, mood: Mood, tick: number): readonly [number, number] {
+	const all = parts.filter(({ moves }) => moves === "orbit");
+	const turn = 2 * Math.PI * (tick / COUNT[mood] + all.indexOf(part) / all.length);
+
+	return [Math.round(ORBIT.wide * Math.sin(turn)), Math.round(-ORBIT.high * Math.cos(turn))];
+}
+
 function partShift({ moves = "breathe" }: Part, side: 0 | 1, mood: Mood, tick: number): readonly [number, number] {
 	const isBusy = mood === "walk" || mood === "ask" || mood === "done" || mood === "hop";
 	const breath = (mood === "calm" || mood === "sleep" || mood === "read") && tick % 6 >= 2 && tick % 6 <= 4 ? 1 : 0;
@@ -229,6 +243,7 @@ function partShift({ moves = "breathe" }: Part, side: 0 | 1, mood: Mood, tick: n
 
 	switch (moves) {
 		case "still":
+		case "orbit":
 		case "twinkle":
 			return [0, 0];
 		case "breathe":

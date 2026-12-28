@@ -8,6 +8,8 @@ import type { Pet } from "./pet.ts";
 import { trickNames } from "./tricks.ts";
 
 const LOOK_MS = 5000;
+/** A model gives up by itself a little earlier. */
+const PATIENCE_MS = 25_000;
 const MUSE_MS = 6 * 60_000;
 const STALE_MS = 20 * 60_000;
 const DRAWING_MAX = 40_000;
@@ -17,16 +19,25 @@ type ToldPet = Pick<Heard, "text" | "talk" | "scene">;
 /** Asks a session's model what it makes of what a pet was told. */
 export function useHear(): {
 	readonly isThinking: boolean;
-	/** `undefined` when it couldn't. */
+	/** Stops waiting for the answer. */
+	readonly giveUp: () => void;
+	/** `undefined` when it couldn't, or not in time. */
 	readonly hear: (session: WorkspaceId, pet: Pet, heard: ToldPet) => Promise<Answer | undefined>;
 } {
 	const host = useHost();
 	const thinking = useAction();
+	const [asked, setAsked] = useState<symbol>();
 
 	return {
-		isThinking: thinking.pending,
+		isThinking: asked !== undefined,
+		giveUp: () => {
+			setAsked(undefined);
+		},
 		hear: async (session, pet, heard) => {
-			const done = await thinking.run(async (context) =>
+			const mine = Symbol("asked");
+			setAsked(mine);
+
+			const answering = thinking.overlap(async (context) =>
 				host.root(async (ctx) => {
 					const brain = withTicks(await ctx.get(Brain, { session: sessionOf(session) }), "send");
 
@@ -34,7 +45,14 @@ export function useHear(): {
 				}, context),
 			);
 
-			return done.kind === "done" ? done.value : undefined;
+			const late = new Promise<undefined>((give) => {
+				setTimeout(give, PATIENCE_MS);
+			});
+
+			const done = await Promise.race([answering, late]);
+			setAsked((now) => (now === mine ? undefined : now));
+
+			return done?.kind === "done" ? done.value : undefined;
 		},
 	};
 }

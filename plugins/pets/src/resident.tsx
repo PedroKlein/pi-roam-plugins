@@ -94,7 +94,8 @@ export function Resident(props: ResidentProps): ReactNode {
 	const [hearts, setHearts] = useState(0);
 	const [pokes, setPokes] = useState({ count: 0, all: 0, at: 0 });
 	const [isReached, setReached] = useState(false);
-	const { hear, isThinking } = useHear();
+	const { hear, giveUp, isThinking } = useHear();
+	const orders = useRef(0);
 
 	const scene = () => sceneOf({ errand, watched, where: seat === undefined ? floor.name : "something on the page" });
 	const { hasThought, takeThought } = useThoughts(pet, watched, scene);
@@ -161,7 +162,7 @@ export function Resident(props: ResidentProps): ReactNode {
 		}
 	});
 
-	const mayBeInTheWay = isFree && isOver && seat === undefined && !isHeld && !isActing && shown.isThere;
+	const mayBeInTheWay = isFree && seat === undefined && !isHeld && !isActing && shown.isThere;
 
 	useEffect(() => {
 		if (!mayBeInTheWay) {
@@ -275,6 +276,8 @@ export function Resident(props: ResidentProps): ReactNode {
 	const tell = async (text: string) => {
 		setTalk((before) => [...before, { who: "person", text } as const].slice(-TALK_KEPT));
 		const order = orderIn(text, pet);
+		const mine = ++orders.current;
+		giveUp();
 
 		if (order === "petted") {
 			stroke();
@@ -286,6 +289,11 @@ export function Resident(props: ResidentProps): ReactNode {
 		} else {
 			perform(PONDER);
 			const told = await hear(thinksIn, pet, { text, talk: [...talk], scene: scene() });
+
+			// It was told something else meanwhile.
+			if (orders.current !== mine) {
+				return;
+			}
 
 			perform(REST);
 
@@ -332,6 +340,8 @@ export function Resident(props: ResidentProps): ReactNode {
 			}
 		},
 		onCarry: ({ x: handX, y }) => {
+			orders.current += 1;
+			giveUp();
 			setActs([]);
 			onOpen(false);
 			carry({ x: handX - width / 2, bottom: window.innerHeight - y - height * HELD });

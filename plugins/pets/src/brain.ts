@@ -13,11 +13,13 @@ import { admitBySessionAccess, defineTask, type Message, recordUsage } from "@ea
 import { SessionHarness, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Answer, Brain, type Heard, type Mused, type Thought, Thoughts } from "../contract.ts";
 import { petsPlugin } from "../plugin.ts";
-import { type Drawn, MOODS, trickProblemsOf } from "./pet.ts";
+import { INVENTS, inventedFor } from "./invent.ts";
+import type { Drawn } from "./pet.ts";
 
 const CHAT_MAX = 4000;
 const MESSAGE_MAX = 700;
-const TRIES = 2;
+const TRIES = 3;
+const THINK_MS = 20_000;
 
 type Wanted = ({ readonly kind: "hear" } & Heard) | ({ readonly kind: "muse" } & Mused);
 
@@ -50,25 +52,7 @@ You can't work on the code, answer for the person or press anything: say so in y
 When they ask for a movement, an act or a costume you don't know, always make up a trick, however silly: you can juggle,
 fish or play the drums. Never refuse one or say that you can't. It is added to what you know, so give it a short name:
 
-{ "name", "says"?, "parts"?, "colours"?, "times"?, "steps": [{ "ms", "mood"?, "by"?, "turn"?, "stretch"?, "left"? }] }
-
-- steps, 1 to 24, one after the other; each says how you are at its end, and you glide there in its "ms" (40 to 4000).
-  Several short steps look alive: crouch, leap, land, settle. End at rest, with no "by" or "stretch".
-- mood: how you look and move meanwhile: ${MOODS.join(", ")}. ask holds up a letter, work a laptop, read a paper.
-- by: [right, down] from where you stand, in your own pixels, -40 to 40. So up is negative.
-- turn: degrees, 360 is a whole turn. A turn stays until a later step says another; end on a multiple of 360.
-- stretch: [width, height] in percent; [115, 80] is squashed, [90, 115] is stretched.
-- left: true looks left.
-- times: 1 to 8, how often to do all the steps.
-- parts: what you wear or hold meanwhile, such as a hat, a guitar or a ball, drawn on your grid as in your drawing:
-  { "name", "at": [x, y], "rows": ["..aa..", ".aaaa."] } with a letter per pixel, "frames": [rows, rows] to make it move, or
-  "oval": [w, h] or "box": [w, h] with "colour": "a". x goes right and y down from your upper left corner; there are 6
-  more pixels at each side and 11 above you, so y may go down to -11. <your_body> says where your head, eyes and sides
-  are. A hat is centred on the middle, as wide as your head, and its last row touches the top of your head. A thing you
-  hold is beside or below your face, never across your eyes. Things that fly change place from frame to frame: give each
-  of three balls its own part. Nothing smaller than 3 by 3 pixels, round things with cut corners; a line is drawn around
-  everything by itself. No black or very dark colours: the page may be dark.
-- colours: [{ "key": "a", "hex": "#rrggbb" }] for those parts, with keys your drawing doesn't use.`;
+${INVENTS}`;
 
 export const Think = defineTask<Wanted, { phase: "think" }, { readonly value: unknown; readonly error?: string }>({
 	name: petsPlugin.id("think"),
@@ -86,6 +70,7 @@ export const Think = defineTask<Wanted, { phase: "think" }, { readonly value: un
 			const { input } = task;
 			const chat = (await runtime.context(runtime.conversationId, context)).messages;
 			const messages: Message[] = [{ role: "user", content: askOf(input, chat), timestamp: runtime.now() }];
+			const signal = AbortSignal.any([runtime.signal, AbortSignal.timeout(THINK_MS)]);
 			const answers: Extract<Message, { role: "assistant" }>[] = [];
 			let result = completed(null, "The model wrote nothing.");
 
@@ -93,15 +78,16 @@ export const Think = defineTask<Wanted, { phase: "think" }, { readonly value: un
 				const answer = await runtime.models.completeSimple(
 					model,
 					{ systemPrompt: PLAY, messages },
-					{ signal: runtime.signal, cacheRetention: "none" },
+					{ signal, cacheRetention: "none" },
 				);
 
 				runtime.signal.throwIfAborted();
 
 				answers.push(answer);
 
-				if (answer.stopReason === "error") {
-					result = completed(null, answer.errorMessage ?? "The model failed.");
+				if (answer.stopReason === "error" || answer.stopReason === "aborted") {
+					// What an earlier try said is better than nothing.
+					result = tries === 0 ? completed(null, answer.errorMessage ?? "The model failed.") : result;
 					break;
 				}
 
@@ -199,14 +185,16 @@ function read(
 	const answer = { acts: [], ...rest };
 	const wrong = checkValue(Answer, answer);
 	const value = wrong === undefined ? (answer as Answer) : { acts: [] };
-	const { colours } = JSON.parse(wanted.drawing ?? "{}") as Partial<Drawn>;
-	const faults = learned === undefined ? [] : trickProblemsOf({ colours: colours ?? [] }, learned);
+	const drawn = wanted.drawing === undefined ? undefined : (JSON.parse(wanted.drawing) as Drawn);
+	const { trick, problems } = learned === undefined ? NOTHING : inventedFor(drawn, learned);
 
 	return {
-		value: learned === undefined || faults.length > 0 ? value : { ...value, learned: learned as Answer["learned"] },
-		problems: wrong === undefined ? faults : [wrong, ...faults],
+		value: trick === undefined ? value : { ...value, learned: trick },
+		problems: wrong === undefined ? problems : [wrong, ...problems],
 	};
 }
+
+const NOTHING = { trick: undefined, problems: [] } as const;
 
 function jsonIn(text: string): unknown {
 	const [json = ""] = /[[{][\s\S]*[\]}]/.exec(text) ?? [];
@@ -230,38 +218,12 @@ function askOf(wanted: Wanted, messages: readonly Message[]): string {
 
 	return [
 		...seen,
-		...(drawing === undefined
-			? []
-			: [told("your_drawing", drawing), told("your_body", bodyOf(JSON.parse(drawing) as Drawn))]),
+		...(drawing === undefined ? [] : [told("your_drawing", drawing)]),
 		told("tricks_you_know", tricks.join(", ")),
 		told("you_talked", talk.map((line) => `[${line.who}] ${line.text}`).join("\n")),
 		ASK_HEAR,
 		told("the_person_tells_you", text),
 	].join("\n\n");
-}
-
-/** Where the parts of `pet` are, which models are bad at reading from pixels. */
-function bodyOf({ size, parts }: Pick<Drawn, "size" | "parts">): string {
-	const [width = 1, height = 1] = size;
-
-	const boxes = parts.map(({ name, at: [x = 0, y = 0], rows, frames, oval, box, mirror }) => {
-		const shown = rows ?? frames?.[0];
-		const [wide = 1, high = 1] = shown === undefined ? (oval ?? box ?? []) : [shown[0]?.length ?? 1, shown.length];
-		const other = mirror === true ? ` and x ${String(width - x - wide)} to ${String(width - x - 1)}` : "";
-
-		return `${name}: x ${String(x)} to ${String(x + wide - 1)}${other}, y ${String(y)} to ${String(y + high - 1)}`;
-	});
-
-	const [top = 0] = parts
-		.filter(({ oval, box }) => (oval ?? box) !== undefined)
-		.map(({ at }) => at[1] ?? 0)
-		.sort((a, b) => a - b);
-
-	return [
-		`You are ${String(width)} wide and ${String(height)} high; your middle is x ${String(Math.floor(width / 2))}.`,
-		`The top of your head is around y ${String(top)}.`,
-		...boxes,
-	].join("\n");
 }
 
 function endOf(messages: readonly Message[]): string {
