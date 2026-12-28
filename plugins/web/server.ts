@@ -40,6 +40,7 @@ import { type Query, SearchError, searchWith } from "./src/search.ts";
 import { FIRST, withMoved, withoutProvider, withProvider, withSettings } from "./src/settings.ts";
 import { changeSettings, type Held, keepIn, readAgain, watchFile } from "./src/settings-file.ts";
 import { SourceStore, serveSources } from "./src/sources.ts";
+import { checkThisDevice } from "./src/this-device.ts";
 
 const Kept = webPlugin.thingValue(WebKind, "kept", {
 	version: 1,
@@ -72,8 +73,12 @@ export default defineFacet((host, self) => {
 
 	thingServer(host, WebKind, {
 		values: [Kept, Tokens, Used],
-		making: async ({ thing, input }, ctx) => {
+		making: async ({ thing, workspace, input, by }, ctx) => {
 			if (input.settings !== undefined) {
+				if (input.settings.reading.privateAddresses && (by.kind === "person" || by.kind === "agent")) {
+					await checkThisDevice(workspace, by, ctx);
+				}
+
 				await Kept.start(thing, { settings: input.settings, file: { path: "", problem: "", unknown: [] } }, ctx);
 			}
 		},
@@ -85,7 +90,7 @@ export default defineFacet((host, self) => {
 				await setRowFacts(things, WebKind, { row: thing, summary }, ctx);
 			}
 		},
-		implement: ({ thing, caller, self: object }) => {
+		implement: ({ thing, workspace, caller, self: object }) => {
 			const kept = Kept.at(object, thing);
 			const tokens = Tokens.at(object, thing);
 			const used = Used.at(object, thing);
@@ -201,7 +206,13 @@ export default defineFacet((host, self) => {
 
 					return null;
 				},
-				setReading: async ({ reading }, ctx) => change((now) => ({ ...now, reading }), ctx),
+				setReading: async ({ reading }, ctx) => {
+					if (reading.privateAddresses && !settings.value.reading.privateAddresses) {
+						await checkThisDevice(workspace, caller, ctx);
+					}
+
+					return change((now) => ({ ...now, reading }), ctx);
+				},
 				setKey: async ({ provider, key }, ctx) => {
 					const before = tokenOf(provider);
 					const token = await secrets.put({ thing, value: new TextEncoder().encode(key.trim()) }, ctx);
@@ -235,7 +246,13 @@ export default defineFacet((host, self) => {
 						return { kind: "failed", why: whyOf(error) };
 					}
 				},
-				keepIn: async ({ path }, ctx) => keepIn(held, path.trim(), ctx),
+				keepIn: async ({ path }, ctx) => {
+					if (path.trim() !== "") {
+						await checkThisDevice(workspace, caller, ctx);
+					}
+
+					return keepIn(held, path.trim(), ctx);
+				},
 				search: async ({ query, recent, sites }, ctx) => {
 					await again(ctx);
 					const failed: Failed[] = [];

@@ -9,3 +9,5 @@
 - A search with long results no longer says that it failed.
 - An open source starts with buttons to open its page or show it in Browser.
 - Each provider's settings on one page, and in a `web.json` of yours if you want. Keys stay encrypted in Roam.
+- Keeping the settings in a file and reading private addresses need Use on This device. On a shared Pi, anyone could turn
+  them on in a session they started.
