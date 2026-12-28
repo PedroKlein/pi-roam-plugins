@@ -1,4 +1,4 @@
-// The agents' tools (`pedroklein__browser__tools__<switch>`), each a thin call of agent-browser in the session's own
+// The agents' tools (`pedroklein__browser__tools__<switch>`), each a thin call of agent-browser in the conversation's own
 // browser, where the session works.
 import {
 	agentTool,
@@ -13,54 +13,115 @@ import {
 	opt,
 	PluginError,
 	type SessionId,
+	SessionRequestReceipt,
 	type Static,
 	str,
 } from "@earendil-works/pi-roam/v1";
+import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord, type ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
 import { answered, type CodeModeTool, defineTool, Shows } from "@earendil-works/pi-roam/v1/worker/harness";
-import { BrowserView, ToolsKind } from "../contract.ts";
+import { BrowserView, type StepInput, TabRow, ToolsKind } from "../contract.ts";
 import { browserPlugin } from "../plugin.ts";
-import { type Answer, agentBrowser } from "./agent-browser.ts";
+import {
+	type Answer,
+	agentBrowser,
+	asText,
+	type BrowserOwner,
+	browserName,
+	dialogArgs,
+	type SignIns,
+	signInArgs,
+	startBrowser,
+	tabsOf,
+} from "./agent-browser.ts";
+import { ConsoleLine, consoleOf, errorsOf, NetworkRequest, requestsOf } from "./inspecting.ts";
+import type { SizeName } from "./sizes.ts";
+import { type Asked, raise, Waiting } from "./waiting.ts";
 
 /** What the tools need besides their arguments: the session, and its uploads folder where it works. */
 export interface BrowserSource {
-	readonly session: string;
+	readonly session: SessionId;
 	readonly uploads: (env: ExecutionEnv, context: Context) => Promise<string>;
 }
 
+type ToolApi = Pick<Parameters<CodeModeTool["execute"]>[1], "env" | "conversationId">;
+
 /** The description of the tools' namespace. */
 export const TOOLS_DESCRIPTION =
-	"Browser: a headless browser of this session's own (agent-browser), kept between calls: open a page, snapshot it " +
+	"Browser: a headless browser of your own (agent-browser; each subagent has another), kept between calls: open a page, snapshot it " +
 	"for refs (@e1…), click and fill by ref or CSS selector, read its text, take screenshots. People watch it live in " +
 	"the session's Browser pane; while one of them has taken control, each call waits until they hand it back (the " +
-	"page may have changed then: snapshot again).";
+	"page may have changed then: snapshot again). An answer's `warning` says what else happened: a dialog blocks the " +
+	"page until you answer it with `dialog`, or another tab is now the active one.";
 
+const LABEL_MAX = 80;
+const REQUESTS_MAX = 100;
 const Target = described(str({ min: 1, max: 1000 }), "A ref from snapshot (`@e3`) or a CSS selector.");
-const Tab = obj({ tab: str(), title: str(), url: str(), active: bool() });
+const Warning = opt(str());
 const ImageBlock = obj({ type: lit("image"), data: str(), mimeType: str({ max: 100 }) });
 
 /** The tools, in the switches' order. */
 export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
-	const run = async (env: ExecutionEnv | undefined, args: readonly string[], context: Context) => {
-		const where = machine(env);
+	// The name of each ref in a browser's last snapshot, for people to read what was clicked.
+	const names = new Map<string, ReadonlyMap<string, string>>();
 
-		await untilNoDriver(source.session, context);
+	const ownerOf = ({ conversationId }: ToolApi): BrowserOwner => ({
+		session: source.session,
+		conversation: conversationKey(conversationId),
+	});
 
-		return agentBrowser(where, source.session, args, context);
+	const run = async (api: ToolApi, args: readonly string[], context: Context) => {
+		const where = machine(api.env);
+		const owner = ownerOf(api);
+		const { signIns } = await untilNoDriver(owner, context);
+
+		return agentBrowser(where, browserName(owner), [...signInArgs(signIns), ...args], context);
+	};
+
+	const did = async (step: Static<typeof StepInput>, api: ToolApi, context: Context) =>
+		tellStep(ownerOf(api), step, context);
+
+	/** What people see of `target` before it is used: its name and where it is, as far as the page tells. */
+	const seen = async (api: ToolApi, target: string, context: Context) => {
+		const look = async (what: string): Promise<Answer> => run(api, ["get", what, target], context).catch(() => ({}));
+
+		const box = boxOf(await look("box"));
+		let label = names.get(browserName(ownerOf(api)))?.get(target.replace(/^@/, "")) ?? "";
+
+		if (label === "") {
+			label = asText((await look("text"))["text"]).trim();
+		}
+
+		return { label: shortened(label === "" ? target : label), ...(box === undefined ? {} : { box }) };
 	};
 
 	return [
 		defineTool({
 			name: name("open"),
-			description: "Opens `url` in the session's browser (starting it when needed). Answers `{ title, url }`.",
+			description:
+				"Opens `url` in the session's browser (starting it when needed). Answers `{ title, url, warning? }`.",
 			parameters: obj({ url: str({ min: 1, max: 8000 }) }),
-			structuredOutputSchema: obj({ title: str(), url: str() }),
+			structuredOutputSchema: obj({ title: str(), url: str(), warning: Warning }),
 			execute: async ({ url }, api, context) => {
-				const data = await run(api.env, ["open", url], context);
+				const env = machine(api.env);
+				const owner = ownerOf(api);
+				const { size, signIns } = await untilNoDriver(owner, context);
 
-				await showPane(context);
+				const started = await startBrowser(
+					async (args) => agentBrowser(env, browserName(owner), args, context),
+					size,
+					signIns,
+				);
 
-				return answered({ title: asText(data["title"]), url: asText(data["url"]) });
+				const data = await run(api, ["open", "--", url], context);
+				await did({ kind: "open", ...pageStep(data, url) }, api, context);
+
+				// Only then: a subagent's every page would take the pane from the browser the people chose to watch.
+				if (started) {
+					await showPane(owner, context);
+				}
+
+				return answered({ title: asText(data["title"]), url: asText(data["url"]), ...warned(data) });
 			},
 		}),
 		defineTool({
@@ -80,40 +141,49 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 					...(selector === undefined ? [] : ["-s", selector]),
 				];
 
-				return answered({ snapshot: asText((await run(api.env, args, context))["snapshot"]) });
+				const data = await run(api, args, context);
+				names.set(browserName(ownerOf(api)), namesOf(data["refs"]));
+
+				return answered({ snapshot: asText(data["snapshot"]) });
 			},
 		}),
 		defineTool({
 			name: name("click"),
-			description: "Clicks `target`. Answers `{}`.",
+			description: "Clicks `target`. Answers `{ warning? }`.",
 			parameters: obj({ target: Target }),
-			structuredOutputSchema: obj({}),
+			structuredOutputSchema: obj({ warning: Warning }),
 			execute: async ({ target }, api, context) => {
-				await run(api.env, ["click", target], context);
+				const step = await seen(api, target, context);
+				const data = await run(api, ["click", target], context);
+				await did({ kind: "click", ...step }, api, context);
 
-				return answered({});
+				return answered(warned(data));
 			},
 		}),
 		defineTool({
 			name: name("fill"),
-			description: "Clears `target` (an input) and types `text` into it. Answers `{}`.",
+			description: "Clears `target` (an input) and types `text` into it. Answers `{ warning? }`.",
 			parameters: obj({ target: Target, text: str({ max: 100_000 }) }),
-			structuredOutputSchema: obj({}),
+			structuredOutputSchema: obj({ warning: Warning }),
 			execute: async ({ target, text: value }, api, context) => {
-				await run(api.env, ["fill", target, "--", value], context);
+				const step = await seen(api, target, context);
+				const data = await run(api, ["fill", target, "--", value], context);
+				await did({ kind: "fill", ...step }, api, context);
 
-				return answered({});
+				return answered(warned(data));
 			},
 		}),
 		defineTool({
 			name: name("press"),
-			description: "Presses `key` on the focused element: `Enter`, `Tab`, `Escape`, `Control+a`. Answers `{}`.",
+			description:
+				"Presses `key` on the focused element: `Enter`, `Tab`, `Escape`, `Control+a`. Answers `{ warning? }`.",
 			parameters: obj({ key: str({ min: 1, max: 100 }) }),
-			structuredOutputSchema: obj({}),
+			structuredOutputSchema: obj({ warning: Warning }),
 			execute: async ({ key }, api, context) => {
-				await run(api.env, ["press", key], context);
+				const data = await run(api, ["press", key], context);
+				await did({ kind: "press", label: key }, api, context);
 
-				return answered({});
+				return answered(warned(data));
 			},
 		}),
 		defineTool({
@@ -127,7 +197,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			}),
 			structuredOutputSchema: obj({}),
 			execute: async ({ text: shown, target, ms }, api, context) => {
-				await run(api.env, ["wait", ...waitFor(shown, target, ms)], context);
+				await run(api, ["wait", ...waitFor(shown, target, ms)], context);
 
 				return answered({});
 			},
@@ -139,7 +209,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			structuredOutputSchema: obj({ content: str(), url: str() }),
 			replay: "safe",
 			execute: async (_args, api, context) => {
-				const data = await run(api.env, ["read"], context);
+				const data = await run(api, ["read"], context);
 
 				return answered({ content: asText(data["content"]), url: asText(data["finalUrl"]) });
 			},
@@ -156,7 +226,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 				const folder = ok(await env.joinPath([await source.uploads(env, context), source.session], context));
 				ok(await env.createDir(folder, { recursive: true }, context));
 				const path = ok(await env.joinPath([folder, `browser-${String(Date.now())}.png`], context));
-				await run(env, ["screenshot", path, ...(full === true ? ["--full"] : [])], context);
+				await run(api, ["screenshot", path, ...(full === true ? ["--full"] : [])], context);
 				const data = Buffer.from(ok(await env.readBinaryFile(path, context))).toString("base64");
 
 				return answered({ path, image: { type: "image", data, mimeType: "image/png" } });
@@ -173,13 +243,170 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 				url: opt(str({ min: 1, max: 8000 })),
 				tab: opt(described(str({ min: 1, max: 100 }), "A tab's id from the list (`t2`).")),
 			}),
-			structuredOutputSchema: obj({ tabs: arr(Tab) }),
+			structuredOutputSchema: obj({ tabs: arr(TabRow) }),
 			execute: async ({ action, url, tab }, api, context) => {
-				if (action !== "list") {
-					await run(api.env, tabArgs(action, url, tab), context);
+				const data = action === "list" ? undefined : await run(api, tabArgs(action, url, tab), context);
+				const tabs = tabsOf((await run(api, ["tab", "list"], context))["tabs"]);
+
+				if (action === "new" && data !== undefined) {
+					await did({ kind: "open", ...pageStep(data, url ?? "about:blank") }, api, context);
+				} else if (action === "switch") {
+					const to = tabs.find(({ active }) => active);
+					await did({ kind: "tab", ...pageStep(to ?? {}, tab ?? "") }, api, context);
 				}
 
-				return answered({ tabs: tabsOf((await run(api.env, ["tab", "list"], context))["tabs"]) });
+				return answered({ tabs });
+			},
+		}),
+		defineTool({
+			name: name("dialog"),
+			description:
+				"Answers the dialog that blocks the page (`confirm`, `prompt`): `accept` true for OK, false for Cancel; `text` " +
+				"is what a prompt asked for. Without `accept` it only reads it. Answers `{ open, message? }`, the dialog now " +
+				"open. Accept what can't be undone only when the person asked for it.",
+			parameters: obj({ accept: opt(bool()), text: opt(str({ max: 10_000 })) }),
+			structuredOutputSchema: obj({ open: bool(), message: opt(str()) }),
+			execute: async ({ accept, text }, api, context) => {
+				if (accept !== undefined) {
+					await run(api, dialogArgs(accept, text), context);
+					await did({ kind: "dialog", label: accept ? "accept" : "dismiss" }, api, context);
+				}
+
+				const now = await run(api, ["dialog", "status"], context);
+				const open = now["hasDialog"] === true;
+
+				return answered({ open, ...(open ? { message: asText(now["message"]) } : {}) });
+			},
+		}),
+		defineTool({
+			name: name("handoff"),
+			description:
+				"Asks a person to do in the browser what you can't or shouldn't: sign in, solve a captcha, pay, confirm what " +
+				"can't be undone. Shows them a card with `reason` and returns a receipt at once. They take control, and when " +
+				"they hand back, a message with their note comes to this conversation: end your turn, or go on with work that " +
+				"doesn't need the browser. Never ask them for a password in the chat. No longer need it? " +
+				"pi__things__workspace__withdraw({ request }).",
+			parameters: obj({
+				reason: described(
+					str({ min: 1, max: 1000 }),
+					"What they should do and what you do after it, said to them: `Sign in to Northwind, then hand back. I'll " +
+						"continue on the orders page.`",
+				),
+			}),
+			structuredOutputSchema: SessionRequestReceipt,
+			execute: async ({ reason }, api, context) => {
+				const { conversationId, callId } = api;
+
+				const asked: Asked = {
+					input: { reason, conversation: conversationKey(conversationId) },
+					session: source.session,
+					callId,
+				};
+
+				const taskId = await api.commit(
+					async (tx) =>
+						tx.createTask(Waiting, asked, {
+							ownership: { kind: "conversation" },
+							conversationId,
+							background: true,
+						}),
+					context,
+				);
+
+				const receipt = await raise(asked, { taskId, conversationId }, context);
+				await showPane(ownerOf(api), context);
+
+				return answered(receipt);
+			},
+		}),
+		defineTool({
+			name: name("hover"),
+			description: "Moves the mouse over `target`, for menus and hints that show then. Answers `{ warning? }`.",
+			parameters: obj({ target: Target }),
+			structuredOutputSchema: obj({ warning: Warning }),
+			execute: async ({ target }, api, context) => answered(warned(await run(api, ["hover", target], context))),
+		}),
+		defineTool({
+			name: name("select"),
+			description:
+				"Chooses `options` of `target` (a `<select>`), each by its value or its text; several only where the list " +
+				"takes several. Answers `{ warning? }`.",
+			parameters: obj({ target: Target, options: arr(str({ max: 1000 }), { min: 1, max: 100 }) }),
+			structuredOutputSchema: obj({ warning: Warning }),
+			execute: async ({ target, options }, api, context) => {
+				const step = await seen(api, target, context);
+				const data = await run(api, ["select", target, ...options], context);
+				await did({ kind: "select", ...step }, api, context);
+
+				return answered(warned(data));
+			},
+		}),
+		defineTool({
+			name: name("scroll"),
+			description:
+				"Scrolls the page until `target` shows, or by `by` pixels (down; up when negative). Give one. Answers `{}`.",
+			parameters: obj({ target: opt(Target), by: opt(int({ min: -100_000, max: 100_000 })) }),
+			structuredOutputSchema: obj({}),
+			execute: async ({ target, by }, api, context) => {
+				await run(api, scrollArgs(target, by), context);
+
+				return answered({});
+			},
+		}),
+		defineTool({
+			name: name("upload"),
+			description:
+				"Puts the files at `paths` into `target`, a file input. Only files in the session's folder or its uploads " +
+				"folder. The site gets them once the form is sent, or at once if it sends by itself. Answers `{ warning? }`.",
+			parameters: obj({ target: Target, paths: arr(str({ min: 1, max: 4000 }), { min: 1, max: 20 }) }),
+			structuredOutputSchema: obj({ warning: Warning }),
+			execute: async ({ target, paths }, api, context) => {
+				const env = machine(api.env);
+				const files = await ownFiles(env, paths, [env.cwd, await source.uploads(env, context)], context);
+				const data = await run(api, ["upload", target, ...files], context);
+				const label = files.map((file) => file.split(/[\\/]/).at(-1)).join(", ");
+				await did({ kind: "upload", label: shortened(label) }, api, context);
+
+				return answered(warned(data));
+			},
+		}),
+		defineTool({
+			name: name("logs"),
+			description:
+				"What went wrong on the page since it opened: `errors`, its uncaught errors, and `console`, its last messages, " +
+				"each `{ type, text }`. `clear` empties both after reading, to see only what the next step causes.",
+			parameters: obj({ clear: opt(bool()) }),
+			structuredOutputSchema: obj({ errors: arr(str()), console: arr(ConsoleLine) }),
+			execute: async ({ clear }, api, context) => {
+				const errors = errorsOf(await run(api, ["errors"], context));
+				const lines = consoleOf(await run(api, ["console"], context));
+
+				if (clear === true) {
+					await run(api, ["errors", "--clear"], context);
+					await run(api, ["console", "--clear"], context);
+				}
+
+				return answered({ errors, console: lines });
+			},
+		}),
+		defineTool({
+			name: name("requests"),
+			description:
+				"The page's last network requests, `{ method, url, type, status? }` each, without headers or bodies; no " +
+				"`status` means no answer. `failed` keeps those with no answer or a status of 400 or more; `url` those whose " +
+				"address contains it.",
+			parameters: obj({ failed: opt(bool()), url: opt(str({ min: 1, max: 1000 })) }),
+			structuredOutputSchema: obj({ requests: arr(NetworkRequest) }),
+			replay: "safe",
+			execute: async ({ failed, url }, api, context) => {
+				const all = requestsOf(await run(api, ["network", "requests"], context));
+
+				return answered({
+					requests: all
+						.filter((each) => failed !== true || each.status === undefined || each.status >= 400)
+						.filter((each) => url === undefined || each.url.includes(url))
+						.slice(-REQUESTS_MAX),
+				});
 			},
 		}),
 		defineTool({
@@ -188,7 +415,8 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			parameters: obj({}),
 			structuredOutputSchema: obj({}),
 			execute: async (_args, api, context) => {
-				await run(api.env, ["close"], context);
+				await run(api, ["close"], context);
+				await did({ kind: "close", label: "" }, api, context);
 
 				return answered({});
 			},
@@ -196,15 +424,20 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 	];
 }
 
-/** Waits while a person drives the session's browser by hand. */
-async function untilNoDriver(session: string, context: Context): Promise<void> {
-	await chord(async (ctx) => (await ctx.get(BrowserView, { session: session as SessionId })).free({}, ctx), context);
+/** Waits while a person drives the browser by hand; the size its window has, or starts with, and its sign-ins. */
+async function untilNoDriver(owner: BrowserOwner, context: Context): Promise<{ size: SizeName; signIns: SignIns }> {
+	return chord(async (ctx) => (await ctx.get(BrowserView, { ...owner })).free({}, ctx), context);
 }
 
-/** Opens the Browser pane for the people viewing the session, without taking their focus. */
-async function showPane(context: Context): Promise<void> {
+/** Tells the people at the browser's pane what was done. */
+async function tellStep(owner: BrowserOwner, step: Static<typeof StepInput>, context: Context): Promise<void> {
+	await chord(async (ctx) => (await ctx.get(BrowserView, { ...owner })).did(step, ctx), context);
+}
+
+/** Opens the Browser pane at the browser for the people viewing the session, without taking their focus. */
+async function showPane({ conversation }: BrowserOwner, context: Context): Promise<void> {
 	await chord(
-		async (ctx) => (await ctx.get(Shows, {})).showPart({ part: browserPlugin.id("pane"), value: "" }, ctx),
+		async (ctx) => (await ctx.get(Shows, {})).showPart({ part: browserPlugin.id("pane"), value: conversation }, ctx),
 		context,
 	);
 }
@@ -224,25 +457,74 @@ function tabArgs(action: "new" | "switch" | "close", url: string | undefined, ta
 	}
 }
 
-function tabsOf(value: Answer[string]): Static<typeof Tab>[] {
-	if (!Array.isArray(value)) {
-		return [];
-	}
-
-	return value.map((row: unknown) => {
-		const tab = (typeof row === "object" && row !== null ? row : {}) as Record<string, unknown>;
-
-		return {
-			tab: asText(tab["tabId"]),
-			title: asText(tab["title"]),
-			url: asText(tab["url"]),
-			active: tab["active"] === true,
-		};
-	});
-}
-
 function name(tool: string): string {
 	return agentTool(ToolsKind.name, tool);
+}
+
+/** The page that `data` opened, by its title, or by the address `asked` for. */
+function pageStep(data: Answer, asked: string): { label: string; url: string } {
+	const url = asText(data["url"]) || asked;
+
+	return { label: shortened(asText(data["title"]) || url), url };
+}
+
+function namesOf(refs: unknown): Map<string, string> {
+	return new Map(
+		Object.entries((refs ?? {}) as Record<string, { name?: unknown }>).map(([ref, { name: its }]) => [
+			ref,
+			asText(its),
+		]),
+	);
+}
+
+function boxOf({ x, y, width, height }: Answer): Static<typeof StepInput>["box"] {
+	return typeof x === "number" && typeof y === "number" && typeof width === "number" && typeof height === "number"
+		? { x, y, width, height }
+		: undefined;
+}
+
+function shortened(text: string): string {
+	const line = text.split("\n")[0] ?? "";
+
+	return line.length > LABEL_MAX ? `${line.slice(0, LABEL_MAX - 1)}…` : line;
+}
+
+function scrollArgs(target: string | undefined, by: number | undefined): string[] {
+	if (target !== undefined) {
+		return ["scrollintoview", target];
+	}
+
+	if (by !== undefined) {
+		return ["scroll", by < 0 ? "up" : "down", String(Math.abs(by))];
+	}
+
+	throw new PluginError(browserPlugin.id("scroll-what"), "browser: scroll needs `target` or `by`");
+}
+
+/** The real paths of `paths`, refused unless each is in one of `folders`: a page could send any file away. */
+async function ownFiles(
+	env: ExecutionEnv,
+	paths: readonly string[],
+	folders: readonly string[],
+	context: Context,
+): Promise<string[]> {
+	const real = async (path: string) => ok(await env.canonicalPath(path, context));
+	const own = await Promise.all(folders.map(real));
+
+	return Promise.all(
+		paths.map(async (path) => {
+			const file = await real(path);
+
+			if (!own.some((folder) => file.startsWith(`${folder}/`) || file.startsWith(`${folder}\\`))) {
+				throw new PluginError(
+					browserPlugin.id("not-own-file"),
+					`browser: ${path} is not in the session's folder or its uploads folder`,
+				);
+			}
+
+			return file;
+		}),
+	);
 }
 
 function waitFor(text: string | undefined, target: string | undefined, ms: number | undefined): string[] {
@@ -269,8 +551,8 @@ function machine(env: ExecutionEnv | undefined): ExecutionEnv {
 	return env;
 }
 
-function asText(value: Answer[string]): string {
-	return typeof value === "string" ? value : "";
+function warned(data: Answer): { warning?: string } {
+	return typeof data["warning"] === "string" ? { warning: data["warning"] } : {};
 }
 
 function ok<T>(result: { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: Error }): T {

@@ -1,8 +1,27 @@
 # Model gateway
 
-Stable model names, such as `heavy-1` or `light-2`, that run on whichever of your model providers can answer. A gateway
-is a model provider like any other (`pedroklein.gateway.gateway`), so its aliases show up wherever Roam lets you choose
-a model: a session, a subagent, Session defaults.
+Stable model names, such as `heavy-1` or `light-2`, that run on whichever of your model providers can answer. When one
+hits its limit, the same message goes on to the next.
+
+![The alias heavy-1: the first provider rests until its limit resets, the second answers](images/aliases.webp)
+
+## When it helps
+
+- **A budget that runs out mid-afternoon.** The work subscription hits its limit and the session goes on with the next
+  provider, inside the same message.
+- **An outage.** A provider that fails rests for a minute and the others answer.
+- **New models.** Sessions, subagents and defaults say `heavy-1`. When a better model comes out you change it in one
+  place.
+- **Choosing who pays.** Pin the work account during the day, and keep your own key in reserve.
+
+A gateway is a model provider like any other (`pedroklein.gateway.gateway`), so its aliases show up wherever Roam lets
+you choose a model: a session, a subagent, Session defaults.
+
+![A session that runs on heavy-1](images/session.webp)
+
+## Install
+
+[Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/gateway`. It needs Pi Roam 1.12 or later.
 
 ## Set one up
 
@@ -36,17 +55,25 @@ line to see those providers in order, with the model each runs and how it is. Fr
 - Press a provider's line to choose another model, or to leave that provider out.
 - **Add another provider** offers the ones the alias doesn't use yet.
 
+![The providers in the order they are tried, one resting because its budget is used up](images/providers.webp)
+
 **Providers** has them in the order they are tried, with why one rests and until when.
 
 - Drag a provider by its handle to change the order, or focus the handle and use the arrow keys. On a phone, press the
   provider's name and choose **Try it earlier** or **Try it later**.
 - Rest or pin a provider on its line. Press its name for its other settings.
 
+![The settings of one provider](images/provider.webp)
+
+<img src="./images/phone.webp" alt="The aliases on a phone" width="300">
+
 ## Keep it in a file
 
 Press **Settings file** at the top of the gateway's page and give a path on Pi's machine, such as
 `~/my-setup/gateway.json`. The gateway then lives in that file, ready to commit. If the file exists, its settings
 replace the gateway's; if not, it is made from them.
+
+![The gateway's page with its settings file at the top](images/file.webp)
 
 ```json
 {
@@ -59,12 +86,16 @@ replace the gateway's; if not, it is made from them.
 }
 ```
 
+To share it, commit the file in your dotfiles. On another machine, add a **Model gateway**, press **Settings file** and
+give the path there: it takes the settings from the file. The file can be a link, as Stow makes them: Roam reads and
+writes the file it points to.
+
 - `order` and `aliases` are required. `resets` takes `utc-hour`, `utc-day` or `utc-month`; a provider without one is
   tried again after an hour.
 - A change on the page is written to the file. A change to the file, such as a `git pull`, shows on the page. The
   gateway never commits.
 - Providers go by the name they have in Roam. One that isn't on this Pi is skipped and stays in the file, so the same file
-  works on Pis with different sign-ins. Two providers with the same name can't be told apart: rename one.
+  works on Pis with different sign-ins. To share a file, give your providers the same names on each Pi. Two providers with the same name can't be told apart: rename one.
 - While the file is broken or gone, the last good settings stay in use, the page says why, and changes are refused.
 - Sign-ins, keys, the pin and rests are never in the file. Provider and model names are: mind them in a public repo.
 - Only a person with Admin on the gateway chooses the file. **Stop using this file** keeps the settings and the file.
@@ -76,7 +107,7 @@ replace the gateway's; if not, it is made from them.
 | Order | Which provider is tried first |
 | Pin | Tries one provider before all others, for every session, until you unpin it |
 | Reserve | Keeps a provider out of the order: it is used only while pinned |
-| Limit resets | When a provider that hit a limit is tried again: an hour later, or at the next UTC hour, day or month |
+| Limit resets | When a provider that hit a limit is tried again: an hour later, or at the next UTC hour, day or month. A limit that names its period (`Daily spending limit reached`, `monthly limit`) rests until the next UTC day or month instead |
 | Rest, Use it again now | Rests a provider by hand, or ends its rest |
 
 Only an Admin of the gateway can change it. An agent with Admin on it has the same actions as tools

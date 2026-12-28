@@ -1,14 +1,19 @@
 // The plugin on a session's worker: the browser tools as one switchable set, run where the session works.
 import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
-import { WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
+import { defineExtension, WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
 import { MachineUploads } from "@earendil-works/pi-roam/v1/worker/environments";
-import { switchedTools, switchesTools } from "@earendil-works/pi-roam/v1/worker/harness";
+import { HarnessPlugins, switchedTools, switchesTools } from "@earendil-works/pi-roam/v1/worker/harness";
 import { TOOL_SWITCHES, ToolsKind } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
 import { browserTools, TOOLS_DESCRIPTION } from "./src/tools.ts";
+import { Waiting } from "./src/waiting.ts";
 
 export default defineFacet((host, self) => {
 	switchesTools(self, ToolsKind, { description: TOOLS_DESCRIPTION, names: TOOL_SWITCHES, seed: "Browser" });
+
+	contribute(host, browserPlugin.id("tasks"), (part) => {
+		part.contribute(HarnessPlugins, [defineExtension({ name: browserPlugin.id("agent"), tasks: [Waiting] })]);
+	});
 
 	// The tools read registries, which only an object's `self` can (a facet's setup only contributes).
 	contribute(host, browserPlugin.id("tools"), (own) => {

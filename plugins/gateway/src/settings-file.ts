@@ -27,7 +27,7 @@ import type { SetupValue } from "./offered.ts";
 import { type FileSetup, fileText, fromFile, namesIn, parseFile, toFile } from "./setup-file.ts";
 
 /**
- * A gateway's file: its path (`""`: none), the workspace its providers are looked up in, the provider each name in it
+ * A gateway's file: its path as it was typed (`""`: none), the workspace its providers are looked up in, the provider each name in it
  * stood for last, the names nobody here has, and why it can't be used now (`""`: it can).
  */
 export const FileValue = gatewayPlugin.thingValue(GatewayKind, "file", {
@@ -112,7 +112,8 @@ export async function keepIn(held: Held, typed: string, workspace: WorkspaceId, 
 			return null;
 		}
 
-		const path = fullPath(typed);
+		const path = typed.trim();
+		fullPath(path);
 
 		return held.host().root(async (root) => {
 			const before = await readSetup(path).catch((error: unknown) => {
@@ -213,7 +214,7 @@ async function endOf({ abortSignal }: Context): Promise<void> {
 }
 
 async function followChanges(path: string, changed: () => Promise<void>, context: Context): Promise<void> {
-	const real = await realpath(path).catch(() => path);
+	const real = await realFile(path);
 	let settling: NodeJS.Timeout | undefined;
 
 	const watcher = watch(dirname(real), (_event, name) => {
@@ -352,14 +353,21 @@ async function putFile(held: Held, file: Held["file"]["value"]["value"], ctx: Ro
 }
 
 async function readSetup(path: string): Promise<Before> {
-	const text = await readFile(path, "utf8");
+	const text = await readFile(fullPath(path), "utf8");
 
 	return { file: parseFile(text), text };
 }
 
+/** The file at `path`, past any link to it. */
+async function realFile(path: string): Promise<string> {
+	const full = fullPath(path);
+
+	return realpath(full).catch(() => full);
+}
+
 /** Replaces the file whole, so nobody reads half of it; a link stays a link. */
 async function replaceFile(path: string, text: string): Promise<void> {
-	const real = await realpath(path).catch(() => path);
+	const real = await realFile(path);
 	const next = join(dirname(real), `.${basename(real)}.${String(process.pid)}`);
 	await writeFile(next, text);
 	await rename(next, real);

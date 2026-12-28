@@ -1,8 +1,13 @@
 // A session's live view on the server: agent-browser's stream for the session's browser (a WebSocket on localhost),
-// relayed to a page's view socket. The stream's messages go to the page as they are; the page's input reaches the
-// browser only while its person drives it.
-import { execFile } from "node:child_process";
-import { browserSession } from "./agent-browser.ts";
+// relayed to a page's view socket. Only the picture goes to the page: the stream also carries the agents' commands,
+// with what they type. What it tells of the tabs, the page's errors and the end of the browser is kept in
+// `browsers.ts`. The page's input reaches the browser only while its person drives it.
+import type { Static } from "@earendil-works/pi-roam/v1";
+import type { TabRow } from "../contract.ts";
+import { asText, tabsOf } from "./agent-browser.ts";
+import { addStep, browserClosed, browserState, changeBrowser, setTabs } from "./browsers.ts";
+import { localBrowser, NotInstalled, readDialog, readTitle } from "./local-browser.ts";
+import { sizeOfWidth } from "./sizes.ts";
 
 /** The view socket as the relay uses it (Chord's `WebSocketHandle`, `ws`'s socket). */
 export interface PageSocket {
@@ -13,26 +18,66 @@ export interface PageSocket {
 }
 
 /** The stream ended or couldn't be reached: the page connects again. */
-export const CLOSE_AGAIN = 4000;
+const CLOSE_AGAIN = 4000;
+/** The session or its reader is gone. */
+export const CLOSE_GONE = 4001;
+/** agent-browser isn't installed: `live-view.ts` reads this code. */
+const CLOSE_NOT_INSTALLED = 4002;
 
-const SHELL = process.env["SHELL"] ?? "/bin/zsh";
+const VIEW_TYPES = new Set(["frame", "status"]);
 const PAGE_TYPES = new Set(["config", "ack"]);
 const INPUT_TYPES = new Set(["input_mouse", "input_keyboard", "input_touch"]);
+const INPUT_SETTLES_MS = 200;
+const ERROR_AFTER_MS = 300;
+const TITLE_AFTER_MS = 300;
+const TITLE_AGAIN_MS = 1500;
 
-/** Relays session `session`'s stream to `page` until either closes; input passes only while `driving()`. */
-export async function relay(page: PageSocket, session: string, driving: () => boolean): Promise<void> {
+/** Relays browser `browser`'s stream to `page` until either closes; input passes only while `driving()`. */
+export async function relay(page: PageSocket, browser: string, driving: () => boolean): Promise<void> {
 	let port: number;
+	const left = new AbortController();
+
+	page.once("close", () => {
+		left.abort();
+	});
 
 	try {
-		port = await streamPort(session);
-	} catch {
-		page.close(CLOSE_AGAIN, "no stream");
+		port = await streamPort(browser);
+	} catch (error) {
+		page.close(error instanceof NotInstalled ? CLOSE_NOT_INSTALLED : CLOSE_AGAIN, "no stream");
 
+		return;
+	}
+
+	if (left.signal.aborted) {
 		return;
 	}
 
 	const stream = new WebSocket(`ws://127.0.0.1:${String(port)}`);
 	let closed = false;
+	let looking: ReturnType<typeof setTimeout> | undefined;
+	let titles: ReturnType<typeof setTimeout>[] = [];
+	let running = false;
+	let pages = "";
+
+	// Asking a browser that just closed would start it again.
+	const stopLooking = () => {
+		clearTimeout(looking);
+		titles.forEach(clearTimeout);
+	};
+
+	const lookForTitle = () => {
+		titles.forEach(clearTimeout);
+
+		titles = [TITLE_AFTER_MS, TITLE_AGAIN_MS].map((after) =>
+			setTimeout(() => void readTitle(browser).catch(() => undefined), after),
+		);
+	};
+
+	const lookForDialog = (after: number) => {
+		clearTimeout(looking);
+		looking = setTimeout(() => void readDialog(browser).catch(() => undefined), after);
+	};
 
 	const end = () => {
 		if (closed) {
@@ -40,13 +85,80 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 		}
 
 		closed = true;
+		stopLooking();
 		stream.close();
 		page.close(CLOSE_AGAIN, "stream ended");
 	};
 
 	stream.addEventListener("message", (event) => {
-		if (typeof event.data === "string") {
+		if (typeof event.data !== "string") {
+			return;
+		}
+
+		const message = messageOf(event.data);
+
+		if (message === undefined) {
+			return;
+		}
+
+		if (VIEW_TYPES.has(message.type)) {
 			page.send(event.data);
+		}
+
+		switch (message.type) {
+			case "status": {
+				const now = message["connected"] === true;
+
+				if (now) {
+					const size = sizeOfWidth(message["viewportWidth"]) ?? browserState(browser).size;
+					changeBrowser(browser, { size, closed: null });
+				}
+
+				if (now && !running) {
+					lookForDialog(0);
+					lookForTitle();
+				}
+
+				if (!now && running) {
+					stopLooking();
+					browserClosed(browser, false);
+				}
+
+				running = now;
+				break;
+			}
+
+			case "tabs": {
+				const told = tabsOf(message["tabs"]);
+				const now = pagesOf(told);
+
+				if (running && now !== pages) {
+					pages = now;
+					setTabs(browser, told);
+					lookForTitle();
+				}
+
+				break;
+			}
+
+			case "url":
+				lookForTitle();
+				break;
+			case "page_error":
+				// The click that made an error is told after it: let that step come first.
+				setTimeout(() => {
+					addStep(browser, { kind: "error", label: firstLine(asText(message["text"])) });
+				}, ERROR_AFTER_MS);
+
+				break;
+			case "result":
+				if (changesDialog(message["data"])) {
+					lookForDialog(0);
+				}
+
+				break;
+			default:
+				break;
 		}
 	});
 
@@ -56,66 +168,43 @@ export async function relay(page: PageSocket, session: string, driving: () => bo
 
 	page.on("message", (data) => {
 		const text = textOf(data);
-		const type = typeOf(text);
+		const type = messageOf(text)?.type;
 
 		if (stream.readyState !== WebSocket.OPEN || type === undefined) {
 			return;
 		}
 
-		if (PAGE_TYPES.has(type) || (INPUT_TYPES.has(type) && driving())) {
+		if (PAGE_TYPES.has(type)) {
 			stream.send(text);
+		} else if (INPUT_TYPES.has(type) && driving()) {
+			stream.send(text);
+			lookForDialog(INPUT_SETTLES_MS);
 		}
 	});
 }
 
-/**
- * Sizes session `session`'s browser window to `width` × `height` CSS pixels, at once and without relaunching it: the
- * pane asks for its own shape, so the page fills it.
- */
-export async function setViewport(session: string, width: number, height: number): Promise<void> {
-	await cli(session, ["set", "viewport", String(width), String(height)]);
-}
+async function streamPort(browser: string): Promise<number> {
+	const { port } = await localBrowser(browser, ["stream", "status"]);
 
-async function streamPort(session: string): Promise<number> {
-	const stdout = await cli(session, ["stream", "status"]);
-	const port = portOf(stdout);
-
-	if (port === undefined) {
-		throw new Error(`agent-browser stream status: ${stdout}`);
+	if (typeof port !== "number" || port <= 0) {
+		throw new Error("agent-browser stream status: no port");
 	}
 
 	return port;
 }
 
-/** agent-browser in session `session`'s browser, through the person's login shell (their PATH): its stdout. */
-async function cli(session: string, args: readonly string[]): Promise<string> {
-	const { promise, resolve, reject } = Promise.withResolvers<string>();
-
-	execFile(
-		SHELL,
-		["-lc", 'exec agent-browser "$@"', "agent-browser", "--session", browserSession(session), "--json", ...args],
-		{ timeout: 30_000 },
-		(error, stdout) => {
-			if (error === null) {
-				resolve(stdout);
-			} else {
-				reject(error);
-			}
-		},
-	);
-
-	return promise;
+/** Which pages `tabs` show, to tell a change of them from a repeat. */
+function pagesOf(tabs: readonly Static<typeof TabRow>[]): string {
+	return JSON.stringify(tabs.map(({ tab, url, active }) => [tab, url, active]));
 }
 
-function portOf(stdout: string): number | undefined {
-	try {
-		const answer = JSON.parse(stdout.trim().split("\n").at(-1) ?? "") as { data?: { port?: unknown } };
-		const port = answer.data?.port;
+function firstLine(text: string): string {
+	return (text.split("\n")[0] ?? "").slice(0, 200);
+}
 
-		return typeof port === "number" && port > 0 ? port : undefined;
-	} catch {
-		return undefined;
-	}
+/** Whether a command opened or answered a dialog; not one that only read it, as `readDialog` does. */
+function changesDialog(data: unknown): boolean {
+	return typeof data === "object" && data !== null && ("dialogOpened" in data || "handled" in data);
 }
 
 function textOf(data: unknown): string {
@@ -126,12 +215,12 @@ function textOf(data: unknown): string {
 	return data instanceof Buffer ? data.toString("utf8") : "";
 }
 
-function typeOf(text: string): string | undefined {
+function messageOf(text: string): (Record<string, unknown> & { type: string }) | undefined {
 	try {
 		const value: unknown = JSON.parse(text);
 
 		return typeof value === "object" && value !== null && "type" in value && typeof value.type === "string"
-			? value.type
+			? { ...value, type: value.type }
 			: undefined;
 	} catch {
 		return undefined;

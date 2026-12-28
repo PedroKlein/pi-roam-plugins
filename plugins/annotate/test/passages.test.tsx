@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { type Picked, rangesOf, watchPassages } from "../src/passages.ts";
 
 const TRANSCRIPT = `
@@ -20,7 +21,8 @@ let scope: HTMLElement;
 let picked: Picked[];
 let stop: () => void;
 
-beforeEach(() => {
+beforeEach(async () => {
+	await componentPage();
 	document.body.innerHTML = TRANSCRIPT;
 	scope = find("[data-attach-drop]") as HTMLElement;
 	picked = [];
@@ -29,7 +31,6 @@ beforeEach(() => {
 
 afterEach(() => {
 	stop();
-	document.body.innerHTML = "";
 });
 
 /** The element `selector` names on the page; fails the case without one. */
@@ -87,6 +88,26 @@ describe("picking a passage", () => {
 			quote: "out to 50 teams",
 			author: { kind: "agent" },
 		});
+	});
+
+	it("keeps the rest of the sentence only for words the message says more than once", () => {
+		const answer = find("[data-transcript-markdown]");
+		answer.innerHTML = "<ul><li>Start small. Go in batches of 50 teams.</li><li>End at 50 teams</li></ul>";
+		drag(answer, "50 teams");
+		assert.deepEqual(picked[0]?.passage.around, { before: "Go in batches of ", after: "." });
+
+		drag(answer, "Start small");
+		assert.equal(picked[1]?.passage.around, undefined);
+	});
+
+	it("keeps the row of a table cell whose words the message repeats", () => {
+		const answer = find("[data-transcript-markdown]");
+
+		answer.innerHTML =
+			"<table><tbody><tr><td>Flag</td><td>Low</td></tr><tr><td>Cutover</td><td>Low</td></tr></tbody></table>";
+
+		drag(answer, "Low");
+		assert.deepEqual(picked[0]?.passage.around, { before: "Flag | ", after: "" });
 	});
 
 	it("picks a passage of my own message and of someone else's, with who wrote it", () => {

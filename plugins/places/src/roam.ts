@@ -19,10 +19,11 @@ import { SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import { placesPlugin } from "../plugin.ts";
 import type { WantedModel } from "./place-file.ts";
 
-/** A place as the caller sees it now: its name and parent. */
+/** A place as the caller sees it now: its name, parent and whether it is Private. */
 export interface LivePlace {
 	readonly name: string;
 	readonly parent: string;
+	readonly private: boolean;
 }
 
 /** `workspace`'s live name and parent, `undefined` when the caller isn't present there (Private, gone). */
@@ -31,7 +32,7 @@ export async function livePlace(workspace: string, ctx: Ctx<PiRoamPrincipal>): P
 		const held = await ctx.get(Workspace, { workspace: workspace as WorkspaceId });
 		const info = held.info.value;
 
-		return info.present ? { name: info.name, parent: info.parent ?? "" } : undefined;
+		return info.present ? { name: info.name, parent: info.parent ?? "", private: info.private } : undefined;
 	} catch {
 		return undefined;
 	}

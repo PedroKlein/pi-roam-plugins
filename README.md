@@ -1,24 +1,61 @@
 # pi-roam-plugins
 
-Plugins for [Pi Roam](https://pi.dev), by Pedro Klein. Each folder in `plugins/` is one plugin, installed into a Pi
-as a folder source.
+Plugins for [Pi Roam](https://pi.dev), by Pedro Klein. Each folder in `plugins/` is one plugin with a readme: what it is
+for, how to use it, and pictures of it.
+
+![An agent asks with a form and keeps working](plugins/ask/images/form.webp)
+
+**Decide and steer**
 
 | Plugin | What it does |
 | --- | --- |
-| `pedroklein.places` (coming) | **Profiles** and **Workstreams**: places with no folder of their own, configured from a folder you can share (instructions, skills, MCP servers, model defaults), with a project memory and the repos a workstream works on |
-| [`pedroklein.gateway`](plugins/gateway/README.md) | **Model gateway**: stable model names (`heavy-1`, `light-2`) that run on whichever of your model providers can answer, with failover, pinning and shared rests |
-| [`pedroklein.ask`](plugins/ask) | Agents ask with a form (options, notes, several questions at once) and keep working until you answer; explain any question or option in private first |
-| `pedroklein.browser` | **Browser**: a headless browser for agents through [agent-browser](https://github.com/vercel-labs/agent-browser), one per session: open, snapshot, click, fill, read, screenshot; a switch per tool |
-| `pedroklein.themes` | **Themes**: draws Pi in the colours of the [`themes` CLI](https://github.com/PedroKlein/tools/tree/main/cmd/themes)'s active theme and follows every switch |
+| [Ask](plugins/ask/README.md) | Agents ask with a form and keep working until you answer. Have any option explained in private first. |
+| [Plan](plugins/plan/README.md) | Agents keep a plan you can watch and change. Your steps arrive in the Inbox. |
+| [Tree](plugins/tree/README.md) | Go back to any message and send it differently. Keep every way in one tree and switch between them. |
+| [Annotate](plugins/annotate/README.md) | Mark up an agent's answer like a document and send all your notes in one message. |
+| [ADHD](plugins/adhd/README.md) | Ask on the side while the agent works, write anything down and find it on one Desk, and read where you were when you come back. |
+
+**Let agents work, safely**
+
+| Plugin | What it does |
+| --- | --- |
+| [Guard](plugins/guard/README.md) | Risky commands (force push, recursive delete, secret files) wait until you allow or deny them. |
+| [Coordinator](plugins/coordinator/README.md) | One long chat that hands work to sessions of their own and gets their results back. |
+| [Routines](plugins/routines/README.md) | Work that starts by itself, on a schedule or when something happens, with limits on what each run may do. |
+| [Web](plugins/web/README.md) | Agents search the web with the providers you choose. Each number in an answer opens the passage behind it. |
+| [Browser](plugins/browser/README.md) | A browser for agents, which you can watch and take over. |
+| [Away](plugins/away/README.md) | Mac notifications when an agent asks, finishes or fails, and a Mac that stays awake meanwhile. |
+| [Pets](plugins/pets/README.md) | A small pet of your own that brings you the questions agents ask, and has a life of its own meanwhile. |
+
+**Set up Pi your way**
+
+| Plugin | What it does |
+| --- | --- |
+| [Places](plugins/places/README.md) | Profiles and Workstreams: places for work that spans repos, with a memory and shared settings. Sessions start in the repo your message names. |
+| [Repos](plugins/repos/README.md) | The code your repos depend on, at the version they use, for agents to read and take notes on. |
+| [Gateway](plugins/gateway/README.md) | Stable model names that run on whichever of your providers can answer. |
+| [Titles](plugins/titles/README.md) | Short written session titles, always in sight above the chat. |
+| [Themes](plugins/themes/README.md) | Draws Pi in the colours of your terminal's theme. |
+
+They are tested on Pi Roam 1.12.0. Each works without the others.
 
 ## Install a plugin
 
-In Pi: Plugins → Add plugin → the plugin's folder (`…/pi-roam-plugins/plugins/<name>`), or
-`pi-roam plugin install <folder>`.
+1. Clone this repository on the machine Pi runs on:
+
+   ```sh
+   git clone https://github.com/PedroKlein/pi-roam-plugins
+   ```
+
+2. In Pi: Plugins → Add plugin → the plugin's folder (`…/pi-roam-plugins/plugins/<name>`), or
+   `pi-roam plugin install <folder>`.
+
+A plugin runs with Pi's own rights on that machine, so read what you install. To update, pull the repository and press
+Apply on the Plugins page.
 
 ## Develop
 
-Pi Roam isn't on npm yet, so the plugins compile and test against the runtime the Pi desktop app ships:
+The plugins compile and test against the runtime the Pi desktop app ships, the one they run on:
 
 ```sh
 npm run setup          # npm install, then link the running Pi Roam into node_modules (again after a Pi update)
@@ -36,6 +73,9 @@ owner) when `CHROMIUM_BIN` is set; `scripts/env.sh` sets it to Playwright's head
 saves a screenshot to `/tmp/pi-roam-shots/`, and a failed wait saves one there too. Agent tests run on a fake model
 (`testHarness`, `testModelProvider`): no keys, no network. See `plugins/places/test/look.test.ts` and `tools.test.ts`.
 
+`npm run test:page` runs the `*.test.tsx` files inside a page of the same Chromium (`componentPage`). It needs Pi Roam
+1.12.0 or later.
+
 ### Try it in a lab Pi
 
 A lab Pi is a second, throwaway Pi with these plugins, apart from the one you work in. Use it to click through a
@@ -52,4 +92,19 @@ scripts/lab.sh down    # stop it and delete its folder
 **Fake models** (Pi Roam's test model provider, renamed): add it from the model picker ("Add a model provider", then
 `lab.faux-model.faux`), pick `faux-1`, and every message gets the answer "ok". No keys, no network.
 
-See [AGENTS.md](AGENTS.md) for the conventions.
+### Pictures and the docs site
+
+`npm run shots` takes every picture in the readmes again (`PLUGIN=ask npm run shots` for one plugin). Like the browser
+tests, it opens a fresh Pi with demo data and a fake model in a headless Chromium (`shots/<plugin>.shots.ts`), and
+writes to `plugins/<plugin>/images/`. The browser pictures also need `agent-browser`.
+
+The site is made from these readmes, so there is one text to change:
+
+```sh
+cd site
+npm ci
+npm run dev    # look at it while you write
+npm run build  # what gets published; fails on a dead link
+```
+
+See [AGENTS.md](https://github.com/PedroKlein/pi-roam-plugins/blob/main/AGENTS.md) for the conventions.

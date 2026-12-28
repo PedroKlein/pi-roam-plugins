@@ -1,10 +1,21 @@
 // The prompt sections: every config folder above the session (its skills, in Roam's own skills format; its references
 // and connections; its instructions.md reaches the prompt as a native Instructions item the plugin keeps), outermost first; the nearest
 // workstream's memory, with the workstreams it sits in; its repos with their local folders.
+
+import type { Static } from "@earendil-works/pi-roam/v1";
 import { withTicks } from "@earendil-works/pi-roam/v1";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing } from "@earendil-works/pi-roam/v1/worker/harness";
-import type { ConfigKind, MemoryKind, ReposKind } from "../contract.ts";
+import { getThingWith } from "@earendil-works/pi-roam/v1/worker/harness";
+import {
+	type Around,
+	type ConfigKind,
+	IndexKind,
+	type LinkReference,
+	type MemoryKind,
+	type ReposKind,
+} from "../contract.ts";
+import { held } from "./held.ts";
 
 const REPOS_TTL_MS = 60_000;
 
@@ -69,7 +80,7 @@ function escapeXml(text: string): string {
 		.replaceAll("'", "&apos;");
 }
 
-/** Each config folder above, outermost first: its references and connections. */
+/** Each config folder above, outermost first: its references, links and connections. */
 export function configSection(things: readonly HeldThing<typeof ConfigKind>[]): PromptSection {
 	return {
 		key: "pedroklein-places-config",
@@ -83,13 +94,17 @@ export function configSection(things: readonly HeldThing<typeof ConfigKind>[]): 
 					continue;
 				}
 
-				const { references = [], connections = [] } = await chord(async (ctx) => read.prompt(ctx), context);
+				const {
+					references = [],
+					links = [],
+					connections = [],
+				} = await chord(async (ctx) => read.prompt(ctx), context);
 
-				if (references.length === 0 && connections.length === 0) {
+				if (references.length + links.length + connections.length === 0) {
 					continue;
 				}
 
-				parts.push(`# From config folder ${read.folder.value}`, ...linkLines(references, connections), "");
+				parts.push(`# From config folder ${read.folder.value}`, ...linkLines(references, links, connections), "");
 			}
 
 			return parts.length === 0 ? undefined : parts.join("\n").trim();
@@ -97,9 +112,10 @@ export function configSection(things: readonly HeldThing<typeof ConfigKind>[]): 
 	};
 }
 
-/** Lines for references (with their folders) and connections; none when there are neither. */
+/** Lines for references (repos with their folders, then pages) and connections; none when there are none. */
 function linkLines(
 	references: readonly { repo: string; reason: string; path: string }[],
+	links: readonly PageLink[],
 	connections: readonly { from: string; to: string; kind: string; note: string }[],
 ): string[] {
 	const lines: string[] = [];
@@ -112,6 +128,18 @@ function linkLines(
 				(r) =>
 					`- ${r.repo}: ${r.path === "" ? "`repos` doesn't find it on this machine" : r.path}` +
 					(r.reason === "" ? "" : ` (${r.reason})`),
+			),
+		);
+	}
+
+	if (links.length > 0) {
+		lines.push(
+			"",
+			"Links (pages to open when a task needs them):",
+			...links.map(
+				(l) =>
+					`- ${l.name}${l.repo === undefined ? "" : `, about ${l.repo}`}: ${l.url}` +
+					(l.reason === "" ? "" : ` (${l.reason})`),
 			),
 		);
 	}
@@ -140,7 +168,11 @@ export function memorySection(things: readonly HeldThing<typeof MemoryKind>[]): 
 			}
 
 			const text = read.text.value.trim();
-			const outer = things.slice(0, -1).map((t) => t.workspace);
+			const nested = things.length > 1;
+
+			if (held.memory !== undefined) {
+				held.memory.shown = text;
+			}
 
 			const lines = [
 				"# Workstream memory",
@@ -151,11 +183,12 @@ export function memorySection(things: readonly HeldThing<typeof MemoryKind>[]): 
 				text === "" ? "(empty so far)" : text,
 			];
 
-			if (outer.length > 0) {
+			if (nested) {
 				lines.push(
 					"",
-					`This workstream sits inside workstreams ${outer.join(", ")} (outermost first). Their memory and repos ` +
-						"aren't shown here: read them with pedroklein__places__tools__read({ workstream }) when you need more.",
+					"This workstream sits inside other workstreams, listed with your repos under " +
+						'"Workstreams around this one"; read their memory with pedroklein__places__tools__read({ workstream }) ' +
+						"when you need it.",
 				);
 			}
 
@@ -180,19 +213,21 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 
 			const repos = [...read.repos.value];
 			const references = [...read.references.value];
+			const links = [...read.links.value];
 			const connections = [...read.connections.value];
-			const key = JSON.stringify([repos, references, connections]);
+			const nearby = await chord(async (ctx) => aroundOf(nearest.thing, ctx), context);
+			const key = JSON.stringify([repos, references, links, connections, nearby]);
 
 			if (cache?.key === key && Date.now() - cache.at < REPOS_TTL_MS) {
 				return cache.text;
 			}
 
-			const edit = withTicks(nearest.ref, "edit");
+			const find = withTicks(nearest.ref, "find");
 
 			const local =
-				edit === undefined
+				find === undefined
 					? []
-					: await chord(async (ctx) => edit.local({ query: "" }, ctx), context).catch(() => []);
+					: await chord(async (ctx) => find.local({ query: "" }, ctx), context).catch(() => []);
 
 			const pathOf = (repo: string): string => local.find((l) => l.identity === repo)?.path ?? "";
 
@@ -206,13 +241,15 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 				"# Workstream repos",
 				"The repos this workstream works on, with their local folders. Work in a repo's folder or a worktree " +
 					"(`repos wt`). Change the list with pedroklein__places__tools__track / __untrack; references (repos " +
-					"to read, not change) with __reference / __unreference; how repos relate with __connect / __disconnect.",
+					"and pages to read, not change) with __reference / __unreference; how repos relate with __connect / __disconnect.",
 				"",
 				...(lines.length === 0 ? ["(none yet)"] : lines),
 				...linkLines(
 					references.map((r) => ({ ...r, path: pathOf(r.repo) })),
+					links,
 					connections,
 				),
+				...aroundLines(nearby, pathOf),
 			].join("\n");
 
 			cache = { at: Date.now(), key, text };
@@ -220,4 +257,78 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 			return text;
 		},
 	};
+}
+
+type PageLink = Static<typeof LinkReference>;
+
+type AroundValue = Static<typeof Around>;
+
+type Neighbour = AroundValue["outer"][number];
+
+const NO_LINKS = { links: [], connections: [] };
+
+const NOBODY_AROUND: AroundValue = { outer: [], inner: [], referenced: [], connected: [] };
+
+/** The workstreams around the one `repos` belongs to, from the index; none while it can't be read. */
+async function aroundOf(repos: string, ctx: Parameters<typeof getThingWith>[3]): Promise<AroundValue> {
+	if (held.index === undefined) {
+		return NOBODY_AROUND;
+	}
+
+	try {
+		return await (await getThingWith(IndexKind, held.index, "read", ctx)).around({ repos }, ctx);
+	} catch {
+		return NOBODY_AROUND;
+	}
+}
+
+/** Each workstream around this one: how it relates, its repos with their folders, its references. */
+function aroundLines(around: AroundValue, pathOf: (repo: string) => string): string[] {
+	const block = (n: Neighbour, role: string, { links, connections }: Pick<Neighbour, "links" | "connections">) => [
+		"",
+		`## ${n.name} (${n.workstream}): ${n.reason === "" ? role : `${role}, ${n.reason}`}`,
+		...n.repos.map((r) => `- ${r}: ${pathOf(r) === "" ? "`repos` doesn't find it on this machine" : pathOf(r)}`),
+		...linkLines(
+			n.references.map((r) => ({ ...r, path: pathOf(r.repo) })),
+			links,
+			connections,
+		),
+	];
+
+	const blocks = [
+		...around.outer.map((n) => block(n, "holds this one", n)),
+		...around.inner.map((n) => block(n, "inside this one", NO_LINKS)),
+		...around.referenced.map((n) => block(n, "referenced", NO_LINKS)),
+	];
+
+	const lines =
+		blocks.length === 0
+			? []
+			: [
+					"",
+					"# Workstreams around this one",
+					"Their repos are yours to work in too when a task reaches them. Read one's memory with " +
+						"pedroklein__places__tools__read({ workstream }); add a workstream to read with " +
+						"pedroklein__places__tools__reference({ workstream, reason }).",
+					...blocks.flat(),
+				];
+
+	return [...lines, ...connectedLines(around.connected)];
+}
+
+/** The other workstreams that connect with this one: only what joins them, as an agent reads the rest when it needs it. */
+function connectedLines(connected: readonly Neighbour[]): string[] {
+	return connected.length === 0
+		? []
+		: [
+				"",
+				"# Workstreams connected with this one",
+				"A change here can reach them, or theirs can reach you. Read one's repos and memory with " +
+					"pedroklein__places__tools__read({ workstream }).",
+				...connected.flatMap((n) => [
+					"",
+					`## ${n.name} (${n.workstream})${n.reason === "" ? "" : `: references this one, ${n.reason}`}`,
+					...linkLines([], [], n.connections),
+				]),
+			];
 }

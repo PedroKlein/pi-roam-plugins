@@ -3,5 +3,5 @@
 	"name": "pedroklein.browser",
 	"version": "0.1.0",
 	"title": "Browser",
-	"description": "A headless browser for agents, through agent-browser: open pages, read and snapshot them, click, fill and take screenshots, one browser per session."
+	"description": "A headless browser for agents, through agent-browser: open pages, read and snapshot them, click, fill and take screenshots, one browser per agent."
 }

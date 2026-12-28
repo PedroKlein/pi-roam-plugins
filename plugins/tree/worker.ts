@@ -1,0 +1,217 @@
+// The plugin on a session's worker: the branches of its chat, live, and what a person does with them.
+import { type Context, contribute, defineFacet, invalid, until } from "@earendil-works/pi-roam/v1";
+import { type ConversationKey, conversationId, conversationKey } from "@earendil-works/pi-roam/v1/harness";
+import {
+	admitBySessionAccess,
+	defineExtension,
+	type EntryId,
+	type EntryRecord,
+	type ExecutionEnv,
+	type Tx,
+} from "@earendil-works/pi-roam/v1/worker";
+import { HarnessPlugins, type OpenHarness, SessionHarness } from "@earendil-works/pi-roam/v1/worker/harness";
+import { Tree } from "./contract.ts";
+import { treePlugin } from "./plugin.ts";
+import { followBranches, NamesDoc, saidIn } from "./src/branches.ts";
+import { appendCopies } from "./src/copying.ts";
+import { entriesFrom, entryAfter, entryBefore, isMessage } from "./src/entries.ts";
+import { movedEntry, summaryEntry } from "./src/notes.ts";
+import { SummarizeBranch } from "./src/summary.ts";
+import { addWorktree, inRepository } from "./src/worktree.ts";
+
+const OWN = { ownership: { kind: "ownerless" } } as const;
+
+export default defineFacet((host) => {
+	contribute(host, treePlugin.id("tasks"), (part) => {
+		part.contribute(HarnessPlugins, [defineExtension({ name: treePlugin.id("agent"), tasks: [SummarizeBranch] })]);
+	});
+
+	host.serve(
+		Tree,
+		(_params, _principal, _admitted, self) => {
+			const harness = self.registry(SessionHarness);
+			self.retryOn(harness);
+
+			const opened = async (context: Context): Promise<OpenHarness> => {
+				const open = await until(harness, (now) => now !== undefined, context);
+
+				if (open === undefined) {
+					throw invalid("args", "tree: the session has ended");
+				}
+
+				await open.ready(context);
+
+				return open;
+			};
+
+			const branches = self.follow(harness, async (open: OpenHarness, observer, context) =>
+				followBranches(open.durable, observer, context),
+			);
+
+			return {
+				branches: () => branches,
+				before: async ({ conversation, turn }, ctx) =>
+					(await opened(ctx)).durable.commit(async (tx) => {
+						const from = conversationId(conversation);
+						const said = saidIn(await messageAt(tx, turn));
+						const at = await entryBefore(tx, from, turn);
+
+						const { id } =
+							at === undefined ? await tx.createConversation(OWN) : await tx.forkConversation(from, at, OWN);
+
+						return { conversation: conversationKey(id), said };
+					}, ctx),
+				after: async ({ conversation, turn }, ctx) =>
+					(await opened(ctx)).durable.commit(async (tx) => {
+						const from = conversationId(conversation);
+						await messageAt(tx, turn);
+						const { id } = await tx.forkConversation(from, await entryAfter(tx, from, turn), OWN);
+
+						return { conversation: conversationKey(id) };
+					}, ctx),
+				rename: async ({ conversation, name }, ctx) =>
+					(await opened(ctx)).durable.commit(async (tx) => {
+						const { names } = await tx.doc(NamesDoc);
+
+						if (name.trim() === "") {
+							Reflect.deleteProperty(names, conversation);
+						} else {
+							names[conversation] = name.trim();
+						}
+
+						return null;
+					}, ctx),
+				summarize: async ({ left, to }, ctx) => {
+					await summarize((await opened(ctx)).durable, left, to, ctx);
+
+					return null;
+				},
+				copy: async ({ conversation, turn }, ctx) =>
+					(await opened(ctx)).durable.commit(async (tx) => {
+						const from = conversationId(conversation);
+						await messageAt(tx, turn);
+						const last = await entryAfter(tx, from, turn);
+						const entries: EntryRecord[] = [];
+
+						for await (const entry of entriesFrom(tx, from)) {
+							if (entry.id > last) {
+								break;
+							}
+
+							entries.push(entry);
+						}
+
+						return { entries };
+					}, ctx),
+				fill: async ({ entries, worktree }, ctx) => {
+					const { durable } = await opened(ctx);
+					const root = await durable.root(ctx);
+
+					return durable.commit(async (tx) => {
+						for await (const entry of entriesFrom(tx, root.id)) {
+							if (isMessage(entry)) {
+								throw invalid("args", "tree: the session has a chat already");
+							}
+						}
+
+						// Cast: `copy`'s answer, carried here by the page.
+						await appendCopies(tx, root.id, entries as EntryRecord[]);
+
+						if (worktree !== undefined) {
+							await tx.appendEntry(root.id, movedEntry(worktree, Date.now()));
+						}
+
+						return null;
+					}, ctx);
+				},
+				inRepository: async ({ conversation }, ctx) => {
+					const place = await placeOf(await opened(ctx), conversation, ctx);
+
+					return place !== undefined && (await inRepository(place.env, place.location.folder, ctx));
+				},
+				addWorktree: async ({ conversation, name }, ctx) => {
+					const place = await placeOf(await opened(ctx), conversation, ctx);
+
+					if (place === undefined) {
+						throw invalid("args", "tree: the branch works in no folder");
+					}
+
+					const made = await addWorktree(place.env, place.location.folder, name, ctx);
+
+					if ("error" in made) {
+						throw invalid("args", made.error);
+					}
+
+					return { ...place.location, folder: made.folder as typeof place.location.folder };
+				},
+			};
+		},
+		{ admit: admitBySessionAccess(Tree) },
+	);
+});
+
+type Durable = OpenHarness["durable"];
+
+async function messageAt(tx: Tx, turn: EntryId): Promise<EntryRecord> {
+	const entry = await tx.entry(turn);
+
+	if (entry === undefined || !isMessage(entry)) {
+		throw invalid("args", `tree: no message ${String(turn)} in this session`);
+	}
+
+	return entry;
+}
+
+async function placeOf(open: OpenHarness, conversation: ConversationKey, context: Context) {
+	const location = await open.location(conversation, context);
+	const env: ExecutionEnv | undefined = location === undefined ? undefined : await open.env(location, context);
+
+	return location === undefined || env === undefined ? undefined : { location, env };
+}
+
+async function summarize(
+	durable: Durable,
+	left: ConversationKey,
+	to: ConversationKey,
+	context: Context,
+): Promise<void> {
+	const from = conversationId(left);
+	const target = await durable.conversation(conversationId(to), context);
+
+	if (target === undefined) {
+		throw invalid("args", `tree: no conversation ${to} here`);
+	}
+
+	const task = await durable.commit(async (tx) => {
+		const shared = new Set<EntryId>();
+
+		for await (const { id } of entriesFrom(tx, target.id)) {
+			shared.add(id);
+		}
+
+		for await (const { id: since } of entriesFrom(tx, from)) {
+			if (!shared.has(since)) {
+				return tx.createTask(
+					SummarizeBranch,
+					{ since },
+					{ ownership: { kind: "conversation" }, conversationId: from, background: true },
+				);
+			}
+		}
+
+		return undefined;
+	}, context);
+
+	if (task === undefined) {
+		return;
+	}
+
+	const { outcome } = (await durable.waitForTask(task, context)).state;
+	const text = outcome.status === "completed" ? outcome.result.text : "";
+
+	if (text === "") {
+		throw invalid("args", "tree: the model wrote no summary");
+	}
+
+	await target.submit({ type: "write", entry: summaryEntry(text, Date.now()) }, context);
+}

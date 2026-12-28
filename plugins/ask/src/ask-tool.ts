@@ -11,7 +11,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { answered, type CodeModeTool, defineTool } from "@earendil-works/pi-roam/v1/worker/harness";
-import { Meanwhile, Question, ToolsKind } from "../contract.ts";
+import { Decide, Meanwhile, Question, ToolsKind } from "../contract.ts";
 import { questionsProblem } from "./answers.ts";
 import { type Asked, raise, Waiting } from "./waiting.ts";
 
@@ -32,11 +32,12 @@ export const askTool: CodeModeTool = defineTool({
 	parameters: obj({
 		questions: described(arr(Question, { min: 1, max: 10 }), "The form's questions, the most important first."),
 		meanwhile: opt(described(Meanwhile, "What you do until they answer, in a few words. Shown on the form.")),
+		decide: opt(Decide),
 		why: opt(described(str({ max: 4000 }), "Why you ask, when the questions don't make it plain.")),
 		to: opt(described(arr(PersonId), "People in this session to ask. Omit to ask the session's recipients.")),
 	}),
 	structuredOutputSchema: SessionRequestReceipt,
-	execute: async ({ questions, meanwhile, why, to }, api, context) => {
+	execute: async ({ questions, meanwhile, decide, why, to }, api, context) => {
 		const problem = questionsProblem(questions);
 
 		if (problem !== undefined) {
@@ -49,6 +50,7 @@ export const askTool: CodeModeTool = defineTool({
 			input: {
 				questions,
 				...(meanwhile === undefined ? {} : { meanwhile }),
+				...(decide === undefined ? {} : { decide }),
 				conversation: conversationKey(conversationId),
 			},
 			why: why ?? "",

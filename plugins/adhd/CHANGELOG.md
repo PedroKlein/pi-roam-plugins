@@ -1,0 +1,15 @@
+# Changelog
+
+## [0.1.0]
+
+- Ask about a session in a tab beside it while its agent works, from ⌘J, ⌘K, selected text or the + menu.
+- The side chat hears what the main chat did before each question, and only reads files.
+- Put an answer in the main chat's message, or start a session from it with a written brief.
+- Sum a whole side chat up into the main chat's message or a note.
+- Keep a message for later instead of sending it. It shows above the message box and is offered once the agent is done.
+- Keep notes for yourself in a session, also from a side chat's answer, and see them all in a tab.
+- Write anything down from anywhere with ⌘⇧K. It is kept first and then finds its place by itself.
+- See everything you kept on the Desk: todos, what comes back on a day, what to remember, and what waits in sessions.
+- Have one todo as Now, in sight in the sidebar, and break a todo up into small steps.
+- Read where you were when you come back to a session after a while.
+- A line under the message box tells of new answers and lists several side chats.

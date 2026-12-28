@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.coordinator",
+	"version": "0.1.0",
+	"title": "Coordinator",
+	"description": "One chat for a whole piece of work: it hands tasks to threads, sessions of their own, and tells you what comes back.",
+	"requires": ["pi.transcript", "pi.coding"]
+}

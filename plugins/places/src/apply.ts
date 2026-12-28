@@ -171,7 +171,8 @@ export async function followModels(root: WorkspaceId, store: Store, ctx: Ctx<PiR
 		queue.push(...rows.filter((r) => r.parent === at).map((r) => r.workspace));
 		const row = rows.find((r) => r.workspace === at);
 
-		if (row?.kind !== "workstream") {
+		// A workstream still being made is stored before it exists; its own apply follows once it's made.
+		if (row?.kind !== "workstream" || (await livePlace(at, ctx)) === undefined) {
 			continue;
 		}
 

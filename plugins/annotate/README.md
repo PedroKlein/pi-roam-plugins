@@ -1,17 +1,41 @@
 # Annotate
 
-Notes on a conversation, sent together. Select a passage of any message in a session (an agent's answer, my own
-message or someone else's), say what I want done with it, and keep reading. My notes wait in the message box and go
-out with my next message.
+Mark up an agent's answer like a document. Select a passage, say what you want done with it, and keep reading. Your
+notes wait in the message box and go out together with your next message.
 
-## Use it
+![Four notes on a plan: replace, comment, question and remove, waiting in the message box](images/notes.webp)
 
-1. Select words in a message. The note editor opens under them.
+## When it helps
+
+- **Reviewing a plan.** "Not 50 teams, 10. Not before March. 2% of what?" goes back as three notes, each on its passage,
+  and you don't have to describe which sentence you mean.
+- **Editing a text.** Replace and remove words in a draft the agent wrote.
+- **A long answer.** Note things as you read instead of keeping them in your head until the end.
+- **Working with others.** Note a passage of someone else's message; the agent is told who wrote it.
+
+## Install
+
+[Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/annotate`.
+
+## Write a note
+
+1. Select words in a message. A small bar opens above them; the selection stays, so Cmd/Ctrl+C still copies.
+
+   ![The bar over a selection: Comment, Replace, Remove, Question](images/select.webp)
+
 2. Pick what the note asks for: **Comment**, **Replace**, **Remove** or **Question**, and write it. Remove needs no
-   text. **Cmd/Ctrl+Enter** saves, **Escape** cancels.
-3. The passage stays highlighted and the note waits in the message box as a chip that says what it asks. Click the
-   highlight or the chip, or open the **Notes** button under the message box, to edit a note; the chip's × deletes it.
-4. Send. Whatever I typed goes with the notes.
+   text. **Cmd/Ctrl+Enter** or a click away keeps the note, **Escape** or Cancel drops what you typed.
+
+   ![Replacing the passage with other words](images/write.webp)
+
+3. The passage stays highlighted in its kind's colour (Remove is struck through) and the note waits in the message box
+   as a chip. Click the highlight or the chip, or open the **Notes** button under the message box, to edit a note; the
+   chip's × deletes it.
+4. Send. Whatever you typed goes with the notes.
+
+   ![The notes as one message, and the agent's answer to them](images/sent.webp)
+
+Notes live in the conversation's draft: they survive a reload on this device and are gone once sent.
 
 ## Pinpoint: notes on whole blocks
 
@@ -19,31 +43,36 @@ Pinpoint picks a whole block (a paragraph, list item, heading, quote, code block
 paragraph of a message) without a drag:
 
 - **Hold Cmd+Shift** (Ctrl+Shift off a Mac): the block under the pointer is framed; click it to note it. Pinpoint ends
-  when I let go, or at any other key, so shortcuts such as Cmd+Shift+P still work.
+  when you let go, or at any other key, so shortcuts such as Cmd+Shift+P still work.
 - **The Pinpoint button** (stacked blocks, next to Notes) keeps it on. Then **j**/**k** (or the arrows) move from block
   to block, **Enter** notes the framed one, **Escape** or the button again ends it.
 
+![Pinpoint frames the list item under the pointer](images/pinpoint.webp)
+
 A code block is sent as code inside the quote.
 
-Notes live in the conversation's draft: they survive a reload on this device and are gone once sent.
+On a phone, turn Pinpoint on and tap a block:
+
+<img src="./images/phone.webp" alt="A note on a list item, on a phone" width="300">
 
 ## What the agent gets
 
 Each note is a quote of the passage and one labelled line. A passage that isn't the agent's own says who wrote it.
+Words the message says more than once come with their sentence (a table cell with its row), the noted ones in brackets.
 
 ```markdown
-> 50 teams
+> Week two: everyone else, in batches of [50 teams]
 
-**Replace with:** 10 teams
+Replace [50 teams] with: 10 teams
 
 > daily sign-ins
 
-**Remove this.**
+Remove this.
 
 > Keep the old API for now.
-> — Anna
+> — Ben
 
-**Question:** for how long?
+Question: for how long?
 ```
 
 No ids or offsets are sent.

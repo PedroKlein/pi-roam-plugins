@@ -1,13 +1,15 @@
 // The page's end of the view socket (`server.ts`): connected while the pane shows, again after each close, a fresh
-// signed address per attempt. It tells the pane each frame and the page's address, and sends the person's input
-// while they drive.
+// signed address per attempt. It tells the pane each frame, and sends the person's input while they drive.
 
 /** What the view tells the pane. */
 export interface LiveEvents {
 	readonly onFrame: (src: string) => void;
-	readonly onAddress: (url: string) => void;
-	readonly onConnected: (connected: boolean) => void;
+	readonly onState: (state: LiveState) => void;
 }
+
+/** Whether there is a browser to see: `off` when none runs, `missing` when agent-browser isn't installed,
+ * `hidden` from this Viewer. */
+export type LiveState = "connecting" | "on" | "off" | "missing" | "hidden";
 
 /** A key event as the view reads it. */
 export interface KeyLike {
@@ -27,18 +29,24 @@ interface Device {
 }
 
 const AGAIN_MS = 2000;
+const CLOSE_NOT_INSTALLED = 4002;
+const COMPOSING_KEY_CODE = 229;
+const KEY_CODES = { Tab: 9, Enter: 13, Escape: 27 } as const;
+const NO_MODIFIERS = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false } as const;
+
+/** Answers the socket's address, `null` when it is hidden from this person, or nothing when it was refused this time. */
+type Watch = () => Promise<string | null | undefined>;
 
 /** A session's live view (see the file's head). */
 export class LiveView {
-	readonly #watch: () => Promise<string | undefined>;
+	readonly #watch: Watch;
 	readonly #events: LiveEvents;
 	#socket: WebSocket | undefined;
 	#timer: ReturnType<typeof setTimeout> | undefined;
 	#stopped = true;
 	#device: Device = { width: 1280, height: 720 };
 
-	/** `watch` answers the socket's address, or nothing when it was refused this time. */
-	constructor(watch: () => Promise<string | undefined>, events: LiveEvents) {
+	constructor(watch: Watch, events: LiveEvents) {
 		this.#watch = watch;
 		this.#events = events;
 	}
@@ -95,11 +103,21 @@ export class LiveView {
 		});
 	}
 
-	/** Text that arrived without its keys (a paste, an input method): typed into the page as it is. */
+	/**
+	 * Text that arrived without its keys (a paste, an input method), a character per message, as the browser takes no
+	 * more at once. A last line end is left out: in a one-line field it would send the form.
+	 */
 	text(text: string): void {
-		if (text !== "") {
-			this.#send({ type: "input_keyboard", eventType: "char", text });
+		for (const character of text.replace(/[\r\n]+$/, "").replaceAll(/\r?\n/g, "\r")) {
+			this.#send({ type: "input_keyboard", eventType: "char", text: character });
 		}
+	}
+
+	/** One of the keys a phone's keyboard lacks, pressed. */
+	press(key: keyof typeof KEY_CODES): void {
+		const pressed = { key, code: key, keyCode: KEY_CODES[key], ...NO_MODIFIERS };
+		this.key("keyDown", pressed);
+		this.key("keyUp", pressed);
 	}
 
 	#send(message: object): void {
@@ -115,7 +133,11 @@ export class LiveView {
 			return;
 		}
 
-		if (url === undefined) {
+		if (url === null) {
+			this.#events.onState("hidden");
+		}
+
+		if (url === undefined || url === null) {
 			this.#again();
 
 			return;
@@ -125,7 +147,6 @@ export class LiveView {
 		this.#socket = socket;
 
 		socket.onopen = () => {
-			this.#events.onConnected(true);
 			socket.send(JSON.stringify({ type: "config", maxFps: 15 }));
 		};
 
@@ -133,11 +154,16 @@ export class LiveView {
 			this.#heard(parsed(event.data));
 		};
 
-		socket.onclose = () => {
-			this.#events.onConnected(false);
+		socket.onclose = ({ code }) => {
+			if (this.#socket !== socket) {
+				return;
+			}
 
-			if (this.#socket === socket) {
-				this.#socket = undefined;
+			this.#socket = undefined;
+
+			if (code === CLOSE_NOT_INSTALLED) {
+				this.#events.onState("missing");
+			} else {
 				this.#again();
 			}
 		};
@@ -155,14 +181,8 @@ export class LiveView {
 				this.#device = sizeOf(message["metadata"]) ?? this.#device;
 				this.#events.onFrame(`data:image/jpeg;base64,${String(message["data"])}`);
 				break;
-			case "url":
-				if (typeof message["url"] === "string") {
-					this.#events.onAddress(message["url"]);
-				}
-
-				break;
-			case "tabs":
-				this.#events.onAddress(activeUrl(message["tabs"]) ?? "");
+			case "status":
+				this.#events.onState(message["connected"] === true ? "on" : "off");
 				break;
 			default:
 				break;
@@ -205,14 +225,14 @@ function sizeOf(metadata: unknown): Device | undefined {
 		: undefined;
 }
 
-function activeUrl(tabs: unknown): string | undefined {
-	if (!Array.isArray(tabs)) {
-		return undefined;
-	}
+/**
+ * Whether the browser that shows the pane makes text of this key itself (a paste, an input method, a phone's
+ * keyboard), which then arrives as input, not as a key.
+ */
+export function arrivesAsText(event: KeyLike): boolean {
+	const pastes = event.key.toLowerCase() === "v" && !event.altKey && (event.metaKey || event.ctrlKey);
 
-	const active = (tabs as { active?: unknown; url?: unknown }[]).find((tab) => tab.active === true);
-
-	return typeof active?.url === "string" ? active.url : undefined;
+	return pastes || event.keyCode === COMPOSING_KEY_CODE || event.key === "Unidentified";
 }
 
 /** The text a key types: a character, Enter's carriage return; none for the others. */

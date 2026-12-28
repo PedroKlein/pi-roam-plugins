@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.routines",
+	"version": "0.1.0",
+	"title": "Routines",
+	"description": "Work that starts by itself: on a schedule, once, or by a press. An agent drafts a routine, you turn it on. Each says what its runs may use, and keeps their history.",
+	"requires": ["pi.transcript", "pi.coding"]
+}

@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.plan",
+	"version": "0.1.0",
+	"title": "Plan",
+	"description": "A plan the agent keeps while it works: steps, what each waits for and what came out. Steps only you can do wait in your Inbox. A plan in a workstream is shared by its sessions.",
+	"requires": ["pi.transcript"]
+}

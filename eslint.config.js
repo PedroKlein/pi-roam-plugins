@@ -17,12 +17,13 @@ const PLUGIN_IMPORTS = {
 			message:
 				"Plugins import Pi Roam only through @earendil-works/pi-roam/v1/* and the host packages (elanor-react, elanor-icons-react, elanor-markdown/react).",
 		},
-		{ regex: "^\\.\\./\\.\\./", message: "A plugin doesn't import files outside its own folder." },
+		{ regex: "^\\.\\./\\.\\./(?!\\.\\./testing/)", message: "A plugin doesn't import files outside its own folder." },
 	],
 };
 
 export default tseslint.config(
-	{ ignores: ["**/node_modules/", "scripts/"] },
+	// site/ has its own node_modules, so its types do not resolve from here.
+	{ ignores: ["**/node_modules/", "scripts/", "site/"] },
 	js.configs.recommended,
 	tseslint.configs.strictTypeChecked,
 	tseslint.configs.stylisticTypeChecked,
@@ -119,7 +120,7 @@ export default tseslint.config(
 	},
 	{
 		// node:test's describe and it return promises the runner awaits.
-		files: ["plugins/*/test/**/*"],
+		files: ["plugins/*/test/**/*", "shots/**/*"],
 		rules: {
 			"@typescript-eslint/no-floating-promises": [
 				"error",

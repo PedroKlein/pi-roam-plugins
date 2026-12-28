@@ -47,6 +47,20 @@ export interface WantedReference {
 	readonly reason: string;
 }
 
+/** A page to read, why, and the repo it is about, if only one. */
+export interface WantedLink {
+	readonly url: string;
+	readonly name: string;
+	readonly reason: string;
+	readonly repo?: string;
+}
+
+/** Another workstream to read, by its `place.json` id, and why. */
+export interface WantedWorkstream {
+	readonly id: string;
+	readonly reason: string;
+}
+
 /** How one repo relates to another: `from` `kind` `to`, with a note. */
 export interface WantedConnection {
 	readonly from: string;
@@ -76,7 +90,9 @@ export interface PlaceMeta {
 	readonly name?: string;
 	readonly repos: readonly string[];
 	readonly references: readonly WantedReference[];
+	readonly links: readonly WantedLink[];
 	readonly connections: readonly WantedConnection[];
+	readonly workstreams: readonly WantedWorkstream[];
 	readonly model?: WantedModel;
 }
 
@@ -87,7 +103,12 @@ export interface PlaceFile {
 	readonly problems: readonly string[];
 }
 
-const META_KEYS = ["$schema", "id", "kind", "name", "repos", "references", "connections", "model"];
+const META_KEYS = ["$schema", "id", "kind", "name", "repos", "references", "connections", "workstreams", "model"];
+
+const FILE_ID = /^[\w.-]{1,100}$/;
+
+/** A web page's address. */
+export const WEB_ADDRESS = /^https?:\/\/[^\s/]+\S*$/;
 
 const IDENTITY = /^[^/\s]+\/[^/\s]+\/[^/\s]+$/;
 
@@ -142,18 +163,19 @@ export function parsePlaceFile(text: string): PlaceFile {
 	return { meta, items, problems };
 }
 
-const NO_META: PlaceMeta = { repos: [], references: [], connections: [] };
+const NO_META: PlaceMeta = { repos: [], references: [], links: [], connections: [], workstreams: [] };
 
 function metaOf(json: Record<string, unknown>, problems: string[]): PlaceMeta {
 	const { id, kind, name, repos, model } = json;
 
 	const meta: { -readonly [K in keyof PlaceMeta]: PlaceMeta[K] } = {
 		repos: [],
-		references: referencesOf(json["references"], problems),
+		...referencesOf(json["references"], problems),
 		connections: connectionsOf(json["connections"], problems),
+		workstreams: workstreamsOf(json["workstreams"], problems),
 	};
 
-	if (typeof id === "string" && /^[\w.-]{1,100}$/.test(id)) {
+	if (typeof id === "string" && FILE_ID.test(id)) {
 		meta.id = id;
 	} else if (id !== undefined) {
 		problems.push("place.json: id must be 1 to 100 letters, digits, '.', '_' or '-'");
@@ -190,30 +212,66 @@ function metaOf(json: Record<string, unknown>, problems: string[]): PlaceMeta {
 	return meta;
 }
 
-function referencesOf(value: unknown, problems: string[]): WantedReference[] {
+function referencesOf(value: unknown, problems: string[]): Pick<PlaceMeta, "references" | "links"> {
+	const references: WantedReference[] = [];
+	const links: WantedLink[] = [];
+
+	if (value !== undefined && !Array.isArray(value)) {
+		problems.push("place.json: references must be a list");
+	}
+
+	for (const entry of Array.isArray(value) ? (value as unknown[]) : []) {
+		const { repo, url, name, reason } = isRecord(entry) ? entry : {};
+		const why = typeof reason === "string" ? reason.slice(0, 500) : "";
+
+		const known = typeof repo === "string" && IDENTITY.test(repo) ? { repo } : undefined;
+
+		if (url === undefined && known !== undefined) {
+			references.push({ ...known, reason: why });
+		} else if (
+			isAddress(url) &&
+			typeof name === "string" &&
+			name.trim() !== "" &&
+			(repo === undefined || known !== undefined)
+		) {
+			links.push({ url, name: name.trim().slice(0, 100), reason: why, ...known });
+		} else {
+			problems.push(
+				'place.json: each reference needs a "repo" (host/owner/repo), or a "url" (https://…) and its "name" (with the ' +
+					'"repo" it is about, if only one), and an optional "reason"',
+			);
+		}
+	}
+
+	return { references, links };
+}
+
+function isAddress(value: unknown): value is string {
+	return typeof value === "string" && value.length <= 2000 && WEB_ADDRESS.test(value);
+}
+
+function workstreamsOf(value: unknown, problems: string[]): WantedWorkstream[] {
 	if (value === undefined) {
 		return [];
 	}
 
-	const list = Array.isArray(value) ? (value as unknown[]) : [];
+	if (!Array.isArray(value)) {
+		problems.push("place.json: workstreams must be a list");
 
-	const out = list.flatMap((entry): WantedReference[] => {
-		if (isRecord(entry) && typeof entry["repo"] === "string" && IDENTITY.test(entry["repo"])) {
+		return [];
+	}
+
+	return (value as unknown[]).flatMap((entry): WantedWorkstream[] => {
+		if (isRecord(entry) && typeof entry["id"] === "string" && FILE_ID.test(entry["id"])) {
 			const reason = typeof entry["reason"] === "string" ? entry["reason"].slice(0, 500) : "";
 
-			return [{ repo: entry["repo"], reason }];
+			return [{ id: entry["id"], reason }];
 		}
 
-		problems.push('place.json: each reference needs a "repo" (host/owner/repo) and an optional "reason"');
+		problems.push('place.json: each workstream needs an "id" (another place.json\'s id) and an optional "reason"');
 
 		return [];
 	});
-
-	if (!Array.isArray(value)) {
-		problems.push("place.json: references must be a list");
-	}
-
-	return out;
 }
 
 function connectionsOf(value: unknown, problems: string[]): WantedConnection[] {

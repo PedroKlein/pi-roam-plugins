@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Answers say who gave them, in the conversation and to the agent.
+- Questions can be put to a vote: a majority, or everyone.
+
 ## [0.1.0]
 
 - Agents ask with a form (one option, several, or a text; descriptions, recommended options, notes, several questions

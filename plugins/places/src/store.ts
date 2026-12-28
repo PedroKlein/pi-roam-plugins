@@ -16,7 +16,7 @@ import {
 	type Static,
 	str,
 } from "@earendil-works/pi-roam/v1";
-import { ApplyReport, RepoConnection, RepoReference } from "../contract.ts";
+import { ApplyReport, LinkReference, RepoConnection, RepoReference, WorkstreamLink } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
 
 /** A place as the index reads it, with its workstream's memory and repos. */
@@ -45,8 +45,9 @@ const NO_REPORT: Report = { at: 0, applied: [], problems: [] };
 type Report = Static<typeof ApplyReport>;
 
 /** The plugin's store: its rows, their named queries and every write. */
+// Version 2 added the workstreams a workstream references, version 3 the pages.
 export const PlacesStore = placesPlugin.local("store", {
-	version: 1,
+	version: 3,
 	params: {},
 	members: {
 		memories: queries(obj({ text: str() }), { one: obj({ thing: str() }) }),
@@ -59,6 +60,11 @@ export const PlacesStore = placesPlugin.local("store", {
 			obj({ workspace: str() }),
 			obj({ references: arr(RepoReference), connections: arr(RepoConnection) }),
 		),
+		/** Every workstream's references and connections, by workspace. */
+		allLinks: method(
+			obj({}),
+			arr(obj({ workspace: str(), references: arr(RepoReference), connections: arr(RepoConnection) })),
+		),
 		/** Replaces a repos thing's references and connections. */
 		setLinks: method(
 			obj({
@@ -69,9 +75,22 @@ export const PlacesStore = placesPlugin.local("store", {
 			}),
 			nul(),
 		),
+		workstreamLinks: queries(obj({ workstreams: arr(WorkstreamLink) }), { one: obj({ thing: str() }) }),
+		/** Every workstream's references to other workstreams, by workspace. */
+		allWorkstreamLinks: method(obj({}), arr(obj({ workspace: str(), workstreams: arr(WorkstreamLink) }))),
+		/** The workstream a repos thing belongs to: `""` when none. */
+		reposPlace: method(obj({ thing: str() }), str()),
+		/** Replaces a repos thing's references to other workstreams. */
+		setWorkstreamLinks: method(obj({ thing: str(), workspace: str(), workstreams: arr(WorkstreamLink) }), nul()),
+		pageLinks: queries(obj({ links: arr(LinkReference) }), { one: obj({ thing: str() }) }),
+		/** The pages a workstream references. */
+		pageLinksAt: method(obj({ workspace: str() }), arr(LinkReference)),
+		/** Replaces the pages a repos thing references. */
+		setPageLinks: method(obj({ thing: str(), workspace: str(), links: arr(LinkReference) }), nul()),
 		configs: queries(obj({ workspace: str(), folder: str(), report: ApplyReport }), { one: obj({ thing: str() }) }),
 		putPlace: method(obj({ workspace: str(), kind: str(), parent: str(), name: str() }), nul()),
 		startMemory: method(obj({ thing: str(), workspace: str() }), nul()),
+		memoryOf: method(obj({ thing: str() }), str()),
 		setMemory: method(obj({ thing: str(), text: str() }), nul()),
 		startRepos: method(obj({ thing: str(), workspace: str(), repos: arr(str()) }), nul()),
 		setRepos: method(obj({ thing: str(), repos: arr(str()) }), nul()),
@@ -138,6 +157,18 @@ const Links = placesPlugin.table("links", {
 	key: ["thing"],
 });
 
+const WorkstreamLinks = placesPlugin.table("workstream-links", {
+	version: 1,
+	columns: { thing: str(), workspace: str(), workstreams: str() },
+	key: ["thing"],
+});
+
+const PageLinks = placesPlugin.table("page-links", {
+	version: 1,
+	columns: { thing: str(), workspace: str(), links: str() },
+	key: ["thing"],
+});
+
 const Follows = placesPlugin.table("follows", {
 	version: 1,
 	columns: { workspace: str(), own: bool(), last: str() },
@@ -161,6 +192,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		const fileIds = self.table(FileIds);
 		const follows = self.table(Follows);
 		const links = self.table(Links);
+		const workstreamLinks = self.table(WorkstreamLinks);
+		const pageLinks = self.table(PageLinks);
 
 		const write = async (ctx: Parameters<typeof self.tx>[1], fn: (tx: Tx) => void): Promise<null> =>
 			self.tx(async (tx) => {
@@ -201,6 +234,65 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				},
 				{ one: ({ thing }: { thing: string }) => query(Links).where((row) => eq(row.thing, thing)) },
 			),
+			workstreamLinks: self.queries(
+				workstreamLinks,
+				{ map: ({ workstreams }) => ({ workstreams: workstreamsOf(workstreams) }), reads: ["workstreams"] },
+				{
+					one: ({ thing }: { thing: string }) => query(WorkstreamLinks).where((row) => eq(row.thing, thing)),
+				},
+			),
+			allWorkstreamLinks: async (_args, ctx) =>
+				self.tx(async (tx) => {
+					const out = [];
+
+					for await (const row of tx.rows(workstreamLinks, query(WorkstreamLinks))) {
+						out.push({ workspace: row.workspace, workstreams: workstreamsOf(row.workstreams) });
+					}
+
+					return out;
+				}, ctx),
+			reposPlace: async ({ thing }, ctx) =>
+				self.tx(async (tx) => (await tx.get(repoLists, { thing }))?.workspace ?? "", ctx),
+			setWorkstreamLinks: async ({ thing, workspace, workstreams }, ctx) =>
+				self.tx(async (tx) => {
+					const list = await tx.get(repoLists, { thing });
+
+					tx.put(workstreamLinks, {
+						thing,
+						workspace: list?.workspace ?? workspace,
+						workstreams: JSON.stringify(workstreams),
+					});
+
+					return null;
+				}, ctx),
+			pageLinks: self.queries(
+				pageLinks,
+				{ map: ({ links: stored }) => ({ links: pageLinksOf(stored) }), reads: ["links"] },
+				{ one: ({ thing }: { thing: string }) => query(PageLinks).where((row) => eq(row.thing, thing)) },
+			),
+			pageLinksAt: async ({ workspace }, ctx) =>
+				self.tx(async (tx) => {
+					for await (const row of tx.rows(
+						pageLinks,
+						query(PageLinks).where((r) => eq(r.workspace, workspace)),
+					)) {
+						return pageLinksOf(row.links);
+					}
+
+					return [];
+				}, ctx),
+			setPageLinks: async ({ thing, workspace, links: wanted }, ctx) =>
+				self.tx(async (tx) => {
+					const list = await tx.get(repoLists, { thing });
+
+					tx.put(pageLinks, {
+						thing,
+						workspace: list?.workspace ?? workspace,
+						links: JSON.stringify(wanted),
+					});
+
+					return null;
+				}, ctx),
 			linksAt: async ({ workspace }, ctx) =>
 				self.tx(async (tx) => {
 					for await (const row of tx.rows(
@@ -214,6 +306,20 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					return { references: [], connections: [] };
+				}, ctx),
+			allLinks: async (_args, ctx) =>
+				self.tx(async (tx) => {
+					const out = [];
+
+					for await (const row of tx.rows(links, query(Links))) {
+						out.push({
+							workspace: row.workspace,
+							references: JSON.parse(row.references) as Static<typeof RepoReference>[],
+							connections: JSON.parse(row.connections) as Static<typeof RepoConnection>[],
+						});
+					}
+
+					return out;
 				}, ctx),
 			setLinks: async ({ thing, workspace, references, connections }, ctx) =>
 				self.tx(async (tx) => {
@@ -237,6 +343,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				write(ctx, (tx) => {
 					tx.put(memories, { thing, workspace, text: "" });
 				}),
+			memoryOf: async ({ thing }, ctx) =>
+				self.tx(async (tx) => (await tx.get(memories, { thing }))?.text ?? "", ctx),
 			setMemory: async ({ thing, text }, ctx) =>
 				write(ctx, (tx) => {
 					tx.update(memories, { thing }, { text });
@@ -307,6 +415,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.delete(fileIds, { workspace });
 					tx.delete(follows, { workspace });
 					tx.deleteWhere(links, (row) => eq(row.workspace, workspace));
+					tx.deleteWhere(workstreamLinks, (row) => eq(row.workspace, workspace));
+					tx.deleteWhere(pageLinks, (row) => eq(row.workspace, workspace));
 				}),
 			followOf: async ({ workspace }, ctx) =>
 				self.tx(async (tx) => {
@@ -409,6 +519,14 @@ function reposOf(text: string): string[] {
 	const parsed: JsonValue = JSON.parse(text) as JsonValue;
 
 	return Array.isArray(parsed) ? parsed.filter((r): r is string => typeof r === "string") : [];
+}
+
+function pageLinksOf(json: string): Static<typeof LinkReference>[] {
+	return JSON.parse(json) as Static<typeof LinkReference>[];
+}
+
+function workstreamsOf(text: string): Static<typeof WorkstreamLink>[] {
+	return JSON.parse(text) as Static<typeof WorkstreamLink>[];
 }
 
 function reportOf(text: string): Report {

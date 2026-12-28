@@ -3,9 +3,11 @@
 import { basename } from "node:path";
 import type { Ctx, PiRoamPrincipal, Reference, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { makeThing, makeWorkspace, type Things } from "@earendil-works/pi-roam/v1/server";
-import { ConfigKind, Profile, Workstream } from "../contract.ts";
+import { ConfigKind, type MemoryId, Profile, Workstream } from "../contract.ts";
 import { applyPlaceFile } from "./apply.ts";
 import { type PlaceExport, type PlaceTree, readInstructions, readPlaceJson, readTree, writeExport } from "./machine.ts";
+import { MemoryTexts } from "./memory-text.ts";
+import type { WantedWorkstream } from "./place-file.ts";
 import { instructionsAt, livePlace, makerOf } from "./roam.ts";
 import type { PlacesStore } from "./store.ts";
 
@@ -32,9 +34,52 @@ export async function importFolder(
 ): Promise<Imported> {
 	const tree = await readTree(folder);
 	const report: Imported = { workspace: "", made: [], updated: [], problems: [] };
-	const top = await importPlace(tree, parent, "", deps, report, ctx);
+	const linking: Linking[] = [];
+	const top = await importPlace(tree, parent, "", deps, { report, linking }, ctx);
+
+	// Once every place is in, so a workstream can reference one imported after it.
+	for (const { workspace, here, wanted } of linking) {
+		await linkWorkstreams(workspace, here, wanted, deps.store, report, ctx);
+	}
 
 	return { ...report, workspace: top };
+}
+
+/** A workstream of the import and the workstreams its `place.json` references. */
+interface Linking {
+	readonly workspace: WorkspaceId;
+	readonly here: string;
+	readonly wanted: readonly WantedWorkstream[];
+}
+
+/** Sets the workstreams `workspace` references to `wanted`, each found by its `place.json` id. */
+async function linkWorkstreams(
+	workspace: WorkspaceId,
+	here: string,
+	wanted: readonly WantedWorkstream[],
+	store: Store,
+	report: Imported,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<void> {
+	const at = await store.thingsAt({ workspace }, ctx);
+
+	if (at.repos === "") {
+		return;
+	}
+
+	const workstreams = [];
+
+	for (const { id, reason } of wanted) {
+		const found = await store.byFileId({ fileId: id }, ctx);
+
+		if (found === "" || found === workspace || (await store.kindOf({ workspace: found }, ctx)) !== "workstream") {
+			report.problems.push(`${here}: no other workstream has the place.json id "${id}" (left out)`);
+		} else {
+			workstreams.push({ workstream: found, reason });
+		}
+	}
+
+	await store.setWorkstreamLinks({ thing: at.repos, workspace, workstreams }, ctx);
 }
 
 async function importPlace(
@@ -42,7 +87,7 @@ async function importPlace(
 	parent: WorkspaceId,
 	path: string,
 	deps: Deps,
-	report: Imported,
+	{ report, linking }: { readonly report: Imported; readonly linking: Linking[] },
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<WorkspaceId> {
 	const { meta, problems } = tree.file;
@@ -75,6 +120,7 @@ async function importPlace(
 									...input,
 									repos: [...meta.repos],
 									references: [...meta.references],
+									links: [...meta.links],
 									connections: [...meta.connections],
 								},
 								by,
@@ -95,9 +141,15 @@ async function importPlace(
 		await adoptMemory(workspace, tree.memory, deps.store, ctx);
 	}
 
+	if (kind === "workstream") {
+		linking.push({ workspace, here, wanted: meta.workstreams });
+	} else if (meta.workstreams.length > 0) {
+		report.problems.push(`${here}: only a workstream references workstreams (left out)`);
+	}
+
 	for (const child of tree.children) {
 		try {
-			await importPlace(child, workspace, here, deps, report, ctx);
+			await importPlace(child, workspace, here, deps, { report, linking }, ctx);
 		} catch (error) {
 			report.problems.push(`${here} → ${basename(child.folder)}: ${messageOf(error)}`);
 		}
@@ -135,13 +187,15 @@ async function updatePlace(workspace: WorkspaceId, tree: PlaceTree, deps: Deps, 
 	}
 
 	if (at.repos !== "") {
-		const { repos, references, connections } = tree.file.meta;
+		const { repos, references, links, connections } = tree.file.meta;
 		await deps.store.setRepos({ thing: at.repos, repos: [...repos] }, ctx);
 
 		await deps.store.setLinks(
 			{ thing: at.repos, workspace, references: [...references], connections: [...connections] },
 			ctx,
 		);
+
+		await deps.store.setPageLinks({ thing: at.repos, workspace, links: [...links] }, ctx);
 	}
 }
 
@@ -151,7 +205,9 @@ async function adoptMemory(workspace: WorkspaceId, text: string, store: Store, c
 	const now = (await store.all({}, ctx)).find((row) => row.workspace === workspace)?.memory ?? "";
 
 	if (at.memory !== "" && now.trim() === "") {
-		await store.setMemory({ thing: at.memory, text: text.trim() }, ctx);
+		await MemoryTexts.writing(at.memory as MemoryId, "", { kind: "server" }, ctx, async (memory) =>
+			memory.setText(text.trim(), ctx),
+		);
 	}
 }
 
@@ -168,6 +224,8 @@ export async function exportPlace(
 	const rows = await store.all({}, ctx);
 	const byId = new Map(rows.map((row) => [row.workspace, row]));
 	const top = byId.get(workspace);
+	const linkedBy = new Map((await store.allWorkstreamLinks({}, ctx)).map((l) => [l.workspace, l.workstreams]));
+	const referring: { readonly placeJson: Record<string, unknown>; readonly workspace: string }[] = [];
 
 	if (top === undefined) {
 		throw new Error("Not a profile or workstream.");
@@ -192,13 +250,18 @@ export async function exportPlace(
 			delete placeJson["references"];
 			delete placeJson["connections"];
 
-			if (links.references.length > 0) {
-				placeJson["references"] = links.references;
+			const references = [...links.references, ...(await store.pageLinksAt({ workspace: row.workspace }, ctx))];
+
+			if (references.length > 0) {
+				placeJson["references"] = references;
 			}
 
 			if (links.connections.length > 0) {
 				placeJson["connections"] = links.connections;
 			}
+
+			delete placeJson["workstreams"];
+			referring.push({ placeJson, workspace: row.workspace });
 		}
 
 		const children = rows.filter((r) => r.parent === row.workspace);
@@ -216,7 +279,23 @@ export async function exportPlace(
 		};
 	};
 
-	return writeExport(folder, await build(top, ""));
+	const tree = await build(top, "");
+	const fileIds = new Map((await store.all({}, ctx)).map((row) => [row.workspace, row.fileId]));
+
+	// After the build, which gave the places in it their ids; one outside it without an id is left out.
+	for (const { placeJson, workspace: at } of referring) {
+		const workstreams = (linkedBy.get(at) ?? []).flatMap(({ workstream, reason }) => {
+			const id = fileIds.get(workstream) ?? "";
+
+			return id === "" ? [] : [{ id, reason }];
+		});
+
+		if (workstreams.length > 0) {
+			placeJson["workstreams"] = workstreams;
+		}
+	}
+
+	return writeExport(folder, tree);
 }
 
 /** A config folder's `place.json` as an object, without what export writes itself. */

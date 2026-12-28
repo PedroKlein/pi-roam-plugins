@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type FolderPath, sessionOf } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, type FolderPath, participant, sessionOf } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -20,6 +20,7 @@ import {
 	openPage,
 	owner,
 	PHONE,
+	person,
 	SHOTS,
 	TEST_MODEL_PROVIDER,
 	targetPath,
@@ -144,6 +145,26 @@ it("answers several questions, explained in private first", { skip: BROWSER_SKIP
 	assert.deepEqual(server.errors, []);
 });
 
+it("shows who voted for what, and lets me change my vote", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await sessionAsking({ questions: [STORE], decide: "everyone" });
+
+	const picked = (option: string, by: string) =>
+		`document.querySelector('[data-ask-voted] [data-ask-option="${option}"][data-picked="true"]')?.innerText.includes("${by}")`;
+
+	await browser.wait(`document.querySelector("[data-ask-vote]")?.innerText.includes("0 of 2 answered")`);
+	await press(browser, '[data-ask-option="Redis"] [role="radio"]');
+	await press(browser, "[data-ask-send]");
+	await browser.wait(picked("Redis", "You"));
+	await press(browser, "[data-ask-change]");
+	await press(browser, '[data-ask-option="Postgres"] [role="radio"]');
+	await press(browser, "[data-ask-send]");
+	await browser.wait(picked("Postgres", "You"));
+	await browser.wait(`document.querySelector("[data-ask-vote]").innerText.includes("1 of 2 answered")`);
+	await browser.screenshot(join(SHOTS, "ask-voted.png"));
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
 it("leads back to questions that scrolled out of sight", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await sessionAsking(
 		{ questions: [STORE, CHECKS] },
@@ -231,6 +252,10 @@ async function sessionAsking(args: object, work = ""): Promise<OpenedPage> {
 
 		return { pi: root, home: made.workspace };
 	}, context);
+
+	if ("decide" in args) {
+		await person(opened.server, { name: "Ana", in: [home], role: participant }, context);
+	}
 
 	const provider = await testModelProvider(
 		opened.server,

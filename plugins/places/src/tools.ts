@@ -10,12 +10,14 @@ import {
 	ImportReport,
 	IndexKind,
 	MemoryKind,
+	PageUrl,
 	RepoIdentity,
 	ReposKind,
 	ToolsKind,
 	WorkstreamSummary,
 } from "../contract.ts";
 import { held } from "./held.ts";
+import { identityOf } from "./identity.ts";
 
 /** The description of the tools' namespace. */
 export const TOOLS_DESCRIPTION =
@@ -64,8 +66,15 @@ function read(): CodeModeTool {
 		parameters: obj({ workstream: described(str(), "A workstream's id, from search or your prompt.") }),
 		structuredOutputSchema: WorkstreamSummary,
 		replay: "safe",
-		execute: async ({ workstream }, _api, context) =>
-			answered(await chord(async (ctx) => (await index(ctx)).detail({ workstream }, ctx), context)),
+		execute: async ({ workstream }, _api, context) => {
+			const summary = await chord(async (ctx) => (await index(ctx)).detail({ workstream }, ctx), context);
+
+			if (held.memory?.workstream === workstream) {
+				held.memory.shown = summary.memory;
+			}
+
+			return answered(summary);
+		},
 	});
 }
 
@@ -79,7 +88,11 @@ function remember(): CodeModeTool {
 		structuredOutputSchema: obj({}),
 		execute: async ({ text }, _api, context) => {
 			await chord(
-				async (ctx) => (await getThingWith(MemoryKind, need(held.memory), "edit", ctx)).set({ text }, ctx),
+				async (ctx) =>
+					(await getThingWith(MemoryKind, need(held.memory?.thing), "edit", ctx)).set(
+						{ text, base: held.memory?.shown ?? "" },
+						ctx,
+					),
 				context,
 			);
 
@@ -99,7 +112,7 @@ function track(): CodeModeTool {
 		execute: async ({ repo }, _api, context) =>
 			answered({
 				path: await chord(
-					async (ctx) => (await getThingWith(ReposKind, need(held.repos), "edit", ctx)).clone({ repo }, ctx),
+					async (ctx) => (await getThingWith(ReposKind, need(held.repos), "find", ctx)).clone({ repo }, ctx),
 					context,
 				),
 			}),
@@ -129,20 +142,58 @@ function reference(): CodeModeTool {
 		description:
 			"Adds `repo` (a URL or host/owner/repo) to your workstream's references, with `reason`: a repo kept on this " +
 			"machine for reading (an API, a library, docs), not worked on. Clones it with `repos clone` if it isn't " +
-			"here; adding it again updates the reason. Answers `{ path }`, its folder.",
+			"here; adding it again updates the reason. Answers `{ path }`, its folder. Give `workstream` (another " +
+			"workstream's id, from search or your prompt) instead of `repo` to reference that workstream: its repos " +
+			"then show in your prompt. Give `url` and `name` instead to reference a page (a ticket project, a wiki page, " +
+			"a dashboard) that every session here needs; one a single task needs belongs in the memory. " +
+			"Add `repo` when the page is about that repo only; the same `url` again replaces what it said. Answers " +
+			'`{ path: "" }` for both.',
 		parameters: obj({
-			repo: described(str({ min: 3, max: 500 }), "A repo URL or host/owner/repo."),
-			reason: described(str({ max: 500 }), "Why it's referenced, e.g. 'Roam API and built-in plugins'."),
+			repo: opt(described(str({ min: 3, max: 500 }), "A repo URL or host/owner/repo.")),
+			workstream: opt(described(str({ min: 1, max: 100 }), "Another workstream's id.")),
+			url: opt(described(PageUrl, "A page's address, without any secret in it.")),
+			name: opt(described(str({ min: 1, max: 100 }), "The page's name, with `url`.")),
+			reason: described(
+				str({ max: 500 }),
+				"Why it's referenced, e.g. 'Roam API and built-in plugins', and for a page the tool that reads it.",
+			),
 		}),
 		structuredOutputSchema: obj({ path: str() }),
-		execute: async ({ repo, reason }, _api, context) =>
-			answered({
-				path: await chord(
-					async (ctx) =>
-						(await getThingWith(ReposKind, need(held.repos), "edit", ctx)).refer({ repo, reason }, ctx),
-					context,
-				),
-			}),
+		execute: async ({ repo, workstream, url, name, reason }, _api, context) => {
+			const target = oneTarget({ repo: url === undefined ? repo : undefined, workstream, url });
+			const about = repo === undefined ? undefined : identityOf(repo);
+
+			if (target.kind === "url" && name === undefined) {
+				throw new Error("Give the page's `name` with `url`.");
+			}
+
+			if (target.kind === "url" && repo !== undefined && about === undefined) {
+				throw new Error(`Not a repo URL or host/owner/repo: ${repo}`);
+			}
+
+			return answered({
+				path: await chord(async (ctx) => {
+					const repos = await getThingWith(ReposKind, need(held.repos), "find", ctx);
+
+					if (target.kind === "workstream") {
+						await repos.referWorkstream({ workstream: target.id, reason }, ctx);
+
+						return "";
+					}
+
+					if (target.kind === "url") {
+						await repos.referLink(
+							{ url: target.id, name: name ?? "", reason, ...(about !== undefined && { repo: about }) },
+							ctx,
+						);
+
+						return "";
+					}
+
+					return repos.refer({ repo: target.id, reason }, ctx);
+				}, context),
+			});
+		},
 	});
 }
 
@@ -150,18 +201,49 @@ function unreference(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "unreference"),
 		description:
-			"Removes `repo` (host/owner/repo) from your workstream's references; its folder stays. Answers `{}`.",
-		parameters: obj({ repo: RepoIdentity }),
+			"Removes `repo` (host/owner/repo) from your workstream's references; its folder stays. With `workstream` " +
+			"instead, stops referencing that workstream; with `url`, that page. Answers `{}`.",
+		parameters: obj({ repo: opt(RepoIdentity), workstream: opt(str({ min: 1, max: 100 })), url: opt(PageUrl) }),
 		structuredOutputSchema: obj({}),
-		execute: async ({ repo }, _api, context) => {
-			await chord(
-				async (ctx) => (await getThingWith(ReposKind, need(held.repos), "edit", ctx)).unrefer({ repo }, ctx),
-				context,
-			);
+		execute: async ({ repo, workstream, url }, _api, context) => {
+			const target = oneTarget({ repo, workstream, url });
+
+			await chord(async (ctx) => {
+				const repos = await getThingWith(ReposKind, need(held.repos), "edit", ctx);
+
+				switch (target.kind) {
+					case "workstream":
+						return repos.unreferWorkstream({ workstream: target.id }, ctx);
+					case "url":
+						return repos.unreferLink({ url: target.id }, ctx);
+					case "repo":
+						return repos.unrefer({ repo: target.id }, ctx);
+				}
+			}, context);
 
 			return answered({});
 		},
 	});
+}
+
+type Target = "repo" | "workstream" | "url";
+
+/** The one of `repo`, `workstream` and `url` given. */
+function oneTarget(given: Readonly<Record<Target, string | undefined>>): {
+	readonly kind: Target;
+	readonly id: string;
+} {
+	const [target, ...more] = (["repo", "workstream", "url"] as const).flatMap((kind) => {
+		const id = given[kind];
+
+		return id === undefined ? [] : [{ kind, id }];
+	});
+
+	if (target === undefined || more.length > 0) {
+		throw new Error("Give one of `repo`, `workstream` and `url`.");
+	}
+
+	return target;
 }
 
 function connect(): CodeModeTool {

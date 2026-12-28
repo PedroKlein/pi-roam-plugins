@@ -19,7 +19,7 @@ import {
 import { toolSwitches } from "@earendil-works/pi-roam/v1/harness";
 import { messages } from "./messages.ts";
 import { placesPlugin } from "./plugin.ts";
-import { CONNECTION_KINDS } from "./src/place-file.ts";
+import { CONNECTION_KINDS, WEB_ADDRESS } from "./src/place-file.ts";
 
 /** A folder as typed (`~/` allowed), read on Pi's server machine. */
 export const FolderText = str({ max: 1000 });
@@ -32,6 +32,17 @@ export { CONNECTION_KINDS };
 /** A repo kept locally for reading, not worked on, and why. */
 export const RepoReference = obj({ repo: RepoIdentity, reason: str({ max: 500 }) });
 
+/** A page's address. */
+export const PageUrl = str({ min: 8, max: 2000, pattern: WEB_ADDRESS.source });
+
+/** A page the work needs (a ticket project, a wiki page, a dashboard), why, and the repo it is about, if only one. */
+export const LinkReference = obj({
+	url: PageUrl,
+	name: str({ min: 1, max: 100 }),
+	reason: str({ max: 500 }),
+	repo: opt(RepoIdentity),
+});
+
 /** A connection between two repos (`from` `kind` `to`), with an optional note. */
 export const RepoConnection = obj({
 	from: RepoIdentity,
@@ -39,6 +50,9 @@ export const RepoConnection = obj({
 	kind: oneOf(...CONNECTION_KINDS),
 	note: str({ max: 500 }),
 });
+
+/** Another workstream (its workspace id) this one reads, and why. */
+export const WorkstreamLink = obj({ workstream: str({ min: 1, max: 100 }), reason: str({ max: 500 }) });
 
 /** A place's stable id in `place.json`: an import again updates the place instead of making another. */
 export const FileId = str({ min: 1, max: 100, pattern: "^[\\w.-]+$" });
@@ -60,6 +74,7 @@ export const Workstream = placesPlugin.workspace("workstream", {
 		repos: opt(arr(RepoIdentity)),
 		references: opt(arr(RepoReference)),
 		connections: opt(arr(RepoConnection)),
+		links: opt(arr(LinkReference)),
 		fileId: opt(FileId),
 	}),
 });
@@ -72,10 +87,11 @@ export const LocalReference = obj({ repo: str(), reason: str(), path: str() });
 
 /**
  * What a config folder gives the agents' prompt: instructions, skills and, for a profile, its `place.json`'s references
- * (with their local folders) and connections, which reach every session below it.
+ * (with their local folders and links) and connections, which reach every session below it.
  */
 export const FolderPrompt = obj({
 	references: opt(arr(LocalReference)),
+	links: opt(arr(LinkReference)),
 	connections: opt(arr(RepoConnection)),
 	instructions: str(),
 	skills: arr(obj({ name: str(), description: str(), path: str() })),
@@ -83,20 +99,19 @@ export const FolderPrompt = obj({
 
 /**
  * One level of what a session below a place gets, outermost first: the place (its id, name and kind, `here` for the
- * place itself), its config folder and what the folder gives (instructions, skills, the references and connections
- * that reach the sessions below), and its `place.json` text (`""`: none).
+ * place itself) and what its config folder gives (instructions, skills, the references and connections that reach the
+ * sessions below).
  */
 export const ConfigLayer = obj({
 	workspace: str(),
 	name: str(),
 	kind: str(),
 	here: bool(),
-	folder: str(),
 	instructions: str(),
 	skills: arr(obj({ name: str(), description: str(), path: str() })),
-	references: arr(LocalReference),
+	references: arr(RepoReference),
+	links: arr(LinkReference),
 	connections: arr(RepoConnection),
-	placeJson: str(),
 });
 
 /**
@@ -113,25 +128,35 @@ export const ConfigKind = placesPlugin.thing("config", {
 		apply: method(undefined, ApplyReport),
 		/** What the folder gives the agents' prompt: `instructions.md` and the skills in `skills/`. */
 		prompt: method(undefined, FolderPrompt),
-		/** Every level a session below the place gets, outermost first, this place last. */
-		layers: method(undefined, arr(ConfigLayer)),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["folder", "report", "prompt", "layers"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["folder", "report", "prompt"], atLeast: viewer },
 		edit: { label: messages.message("tickEdit"), gives: ["read", "setFolder", "apply"], atLeast: editor },
 	},
 	input: obj({ folder: FolderText }),
 });
 
+/** The longest memory, in characters. */
+export const MEMORY_MAX = 50_000;
+
+/** A memory's text as people type in it together (`live`, `liveOpen`, `liveEdit`, `liveSelect`, `liveCursors`). */
+export const MemoryText = placesPlugin.text("live");
+
 /** A workstream's memory: one Markdown text agents keep current (Claude Code style). */
+// Version 2 added the shared text and `base`: a page or worker still on version 1 waits until it reloads.
 export const MemoryKind = placesPlugin.thing("memory", {
-	version: 1,
+	version: 2,
 	make: { atLeast: editor },
-	state: { text: str() },
-	methods: { set: method(obj({ text: str({ max: 50_000 }) }), nul()) },
+	state: { text: str(), ...MemoryText.state },
+	methods: {
+		...MemoryText.methods,
+		/** Rewrites the memory. With `base`, the text `text` was made from, what others changed since stays. */
+		set: method(obj({ text: str({ max: MEMORY_MAX }), base: opt(str({ max: MEMORY_MAX })) }), nul()),
+	},
+	events: { ...MemoryText.events },
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["text"], atLeast: viewer },
-		edit: { label: messages.message("tickEdit"), gives: ["read", "set"], atLeast: participant },
+		read: { label: messages.message("tickRead"), gives: ["text", ...MemoryText.reads], atLeast: viewer },
+		edit: { label: messages.message("tickEdit"), gives: ["read", "set", ...MemoryText.writes], atLeast: participant },
 	},
 	input: obj({}),
 });
@@ -143,19 +168,33 @@ export const LocalRepo = obj({ identity: str(), path: str() });
 export const RemoteRepo = obj({ identity: str(), description: str() });
 
 /**
- * A workstream's repos, by identity (`repos` finds or clones them), the repos it references for reading, and how they
- * connect.
+ * A workstream's repos, by identity (`repos` finds or clones them), the repos and pages it references for reading, and
+ * how the repos connect.
  */
+// Version 2 moved what reaches this machine and the owner's GitHub accounts from `edit` to `find`; version 3 added the
+// workstreams it references, version 4 the links.
 export const ReposKind = placesPlugin.thing("repos", {
-	version: 1,
+	version: 4,
 	make: { atLeast: editor },
-	state: { repos: arr(str()), references: arr(RepoReference), connections: arr(RepoConnection) },
+	state: {
+		repos: arr(str()),
+		references: arr(RepoReference),
+		connections: arr(RepoConnection),
+		workstreams: arr(WorkstreamLink),
+		links: arr(LinkReference),
+	},
 	methods: {
 		add: method(obj({ repo: RepoIdentity }), nul()),
 		remove: method(obj({ repo: RepoIdentity }), nul()),
 		/** Adds or updates a reference, cloning its repo if it isn't local; answers its folder. */
 		refer: method(obj({ repo: str({ min: 3, max: 500 }), reason: str({ max: 500 }) }), str()),
 		unrefer: method(obj({ repo: RepoIdentity }), nul()),
+		/** Adds another workstream to read, or updates its reason. */
+		referWorkstream: method(WorkstreamLink, nul()),
+		unreferWorkstream: method(obj({ workstream: str({ min: 1, max: 100 }) }), nul()),
+		/** Adds a page to read, or updates the name and reason of the one at the same address. */
+		referLink: method(LinkReference, nul()),
+		unreferLink: method(obj({ url: PageUrl }), nul()),
 		/** Adds a connection, or updates the note of the same `from`, `kind` and `to`. */
 		connect: method(RepoConnection, nul()),
 		disconnect: method(obj({ from: RepoIdentity, to: RepoIdentity, kind: oneOf(...CONNECTION_KINDS) }), nul()),
@@ -169,29 +208,39 @@ export const ReposKind = placesPlugin.thing("repos", {
 		clone: method(obj({ repo: str({ min: 3, max: 500 }) }), str()),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["repos", "references", "connections"], atLeast: viewer },
+		read: {
+			label: messages.message("tickRead"),
+			gives: ["repos", "references", "connections", "workstreams", "links"],
+			atLeast: viewer,
+		},
 		edit: {
 			label: messages.message("tickEdit"),
 			gives: [
 				"read",
 				"add",
 				"remove",
-				"local",
-				"remote",
-				"clone",
-				"refer",
 				"unrefer",
+				"referWorkstream",
+				"unreferWorkstream",
+				"referLink",
+				"unreferLink",
 				"connect",
 				"disconnect",
 				"setLinks",
 			],
 			atLeast: participant,
 		},
+		find: {
+			label: messages.message("tickFind"),
+			gives: ["edit", "local", "remote", "clone", "refer"],
+			atLeast: { people: editor, agents: participant },
+		},
 	},
 	input: obj({
 		repos: arr(RepoIdentity),
 		references: opt(arr(RepoReference)),
 		connections: opt(arr(RepoConnection)),
+		links: opt(arr(LinkReference)),
 	}),
 });
 
@@ -203,6 +252,43 @@ export const WorkstreamSummary = obj({
 	repos: arr(str()),
 	memory: str(),
 	configFolder: str(),
+});
+
+/**
+ * A workstream next to another: one it sits inside, one inside it, or one it references (`reason`), with its repos,
+ * references, links and connections.
+ */
+export const Neighbour = obj({
+	workstream: str(),
+	name: str(),
+	path: str(),
+	repos: arr(str()),
+	references: arr(RepoReference),
+	connections: arr(RepoConnection),
+	links: arr(LinkReference),
+	reason: str(),
+});
+
+/**
+ * The workstreams around one: those it sits inside (outermost first), those inside it, those it references, and any
+ * other whose repos connect with its own or that references it (`connections`: only those joining the two).
+ */
+export const Around = obj({
+	outer: arr(Neighbour),
+	inner: arr(Neighbour),
+	referenced: arr(Neighbour),
+	connected: arr(Neighbour),
+});
+
+/** A profile or workstream among all, with what connects it to others: its repos, connections and references. */
+export const PlaceNode = obj({
+	workspace: str(),
+	kind: str(),
+	parent: str(),
+	name: str(),
+	repos: arr(str()),
+	connections: arr(RepoConnection),
+	workstreams: arr(WorkstreamLink),
 });
 
 /** A place as its view reads it: kind, path, `place.json` id and the things it was made with (`""`: none). */
@@ -227,18 +313,30 @@ export const ExportReport = obj({ folders: arr(str()) });
  * reads it. Import makes or updates places from a folder of `place.json` files; export writes a place and the places
  * in it as one (Editor at Global).
  */
+// Version 2 added `around`; version 3 asks it by the workstream's Repos thing (a session holds it from its own place);
+// version 4 added `graph` and what `around` answers as `connected`, version 5 the links `around` and `layers` answer.
 export const IndexKind = placesPlugin.thing("index", {
-	version: 1,
+	version: 5,
 	state: {},
 	methods: {
 		search: method(obj({ query: str({ min: 1, max: 200 }) }), arr(WorkstreamSummary)),
 		detail: method(obj({ workstream: str() }), WorkstreamSummary),
+		/** The workstreams around the one `repos` (its Repos thing) belongs to, those the caller may see. */
+		around: method(obj({ repos: str() }), Around),
+		/** Every place the caller may see, for the lists and maps of how workstreams connect. */
+		graph: method(obj({}), arr(PlaceNode)),
 		place: method(obj({ workspace: str() }), PlaceDetail),
+		/** Every level a session below the place gets, outermost first, this place last if it has a config folder. */
+		layers: method(obj({ workspace: str() }), arr(ConfigLayer)),
 		importFolder: method(obj({ folder: FolderText, parent: str() }), ImportReport),
 		exportPlace: method(obj({ workspace: str(), folder: FolderText, memory: opt(bool()) }), ExportReport),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["search", "detail", "place"], atLeast: viewer },
+		read: {
+			label: messages.message("tickRead"),
+			gives: ["search", "detail", "around", "graph", "place", "layers"],
+			atLeast: viewer,
+		},
 		files: { label: messages.message("tickFiles"), gives: ["read", "importFolder", "exportPlace"], atLeast: editor },
 	},
 	seed: { name: "Workstreams index", input: {} },
@@ -260,12 +358,13 @@ export const TOOL_SWITCHES = [
 ] as const;
 
 /** The agents' tools (`pedroklein__places__tools__<switch>`), switchable per place. */
-export const ToolsKind = placesPlugin.thing("tools", toolSwitches(TOOL_SWITCHES, "Profiles and Workstreams"));
+// Version 2 has more switches: a page or worker still on version 1 waits until it reloads.
+export const ToolsKind = placesPlugin.thing("tools", {
+	...toolSwitches(TOOL_SWITCHES, "Profiles and Workstreams"),
+	version: 2,
+});
 
 export const PlaceView = placesPlugin.view("place");
-export const MemoryView = placesPlugin.view("memory");
-export const ReposView = placesPlugin.view("repos");
-export const ConfigView = placesPlugin.view("config");
 
 export type ConfigId = IdOf<typeof ConfigKind>;
 export const ConfigId = str<ConfigId>();

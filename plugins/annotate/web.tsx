@@ -35,10 +35,11 @@ import {
 	notesIn,
 	type Passage,
 	saveNote,
+	wordsOf,
 } from "./src/note.ts";
 import "./src/chips.css";
 import styles from "./src/notes.module.css";
-import { paintPassages, passageAt, rangesOf, watchPassages } from "./src/passages.ts";
+import { paintPassages, passageAt, type Picked, rangesOf, watchPassages } from "./src/passages.ts";
 import { pinpoint } from "./src/pinpoint.ts";
 
 export default defineFacet((_host, self) => {
@@ -49,12 +50,17 @@ export default defineFacet((_host, self) => {
 /** Where a popover opens: an element, or the box of a passage on the page. */
 type Anchor = Element | { readonly getBoundingClientRect: () => DOMRect };
 
-/** The note being written: new or saved, where its editor opens, and the passage's ranges to paint meanwhile. */
+/** The note being written: new or saved, and where its editor opens. */
 interface Editing {
 	readonly note: Note;
 	readonly saved: boolean;
 	readonly anchor: Anchor;
-	readonly ranges: Range[];
+}
+
+/** A passage just selected, waiting for what its note asks. */
+interface Selected {
+	readonly picked: Picked;
+	readonly anchor: Anchor;
 }
 
 function NotesButton({ where }: ComposerButtonProps) {
@@ -73,7 +79,9 @@ function Notes() {
 	const [host, setHost] = useState<HTMLSpanElement | null>(null);
 	const scope = host?.closest<HTMLElement>("[data-attach-drop]") ?? null;
 	const [editing, setEditing] = useState<Editing>();
+	const [selected, setSelected] = useState<Selected>();
 	const editor = usePopup();
+	const bar = usePopup();
 	const review = usePopup();
 
 	const edit = useCallback(
@@ -89,16 +97,30 @@ function Notes() {
 		setEditing(undefined);
 	}, [editor]);
 
-	const onPick = useEffectEvent((passage: Passage, range: Range, anchor: Anchor) => {
+	const noteOn = (passage: Passage, anchor: Anchor, kind?: NoteKind) => {
 		const saved = notes.find(
 			(note) => note.row === passage.row && note.start === passage.start && note.end === passage.end,
 		);
 
 		edit({
-			note: saved ?? { ...passage, id: crypto.randomUUID(), kind: "comment", text: "" },
+			note: {
+				...(saved ?? { ...passage, id: crypto.randomUUID(), kind: "comment", text: "" }),
+				...(kind === undefined ? {} : { kind }),
+			},
 			saved: saved !== undefined,
 			anchor,
-			ranges: [range],
+		});
+	};
+
+	const onPick = useEffectEvent(noteOn);
+
+	const onSelect = useEffectEvent((picked: Picked) => {
+		const rect = picked.range.getBoundingClientRect();
+
+		// After the click that ends the drag: a popover still open takes it as a click outside and closes.
+		setTimeout(() => {
+			setSelected({ picked, anchor: { getBoundingClientRect: () => rect } });
+			bar.onOpenChange(true);
 		});
 	});
 
@@ -106,9 +128,8 @@ function Notes() {
 		() =>
 			scope === null
 				? undefined
-				: watchPassages(scope, ({ passage, range }) => {
-						const rect = range.getBoundingClientRect();
-						onPick(passage, range, { getBoundingClientRect: () => rect });
+				: watchPassages(scope, (picked) => {
+						onSelect(picked);
 					}),
 		[scope],
 	);
@@ -148,8 +169,8 @@ function Notes() {
 			{ keys: steering, ...(pointer.current === null ? {} : { at: pointer.current }) },
 			{
 				target: setTarget,
-				pick: ({ passage, range }, block) => {
-					onPick(passage, range, block);
+				pick: ({ passage }, block) => {
+					onPick(passage, block);
 				},
 				exit: () => {
 					setSticky(false);
@@ -163,20 +184,32 @@ function Notes() {
 		};
 	}, [pinning, steering, scope]);
 
-	useEffect(() => (scope === null ? undefined : paintPassages(scope, "pedroklein-annotate", notes)), [scope, notes]);
+	useEffect(() => {
+		if (scope === null) {
+			return undefined;
+		}
 
-	useEffect(
-		() =>
-			scope === null || editing === undefined
-				? undefined
-				: paintPassages(scope, "pedroklein-annotate-picked", [editing.note]),
-		[scope, editing],
-	);
+		const written = editing?.note;
+		const shown = written === undefined ? notes : [...notes.filter((note) => note.id !== written.id), written];
+
+		const stops = NOTE_KINDS.map((kind) =>
+			paintPassages(
+				scope,
+				`pedroklein-annotate-${kind}`,
+				shown.filter((note) => note.kind === kind),
+			),
+		);
+
+		return () => {
+			for (const stop of stops) {
+				stop();
+			}
+		};
+	}, [scope, notes, editing?.note]);
 
 	function openSaved(note: Note, from?: Element) {
 		review.onOpenChange(false);
-		const ranges = scope === null ? undefined : rangesOf(scope, note);
-		const first = ranges?.[0];
+		const first = scope === null ? undefined : rangesOf(scope, note)?.[0];
 		if (from === undefined) {
 			first?.startContainer.parentElement?.scrollIntoView({ block: "center" });
 		}
@@ -187,7 +220,7 @@ function Notes() {
 				? (host?.querySelector("button") ?? document.body)
 				: { getBoundingClientRect: () => first.getBoundingClientRect() });
 
-		edit({ note, saved: true, anchor, ranges: ranges ?? [] });
+		edit({ note, saved: true, anchor });
 	}
 
 	const onHighlightClick = useEffectEvent((event: MouseEvent) => {
@@ -227,7 +260,7 @@ function Notes() {
 				<IconButton
 					aria-label={t("pinpoint")}
 					aria-pressed={sticky}
-					className={sticky ? styles["on"] : undefined}
+					className={`${styles["foot"] ?? ""} ${sticky ? (styles["on"] ?? "") : ""}`}
 					data-annotate-pinpoint={sticky ? "on" : "off"}
 					density="compact"
 					hierarchy="tertiary"
@@ -262,6 +295,16 @@ function Notes() {
 				/>
 			))}
 			{pinning && target !== undefined ? <Outline block={target} /> : null}
+			{selected === undefined ? null : (
+				<SelectionBar
+					anchor={selected.anchor}
+					onPick={(kind) => {
+						bar.onOpenChange(false);
+						noteOn(selected.picked.passage, selected.anchor, kind);
+					}}
+					popup={bar}
+				/>
+			)}
 			{editing === undefined ? null : (
 				<Editor
 					editing={editing}
@@ -271,25 +314,19 @@ function Notes() {
 						dropNote(actions, editing.note.id);
 						stopEditing();
 					}}
+					onKind={(kind) => {
+						setEditing({ ...editing, note: { ...editing.note, kind } });
+					}}
 					onSave={(note) => {
 						saveNote(
 							actions,
 							note,
-							t("label", t(note.kind), preview(note.kind === "remove" ? note.quote : note.text)),
+							t("label", t(note.kind), preview(note.kind === "remove" ? wordsOf(note) : note.text)),
 						);
 
 						stopEditing();
 					}}
-					popup={{
-						...editor,
-						onOpenChange: (open) => {
-							if (open) {
-								editor.onOpenChange(true);
-							} else {
-								stopEditing();
-							}
-						},
-					}}
+					popup={editor}
 				/>
 			)}
 		</>
@@ -303,23 +340,75 @@ const HINTS = {
 	question: "questionHint",
 } as const satisfies Record<NoteKind, string>;
 
+/** What a note on the selected passage may ask, above it; the selection and the focus stay as they are. */
+function SelectionBar(props: {
+	readonly anchor: Anchor;
+	readonly popup: Popup;
+	readonly onPick: (kind: NoteKind) => void;
+}) {
+	const { t } = useMessages(messages);
+
+	return (
+		<Popover.Root popup={props.popup}>
+			<Popover.Portal>
+				<Popover.Positioner align="start" anchor={props.anchor} side="top" sideOffset={6}>
+					<Popover.Popup
+						aria-label={t("kind")}
+						className={styles["bar"]}
+						data-annotate-bar=""
+						finalFocus={false}
+						initialFocus={false}
+					>
+						{NOTE_KINDS.map((kind) => (
+							<Button
+								className={styles["choice"]}
+								data-annotate-ask={kind}
+								density="compact"
+								hierarchy="tertiary"
+								key={kind}
+								onClick={() => {
+									props.onPick(kind);
+								}}
+							>
+								<span className={`${styles["kind"] ?? ""} ${styles["dot"] ?? ""}`} data-kind={kind} />
+								{t(kind)}
+							</Button>
+						))}
+					</Popover.Popup>
+				</Popover.Positioner>
+			</Popover.Portal>
+		</Popover.Root>
+	);
+}
+
 function Editor(props: {
 	readonly editing: Editing;
 	readonly popup: Popup;
+	readonly onKind: (kind: NoteKind) => void;
 	readonly onSave: (note: Note) => void;
 	readonly onDrop: () => void;
 	readonly onCancel: () => void;
 }) {
 	const { editing, popup } = props;
 	const { t } = useMessages(messages);
-	const [kind, setKind] = useState<NoteKind>(editing.note.kind);
+	const { kind } = editing.note;
 	const [text, setText] = useState(editing.note.text);
 	const field = useRef<HTMLTextAreaElement>(null);
 	const ready = kind === "remove" || text.trim() !== "";
 
 	const save = () => {
 		if (ready) {
-			props.onSave({ ...editing.note, kind, text: text.trim() });
+			props.onSave({ ...editing.note, text: text.trim() });
+		}
+	};
+
+	const onOpenChange: Popup["onOpenChange"] = (open, details) => {
+		if (open) {
+			popup.onOpenChange(true, details);
+		} else if (ready && !(details?.event instanceof window.KeyboardEvent)) {
+			save();
+		} else {
+			props.onCancel();
 		}
 	};
 
@@ -331,30 +420,41 @@ function Editor(props: {
 	};
 
 	return (
-		<Popover.Root popup={popup}>
+		<Popover.Root popup={{ ...popup, onOpenChange }}>
 			<Popover.Portal>
 				<Popover.Positioner align="start" anchor={editing.anchor} side="bottom" sideOffset={6}>
 					<Popover.Popup className={styles["editor"]} data-annotate-editor="" initialFocus={field}>
-						<q className={styles["quote"]}>{editing.note.quote}</q>
 						<SegmentedControl.Root<NoteKind>
 							aria-label={t("kind")}
+							className={styles["kinds"]}
 							density="compact"
 							onValueChange={(value) => {
 								const next = value[0];
 								if (next !== undefined) {
-									setKind(next);
+									props.onKind(next);
 								}
 							}}
 							value={[kind]}
 						>
 							{NOTE_KINDS.map((each) => (
-								<SegmentedControl.Item data-annotate-kind={each} key={each} value={each}>
+								<SegmentedControl.Item
+									className={styles["kind"]}
+									data-annotate-kind={each}
+									data-kind={each}
+									key={each}
+									value={each}
+								>
 									{t(each)}
 								</SegmentedControl.Item>
 							))}
 						</SegmentedControl.Root>
+						<Quoted note={editing.note} />
 						<TextArea
 							aria-label={t("note")}
+							className={styles["field"]}
+							onFocus={(event) => {
+								event.currentTarget.setSelectionRange(text.length, text.length);
+							}}
 							onKeyDown={keys}
 							onValueChange={(value) => {
 								setText(value);
@@ -370,7 +470,8 @@ function Editor(props: {
 									{t("delete")}
 								</Button>
 							) : null}
-							<Button density="compact" hierarchy="secondary" onClick={props.onCancel}>
+							{ready && !editing.saved ? <span className={styles["keeps"]}>{t("keeps")}</span> : null}
+							<Button density="compact" hierarchy="tertiary" onClick={props.onCancel}>
 								{t("cancel")}
 							</Button>
 							<Button
@@ -390,6 +491,26 @@ function Editor(props: {
 	);
 }
 
+function Quoted({ note }: { readonly note: Note }) {
+	return (
+		<q className={styles["quote"]}>
+			{note.around?.before}
+			<b>{wordsOf(note)}</b>
+			{note.around?.after}
+		</q>
+	);
+}
+
+function Tag({ kind }: { readonly kind: NoteKind }) {
+	const { t } = useMessages(messages);
+
+	return (
+		<b className={`${styles["kind"] ?? ""} ${styles["tag"] ?? ""}`} data-kind={kind}>
+			{t(kind)}
+		</b>
+	);
+}
+
 function Review(props: {
 	readonly notes: readonly Note[];
 	readonly popup: Popup;
@@ -403,33 +524,40 @@ function Review(props: {
 			<Popover.Trigger
 				aria-label={t("notes", props.notes.length)}
 				data-annotate-notes={props.notes.length}
-				render={<Button density="compact" hierarchy="tertiary" iconStart={<ChatBubbleIcon />} />}
+				render={
+					<Button
+						className={styles["foot"]}
+						density="compact"
+						hierarchy="tertiary"
+						iconStart={<ChatBubbleIcon />}
+					/>
+				}
 			>
 				{props.notes.length === 0 ? null : props.notes.length}
 			</Popover.Trigger>
 			<Popover.Portal>
 				<Popover.Positioner align="start" side="top" sideOffset={6}>
 					<Popover.Popup className={styles["review"]} data-annotate-review="">
-						<Popover.Title className={styles["empty"]}>{t("notesTitle")}</Popover.Title>
+						<Popover.Title className={styles["title"]}>{t("notesTitle")}</Popover.Title>
 						{props.notes.length === 0 ? <p className={styles["empty"]}>{t("noNotes")}</p> : null}
 						{props.notes.map((note) => (
 							<div className={styles["row"]} key={note.id}>
 								<button
-									aria-label={t("edit", preview(note.quote))}
+									aria-label={t("edit", preview(wordsOf(note)))}
 									className={styles["open"]}
 									onClick={() => {
 										props.open(note);
 									}}
 									type="button"
 								>
-									<q className={styles["quote"]}>{note.quote}</q>
-									<span className={styles["ask"]}>
-										<b>{t(note.kind)}</b>
-										{note.text === "" ? null : ` ${note.text}`}
+									<Tag kind={note.kind} />
+									<span className={styles["said"]}>
+										{note.text === "" ? null : <span className={styles["ask"]}>{note.text}</span>}
+										<Quoted note={note} />
 									</span>
 								</button>
 								<IconButton
-									aria-label={t("drop", preview(note.quote))}
+									aria-label={t("drop", preview(wordsOf(note)))}
 									density="compact"
 									hierarchy="tertiary"
 									onClick={() => {
@@ -492,7 +620,7 @@ function useChipHosts(scope: HTMLElement | null): readonly ChipHost[] {
 	return hosts.filter(({ host }) => host.isConnected);
 }
 
-/** A note's own chip, drawn in place of the paste chip that carries it: what it asks, its passage, Remove. */
+/** A note's own chip, drawn in place of the paste chip that carries it: what it asks, its text (or its passage), Remove. */
 function NoteChip(props: {
 	readonly host: HTMLElement;
 	readonly note: Note;
@@ -504,17 +632,18 @@ function NoteChip(props: {
 
 	return createPortal(
 		<Chip.Root
-			className={styles["chip"]}
+			className={`${styles["kind"] ?? ""} ${styles["chip"] ?? ""}`}
 			data-annotate-chip={note.kind}
+			data-kind={note.kind}
 			density="compact"
 			onPointerDown={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
 			}}
-			variant="soft"
+			variant="outline"
 		>
 			<button
-				aria-label={t("edit", preview(note.quote))}
+				aria-label={t("edit", preview(wordsOf(note)))}
 				className={styles["chipOpen"]}
 				onClick={(event) => {
 					event.stopPropagation();
@@ -522,12 +651,11 @@ function NoteChip(props: {
 				}}
 				type="button"
 			>
-				<b>{t(note.kind)}</b>
-				{note.text === "" ? null : <span className={styles["chipText"]}>{note.text}</span>}
-				<q className={styles["chipQuote"]}>{note.quote}</q>
+				<Chip.Label className={styles["chipKind"]}>{t(note.kind)}</Chip.Label>
+				<Chip.Label>{note.text === "" ? wordsOf(note) : note.text}</Chip.Label>
 			</button>
 			<Chip.Remove
-				aria-label={t("drop", preview(note.quote))}
+				aria-label={t("drop", preview(wordsOf(note)))}
 				onClick={(event) => {
 					event.stopPropagation();
 					props.drop(note);

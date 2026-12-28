@@ -3,14 +3,22 @@
 import {
 	arr,
 	bool,
+	custom,
 	described,
+	first,
+	int,
 	invalid,
+	type JsonValue,
 	map,
 	method,
+	nul,
 	obj,
 	oneOf,
 	opt,
+	PersonId,
 	participant,
+	type RequestId,
+	Server,
 	Session,
 	SessionId,
 	type Static,
@@ -21,6 +29,7 @@ import { ConversationKey, toolSwitches } from "@earendil-works/pi-roam/v1/harnes
 import { messages } from "./messages.ts";
 import { askPlugin } from "./plugin.ts";
 import { answerProblem, questionsTitle } from "./src/answers.ts";
+import { voteOf, votesOf } from "./src/votes.ts";
 
 const Option = obj({
 	label: described(str({ min: 1, max: 200 }), "Short name of the option. It is what comes back when picked."),
@@ -46,9 +55,16 @@ export type Question = Static<typeof Question>;
 
 export const Meanwhile = str({ max: 400 });
 
+export const Decide = described(
+	oneOf("first", "majority", "everyone"),
+	"Whose answer counts. first, the default: whoever answers first. majority: everyone asked votes, until more than " +
+		"half agree on every question or all have answered. everyone: everyone asked votes, until all have answered.",
+);
+
 const Input = obj({
 	questions: arr(Question, { min: 1, max: 10 }),
 	meanwhile: opt(Meanwhile),
+	decide: opt(Decide),
 	conversation: ConversationKey,
 });
 
@@ -64,12 +80,22 @@ const Answer = obj({
 /** The answers to a form's questions, in their order: one left empty is not answered. `notes` are by option label. */
 export type AskAnswer = Static<typeof Answer>;
 
-/** The questions an agent raises. The first answer settles them. */
+const Votes = obj({ votes: int() });
+
+/** The questions an agent raises, settled by the first answer or by a vote. */
 export const Questions = askPlugin.request("questions", {
-	version: 1,
+	version: 2,
 	input: Input,
 	answer: Answer,
 	answeredBy: { atLeast: participant },
+	resolve: (input) => {
+		const vote = voteOf(input);
+
+		return vote === undefined
+			? first()
+			: custom<AskAnswer, typeof Votes>((tally) => votesOf(input.questions, vote, tally), Votes);
+	},
+	tally: "after-answer",
 	raisedBy: "agents",
 	workerRaise: true,
 	// Pi Roam's own notice carries no answer: the plugin's waiting task delivers it in full instead.
@@ -83,13 +109,37 @@ export const Questions = askPlugin.request("questions", {
 			throw invalid("args", problem);
 		}
 	},
+	migrate: { input: (old: JsonValue) => old as AskInput, answer: (old: JsonValue) => old as AskAnswer },
 });
 
-const AnswerRow = obj({ label: str(), answer: opt(str()), notes: arr(obj({ option: str(), note: str() })) });
+const Answerer = obj({ person: PersonId, name: str(), answer: union([Answer, nul()]) });
+
+/** Someone who answered a settled request; no `answer` when they declined. */
+export type Answerer = Static<typeof Answerer>;
+
+/** Who answered a settled request, for the worker that raised it. */
+export const WhoAnswered = askPlugin.remote("who-answered", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: {},
+	methods: { who: method(obj({ request: str<RequestId>() }), arr(Answerer)) },
+});
+
+const AnswerRow = obj({
+	label: str(),
+	answer: opt(str()),
+	/** In a vote: what was picked, the most votes first, and by whom. */
+	picks: opt(arr(obj({ answer: str(), by: arr(str()) }))),
+	notes: arr(obj({ option: str(), note: str(), by: opt(str()) })),
+});
 
 export const Settled = obj({
 	status: oneOf("resolved", "declined", "expired"),
 	rows: arr(AnswerRow),
+	/** Who answered or declined alone. None in a vote, or from before names were kept. */
+	by: opt(obj({ person: PersonId, name: str() })),
 });
 
 /** How a form ended, as its entry in the conversation draws it: a row per question, `answer` absent when skipped. */

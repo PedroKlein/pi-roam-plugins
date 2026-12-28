@@ -21,6 +21,8 @@ const NoteSchema = obj({
 	start: int({ min: 0 }),
 	end: int({ min: 0 }),
 	quote: str(),
+	words: opt(str()),
+	around: opt(obj({ before: str(), after: str() })),
 	code: opt(bool()),
 	author: AuthorSchema,
 	kind: union(NOTE_KINDS.map((kind) => lit(kind))),
@@ -30,8 +32,12 @@ const NoteSchema = obj({
 /** Who wrote a passage: the agent, the reader, or someone else by name. */
 export type Author = Static<typeof AuthorSchema>;
 
-/** A passage of the transcript: its row, its place in the row's text, its words (code or not) and who wrote them. */
-export type Passage = Pick<Note, "row" | "start" | "end" | "quote" | "code" | "author">;
+/**
+ * A passage of the transcript: its row, its place in the row's text, its text there (`quote`), its words as a person
+ * reads them where that differs (`words`, line breaks between blocks), the rest of its sentence where the message says
+ * the same words more than once (`around`), whether it is code, and who wrote it.
+ */
+export type Passage = Pick<Note, "row" | "start" | "end" | "quote" | "words" | "around" | "code" | "author">;
 
 /** A note on a passage. */
 export type Note = Static<typeof NoteSchema>;
@@ -88,6 +94,11 @@ export function noteInChip(id: string): Note | undefined {
 	}
 }
 
+/** A passage's words as a person reads them. */
+export function wordsOf(passage: Passage): string {
+	return passage.words ?? passage.quote;
+}
+
 function placeOf(value: ComposerValue, id: string): { start: number; end: number } | undefined {
 	let offset = 0;
 	for (const segment of value) {
@@ -107,8 +118,10 @@ function placeOf(value: ComposerValue, id: string): { start: number; end: number
 }
 
 function noteText(note: Note): string {
-	const words = note.code === true ? `\`\`\`\n${note.quote}\n\`\`\`` : note.quote;
-	const quote = words.replace(/^/gm, "> ");
+	const { around } = note;
+	const words = wordsOf(note);
+	const passage = around === undefined ? words : `${around.before}[${words}]${around.after}`;
+	const quote = (note.code === true ? `\`\`\`\n${passage}\n\`\`\`` : passage).replace(/^/gm, "> ");
 	const by = byline(note.author);
 
 	return `${quote}${by === undefined ? "" : `\n> — ${by}`}\n\n${ask(note)}`;
@@ -127,14 +140,15 @@ function byline(author: Author): string | undefined {
 
 function ask(note: Note): string {
 	const text = note.text.trim();
+	const marked = note.around === undefined ? undefined : `[${wordsOf(note)}]`;
 	switch (note.kind) {
 		case "comment":
-			return `**Comment:** ${text}`;
+			return `Comment${marked === undefined ? "" : ` on ${marked}`}: ${text}`;
 		case "replace":
-			return `**Replace with:** ${text}`;
+			return `Replace${marked === undefined ? "" : ` ${marked}`} with: ${text}`;
 		case "remove":
-			return text === "" ? "**Remove this.**" : `**Remove this:** ${text}`;
+			return `Remove ${marked ?? "this"}${text === "" ? "." : `: ${text}`}`;
 		case "question":
-			return `**Question:** ${text}`;
+			return `Question${marked === undefined ? "" : ` about ${marked}`}: ${text}`;
 	}
 }

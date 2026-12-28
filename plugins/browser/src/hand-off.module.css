@@ -1,0 +1,52 @@
+/* Pi Roam draws the card around the form: tint it, as an agent stands still until someone comes. */
+:has(> .ask[data-compact]) {
+	border-color: var(--semantic-color-border-warning);
+	background: var(--semantic-color-background-fill-secondary-warning);
+}
+
+.title {
+	font-size: 1rem;
+}
+
+.ask {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.choices button.plain {
+	background: var(--semantic-color-background-surface);
+	box-shadow: inset 0 0 0 1px var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-primary);
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.ended {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 12px 16px;
+}
+
+.done {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.note {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

@@ -10,12 +10,17 @@ and `pi:recipes`); the runtime's own plugins (`node_modules/@earendil-works/pi-r
 plugins/<name>/    one plugin: plugin.json, plugin.ts (its name maker), contract.ts (kinds, shared by every facet),
                    server.ts / worker.ts / web.tsx (facets, each `export default defineFacet(...)`), messages.ts,
                    test/, README.md, CHANGELOG.md, tsconfig.json, biome.json
+                   images/ (the README's pictures, taken by shots/), docs/<topic>.md
+shots/             <plugin>.shots.ts: takes the pictures with demo data (`npm run shots`)
+site/              the docs site, built from the READMEs (VitePress, its own package.json)
 scripts/           runtime.sh, link-runtime.sh, env.sh: the dev setup against the Pi desktop app's runtime
 ```
 
 - Plugin names are `pedroklein.<plugin>`. Every name a plugin declares goes through its maker (`pedrokleinPlaces.thing(...)`).
 - A plugin imports Pi Roam only through `@earendil-works/pi-roam/v1/*` (and `@earendil-works/elanor-react` on the page),
   never another plugin's files or `../../`. Lint enforces it.
+- To call another plugin's `remote`, declare an exact copy of it: a partial one never connects, and nothing says so. Keep
+  what others call in a small `remote` of its own, as Browser's `PageOpener`.
 - Page code (`*.tsx`) runs in a browser: no `node:*`, nothing of `server.ts` or the store. It reaches the server
   through contracts.
 - Keep exported surfaces narrow. Don't export something only so a test can reach it.
@@ -37,6 +42,20 @@ scripts/           runtime.sh, link-runtime.sh, env.sh: the dev setup against th
 - Fix the code instead of suppressing a rule. An inline suppression needs a reason.
 - Data: a stored shape changes only with a new version and a migration (`pi:data`).
 
+## Files in someone's repo
+
+A plugin may keep what it knows about one repo in that repo, as `.roam/<plugin>.json` in its root. Repos does, with
+`.roam/repos.json` (`plugins/repos/src/list-file.ts`).
+
+- One file per plugin, and a plugin touches no other plugin's.
+- It holds facts about that repo that are true for everyone who works on it. Nothing personal, no folder of a machine,
+  no secret. What only runs on one person's Pi stays in Roam.
+- A person chooses it on the page. A plugin creates the file for nobody who didn't ask, and never commits it.
+- One place at a time: the file once there is one, else Roam. Agents and the page then change the file itself.
+- Leave a file you can't read as it is, and say what is wrong with it.
+- A file may inform. What starts something needs a person's yes, again after it changes, and no file loosens a limit: the
+  agents of the repo can edit it.
+
 ## Tests
 
 - Test observable behavior through public interfaces: a kind's server side with `kindServer`, an agent tool and prompt
@@ -53,5 +72,6 @@ it working: test output, a command transcript, or what an agent in a session rep
 ## Docs and git
 
 - Each plugin's README says what it does and how to use it; `docs/<topic>.md` for more (Pi shows them to agents).
+- A change people can see needs new pictures: update `shots/<plugin>.shots.ts` and run it. Demo data only.
 - Write plainly: short sentences, no marketing words.
 - Conventional commits (`feat(places): …`, `fix(places): …`, `chore: …`). One logical change per commit.

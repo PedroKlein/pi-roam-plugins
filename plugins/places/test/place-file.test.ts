@@ -101,7 +101,9 @@ describe("parsePlaceFile's place fields", () => {
 			name: "kms",
 			repos: ["github.com/o/r"],
 			references: [],
+			links: [],
 			connections: [],
+			workstreams: [],
 			model: { model: "claude-haiku-5.5", thinking: "low", provider: "GitHub Copilot" },
 		});
 
@@ -119,7 +121,15 @@ describe("parsePlaceFile's place fields", () => {
 			JSON.stringify({ id: "a b", kind: "team", repos: ["nope"], model: { model: "m" } }),
 		);
 
-		assert.deepEqual(meta, { repos: [], references: [], connections: [], model: { model: "m", thinking: "medium" } });
+		assert.deepEqual(meta, {
+			repos: [],
+			references: [],
+			links: [],
+			connections: [],
+			workstreams: [],
+			model: { model: "m", thinking: "medium" },
+		});
+
 		assert.equal(problems.length, 3);
 	});
 
@@ -140,6 +150,44 @@ describe("parsePlaceFile's place fields", () => {
 			{ from: "github.com/o/app", to: "github.com/o/lib", kind: "depends-on", note: "" },
 		]);
 
+		assert.equal(problems.length, 2);
+	});
+
+	it("reads which repo a page is about, and reports one that isn't a repo", () => {
+		const board = { url: "https://dash.example.com", name: "Dashboard", reason: "", repo: "github.com/o/app" };
+
+		const { meta, problems } = parsePlaceFile(JSON.stringify({ references: [board, { ...board, repo: "the app" }] }));
+
+		assert.deepEqual(meta.links, [board]);
+		assert.deepEqual(meta.references, []);
+		assert.equal(problems.length, 1);
+	});
+
+	it("reads pages among the references, and reports those without a web address or a name", () => {
+		const board = { url: "https://tickets.example.com/projects/SHOP", name: "SHOP", reason: "its tickets" };
+
+		const { meta, problems } = parsePlaceFile(
+			JSON.stringify({
+				references: [
+					board,
+					{ repo: "github.com/o/lib" },
+					{ url: "https://wiki.example.com" },
+					{ url: "javascript:alert(1)", name: "Bad" },
+				],
+			}),
+		);
+
+		assert.deepEqual(meta.links, [board]);
+		assert.deepEqual(meta.references, [{ repo: "github.com/o/lib", reason: "" }]);
+		assert.equal(problems.length, 2);
+	});
+
+	it("reads the workstreams referenced by place.json id, and reports entries it can't use", () => {
+		const { meta, problems } = parsePlaceFile(
+			JSON.stringify({ workstreams: [{ id: "work.infra", reason: "where it runs" }, { id: "no spaces" }, "x"] }),
+		);
+
+		assert.deepEqual(meta.workstreams, [{ id: "work.infra", reason: "where it runs" }]);
 		assert.equal(problems.length, 2);
 	});
 });

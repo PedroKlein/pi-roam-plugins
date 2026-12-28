@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.routine-parts",
+	"version": "0.0.1",
+	"title": "Routine parts",
+	"description": "A trigger and a work of another plugin, for the tests."
+}

@@ -1,0 +1,29 @@
+/* On links Pi Roam draws, so not in a module: its names are the plugin's own. */
+a[data-web-cite] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-inline-size: 24px;
+	block-size: 24px;
+	margin-inline-start: 2px;
+	padding-inline: 5px;
+	border-radius: 4px;
+	background: var(--semantic-color-background-fill-secondary-information);
+	color: var(--semantic-color-text-information);
+	font: var(--semantic-typography-ui-secondary);
+	text-decoration: none;
+	vertical-align: middle;
+}
+
+a[data-web-cite="on"] {
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+
+@media (pointer: coarse) {
+	a[data-web-cite] {
+		min-inline-size: 32px;
+		block-size: 32px;
+	}
+}

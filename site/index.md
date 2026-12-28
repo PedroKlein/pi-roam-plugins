@@ -1,0 +1,46 @@
+---
+layout: page
+title: Pi Roam plugins
+titleTemplate: false
+---
+
+<div class="vp-doc home">
+
+# Pi Roam plugins
+
+Fifteen plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
+[Install a plugin](/install#install-a-plugin)
+
+## Decide and steer
+
+<div class="plugins">
+<a href="./ask"><img src="../plugins/ask/images/form.webp" alt=""><strong>Ask</strong><span>Agents ask with a form and keep working until you answer.</span></a>
+<a href="./plan"><img src="../plugins/plan/images/plan.webp" alt=""><strong>Plan</strong><span>A plan the agent keeps, which you can watch, change and take part in.</span></a>
+<a href="./tree"><img src="../plugins/tree/images/tree.webp" alt=""><strong>Tree</strong><span>Every branch of a chat, to go back to, try again and switch between.</span></a>
+<a href="./annotate"><img src="../plugins/annotate/images/notes.webp" alt=""><strong>Annotate</strong><span>Mark up an agent's answer and send all your notes at once.</span></a>
+<a href="./adhd"><img src="../plugins/adhd/images/side.webp" alt=""><strong>ADHD</strong><span>Ask on the side, write anything down and find it on one Desk, and read where you were.</span></a>
+</div>
+
+## Let agents work, safely
+
+<div class="plugins">
+<a href="./guard"><img src="../plugins/guard/images/card.webp" alt=""><strong>Guard</strong><span>Risky commands wait until you allow or deny them.</span></a>
+<a href="./web"><img src="../plugins/web/images/sources.webp" alt=""><strong>Web</strong><span>Web search with the providers you choose, and the passage behind each answer.</span></a>
+<a href="./browser"><img src="../plugins/browser/images/pane.webp" alt=""><strong>Browser</strong><span>A browser for agents, which you can watch and take over.</span></a>
+<a href="./coordinator"><img src="../plugins/coordinator/images/coordinator.webp" alt=""><strong>Coordinator</strong><span>One long chat that hands work to sessions of their own and gets their results back.</span></a>
+<a href="./routines"><img src="../plugins/routines/images/routines.webp" alt=""><strong>Routines</strong><span>Work that starts by itself, with limits on what each run may do.</span></a>
+<a href="./away"><img src="../plugins/away/images/menu.webp" alt=""><strong>Away</strong><span>Mac notifications when an agent needs you, and a Mac that stays awake.</span></a>
+<a href="./pets"><img src="../plugins/pets/images/ask.webp" alt=""><strong>Pets</strong><span>A small pet of your own that brings you what agents ask, and has a life meanwhile.</span></a>
+</div>
+
+## Set up Pi your way
+
+<div class="plugins">
+<a href="./places"><img src="../plugins/places/images/workstream.webp" alt=""><strong>Places</strong><span>Places for work that spans repos, with a memory and shared settings. Sessions start in the repo you name.</span></a>
+<a href="./repos"><img src="../plugins/repos/images/page.webp" alt=""><strong>Repos</strong><span>The code your repos depend on, for agents to read and take notes on.</span></a>
+<a href="./gateway"><img src="../plugins/gateway/images/aliases.webp" alt=""><strong>Gateway</strong><span>Model names that run on whichever provider can answer.</span></a>
+<a href="./titles"><img src="../plugins/titles/images/title.webp" alt=""><strong>Titles</strong><span>Short written session titles, always in sight.</span></a>
+<a href="./themes"><img src="../plugins/themes/images/tokyo-night.webp" alt=""><strong>Themes</strong><span>Pi in the colours of your terminal's theme.</span></a>
+</div>
+
+</div>

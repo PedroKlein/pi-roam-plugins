@@ -165,3 +165,19 @@ it("writes through a link, and leaves the file alone once it is let go of", asyn
 		assert.deepEqual(await read(), alone);
 	});
 });
+
+it("keeps a path in the home folder as it was typed, so it reads the same on every Pi", async (t) => {
+	const { w, folder, read } = await kept(t);
+	const home = process.env["HOME"];
+	process.env["HOME"] = folder;
+
+	t.after(() => {
+		process.env["HOME"] = home;
+	});
+
+	await w.gatewayAs(async (ref, ctx) => {
+		await must(ref.keepIn)({ path: "~/gateway.json" }, ctx);
+		await until(ref.file, ({ path }) => path === "~/gateway.json", within("the path", ctx));
+		assert.deepEqual(await read(), BOTH);
+	});
+});

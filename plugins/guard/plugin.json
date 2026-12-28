@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.guard",
+	"version": "0.1.0",
+	"title": "Guard",
+	"description": "Risky agent commands wait until you allow or deny them, in the session or the Inbox: force pushes, recursive deletes, sudo, SQL deletes, secret files. Rules per place.",
+	"requires": ["pi.transcript", "pi.harness"]
+}

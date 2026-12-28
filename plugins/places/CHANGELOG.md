@@ -2,11 +2,39 @@
 
 ## Unreleased
 
+- With the [Coordinator](../coordinator/README.md) plugin, a workstream's message box can also go to its coordinator, and
+  its threads are listed below the box. Nothing changes without that plugin.
+- A session started from a workstream's page starts in the repo its message names. **Starts in**, below the message box,
+  shows which and lets you pick another repo or folder.
+- References can be pages: a `url` with a `name` and a reason, in `place.json`, under **Links** on a workstream's page, or
+  with the `reference` tool. Prompts name them with their address. A page about one repo names it with `repo`, and shows
+  with that repo too. The Repos kind goes to version 4, the index to
+  version 5.
+- Workstreams connect with one another through their repos' connections, seen from both sides: listed on a workstream's
+  page and in its sessions' prompt, and drawn as a map on a profile's page. **Connect** adds one by hand. The index goes
+  to version 4.
+- The repo map frames the repos of other workstreams with the name of theirs, points its arrows, and names the
+  unconnected repos below it instead of drawing them.
+- A session's prompt lists the workstreams around its own, with their repos: those it sits in (with their references and
+  connections), those inside it, and other workstreams it references with a reason (`place.json` `workstreams` by
+  `place.json` id, or the `reference` tool with a `workstream`). The Repos kind goes to version 3, the index to
+  version 3.
+- Agents can search and read workstreams again: they are present only in their session, so the index answers them
+  every place outside a Private one, and the places their session sits in.
+
+- Several people and agents can edit a workstream's memory at once: each sees the others' text and cursors as they type,
+  and an agent's rewrite keeps what others changed meanwhile. There is no Save any more (the Memory kind goes to version
+  2; memories written before stay).
+- Listing this machine's repos, searching GitHub and cloning need Editor instead of Participant (the Repos kind goes to
+  version 2). Participants still remove repos and change connections.
+- A profile's and a workstream's page starts with Roam's message box. Memory, repos and what sessions get are on that
+  one page instead of tabs; import, export and apply are in its ⋯ menu. A profile lists its workstreams.
+- A map of a workstream's repos and their connections.
+- The Config folder, Memory and Repos no longer have rows of their own in the sidebar.
 - A config folder's `instructions.md` becomes the place's native Instructions item (kept in step with the file), so
   it shows in Settings and reaches the prompt as Roam's own instructions.
-- The Config view shows what sessions get, level by level: system prompt, skills, references, connections, place.json.
 - References (repos to read, with a reason) and connections between repos: in `place.json` (a profile's reach
-  every session below), on a workstream's Repos page, and as the agent tools `reference`, `unreference`, `connect`
+  every session below), on a workstream's page, and as the agent tools `reference`, `unreference`, `connect`
   and `disconnect`.
 - A workstream's model follows the model above it unless its `place.json` sets one or it was changed by hand.
 - A config folder's skills reach the prompt in Roam's own skills format (`<available_skills>`), read with `>` and `|`
