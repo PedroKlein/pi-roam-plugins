@@ -1,32 +1,27 @@
-import { Button, Composer as Field } from "@earendil-works/elanor-react";
 import {
 	type Context,
 	mayMake,
 	sessionOf,
+	type ThingListRow,
 	type Workspace,
 	type WorkspaceId,
 	withAbortSignal,
 } from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import { type LocationChoice, type SendPart, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { type SendPart, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
-	CheckIcon,
-	ExpandMoreIcon,
-	FolderOpenIcon,
 	type Held,
-	Menu,
 	useLinks,
 	useMessages,
-	usePopup,
+	useSheet,
 	useThings,
 	useWatch,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
-import { useOpenCommandMenu } from "@earendil-works/pi-roam/v1/web/commands";
 import { firstOffered, ModelCommands, ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
-import { LocationPage, MakeDefaultCommand, useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
+import { MakeDefaultCommand, useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
 import {
 	AttachDrop,
 	Composer,
@@ -37,11 +32,13 @@ import {
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type JSX, useEffect, useMemo, useRef, useState } from "react";
 import { messages } from "../messages.ts";
-import { repoWords } from "./connections.ts";
+import { AddRepoSheet } from "./add-repo.tsx";
 import { useOverlap } from "./overlap.ts";
 import styles from "./places.module.css";
 import type { ReposHeld } from "./repos-section.tsx";
-import { type LocalRepo, reposNamed } from "./start-repo.ts";
+import { type Pick, SANDBOX, type StartMachine, startPlace } from "./start-place.ts";
+import type { LocalRepo } from "./start-repo.ts";
+import { StartWhere } from "./start-where.tsx";
 
 type Find = NonNullable<ReposHeld["can"]["find"]>;
 type Ready = Extract<ReturnType<typeof useNearestDefaults>, { kind: "ready" }>;
@@ -50,14 +47,12 @@ type MakeTick = NonNullable<Held<typeof Workspace>["can"]["make"]>;
 
 const NO_READ = [] as const;
 const DEVICE = { kind: ThisDevice } as const;
-
-/** Where the person said the session starts: a repo of the workstream, or any folder. */
-type Pick = { readonly repo: string } | { readonly folder: LocationChoice };
+const SANDBOXES = { kind: { kind: "thing", name: SANDBOX } } as const;
 
 /**
  * A workstream's box for a new session, which starts in the repo the message names or the person picks. Roam's own
- * box, which can't be told a folder, stands in where that choice can't be offered: no repos, no right to the machine's
- * repos, or no model yet (it asks for the sign-in).
+ * box, which can't be told a folder, stands in where that choice can't be offered: no repos, no machine that has them,
+ * or no model yet (it asks for the sign-in).
  */
 export function StartBox({
 	workspace,
@@ -74,11 +69,12 @@ export function StartBox({
 	const offered = useSessionModels(workspace, "new");
 	const nearest = useNearestDefaults(workspace);
 	const devices = useThings(workspace, DEVICE);
-	const device = devices.kind === "ready" ? (devices.rows[0]?.thing as MachineId | undefined) : undefined;
+	const sandboxes = useThings(workspace, SANDBOXES);
+	const machines = [...usable(devices), ...usable(sandboxes)].map(startMachine);
 	const make = makes !== undefined && mayMake(makes, SessionWorkspace) ? can?.make : undefined;
 	const find = repos?.can.find;
 
-	if (loading || [place, offered, nearest, devices].some(({ kind }) => kind === "loading")) {
+	if (loading || [place, offered, nearest, devices, sandboxes].some(({ kind }) => kind === "loading")) {
 		return <div className={styles["startLoading"]} />;
 	}
 
@@ -87,7 +83,7 @@ export function StartBox({
 		repos.data.repos.length === 0 ||
 		find === undefined ||
 		make === undefined ||
-		device === undefined ||
+		machines.length === 0 ||
 		nearest.kind !== "ready" ||
 		offered.kind !== "ready" ||
 		(nearest.defaults?.model ?? firstOffered(offered.rows)) === null
@@ -101,11 +97,23 @@ export function StartBox({
 			held={repos}
 			find={find}
 			make={make}
-			device={device}
+			machines={machines}
 			defaults={nearest.defaults}
 			models={offered.rows}
 		/>
 	);
+}
+
+function usable(things: ReturnType<typeof useThings>): readonly ThingListRow[] {
+	return things.kind === "ready"
+		? things.rows.filter((row) => row.available && !row.hidden && row.ticks.includes("use"))
+		: [];
+}
+
+function startMachine({ thing, kind, name }: ThingListRow): StartMachine {
+	const machine = thing as MachineId;
+
+	return kind === ThisDevice.name ? { machine } : { machine, sandbox: name };
 }
 
 function RepoStart({
@@ -113,7 +121,7 @@ function RepoStart({
 	held,
 	find,
 	make,
-	device,
+	machines,
 	defaults,
 	models,
 }: {
@@ -121,7 +129,7 @@ function RepoStart({
 	readonly held: ReposHeld;
 	readonly find: Find;
 	readonly make: MakeTick;
-	readonly device: MachineId;
+	readonly machines: readonly StartMachine[];
 	readonly defaults: Ready["defaults"];
 	readonly models: Models;
 }): JSX.Element {
@@ -131,8 +139,13 @@ function RepoStart({
 	const { repos } = held.data;
 	const [local, setLocal] = useState<readonly LocalRepo[] | undefined>(undefined);
 	const [pick, setPick] = useState<Pick | undefined>(undefined);
+	const [cloning, setCloning] = useState<string | undefined>(undefined);
+	const [on, setOn] = useState<MachineId | undefined>(undefined);
 	const [chosen, setChosen] = useState<ModelChoice | undefined>(undefined);
 	const model = chosen ?? defaults?.model ?? firstOffered(models);
+	const usual = defaults?.location ?? null;
+	const clones = machines.some(({ sandbox }) => sandbox === undefined);
+	const sheet = useSheet();
 	const composer = useRef<ComposerHandle>(null);
 	const screen = useRef<AbortController>(undefined);
 
@@ -151,6 +164,27 @@ function RepoStart({
 		});
 	}, [find, overlap]);
 
+	const cloned = async (repo: string, context: Context): Promise<LocalRepo> => {
+		setCloning(repo);
+
+		try {
+			return { identity: repo, path: await find.clone({ repo }, context) };
+		} finally {
+			setCloning(undefined);
+		}
+	};
+
+	const pickAdded = async (path: string): Promise<void> => {
+		const result = await overlap(async (ctx) => find.local({ query: "" }, ctx));
+		sheet.close();
+
+		if (result.kind === "done") {
+			setLocal(result.value);
+			const added = result.value.find((each) => each.path === path);
+			setPick(added === undefined ? undefined : { repo: added.identity });
+		}
+	};
+
 	const send = async (
 		parts: readonly SendPart[],
 		_how: SendHow,
@@ -159,8 +193,14 @@ function RepoStart({
 	): Promise<void> => {
 		const closing = screen.current?.signal ?? AbortSignal.abort();
 		const text = parts.filter((part) => typeof part === "string").join(" ");
-		const known = local ?? (await find.local({ query: "" }, withAbortSignal(closing, context)));
-		const location = locationOf(pick, namedHere(text, repos, known), known, device);
+		let known = local ?? (await find.local({ query: "" }, withAbortSignal(closing, context)));
+
+		if (pick !== undefined && "repo" in pick && !known.some(({ identity }) => identity === pick.repo)) {
+			known = [...known, await cloned(pick.repo, context)];
+			setLocal(known);
+		}
+
+		const { location } = startPlace({ text, repos, local: known, machines, usual, pick, on });
 
 		const { workspace: made } = await make.makeWorkspace(
 			{
@@ -169,7 +209,7 @@ function RepoStart({
 				input: {
 					model,
 					...(defaults?.shared === false ? { shared: false } : {}),
-					...(location === undefined ? {} : { location }),
+					...(location === usual || location === null ? {} : { location }),
 					nameFromFirstMessage: true,
 				},
 			},
@@ -185,7 +225,6 @@ function RepoStart({
 	};
 
 	const writes = useMemo(() => ({ workspace }), [workspace]);
-	const usual = defaults?.location;
 
 	return (
 		<AttachDrop to={composer}>
@@ -204,13 +243,31 @@ function RepoStart({
 									value={model}
 									variant="ghost"
 								/>
-								<StartsIn
+								<StartWhere
 									workspace={workspace}
 									repos={repos}
-									local={local ?? []}
-									usual={usual ?? null}
+									local={local}
+									clones={clones}
+									cloning={cloning}
+									onFind={
+										clones
+											? () => {
+													sheet.open("find");
+												}
+											: undefined
+									}
+									machines={machines}
+									usual={usual}
 									pick={pick}
-									onPick={setPick}
+									on={on}
+									onPick={(next) => {
+										setPick(next);
+
+										if (next !== undefined && "folder" in next) {
+											setOn(undefined);
+										}
+									}}
+									onMachine={setOn}
 								/>
 							</>
 						}
@@ -218,161 +275,18 @@ function RepoStart({
 						send={send}
 						where={writes}
 					/>
+					{sheet.isOpen("find") && (
+						<AddRepoSheet
+							find={find}
+							held={held}
+							onAdded={(path) => void pickAdded(path)}
+							onClose={() => {
+								sheet.close();
+							}}
+						/>
+					)}
 				</div>
 			</TranscriptColumn>
 		</AttachDrop>
 	);
-}
-
-/** Where the session about to start works and why, as a menu of the workstream's repos. */
-function StartsIn({
-	workspace,
-	repos,
-	local,
-	usual,
-	pick,
-	onPick,
-}: {
-	readonly workspace: WorkspaceId;
-	readonly repos: readonly string[];
-	readonly local: readonly LocalRepo[];
-	readonly usual: LocationChoice | null;
-	readonly pick: Pick | undefined;
-	readonly onPick: (pick: Pick | undefined) => void;
-}): JSX.Element {
-	const { t } = useMessages(messages);
-	const popup = usePopup();
-	const open = useOpenCommandMenu();
-
-	const text = Field.useValue((value) => value.filter((part) => typeof part === "string").join(" "));
-	const pathOf = (repo: string): string | undefined => local.find((l) => l.identity === repo)?.path;
-	const usualRepo = usual?.kind === "folder" ? repos.find((r) => pathOf(r) === usual.location.folder) : undefined;
-	const named = namedHere(text, repos, local);
-	const picked = pick !== undefined && "folder" in pick ? pick.folder : undefined;
-	const repo = picked === undefined ? (pickedRepo(pick) ?? named[0] ?? usualRepo) : undefined;
-	const folder = picked ?? usual;
-
-	const why = (): string | undefined => {
-		if (pick !== undefined) {
-			return t("startChosen");
-		}
-
-		if (named.length > 1) {
-			return t("startFirstNamed", named.length);
-		}
-
-		return named.length === 1 ? t("startNamed") : undefined;
-	};
-
-	const noteOf = (each: string): string | undefined => {
-		if (pathOf(each) === undefined) {
-			return t("notLocal");
-		}
-
-		if (named.includes(each)) {
-			return t("startInMessage");
-		}
-
-		return each === usualRepo ? t("startUsual") : undefined;
-	};
-
-	return (
-		<span className={styles["startsIn"]}>
-			<Menu.Root popup={popup}>
-				<Menu.Trigger
-					render={
-						<Button hierarchy="tertiary" iconEnd={<ExpandMoreIcon />} data-places-starts-in="">
-							<span className={styles["quiet"]}>{t("startsIn")}</span>{" "}
-							<strong>
-								{repo === undefined ? folderName(folder, t("scratchFolder")) : repoWords(repo).name}
-							</strong>
-						</Button>
-					}
-				/>
-				<Menu.Portal>
-					<Menu.Positioner align="start" sideOffset={4}>
-						<Menu.Popup>
-							{repos.map((each) => (
-								<Menu.Item
-									key={each}
-									disabled={pathOf(each) === undefined}
-									icon={each === repo ? <CheckIcon /> : <span />}
-									onClick={() => {
-										onPick({ repo: each });
-									}}
-								>
-									{repoWords(each).name} <span className={styles["quiet"]}>{noteOf(each)}</span>
-								</Menu.Item>
-							))}
-							{open !== undefined && (
-								<Menu.Item
-									icon={<FolderOpenIcon />}
-									onClick={() => {
-										open({
-											title: t("anotherFolder"),
-											page: (
-												<LocationPage
-													workspace={workspace}
-													value={folder}
-													onChange={(choice) => {
-														onPick({ folder: choice });
-													}}
-												/>
-											),
-										});
-									}}
-								>
-									{t("anotherFolder")}
-								</Menu.Item>
-							)}
-						</Menu.Popup>
-					</Menu.Positioner>
-				</Menu.Portal>
-			</Menu.Root>
-			<span className={styles["quiet"]}>{why()}</span>
-			{pick !== undefined && (
-				<Button
-					hierarchy="tertiary"
-					onClick={() => {
-						onPick(undefined);
-					}}
-				>
-					{t("undo")}
-				</Button>
-			)}
-		</span>
-	);
-}
-
-function pickedRepo(pick: Pick | undefined): string | undefined {
-	return pick !== undefined && "repo" in pick ? pick.repo : undefined;
-}
-
-/** The repos `text` names that are on this machine. */
-function namedHere(text: string, repos: readonly string[], local: readonly LocalRepo[]): readonly string[] {
-	return reposNamed(
-		text,
-		repos.filter((repo) => local.some((l) => l.identity === repo)),
-	);
-}
-
-/** Where the session is made; `undefined` leaves it to the workstream's session defaults. */
-function locationOf(
-	pick: Pick | undefined,
-	named: readonly string[],
-	local: readonly LocalRepo[],
-	machine: MachineId,
-): LocationChoice | undefined {
-	if (pick !== undefined && "folder" in pick) {
-		return pick.folder;
-	}
-
-	const repo = pickedRepo(pick) ?? named[0];
-	const path = local.find((l) => l.identity === repo)?.path;
-
-	return path === undefined ? undefined : ({ kind: "folder", location: { machine, folder: path } } as LocationChoice);
-}
-
-function folderName(choice: LocationChoice | null, scratch: string): string {
-	return choice?.kind === "folder" ? (choice.location.folder.split("/").at(-1) ?? "") : scratch;
 }

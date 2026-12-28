@@ -2,7 +2,7 @@
 // back only ever becomes a branch.
 import { access, copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, isAbsolute, join, normalize } from "node:path";
+import { basename, dirname, isAbsolute, join, normalize } from "node:path";
 import type { Change, Making, Seen } from "../contract.ts";
 import { type Name, script, WORK } from "./docker.ts";
 import { run } from "./program.ts";
@@ -18,6 +18,8 @@ export interface Source {
 	readonly top: string;
 	/** From there to the folder that was picked; empty for the top itself. */
 	readonly below: string;
+	/** Where its copy is in the box. */
+	readonly tree: string;
 }
 
 const git = async (top: string, args: readonly string[], env: Readonly<Record<string, string>> = {}): Promise<string> =>
@@ -32,17 +34,19 @@ const has = async (work: Promise<unknown>): Promise<boolean> =>
 /** The checkout `folder` is in; `undefined` when it is in none. */
 export async function sourceOf(folder: string): Promise<Source | undefined> {
 	try {
-		const said = await git(folder, ["rev-parse", "--show-toplevel", "--show-prefix"]);
-		const [top = "", below = ""] = said.split("\n");
+		const absolute = ["--path-format=absolute", "--git-common-dir"];
+		const said = await git(folder, ["rev-parse", ...absolute, "--show-toplevel", "--show-prefix"]);
+		const [common = "", top = "", below = ""] = said.split("\n");
 
-		return { top, below: below.replace(/\/$/u, "") };
+		return { top, below: below.replace(/\/$/u, ""), tree: `${WORK}/${repoName(common)}` };
 	} catch {
 		return undefined;
 	}
 }
 
-/** Where the copy of a checkout is in its box. */
-export const treeOf = ({ top }: Source): string => `${WORK}/${basename(top)}`;
+/** A repository's name from the folder git keeps it in, as a worktree's own folder is often named after its branch. */
+const repoName = (common: string): string =>
+	basename(basename(common).startsWith(".") ? dirname(common) : common, ".git");
 
 const TAKE = `
 rm -rf "$1" && mkdir -p "$1" && cd "$1" && git init -q
@@ -80,7 +84,7 @@ export async function bringIn(name: Name, making: Making, source: Source): Promi
 			["user.name", "user.email"].map(async (key) => git(top, ["config", key]).catch(() => "pi")),
 		);
 
-		const args = [treeOf(source), branch, await shallowOf(top), who ?? "", email ?? "", ref];
+		const args = [source.tree, branch, await shallowOf(top), who ?? "", email ?? "", ref];
 		await script(name, making, TAKE, args, { input: { file: bundle }, seconds: SLOW_SECONDS });
 		await bringAlso(name, making, source, folder);
 	} finally {
@@ -132,7 +136,7 @@ async function bringAlso(name: Name, making: Making, source: Source, folder: str
 		env: { COPYFILE_DISABLE: "1" },
 	});
 
-	await script(name, making, 'tar -xf - -C "$1"', [treeOf(source)], { input: { file } });
+	await script(name, making, 'tar -xf - -C "$1"', [source.tree], { input: { file } });
 }
 
 /** Sets `tree`, the files as they are, and `last`, a commit of those that were brought in or back last, on the one then. */
@@ -157,7 +161,7 @@ const HOW: Readonly<Record<string, Change["how"] | undefined>> = { A: "added", D
 
 /** What a box has that wasn't brought back. */
 export async function look(name: Name, making: Making, source: Source): Promise<Seen> {
-	const said = await script(name, making, LOOK, [treeOf(source)]);
+	const said = await script(name, making, LOOK, [source.tree]);
 	const [head = "", numbers = ""] = said.split(/^=$/mu);
 	const [commits = "0", ...names] = head.trim().split("\n");
 
@@ -243,7 +247,7 @@ export async function bringBack(
 
 			try {
 				await take(source, bundle, `refs/heads/${branch}`);
-				await script(name, making, NOTE, [treeOf(source)]);
+				await script(name, making, NOTE, [source.tree]);
 
 				return branch;
 			} catch (error) {
@@ -278,7 +282,7 @@ async function withBundle<T>(
 	const file = join(folder, "work.bundle");
 
 	try {
-		await script(name, making, GIVE, [treeOf(source)], { output: { file }, seconds: SLOW_SECONDS });
+		await script(name, making, GIVE, [source.tree], { output: { file }, seconds: SLOW_SECONDS });
 
 		return await work(file);
 	} finally {

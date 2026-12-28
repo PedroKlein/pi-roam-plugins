@@ -31,6 +31,9 @@ and Colima all work, as long as `docker ps` does in your terminal.
 The first message makes the container and copies the folder: the last commit, the branches, and the changes you haven't
 committed. The very first time, Docker also has to get the image, which can take minutes. The Sandbox tab says so.
 
+In a workstream of the [Places](../places/README.md) plugin it is one press: pick the sandbox under **Runs on**, below the
+message box.
+
 To start every session of a place this way, choose the same in its settings, under **Session defaults**.
 
 In a project, the row marked **Current** at the top of the list is still your own folder on This device.

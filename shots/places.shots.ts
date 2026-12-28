@@ -9,11 +9,12 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { targetPath, within } from "@earendil-works/pi-roam/v1/testing";
 import { IndexKind } from "../plugins/places/contract.ts";
-import { folderNamed, modelIn, PHONE, type Stage, stage, WINDOW } from "./stage.ts";
+import { FIRST_MAKING, Sandbox } from "../plugins/sandboxes/contract.ts";
+import { folderNamed, modelIn, PHONE, pluginFolder, type Stage, stage, WINDOW } from "./stage.ts";
 
 const repo = (name: string): string => `github.com/northwind/${name}`;
 
@@ -138,7 +139,7 @@ async function write(folder: string, { file, instructions, skills }: Written): P
 async function withRepos(t: TestContext): Promise<void> {
 	const folder = await folderNamed(t, "machine");
 
-	const rows = ["storefront", "orders-api", "mailer", "infra"].map((name) => ({
+	const rows = ["storefront", "orders-api"].map((name) => ({
 		path: repo(name),
 		fullPath: join(folder, name),
 	}));
@@ -239,6 +240,31 @@ it("a message that names the repo to start in", async (t) => {
 	await at.browser.click("[data-places-starts-in]");
 	await at.browser.wait(`document.querySelector("[role=menu]")`);
 	await at.shot("start");
+});
+
+it("the machines a session can run on", async (t) => {
+	const viewport = { ...WINDOW, height: 560 };
+	const at = await stage(t, "places", { more: [pluginFolder("sandboxes")], viewport });
+	const { work, checkout, open } = await imported(t, at);
+
+	await at.page.server.host.root(async (ctx) => {
+		const by = { kind: "person", person: at.page.as.person } as const;
+		const input = { ...FIRST_MAKING, image: "golang:1" };
+
+		await makeThing(
+			await ctx.get(Things, {}),
+			Sandbox,
+			{ workspace: at.pi, name: "Sandbox with Go", input, by },
+			ctx,
+		);
+	}, context);
+
+	await open(work, checkout);
+	await at.browser.type('[contenteditable="true"]', "Refunds fail when orders-api retries");
+	await at.reads("Named in your message");
+	await at.browser.click("[data-places-runs-on]");
+	await at.reads("Sandbox with Go");
+	await at.shot("runs-on");
 });
 
 it("a workstream on a phone", async (t) => {

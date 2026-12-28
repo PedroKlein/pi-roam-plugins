@@ -18,10 +18,13 @@ const URL_START = /^(https?:\/\/|ssh:\/\/|git@)/;
 export function AddRepoSheet({
 	held,
 	find,
+	onAdded,
 	onClose,
 }: {
 	readonly held: ReposHeld;
 	readonly find: NonNullable<ReposHeld["can"]["find"]>;
+	/** Called with the folder of each repo added. */
+	readonly onAdded?: (path: string) => void;
 	readonly onClose: () => void;
 }): JSX.Element {
 	const { t } = useMessages(messages);
@@ -62,35 +65,51 @@ export function AddRepoSheet({
 
 	const clone = async (repo: string): Promise<void> => {
 		setCloning(repo);
-		await overlap(async (ctx) => find.clone({ repo }, ctx));
+		const result = await overlap(async (ctx) => find.clone({ repo }, ctx));
 		setCloning(undefined);
+
+		if (result.kind === "done") {
+			onAdded?.(result.value);
+		}
 	};
 
-	const group = (title: string, hits: readonly Hit[], label: string, add: (repo: string) => void): JSX.Element => (
+	const addLocal = async ({ identity: repo, detail: path }: Hit): Promise<void> => {
+		const result = await action.run(async (ctx) => find.add({ repo }, ctx));
+
+		if (result.kind === "done") {
+			onAdded?.(path);
+		}
+	};
+
+	const group = (title: string, hits: readonly Hit[], label: string, add: (hit: Hit) => void): JSX.Element => (
 		<section>
 			<h3 className={styles["groupTitle"]}>{title}</h3>
 			{hits.length === 0 ? (
 				<p className={styles["empty"]}>{t("noHits")}</p>
 			) : (
 				<ul className={styles["list"]}>
-					{hits.map(({ identity, detail }) => (
-						<li key={identity} className={styles["hit"]}>
-							<span className={styles["grow"]}>
-								<strong>{repoWords(identity).name}</strong>{" "}
-								<span className={styles["quiet"]}>{repoWords(identity).owner}</span>
-								{detail !== "" && <span className={styles["hitDetail"]}>{detail}</span>}
-							</span>
-							<Button
-								hierarchy="tertiary"
-								pending={cloning === identity}
-								onClick={() => {
-									add(identity);
-								}}
-							>
-								{label}
-							</Button>
-						</li>
-					))}
+					{hits.map((hit) => {
+						const { identity, detail } = hit;
+
+						return (
+							<li key={identity} className={styles["hit"]}>
+								<span className={styles["grow"]}>
+									<strong>{repoWords(identity).name}</strong>{" "}
+									<span className={styles["quiet"]}>{repoWords(identity).owner}</span>
+									{detail !== "" && <span className={styles["hitDetail"]}>{detail}</span>}
+								</span>
+								<Button
+									hierarchy="tertiary"
+									pending={cloning === identity}
+									onClick={() => {
+										add(hit);
+									}}
+								>
+									{label}
+								</Button>
+							</li>
+						);
+					})}
 				</ul>
 			)}
 		</section>
@@ -119,9 +138,7 @@ export function AddRepoSheet({
 					<>
 						{(typed !== "" || local?.some(isNew) === true) &&
 							local !== undefined &&
-							group(t("onMachine"), local.filter(isNew), t("add"), (repo) => {
-								void action.run(async (ctx) => find.add({ repo }, ctx));
-							})}
+							group(t("onMachine"), local.filter(isNew), t("add"), (hit) => void addLocal(hit))}
 						{remote === undefined ? (
 							<Button
 								className={styles["ownWidth"]}
@@ -133,7 +150,7 @@ export function AddRepoSheet({
 								{t("searchRemote")}
 							</Button>
 						) : (
-							group(t("onGitHub"), remote.filter(isNew), t("cloneAdd"), (repo) => void clone(repo))
+							group(t("onGitHub"), remote.filter(isNew), t("cloneAdd"), ({ identity }) => void clone(identity))
 						)}
 					</>
 				)}

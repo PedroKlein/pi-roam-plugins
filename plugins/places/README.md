@@ -48,14 +48,24 @@ A session works in one folder and gets that folder's `AGENTS.md` and skills. On 
 message ("fix the retry bug in orders-api") and the session starts in it. **Starts in**, below the message box, shows
 where before you send. Click it to pick another repo or any folder.
 
-![The message names a repo, and the session will start in it](images/start.webp)
+![The message names a repo, and the session will start in it. The menu also has the repos that are only on GitHub](images/start.webp)
 
 - It looks for the repo's name as a whole word. With several, the first one named counts. With none, the session starts
   in the workstream's first repo.
 - What you pick stays, whatever you type. **Undo** goes back to the message.
-- A repo that isn't on this machine can't be picked.
+- A repo that is only on GitHub is cloned with `repos` when the session starts, if you pick it. Naming it in the message
+  doesn't clone anything. If the clone fails, you get your message back with the reason.
+- **Find another repo…** adds one the workstream doesn't have yet, from this machine or from GitHub, and picks it.
 - People who can't use this machine's repos get Roam's own message box, without this. Roam's start screen doesn't have it
   either.
+
+With the [Sandboxes](../sandboxes/README.md) plugin, **Runs on** next to it says which machine the session gets: This
+device, where it works in your own folder, or a sandbox, where it works on a copy.
+
+![Runs on: This device, or one of two sandboxes](images/runs-on.webp)
+
+It begins with the machine of the place's Session defaults and keeps it whichever repo you name or pick. Where This
+device is disabled and there is one sandbox, it says so and there is nothing to choose.
 
 ![The repos of a workstream and how they connect, one of them in another workstream](images/map.webp)
 
@@ -171,7 +181,8 @@ Agents can also make places: `pedroklein__places__profile__make`, `pedroklein__p
 
 - `repos` (which uses `gh` for GitHub) and the config folder are read on the Pi's own machine (This device). Choosing a
   config folder, importing, exporting and searching GitHub need Use on it. People and agents without it can still name
-  repos: these are listed, but not cloned.
+  repos: these are listed, but not cloned. With a sandbox that lists This device's folders, people can start sessions in the
+  workstream's repos that are already there.
 - The index answers only places the caller may see, with their current names. A session's agents are present only in
   their session, so for them it answers every place outside a Private one, and the places their session sits in.
 - A model changed by hand on a profile reaches the workstreams below at the next apply, not at once.
