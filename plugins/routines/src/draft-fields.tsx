@@ -1,8 +1,9 @@
 // The fields of a routine, the same on an agent's draft, on one built by hand and on one that is changed.
 import { Input, TextArea } from "@earendil-works/elanor-react";
-import { PickRow, RowList, SwitchRow } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, PickRow, RowList, SwitchRow } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
 import type { Draft, Level } from "../contract.ts";
+import { clashes } from "./at-once.ts";
 import { BlanksField } from "./blanks-field.tsx";
 import { Labelled } from "./labelled.tsx";
 import { NumberField } from "./number-field.tsx";
@@ -69,6 +70,14 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 					/>
 				) : null}
 				<SwitchRow
+					checked={draft.apart === true}
+					description={t("apartNote")}
+					label={t("apart")}
+					onChange={(apart) => {
+						onChange({ ...draft, apart });
+					}}
+				/>
+				<SwitchRow
 					checked={draft.callable}
 					description={t("callableNote")}
 					label={t("callable")}
@@ -78,6 +87,7 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 				/>
 			</RowList>
 			<LimitFields draft={draft} onChange={onChange} />
+			<ErrorLine text={clashes(draft) ? t("needsApart") : undefined} />
 		</div>
 	);
 }
@@ -193,6 +203,15 @@ function LimitFields({ draft, onChange }: FieldsProps): ReactNode {
 					whole={false}
 				/>
 			) : null}
+			<NumberField
+				label={t("atOnce")}
+				max={10}
+				min={1}
+				onChange={(atOnce) => {
+					onChange({ ...draft, atOnce });
+				}}
+				value={draft.atOnce ?? 1}
+			/>
 			<NumberField
 				label={t("failuresLabel")}
 				max={20}

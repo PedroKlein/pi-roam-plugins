@@ -65,6 +65,11 @@ where before you send. Click it to pick another repo or any folder.
 
 ![A profile and its workstreams](images/profile.webp)
 
+### Talk to a coordinator
+
+With the [Coordinator](../coordinator/README.md) plugin, the message box can also go to the workstream's coordinator, one
+long chat that hands the work to other sessions.
+
 <img src="./images/phone.webp" alt="A workstream on a phone" width="300">
 
 ## Workstream memory, repos, references and connections

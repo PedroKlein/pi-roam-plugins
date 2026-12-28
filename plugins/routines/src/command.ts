@@ -1,5 +1,6 @@
 // The command of a routine, in place of an agent: it runs beside the clock's steps, which come and ask how it goes.
 import {
+	arr,
 	type Context,
 	contribute,
 	type FacetHost,
@@ -15,10 +16,21 @@ import { routinesPlugin } from "../plugin.ts";
 import { endedWith, ranBy } from "./machine.ts";
 
 const NOTE_MAX = 200;
+
+/** More than can run at the same time. */
+const KEPT = 12;
+
 const NOTHING: Printed = { run: "", state: "none", note: "", text: "" };
 
 const CommandValue = routinesPlugin.thingValue(CommandLine, "line", { version: 1, schema: str(), empty: "" });
-const PrintedValue = routinesPlugin.thingValue(CommandLine, "printed", { version: 1, schema: Printed, empty: NOTHING });
+
+/** Of its last runs, the newest first. */
+const PrintedValue = routinesPlugin.thingValue(CommandLine, "printed", {
+	version: 2,
+	schema: arr(Printed),
+	empty: [],
+	migrate: (old) => [old as unknown as Printed],
+});
 
 interface Running {
 	readonly cancel: () => void;
@@ -59,21 +71,25 @@ export function serveCommands(host: FacetHost<PiRoamPrincipal>): void {
 			return {
 				label: () => command.value,
 				command: () => command.value,
-				printed: () => printed.value,
+				printed: () => self.derive([printed.value], ([all]) => all[0] ?? NOTHING),
 				setCommand: async (next, ctx) => command.update(() => next.command, ctx),
-				begin: async ({ run, text, person, values }, ctx) => {
+				begin: async ({ run, text, person, values, at }, ctx) => {
 					onlyServer();
 
 					// A command isn't run twice for one run: nobody knows how far the first got.
-					if (printed.value.value.run === run) {
+					if (printed.value.value.some((each) => each.run === run)) {
 						return { session: null };
 					}
 
-					await printed.update(() => ({ ...NOTHING, run, state: "running" }), ctx);
+					await printed.update(
+						(all) => [{ ...NOTHING, run, state: "running" as const }, ...all].slice(0, KEPT),
+						ctx,
+					);
+
 					const { context, cancel } = withCancel(await live.promise);
 					const mine: Running = { cancel };
 					running.set(run, mine);
-					const order = { command: command.value.value, workspace, person, values, text };
+					const order = { command: command.value.value, workspace, person, at, values, text };
 
 					void runtime.value.host
 						.root(async (root) => ranBy(order, machines.value, root), context)
@@ -90,13 +106,13 @@ export function serveCommands(host: FacetHost<PiRoamPrincipal>): void {
 					const ended = running.get(run)?.printed;
 
 					if (ended !== undefined) {
-						await printed.update(() => ended, ctx);
+						await printed.update((all) => all.map((each) => (each.run === run ? ended : each)), ctx);
 						running.delete(run);
 					}
 
-					const now = printed.value.value;
+					const now = ended ?? printed.value.value.find((each) => each.run === run);
 
-					if (now.run === run && now.state !== "running") {
+					if (now !== undefined && now.state !== "running") {
 						return followed(now);
 					}
 
