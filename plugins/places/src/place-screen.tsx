@@ -37,6 +37,7 @@ import { SessionGets } from "./session-gets.tsx";
 import { StartBox } from "./start-box.tsx";
 import { workstreamMap } from "./workstream-map.ts";
 import { WorkstreamMapSection } from "./workstream-map-section.tsx";
+import { WorkstreamStart } from "./workstream-start.ts";
 
 type Detail = Static<typeof PlaceDetail>;
 
@@ -124,6 +125,10 @@ function Place({
 	const ownerOf: OwnerOf = (repo) => others.find((p) => p.repos.includes(repo));
 	const gets = <SessionGets workspace={workspace} index={index} config={configHeld} />;
 
+	const start = (
+		<StartBox workspace={workspace} repos={repos} loading={detail.repos !== "" && reposHold.kind === "loading"} />
+	);
+
 	const showList = (): void => {
 		setMapped(undefined);
 	};
@@ -136,11 +141,7 @@ function Place({
 					<PlaceMenu workspace={workspace} index={index} config={configHeld} />
 				</header>
 				<div className={styles["start"]}>
-					<StartBox
-						workspace={workspace}
-						repos={repos}
-						loading={detail.repos !== "" && reposHold.kind === "loading"}
-					/>
+					{profile ? start : <WorkstreamStart workspace={workspace} start={start} />}
 				</div>
 				{configHeld !== undefined && <Problems config={configHeld} />}
 				{mapped === "repos" && repos !== undefined && (

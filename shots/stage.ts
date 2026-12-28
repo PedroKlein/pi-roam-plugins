@@ -12,8 +12,8 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -70,7 +70,7 @@ export async function stage(
 	{ more = [], viewport = WINDOW }: { readonly more?: readonly string[]; readonly viewport?: Viewport } = {},
 ): Promise<Stage> {
 	// Roam's test places plugin has the same folder name as Places.
-	const places = plugin === "places" ? [] : [TEST_PLACES];
+	const places = plugin === "places" || more.includes(pluginFolder("places")) ? [] : [TEST_PLACES];
 	const plugins = [pluginFolder(plugin), ...more, ...places, TEST_MODEL_PROVIDER];
 	const page = await openPage({ plugins, as: owner, viewport }, context);
 	t.after(async () => page.close(context));

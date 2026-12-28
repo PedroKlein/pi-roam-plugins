@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- With the [Coordinator](../coordinator/README.md) plugin, a workstream's message box can also go to its coordinator, and
+  its threads are listed below the box. Nothing changes without that plugin.
 - A session started from a workstream's page starts in the repo its message names. **Starts in**, below the message box,
   shows which and lets you pick another repo or folder.
 - References can be pages: a `url` with a `name` and a reason, in `place.json`, under **Links** on a workstream's page, or

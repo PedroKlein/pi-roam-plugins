@@ -43,6 +43,7 @@ const groups = [
 		text: "Let agents work, safely",
 		items: [
 			{ text: "Guard", link: "/guard" },
+			{ text: "Coordinator", link: "/coordinator" },
 			{ text: "Routines", link: "/routines" },
 			{ text: "Web", link: "/web" },
 			{ text: "Browser", link: "/browser" },
