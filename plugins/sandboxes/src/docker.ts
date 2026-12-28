@@ -134,9 +134,10 @@ async function build(engine: Engine, tag: string, image: string, setup: string, 
 			].join("\n"),
 		);
 
-		// Docker can be on another computer, which sees no folder of this one.
+		// Docker can be on another computer, which sees no folder of this one. It can't read the headers that the tar of
+		// macOS adds in its usual format.
 		const parts = { file: join(folder, "parts.tar") };
-		const pack = ["tar", "-cf", parts.file, "-C", folder, "Dockerfile", "pi-env", "setup.sh"];
+		const pack = ["tar", "--format", "ustar", "-cf", parts.file, "-C", folder, "Dockerfile", "pi-env", "setup.sh"];
 		await run(pack, { env: { COPYFILE_DISABLE: "1" } });
 
 		await docker(engine, ["build", "--tag", tag, "-"], { input: parts, seconds: SLOW_SECONDS }).catch(
