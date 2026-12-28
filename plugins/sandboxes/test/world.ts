@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
+	editor,
 	idOf,
 	type PiRoamPrincipal,
 	type SessionId,
@@ -34,6 +35,7 @@ import {
 	ids,
 	owner as machineOwner,
 	type PagePerson,
+	person,
 	TEST_MODEL_PROVIDER,
 	type TestServer,
 	testModelProvider,
@@ -178,7 +180,7 @@ export const startByDefault = async (w: World): Promise<SessionId> => {
 	}, context);
 };
 
-/** A session the owner starts in `folder` at the sandbox, or in a new one. */
+/** A session `w.owner` starts in `folder` at the sandbox, or in a new one. */
 export const startAt = async (
 	w: World,
 	folder: string | undefined,
@@ -261,6 +263,12 @@ export const withBox = async <T>(
 	session: SessionId,
 	work: (box: Held, ctx: Client) => Promise<T>,
 ): Promise<T> => as(w, async (ctx) => work(must(bringing(await boxOf(session, ctx))), ctx));
+
+/** Another person who may work in the place; what they do is done with the answer. */
+export const withEditor = async (w: World): Promise<World> => ({
+	...w,
+	owner: await person(w.server, { name: "Ben", in: [w.place], role: editor }, context),
+});
 
 /** This device goes from the place: "Disable here". */
 export const disableDevice = async (w: World): Promise<unknown> =>
