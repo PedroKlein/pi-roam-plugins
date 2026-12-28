@@ -412,6 +412,29 @@ it("goes on with what it is told for as long as it is told, also after a reload"
 	assert.deepEqual(browser.errors, []);
 });
 
+it("remembers what it is told, until somebody deletes it", { skip: BROWSER_SKIP }, async () => {
+	const answer = { say: "Noted, Captain.", acts: [], remember: "They want to be called Captain." };
+	const { browser } = await at(DESKTOP, [JSON.stringify(answer)]);
+	await keep(STARTERS[0], null);
+	await tell("remember that I like green tea");
+	await tell("call me Captain, will you");
+	await browser.wait(`document.querySelector("[data-pet=Pip]").innerText.includes("Noted, Captain.")`);
+	await setTimeout(1000);
+	await browser.call("Page.reload");
+	await openPets();
+	await browser.wait(`document.querySelector("[data-pet-memory] summary")?.innerText === "Pip remembers 2 things"`);
+	await browser.click("[data-pet-memory] summary");
+
+	await browser.wait(
+		`document.querySelector("[data-pet-memory] ul").innerText.includes("They want to be called Captain.")`,
+	);
+
+	await browser.screenshot(join(SHOTS, "pets-memory.png"));
+	await press('Forget: "I like green tea"', "[data-pet-memory]");
+	await browser.wait(`document.querySelector("[data-pet-memory] summary").innerText === "Pip remembers 1 thing"`);
+	assert.deepEqual(browser.errors, []);
+});
+
 it("forgets a trick when it is told to", { skip: BROWSER_SKIP }, async () => {
 	await at(DESKTOP);
 	assert.ok(STARTERS[0] !== undefined);

@@ -30,6 +30,11 @@ export const messages = petsPlugin.messages({
 		okay: "Okay.",
 		onMyWay: "On it.",
 		yesBoss: "If I must.",
+		willRemember: "I'll remember that.",
+		forgotAll: "Who are you again?",
+		remembers: (name: string, count: number) =>
+			`${name} remembers ${count === 1 ? "1 thing" : `${String(count)} things`}`,
+		forgetThis: (text: string) => `Forget: ${text}`,
 		timeIsUp: "Phew. Time's up!",
 		cantGetThere: "I can't get up there from here.",
 		cantThink: "My mind is blank. I do know: come here, climb the sessions list, dance, stay.",

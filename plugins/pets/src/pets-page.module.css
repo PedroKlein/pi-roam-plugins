@@ -99,6 +99,24 @@
 	gap: 8px 12px;
 }
 
+.memory summary {
+	cursor: pointer;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.memory ul {
+	margin: 4px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.memory li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
 .grow {
 	flex: 1;
 }

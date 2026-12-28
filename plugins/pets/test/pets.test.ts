@@ -130,7 +130,7 @@ describe("pets on the server", () => {
 	const hear = async (text: string) => {
 		const heard = {
 			text,
-			pet: { name: "Kite", about: "A kite", lines: [] },
+			pet: { name: "Kite", about: "A kite", lines: [], memory: ['"I like green tea" (today)'] },
 			drawing: JSON.stringify(KITE),
 			tricks: ["sit"],
 			others: ["Moss"],
@@ -190,6 +190,7 @@ describe("pets on the server", () => {
 
 		assert.deepEqual(await hear("Go and see Moss"), { say: "I am back.", acts: [{ visit: "moss" }] });
 		assert.match(asked, /I renamed the button.*\[…\]/);
+		assert.match(asked, /I like green tea/);
 	});
 
 	it("know how long something stays off when the model says it too late", async () => {

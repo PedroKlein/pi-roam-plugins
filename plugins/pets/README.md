@@ -59,6 +59,13 @@ asks a second time and takes the first answer, so a slow model may count two req
 
 A pet only moves and talks. It can't write to a session, answer for you or change anything.
 
+### It remembers you
+
+A pet keeps up to 24 short notes about you, itself and the other pets: what to call you, what you like, a joke you share.
+The model writes them when you tell the pet something worth keeping, or say "remember that I like green tea". "Forget
+everything" clears them. In **Pets** you see all notes of a pet and can delete each. Only you see them, they aren't part
+of the pet you share, and they go to the session's model along with what you tell your pet. Letting a pet go deletes them.
+
 **Call pets over** and **Send pets home**, in Pi's commands, tell all of them at once.
 
 ### It has a mind of its own
@@ -78,7 +85,7 @@ work** and it only says the lines in its own file.
 With two or more pets on the same ground, one walks over to another now and then and they talk: four short lines in turn,
 each in its own voice, about what they see on your screen. The session's model writes a whole talk in one request, at
 most every ten minutes unless you send a pet yourself. In between, or with **Talk about the work** turned off, they
-say lines from their own files. A pet remembers its last talk until the page reloads, so you can ask what the other said.
+say lines from their own files. A pet remembers its last talk, so you can ask what the other said.
 
 ![Three pets: a teapot holds up a question from Shop, a robot has one from My setup, an axolotl stays in the sidebar](images/several.webp)
 

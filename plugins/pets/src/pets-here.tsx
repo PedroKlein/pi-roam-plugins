@@ -23,6 +23,7 @@ import { type MyPets, useAsked, useEnded, useMine, usePlaces, useSessions, useSh
 import { keeperOf } from "./care.ts";
 import { CallOver, SendHome } from "./commands.ts";
 import { useMeeting, Visitors } from "./meeting.tsx";
+import { useMemories } from "./memory.ts";
 import { isSame, TRICKS_MAX, type Trick } from "./pet.ts";
 import { type Errand, Resident, type ResidentProps } from "./resident.tsx";
 import { type Freedom, useTypingSense } from "./routine.ts";
@@ -190,6 +191,7 @@ function Residents(props: {
 
 	const thinksIn = (here ?? rows?.[0])?.row as WorkspaceId | undefined;
 	const talking = useTalking();
+	const memories = useMemories();
 	const [visits, setVisits] = useState<Partial<Record<string, number>>>({});
 
 	const keyOf = (id: string) => (id === keptId ? "" : id);
@@ -201,6 +203,7 @@ function Residents(props: {
 		if (kept !== id) {
 			setKept(kept);
 			post(kept, { ...postOf(id), pet: kept });
+			memories.move(id, kept);
 		}
 	};
 
@@ -246,6 +249,10 @@ function Residents(props: {
 								...visit,
 								isTold,
 								pair: [owned, host.owned],
+								memoryOf: memories.toldOf,
+								onTalked: (talk) => {
+									memories.talked([owned.id, id], talk);
+								},
 								thinksIn: isTold || thinks ? thinksIn : undefined,
 							});
 						}
@@ -253,7 +260,17 @@ function Residents(props: {
 					company={all
 						.filter((one) => one.owned.id !== owned.id && one.isOver === isOver && isAtEase(one.errand))
 						.map((one) => one.owned.pet.name)}
-					heard={talking.heardBy(owned.id)}
+					memory={memories.toldOf(owned.id)}
+					onRemember={(text) => {
+						memories.remember(owned.id, text);
+					}}
+					onUnremember={(gone) => {
+						if (gone === undefined) {
+							memories.forgetAll(owned.id);
+						} else {
+							memories.forget(owned.id, (at) => gone.includes(at + 1));
+						}
+					}}
 					part={talking.partOf(owned.id)}
 					others={all.filter((one) => one.owned.id !== owned.id).map((one) => one.owned.pet)}
 					visits={visits[owned.id] ?? 0}

@@ -14,7 +14,13 @@ const MUSE_MS = 6 * 60_000;
 const STALE_MS = 20 * 60_000;
 const DRAWING_MAX = 40_000;
 
-type ToldMet = Omit<Met, "pets"> & { readonly pets: readonly [Pet, Pet] };
+/** A pet with what it remembers. */
+export interface Someone {
+	readonly pet: Pet;
+	readonly memory: readonly string[];
+}
+
+type ToldMet = Omit<Met, "pets"> & { readonly pets: readonly [Someone, Someone] };
 type ToldPet = Pick<Heard, "text" | "talk" | "scene" | "others">;
 
 /** Asks a session's model what it makes of what a pet was told. */
@@ -23,7 +29,7 @@ export function useHear(): {
 	/** Stops waiting for the answer. */
 	readonly giveUp: () => void;
 	/** `undefined` when it couldn't, or not in time. */
-	readonly hear: (session: WorkspaceId, pet: Pet, heard: ToldPet) => Promise<Answer | undefined>;
+	readonly hear: (session: WorkspaceId, someone: Someone, heard: ToldPet) => Promise<Answer | undefined>;
 } {
 	const host = useHost();
 	const thinking = useAction();
@@ -34,7 +40,8 @@ export function useHear(): {
 		giveUp: () => {
 			setAsked(undefined);
 		},
-		hear: async (session, pet, heard) => {
+		hear: async (session, someone, heard) => {
+			const { pet } = someone;
 			const mine = Symbol("asked");
 			setAsked(mine);
 
@@ -42,7 +49,10 @@ export function useHear(): {
 				host.root(async (ctx) => {
 					const brain = withTicks(await ctx.get(Brain, { session: sessionOf(session) }), "send");
 
-					return brain?.hear({ ...heard, pet: selfOf(pet), tricks: [...trickNames(pet)], ...drawingOf(pet) }, ctx);
+					return brain?.hear(
+						{ ...heard, pet: selfOf(someone), tricks: [...trickNames(pet)], ...drawingOf(pet) },
+						ctx,
+					);
 				}, context),
 			);
 
@@ -76,9 +86,9 @@ export function useBanter(): (session: WorkspaceId, met: ToldMet) => Promise<rea
 	};
 }
 
-/** What `pet` could say about the session on screen, asked for only after something happened there. */
+/** What a pet could say about the session on screen, asked for only after something happened there. */
 export function useThoughts(
-	pet: Pet,
+	someone: Someone,
 	shown: SelectionRow | undefined,
 	sceneNow: () => string,
 ): {
@@ -117,7 +127,7 @@ export function useThoughts(
 				host.root(async (ctx) => {
 					const brain = withTicks(await ctx.get(Brain, { session: sessionOf(session) }), "send");
 
-					return brain?.muse({ pet: selfOf(pet), scene: sceneNow() }, ctx);
+					return brain?.muse({ pet: selfOf(someone), scene: sceneNow() }, ctx);
 				}, context),
 			)
 			.then((done) => {
@@ -150,12 +160,12 @@ export function useThoughts(
 /** When and about what a model was last asked for thoughts, for all pets of this page. */
 let mused = { at: 0, about: "" };
 
-function selfOf({ name, about, nature, says }: Pet): Heard["pet"] {
+function selfOf({ pet: { name, about, nature, says }, memory }: Someone): Heard["pet"] {
 	const lines = Object.values(says ?? {})
 		.flat()
 		.slice(0, 12);
 
-	return { name, about, lines, ...(nature === undefined ? {} : { nature }) };
+	return { name, about, lines, memory: [...memory], ...(nature === undefined ? {} : { nature }) };
 }
 
 function drawingOf(pet: Pet): Pick<Heard, "drawing"> {

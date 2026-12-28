@@ -144,6 +144,10 @@ export const Answer = obj({
 	acts: arr(Act, { max: 8 }),
 	/** A trick it just made up. */
 	learned: opt(Trick),
+	/** Something to keep in mind from now on. */
+	remember: opt(str({ min: 1, max: 160 })),
+	/** What it no longer remembers, by place in its memory, from 1. */
+	unremember: opt(arr(int({ min: 1, max: 25 }), { max: 25 })),
 });
 
 /** What a pet makes of what it was told. */
@@ -160,6 +164,8 @@ const Self = obj({
 	name: str({ max: 40 }),
 	about: str({ max: 200 }),
 	nature: opt(Nature),
+	/** What it remembers. */
+	memory: opt(arr(str({ max: 1000 }), { max: 25 })),
 	/** How it talks. */
 	lines: arr(str({ max: 80 }), { max: 12 }),
 });
@@ -200,7 +206,7 @@ export type Met = Static<typeof Met>;
 
 /** A session's model, thinking for a person's pet. */
 export const Brain = petsPlugin.remote("brain", {
-	version: 5,
+	version: 6,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
@@ -269,6 +275,22 @@ export const Posts = petsPlugin.preference<Post[]>("posts", {
 	default: [],
 });
 
+const Memory = obj({
+	pet: str({ max: 100 }),
+	notes: arr(obj({ text: str({ min: 1, max: 160 }), at: int({ min: 0 }) }), { max: 24 }),
+	/** Its last talk with another pet. */
+	talk: opt(str({ max: 900 })),
+});
+
+/** What a pet remembers. */
+export type Memory = Static<typeof Memory>;
+
+export const Memories = petsPlugin.preference<Memory[]>("memories", {
+	version: 1,
+	schema: arr(Memory, { max: 20 }),
+	default: [],
+});
+
 /** Until when pets sleep and bring nothing. */
 export const AsleepUntil = petsPlugin.preference<number>("asleep-until", {
 	version: 1,
@@ -276,4 +298,15 @@ export const AsleepUntil = petsPlugin.preference<number>("asleep-until", {
 	default: 0,
 });
 
-export const PREFERENCES = [Questions, Finished, Failed, Free, Thinks, Size, Meets, Posts, AsleepUntil] as const;
+export const PREFERENCES = [
+	Questions,
+	Finished,
+	Failed,
+	Free,
+	Thinks,
+	Size,
+	Meets,
+	Posts,
+	Memories,
+	AsleepUntil,
+] as const;

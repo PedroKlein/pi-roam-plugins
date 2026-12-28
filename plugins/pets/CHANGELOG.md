@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0]
+
+- Pets have a memory. They keep what matters from your chats, such as what to call you, and their last talk with another
+  pet, also after a reload.
+- "Remember that I like green tea", "forget everything". **Pets** shows what each one remembers, to delete it there.
+
 ## [0.6.0]
 
 - Pets talk to each other. One walks over to the other, and they take turns, each in its own voice, about what goes on.

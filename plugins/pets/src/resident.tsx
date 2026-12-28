@@ -41,6 +41,8 @@ const RUN_S = 12;
 const LONG_S = 60;
 const TALK_KEPT = 12;
 const NEAR = 260;
+const REMEMBER = /^(?:please )?remember(?: that|:)? (.+)$/i;
+const FORGET_ALL = /^(?:please )?forget (?:everything|all)[.!]?$/i;
 
 const FEELS: Record<"happy" | "sorry" | "curious", Mood> = { happy: "done", sorry: "failed", curious: "calm" };
 
@@ -66,8 +68,7 @@ export interface ResidentProps {
 	readonly company: readonly string[];
 	/** Its part in a talk with another. */
 	readonly part: Part | undefined;
-	/** What it and another said last. */
-	readonly heard: string | undefined;
+	readonly memory: readonly string[];
 	/** How often another came to it. */
 	readonly visits: number;
 	readonly scale: number;
@@ -89,6 +90,9 @@ export interface ResidentProps {
 	readonly onSleep: (ms: number) => void;
 	readonly onLearn: (trick: Trick) => void;
 	readonly onForget: (name: string) => void;
+	readonly onRemember: (text: string) => void;
+	/** Forgets what it remembers at these places, from 1; everything without. */
+	readonly onUnremember: (places?: readonly number[]) => void;
 	readonly onVisit: (visit: Visit) => void;
 }
 
@@ -110,7 +114,9 @@ export function Resident(props: ResidentProps): ReactNode {
 		others,
 		company,
 		part,
-		heard,
+		memory,
+		onRemember,
+		onUnremember,
 		visits,
 		onOpen,
 		onLater,
@@ -158,11 +164,10 @@ export function Resident(props: ResidentProps): ReactNode {
 			without,
 			others,
 			busy,
-			heard,
 			where: seat === undefined ? floor.name : "something on the page",
 		});
 
-	const { hasThought, takeThought } = useThoughts(pet, thinks ? watched : undefined, scene);
+	const { hasThought, takeThought } = useThoughts({ pet, memory }, thinks ? watched : undefined, scene);
 
 	const isChatting = open === "pressed" && (isFree || errand.kind === "asleep");
 	const isActing = acts.length > 0;
@@ -522,7 +527,15 @@ export function Resident(props: ResidentProps): ReactNode {
 		const mine = ++orders.current;
 		giveUp();
 
-		if (order === "petted") {
+		const [, toKeep] = REMEMBER.exec(text) ?? [];
+
+		if (toKeep !== undefined) {
+			onRemember(`"${toKeep}"`);
+			answer(t("willRemember"));
+		} else if (FORGET_ALL.test(text)) {
+			onUnremember();
+			answer(t("forgotAll"));
+		} else if (order === "petted") {
 			stroke();
 		} else if (order !== undefined) {
 			answer(anyOf([t("okay"), t("onMyWay"), t("yesBoss")]));
@@ -532,12 +545,16 @@ export function Resident(props: ResidentProps): ReactNode {
 		} else {
 			perform(PONDER);
 
-			const told = await hear(thinksIn, pet, {
-				text,
-				talk: [...talk],
-				scene: scene(),
-				others: others.map(({ name }) => name),
-			});
+			const told = await hear(
+				thinksIn,
+				{ pet, memory },
+				{
+					text,
+					talk: [...talk],
+					scene: scene(),
+					others: others.map(({ name }) => name),
+				},
+			);
 
 			// It was told something else meanwhile.
 			if (orders.current !== mine) {
@@ -555,6 +572,15 @@ export function Resident(props: ResidentProps): ReactNode {
 			const made = told.learned;
 			const isShown = made === undefined || told.acts.some(({ trick }) => trick === made.name);
 			setLearned(made);
+
+			if (told.unremember !== undefined) {
+				onUnremember(told.unremember);
+			}
+
+			if (told.remember !== undefined) {
+				onRemember(told.remember);
+			}
+
 			answer(told.say);
 			start(isShown ? told.acts : [...told.acts, { trick: made.name }]);
 		}
@@ -789,10 +815,9 @@ function sceneOf(props: {
 	readonly without: readonly string[];
 	readonly others: readonly Pet[];
 	readonly busy: Busy | undefined;
-	readonly heard: string | undefined;
 	readonly where: string;
 }): string {
-	const { errand, watched, without, others, busy, heard, where } = props;
+	const { errand, watched, without, others, busy, where } = props;
 	const spots: Partial<Record<string, string>> = { rail: "the foot of the sidebar", box: "the message box" };
 	const working = errand.kind === "work" ? errand.working.map(({ name }) => `"${name}"`) : [];
 	const now = new Date().toLocaleString("en", { weekday: "long", hour: "2-digit", minute: "2-digit" });
@@ -805,7 +830,6 @@ function sceneOf(props: {
 		others.length === 0
 			? "No other pet is here."
 			: `Other pets here: ${others.map(({ name, about }) => `${name} (${about})`).join("; ")}.`,
-		heard === undefined ? "" : `The last talk between you and another pet: ${heard}`,
 		busy === undefined
 			? ""
 			: `You were told to do this for a time: ${JSON.stringify(busy.act)}. Left: ${String(Math.ceil((busy.until - Date.now()) / 1000))} seconds.`,

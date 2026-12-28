@@ -34,6 +34,9 @@ export interface Part {
 
 export interface Meet {
 	readonly pair: readonly [Owned, Owned];
+	readonly memoryOf: (id: string) => readonly string[];
+	/** They said all this to each other. */
+	readonly onTalked: (talk: string) => void;
 	readonly about: string | undefined;
 	readonly scene: string;
 	/** The person sent it. */
@@ -44,15 +47,12 @@ export interface Meet {
 
 export function useTalking(): {
 	readonly partOf: (id: string) => Part | undefined;
-	/** What the pet and another last said to each other. */
-	readonly heardBy: (id: string) => string | undefined;
 	readonly meet: (meet: Meet) => void;
 	/** Ends the talk this pet is in. */
 	readonly leave: (id: string) => void;
 } {
 	const banter = useBanter();
 	const [talk, setTalk] = useState<Talk>();
-	const [heard, setHeard] = useState<Partial<Record<string, string>>>({});
 	const askedAt = useRef(Number.NEGATIVE_INFINITY);
 
 	useEffect(() => {
@@ -70,7 +70,7 @@ export function useTalking(): {
 		};
 	}, [talk]);
 
-	const meet = async ({ pair, about, scene, isTold, thinksIn }: Meet) => {
+	const meet = async ({ pair, about, scene, isTold, thinksIn, memoryOf, onTalked }: Meet) => {
 		const [one, other] = pair;
 		const waiting: Talk = { pair: [one.id, other.id], isRight: xOf(one.pet) > xOf(other.pet), lines: [] };
 		const now = performance.now();
@@ -84,7 +84,14 @@ export function useTalking(): {
 			askedAt.current = now;
 
 			written = await Promise.race([
-				banter(thinksIn, { pets: [one.pet, other.pet], scene, ...(about === undefined ? {} : { about }) }),
+				banter(thinksIn, {
+					pets: [
+						{ pet: one.pet, memory: memoryOf(one.id) },
+						{ pet: other.pet, memory: memoryOf(other.id) },
+					],
+					scene,
+					...(about === undefined ? {} : { about }),
+				}),
 				pause(PATIENCE_MS),
 			]);
 		}
@@ -92,8 +99,7 @@ export function useTalking(): {
 		await greeting;
 		const lines = written === undefined || written.length === 0 ? smallTalk(one.pet, other.pet) : written;
 		setTalk((before) => (before === waiting ? speaking(waiting, lines) : before));
-		const said = lines.map(({ who, say }) => `${pair[who]?.pet.name ?? ""}: ${say}`).join(" / ");
-		setHeard((before) => ({ ...before, [one.id]: said, [other.id]: said }));
+		onTalked(lines.map(({ who, say }) => `${pair[who]?.pet.name ?? ""}: ${say}`).join(" / "));
 	};
 
 	return {
@@ -112,7 +118,6 @@ export function useTalking(): {
 				left: talk.isRight === (at === 0),
 			};
 		},
-		heardBy: (id) => heard[id],
 		meet: (one) => void meet(one),
 		leave: (id) => {
 			setTalk((now) => (now?.pair.includes(id) === true ? undefined : now));
