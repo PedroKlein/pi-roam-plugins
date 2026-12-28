@@ -59,6 +59,7 @@ import {
 import { routinesPlugin } from "../plugin.ts";
 import { clashes } from "./at-once.ts";
 import { blanksProblem, valuesProblem } from "./blanks.ts";
+import { inSandbox } from "./machine.ts";
 import { type Part, thingOf, thingsOf } from "./parts.ts";
 import { asPerson, mayMakeIn, type ServerCtx, whoIs } from "./people.ts";
 import { isEnded } from "./runs.ts";
@@ -278,7 +279,7 @@ async function fits(
 	who: Who,
 	ctx: ServerCtx,
 ): Promise<void> {
-	const { prompt, command, steps, blanks, starts, tells, routine } = draft;
+	const { place, at, prompt, command, steps, check, blanks, starts, tells, routine } = draft;
 	const runs = how === "once" || (how === "on" && starts.length > 0);
 
 	const problem =
@@ -292,6 +293,20 @@ async function fits(
 
 	if (problem !== undefined) {
 		throw invalid("args", problem);
+	}
+
+	const alone = [
+		...(command === undefined ? [] : ["a command"]),
+		...(steps === undefined ? [] : ["several steps"]),
+		...(check === undefined ? [] : ["a check"]),
+		...(starts.some(({ kind }) => kind === "lines") ? ["a start from what a command prints"] : []),
+	];
+
+	if (alone.length > 0 && (await runtime.host.root(async (root) => inSandbox({ workspace: place, at }, root), ctx))) {
+		throw invalid(
+			"args",
+			`In a sandbox only one agent can work, without ${alone.join(" and ")}. Choose another folder.`,
+		);
 	}
 
 	const session = tells.to.kind === "session" && routine === undefined ? tells.to.session : undefined;

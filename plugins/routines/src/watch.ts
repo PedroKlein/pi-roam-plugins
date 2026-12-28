@@ -172,7 +172,7 @@ async function itemsNow(
 	const ask =
 		watched.kind === "lines"
 			? { command: watched.command, values: where.values }
-			: askGitHub({ ...watched, repo: filled(watched.repo, where.values).trim() });
+			: { ...askGitHub({ ...watched, repo: filled(watched.repo, where.values).trim() }), outside: true };
 
 	const said = await ranBy({ ...where, ...ask, seconds: SECONDS }, keep, ctx);
 

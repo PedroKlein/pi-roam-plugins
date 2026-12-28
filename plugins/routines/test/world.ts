@@ -327,3 +327,14 @@ export const dropFrom = async (w: World, workspace: WorkspaceId, who: PagePerson
 
 		return share?.setRole({ party: { kind: "person", person: who.person }, role: "none" }, ctx);
 	});
+
+/** Some minutes go by, and a routine that is on looks again. The test puts `Date.now` back. */
+export async function later(minutes = 6): Promise<void> {
+	// Its first look comes within a second or two.
+	await new Promise((done) => {
+		setTimeout(done, 4000);
+	});
+
+	const from = Date.now;
+	Date.now = () => from() + minutes * 60_000;
+}
