@@ -25,11 +25,14 @@ import {
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { Box } from "../../../testing/box/contract.ts";
+import { boxPlugin } from "../../../testing/box/plugin.ts";
 import { type Note, type Read, type Reader, type ReadsId, ReadsKind } from "../contract.ts";
 import { reposPlugin } from "../plugin.ts";
 import { type Shop, shopMachine } from "./shop.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const BOX = fileURLToPath(new URL("../../../testing/box/", import.meta.url));
 
 type Client = Awaited<ReturnType<TestServer["client"]>>;
 type OwnersContext = Parameters<Parameters<Client["root"]>[0]>[0];
@@ -38,6 +41,8 @@ type OwnersReads = WithTicks<typeof ReadsKind.contract, ["files"]>;
 export interface World {
 	readonly machine: Shop;
 	readonly sessionIn: (folder: string) => Promise<void>;
+	/** A session on another machine, which the server can't read. */
+	readonly sessionInBox: (folder: string) => Promise<void>;
 	/** Works with the thing as the Pi's owner does on its page. */
 	readonly asOwner: <T>(work: (reads: OwnersReads, ctx: OwnersContext) => Promise<T>) => Promise<T>;
 	/** Works with it as an Admin of the session from whom, like from its agents, the owner took This device. */
@@ -55,7 +60,7 @@ export interface World {
 
 export async function world(): Promise<World> {
 	const machine: Shop = await shopMachine();
-	const t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+	const t = await testServer({ plugins: [ROOT, BOX, TEST_MODEL_PROVIDER], bases: "installed" }, context);
 	let session: { readonly h: TestHarness; readonly thing: ReadsId } | undefined;
 
 	const now = () => {
@@ -64,15 +69,10 @@ export async function world(): Promise<World> {
 		return session;
 	};
 
-	const sessionIn = async (folder: string): Promise<void> => {
-		const device = await t.host.root(
-			async (ctx) => (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value as MachineId,
-			context,
-		);
-
+	const sessionOn = async (on: MachineId, folder: string): Promise<void> => {
 		const h = await testHarness(
 			t,
-			{ plugins: [ROOT, builtInPlugin("environments")], location: { machine: device, folder: ids.folder(folder) } },
+			{ plugins: [ROOT, BOX, builtInPlugin("environments")], location: { machine: on, folder: ids.folder(folder) } },
 			context,
 		);
 
@@ -87,6 +87,27 @@ export async function world(): Promise<World> {
 
 		await h.held(thing, () => true, context);
 		session = { h, thing };
+	};
+
+	const sessionIn: World["sessionIn"] = async (folder) => {
+		const device = await t.host.root(
+			async (ctx) => (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value as MachineId,
+			context,
+		);
+
+		await sessionOn(device, folder);
+	};
+
+	const sessionInBox: World["sessionInBox"] = async (folder) => {
+		const box = await t.host.root(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			const by = { kind: "plugin", plugin: boxPlugin.name } as const;
+			const place = { workspace: await things.pi({}, ctx), name: "Box", input: {}, by };
+
+			return (await makeThing(things, Box, place, ctx)).thing;
+		}, context);
+
+		await sessionOn(box, folder);
 	};
 
 	const as = async <T>(who: PagePerson, work: (reads: OwnersReads, ctx: OwnersContext) => Promise<T>): Promise<T> => {
@@ -146,6 +167,7 @@ export async function world(): Promise<World> {
 	return {
 		machine,
 		sessionIn,
+		sessionInBox,
 		asOwner,
 		asGuest,
 		script,

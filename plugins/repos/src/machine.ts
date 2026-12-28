@@ -5,13 +5,12 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Found, Move } from "../contract.ts";
+import { foundIn, searchArgs } from "./found.ts";
 import { identityOf, sameRepo } from "./identity.ts";
-import { otherVersion, rangesInGoMod, rangesInPackageJson } from "./versions.ts";
+import { nameInPackageJson, otherVersion, rangesInGoMod, rangesInPackageJson } from "./versions.ts";
 
 const LOCAL_TTL_MS = 60_000;
 const VISIBILITY_TTL_MS = 600_000;
-const LINES_SHOWN = 60;
-const LINE_MAX = 300;
 const FILE = "repos.json";
 
 /** A repo as `repos --json` answers it; `worktree` is the folder to work in, empty when a bare repo lacks it. */
@@ -124,29 +123,18 @@ export async function versionUsed(
 
 /** The name in the package.json at the top of `root`. */
 export async function packageName(root: string): Promise<string | undefined> {
-	try {
-		const { name } = JSON.parse((await readText(join(root, "package.json"))) ?? "{}") as { name?: unknown };
-
-		return typeof name === "string" && name !== "" ? name : undefined;
-	} catch {
-		return undefined;
-	}
+	return nameInPackageJson((await readText(join(root, "package.json"))) ?? "{}");
 }
 
 /** The lines of the tracked files in `root` that match `text`, an extended regular expression. */
 export async function searchCode(root: string, text: string): Promise<Omit<Found, "path">> {
-	const found = await git(root, ["grep", "-n", "-I", "-E", "-e", text]);
+	const found = await git(root, searchArgs(text));
 
 	if (!found.ok && found.error !== "") {
 		throw new Error(found.error);
 	}
 
-	const lines = found.out.split("\n").filter((line) => line !== "");
-
-	return {
-		lines: lines.slice(0, LINES_SHOWN).map((line) => line.slice(0, LINE_MAX)),
-		more: lines.length > LINES_SHOWN,
-	};
+	return foundIn(found.out);
 }
 
 /** The text of `folder`'s `repos.json`, `undefined` when there is none. */

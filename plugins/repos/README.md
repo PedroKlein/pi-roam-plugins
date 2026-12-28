@@ -70,6 +70,18 @@ versions, reasons and notes, and no folder of your machine. Lists kept in a repo
 Next to a `place.json`, one folder shares both with your team. After loading, **Get it** clones a repo you don't have
 yet; an agent can do that too.
 
+## Sessions on another machine
+
+A session in a sandbox, or on any machine but the one Pi runs on, clones what it reads there, with that machine's `git`
+and its sign-ins. It doesn't need the `repos` command or Use on This device.
+
+- The clones are in `.git/repos` of the checkout the session works in, and go when it goes. They hold one version without
+  its history.
+- A new session starts without them. The first search of a repo gets it.
+- Roam keeps the list. A list kept in the repo's own `.roam/repos.json` isn't read there yet, and nothing says that your
+  repo uses another version by now.
+- A commit has to be given in full.
+
 ## With Places
 
 The plugins don't need each other. A workstream of [Places](../places/README.md) lists the repos you change together, and
@@ -80,5 +92,4 @@ its references are what that piece of work needs. What a repo needs whoever work
 - The repos are on This device, so adding, searching and moving a list need Use on it. Someone without it sees the lists
   that Roam keeps and can add notes to them.
 - Reading only is a rule the agents are told, not a lock on the folder.
-- The folders are on the machine Pi runs on, so this is for sessions that work there.
 - Old versions stay on disk. `repos wt` doesn't list them; delete an `@…` folder yourself.

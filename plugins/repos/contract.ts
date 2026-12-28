@@ -14,6 +14,7 @@ import {
 	str,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
+import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { messages } from "./messages.ts";
 import { reposPlugin } from "./plugin.ts";
 
@@ -118,7 +119,7 @@ const FileSeen = obj({ by: RepoIdentity, seen: str() });
 
 /** The read-only repos of a place's repos. */
 export const ReadsKind = reposPlugin.thing("reads", {
-	version: 2,
+	version: 3,
 	make: { atLeast: editor },
 	state: {
 		reads: Reads,
@@ -139,6 +140,10 @@ export const ReadsKind = reposPlugin.thing("reads", {
 			}),
 			obj({ read: Read, path: str(), file: opt(str()) }),
 		),
+		/** Adds what `by` reads, or replaces how it reads it, for a caller who got the repo onto a machine of their own. */
+		record: method(Read, nul()),
+		/** Whether the caller's folders on `machine` are ones the plugin reads: only This device's, with Use on it. */
+		reaches: method(obj({ machine: MachineId }), bool()),
 		remove: method(ReadKey, nul()),
 		note: method(
 			obj({ repo: RepoIdentity, by: opt(RepoIdentity), text: NoteText, replaces: opt(str()), at: At }),
@@ -167,12 +172,12 @@ export const ReadsKind = reposPlugin.thing("reads", {
 		read: { label: messages.message("tickRead"), gives: ["reads", "notes", "listFiles", "check"], atLeast: viewer },
 		edit: {
 			label: messages.message("tickEdit"),
-			gives: ["read", "remove", "note", "forget", "told", "search"],
+			gives: ["read", "remove", "note", "forget", "told", "search", "reaches"],
 			atLeast: participant,
 		},
 		get: {
 			label: messages.message("tickGet"),
-			gives: ["edit", "add"],
+			gives: ["edit", "add", "record"],
 			atLeast: { people: editor, agents: participant },
 		},
 		files: {

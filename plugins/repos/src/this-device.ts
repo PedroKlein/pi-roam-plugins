@@ -5,7 +5,7 @@ import {
 	type PiRoamPrincipal,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { checkMachine, machineAnswer, machineAvailable } from "@earendil-works/pi-roam/v1/server/environments";
 
@@ -27,8 +27,16 @@ export async function mayUseThisDevice(
 	return machineAvailable(caller, (await answerFor(workspace, caller, ctx)).answer);
 }
 
+export async function isThisDevice(machine: MachineId, ctx: Ctx<PiRoamPrincipal>): Promise<boolean> {
+	return machine === (await deviceOf(ctx));
+}
+
+async function deviceOf(ctx: Ctx<PiRoamPrincipal>) {
+	return (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
+}
+
 async function answerFor(workspace: WorkspaceId, caller: Caller, ctx: Ctx<PiRoamPrincipal>) {
-	const device = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
+	const device = await deviceOf(ctx);
 	const things = await ctx.get(Things, {});
 	const at = workspace === PI_WORKSPACE ? await things.pi({}, ctx) : workspace;
 
