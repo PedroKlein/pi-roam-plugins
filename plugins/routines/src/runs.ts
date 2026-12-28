@@ -1,6 +1,6 @@
 // A routine's runs as data: what a trigger's starts add, what is next, how one ends.
 import { type SessionId, type ThingId, uuidv7 } from "@earendil-works/pi-roam/v1";
-import type { Followed, Run, Setup, Start } from "../contract.ts";
+import type { Followed, Run, Setup, Start, Values } from "../contract.ts";
 
 const KEPT = 50;
 const WAITING_MAX = 20;
@@ -13,7 +13,18 @@ export const isOpen = ({ state }: Run): boolean => state === "starting" || state
 
 export const isEnded = (run: Run): boolean => run.state !== "waiting" && !isOpen(run);
 
-function newRun(trigger: ThingId | null, start: Start): Run {
+/** Whether whoever `when` means hears of `run`. */
+export function isNews({ state, note, report }: Run, when: Setup["tells"]["when"]): boolean {
+	if (state === "failed") {
+		return true;
+	}
+
+	const said = note !== "" || report !== "";
+
+	return when === "always" ? state !== "stopped" : when === "news" && state === "done" && said;
+}
+
+function newRun(trigger: ThingId | null, start: Start, values: Values = [], asker: SessionId | null = null): Run {
 	return {
 		run: uuidv7(),
 		trigger,
@@ -29,12 +40,20 @@ function newRun(trigger: ThingId | null, start: Start): Run {
 		note: "",
 		said: null,
 		cost: 0,
+		values,
+		asker,
+		report: "",
+		told: false,
 	};
 }
 
-/** `runs` with one that `why` asks for. */
-export const withAsked = (runs: readonly Run[], why: string): Run[] =>
-	trimmed([newRun(null, { key: "", title: why, text: "" }), ...runs]);
+/** `runs` with one that `why` asks for, with `values`; `asker` is the session whose agent did. */
+export const withAsked = (
+	runs: readonly Run[],
+	why: string,
+	values: Values = [],
+	asker: SessionId | null = null,
+): Run[] => trimmed([newRun(null, { key: "", title: why, text: "" }, values, asker), ...runs]);
 
 /**
  * `runs` with what `trigger` started, newest first. A start seen before adds none, and one that says nothing of its own
@@ -73,8 +92,11 @@ export const startedIn = (run: Run, session: SessionId | null): Run => ({
 	startedAt: Date.now(),
 });
 
+/** How a run's work can end. */
+export type Ending = "done" | "failed" | "nothing" | "stopped";
+
 /** `run` at its end. What it said of itself stays, unless it was stopped or failed. */
-export function ended(run: Run, state: "done" | "failed" | "stopped", note: string, cost = run.cost): Run {
+export function ended(run: Run, state: Ending, note: string, { cost = run.cost, report = "" } = {}): Run {
 	const said = state === "done" ? run.said : null;
 
 	return {
@@ -84,6 +106,7 @@ export function ended(run: Run, state: "done" | "failed" | "stopped", note: stri
 		text: "",
 		endedAt: Date.now(),
 		cost,
+		report: said === null ? report : run.report,
 	};
 }
 

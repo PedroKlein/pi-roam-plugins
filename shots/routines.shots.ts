@@ -20,21 +20,21 @@ const WEEK = ["mon", "tue", "wed", "thu", "fri"] as const;
 
 type Result = "done" | "failed" | "nothing";
 
-const ends = (result: Result, note: string): string =>
-	script(`await tools.pedroklein__routines__rules__finish(${JSON.stringify({ result, note })}); return "ok";`);
+const ends = (result: Result, note: string, report?: string): string =>
+	script(`await tools.pedroklein__routines__rules__finish(${JSON.stringify({ result, note, report })}); return "ok";`);
 
 const NOTES = "Seen up to 24 Dec: express 6.0.0, pino 10.1.0. The registry is slow before 08:00 UTC.";
 
 interface Given {
 	readonly draft: Omit<Partial<Draft>, "place"> & Pick<Draft, "name" | "prompt">;
-	readonly runs?: readonly (readonly [Result, string])[];
+	readonly runs?: readonly (readonly [Result, string, string?])[];
 	readonly on?: boolean;
 }
 
 const CHECK: Given = {
 	draft: {
 		name: "Release check",
-		when: { kind: "weekly", days: [...WEEK], at: "08:30" },
+		starts: [{ kind: "weekly", days: [...WEEK], at: "08:30" }],
 		prompt:
 			"See if one of our main dependencies has a new major version. Read its changelog and say what it breaks here.",
 		check: { command: "npm outdated --parseable", changed: true },
@@ -42,6 +42,7 @@ const CHECK: Given = {
 		tools: ["web__search", "web__fetch"],
 		bans: ["git push", "npm publish"],
 		memory: true,
+		tells: { to: { kind: "inbox" }, when: "news" },
 		needs: "It asks npm for the newest versions.",
 	},
 	runs: [
@@ -58,7 +59,7 @@ const SHOP: readonly Given[] = [
 	{
 		draft: {
 			name: "Sort new issues",
-			when: { kind: "every", minutes: 60 },
+			starts: [{ kind: "every", minutes: 60 }],
 			prompt: "Label the new issues and say which one is urgent.",
 		},
 		runs: [["done", "Labelled 3, one is urgent: checkout fails for guests"]],
@@ -67,14 +68,14 @@ const SHOP: readonly Given[] = [
 	{
 		draft: {
 			name: "Weekly digest",
-			when: { kind: "weekly", days: ["fri"], at: "16:00" },
+			starts: [{ kind: "weekly", days: ["fri"], at: "16:00" }],
 			prompt: "Write what was merged this week, for people who don't read code.",
 		},
 	},
 	{
 		draft: {
 			name: "Explain failures",
-			on: { kind: "session", is: "failed" },
+			starts: [{ kind: "session", is: "failed" }],
 			prompt: "Read the session that failed and say in two lines why, and what to do about it.",
 		},
 		runs: [["done", "The model's quota ran out; send the message again after 14:00"]],
@@ -86,7 +87,7 @@ const PAPERS: readonly Given[] = [
 	{
 		draft: {
 			name: "Reading list",
-			when: { kind: "monthly", day: 1, at: "09:00" },
+			starts: [{ kind: "monthly", day: 1, at: "09:00" }],
 			prompt: "Find papers that cite the ones in refs.bib and are newer than the last run.",
 			memory: true,
 		},
@@ -96,7 +97,7 @@ const PAPERS: readonly Given[] = [
 	{
 		draft: {
 			name: "Check the references",
-			when: { kind: "weekly", days: ["sun"], at: "20:00" },
+			starts: [{ kind: "weekly", days: ["sun"], at: "20:00" }],
 			prompt: "Open every link in refs.bib and list the dead ones.",
 		},
 		runs: [
@@ -134,7 +135,7 @@ function must<T>(value: T | null | undefined): T {
 /** Makes the routine in `place` as Ana and has its runs happen; `runs` has the newest first. */
 async function routineIn({ page }: Stage, place: WorkspaceId, { draft, runs = [], on = false }: Given) {
 	const by = { kind: "person", person: page.as.person } as const;
-	const whole: Draft = { ...LEAST, place, zone: "UTC", rounds: 1, needs: "", ...draft };
+	const whole: Draft = { ...LEAST, place, starts: [], zone: "UTC", rounds: 1, ...draft };
 	const client = await page.server.client(page.as, context);
 
 	const made = await client.root(
@@ -154,8 +155,8 @@ async function routineIn({ page }: Stage, place: WorkspaceId, { draft, runs = []
 		await client.root(async (ctx) => (await rulesOf(made, ctx)).turn({ on: true }, ctx), context);
 	}
 
-	for (const [index, [result, note]] of [...runs].reverse().entries()) {
-		const model = await modelIn(page, made, [ends(result, note), "Done."]);
+	for (const [index, [result, note, report]] of [...runs].reverse().entries()) {
+		const model = await modelIn(page, made, [ends(result, note, report), "Done."]);
 
 		await client.root(async (ctx) => {
 			const defaults = withTicks(await first(SessionDefaultsKind, made, ctx), "edit");
@@ -215,7 +216,7 @@ it("one that paused itself", async (t: TestContext) => {
 
 it("a draft", async (t: TestContext) => {
 	const at = await stage(t, "routines", { viewport: VIEW });
-	const { place: _place, ...asked } = { place: "", ...CHECK.draft };
+	const asked = { ...CHECK.draft, tells: { to: "inbox", when: "news" } };
 
 	const shop = await place(at, "Webshop", [
 		script(`await tools.pedroklein__routines__desk__draft(${JSON.stringify(asked)}); return "ok";`),
@@ -243,4 +244,53 @@ it("a wake-up", async (t: TestContext) => {
 	await at.say("Push it, and check the build in ten minutes.", "about ten minutes");
 	await at.reads("See if the build passed", "[data-wake-line]");
 	await at.shot("wake-up");
+});
+
+it("templates", async (t: TestContext) => {
+	const at = await stage(t, "routines", { viewport: VIEW });
+	const shop = await place(at, "Webshop");
+	await shop.open(await shop.session("Checkout"));
+	await at.choose("Routines");
+	await at.choose("Templates");
+	await at.reads("New major versions", "[data-routines-page]");
+	await at.shot("templates");
+	await at.press("[data-routine-template='Review my pull requests'] button");
+	await at.type("[data-routine-blank=repo]", "acme/webshop");
+	await at.reads("Pull requests of acme/webshop", "[role=dialog]");
+	await at.shot("fill-in");
+});
+
+it("a result", async (t: TestContext) => {
+	const at = await stage(t, "routines", { viewport: VIEW });
+	const { home } = await place(at, "Webshop");
+
+	const made = await routineIn(at, home, {
+		draft: {
+			name: "Review my pull requests",
+			prompt: "Say what to look at first in the pull requests of {{repo}} that wait for me.",
+			blanks: [{ key: "repo", label: "Repository", value: "acme/webshop", choices: [], ask: false }],
+			tells: { to: { kind: "inbox" }, when: "news" },
+		},
+		runs: [
+			[
+				"done",
+				"Two wait for you, start with #41",
+				[
+					"- **#41 Drop the old price column.** The export in `export/prices.ts` still reads it, so it would fail tonight.",
+					"- **#43 Rename a button.** Nothing to worry about.",
+				].join("\n"),
+			],
+		],
+	});
+
+	await openRoutine(at, home, made);
+
+	const inbox = `[...document.querySelectorAll("a, button")].find((e) => /^inbox/i.test(e.ariaLabel ?? ""))`;
+	const row = `[...document.querySelectorAll("a, button")].find((e) => e.textContent.includes("Two wait for you"))`;
+	await at.browser.wait(inbox);
+	await at.browser.evaluate(`${inbox}.click()`);
+	await at.browser.wait(row);
+	await at.browser.evaluate(`${row}.click()`);
+	await at.reads("Drop the old price column", "[data-routine-result]");
+	await at.shot("result");
 });

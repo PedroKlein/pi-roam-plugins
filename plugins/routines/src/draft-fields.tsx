@@ -1,12 +1,16 @@
 // The fields of a routine, the same on an agent's draft, on one built by hand and on one that is changed.
 import { Input, TextArea } from "@earendil-works/elanor-react";
 import { PickRow, RowList, SwitchRow } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Draft, Level } from "../contract.ts";
+import { BlanksField } from "./blanks-field.tsx";
+import { Labelled } from "./labelled.tsx";
 import { NumberField } from "./number-field.tsx";
 import styles from "./routines.module.css";
 import { StartsField } from "./starts-field.tsx";
+import { TellsField } from "./tells-field.tsx";
 import { useWords, type Words } from "./words.ts";
+import { WorkField } from "./work-field.tsx";
 
 interface FieldsProps {
 	readonly draft: Draft;
@@ -15,6 +19,7 @@ interface FieldsProps {
 
 export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 	const t = useWords();
+	const agent = draft.command === undefined;
 
 	return (
 		<div className={styles["fields"]} data-routine-fields="">
@@ -30,34 +35,45 @@ export function DraftFields({ draft, onChange }: FieldsProps): ReactNode {
 					/>
 				)}
 			</Labelled>
-			<Labelled hint={t("promptHint")} label={t("prompt")}>
-				{(id) => (
-					<TextArea
-						id={id}
-						onValueChange={(prompt) => {
-							onChange({ ...draft, prompt });
-						}}
-						rows={5}
-						value={draft.prompt}
-					/>
-				)}
-			</Labelled>
 			<StartsField
-				onChange={({ when, on }) => {
-					const { when: _when, on: _on, ...rest } = draft;
-					onChange({ ...rest, ...(when === undefined ? {} : { when }), ...(on === undefined ? {} : { on }) });
+				draft={draft}
+				onChange={(starts) => {
+					onChange({ ...draft, starts });
 				}}
-				value={draft}
+			/>
+			<WorkField draft={draft} onChange={onChange} />
+			<BlanksField
+				blanks={draft.blanks}
+				onChange={(blanks) => {
+					onChange({ ...draft, blanks });
+				}}
+			/>
+			<TellsField
+				onChange={(tells) => {
+					onChange({ ...draft, tells });
+				}}
+				place={draft.place}
+				tells={draft.tells}
 			/>
 			<CheckField draft={draft} onChange={onChange} />
-			<MayUseFields draft={draft} onChange={onChange} />
+			{agent ? <MayUseFields draft={draft} onChange={onChange} /> : null}
 			<RowList>
+				{agent ? (
+					<SwitchRow
+						checked={draft.memory}
+						description={t("memoryNote")}
+						label={t("memory")}
+						onChange={(memory) => {
+							onChange({ ...draft, memory });
+						}}
+					/>
+				) : null}
 				<SwitchRow
-					checked={draft.memory}
-					description={t("memoryNote")}
-					label={t("memory")}
-					onChange={(memory) => {
-						onChange({ ...draft, memory });
+					checked={draft.callable}
+					description={t("callableNote")}
+					label={t("callable")}
+					onChange={(callable) => {
+						onChange({ ...draft, callable });
 					}}
 				/>
 			</RowList>
@@ -152,6 +168,7 @@ function MayUseFields({ draft, onChange }: FieldsProps): ReactNode {
 
 function LimitFields({ draft, onChange }: FieldsProps): ReactNode {
 	const t = useWords();
+	const agent = draft.command === undefined;
 
 	return (
 		<div className={styles["pair"]}>
@@ -164,16 +181,18 @@ function LimitFields({ draft, onChange }: FieldsProps): ReactNode {
 				}}
 				value={draft.minutes}
 			/>
-			<NumberField
-				label={t("dollarsLabel")}
-				max={1000}
-				min={0.01}
-				onChange={(dollars) => {
-					onChange({ ...draft, dollars });
-				}}
-				value={draft.dollars}
-				whole={false}
-			/>
+			{agent ? (
+				<NumberField
+					label={t("dollarsLabel")}
+					max={1000}
+					min={0.01}
+					onChange={(dollars) => {
+						onChange({ ...draft, dollars });
+					}}
+					value={draft.dollars}
+					whole={false}
+				/>
+			) : null}
 			<NumberField
 				label={t("failuresLabel")}
 				max={20}
@@ -183,16 +202,20 @@ function LimitFields({ draft, onChange }: FieldsProps): ReactNode {
 				}}
 				value={draft.failures}
 			/>
-			<NumberField
-				label={t("roundsLabel")}
-				max={50}
-				min={1}
-				onChange={(rounds) => {
-					onChange({ ...draft, rounds });
-				}}
-				value={draft.rounds}
-			/>
-			<p className={styles["quiet"]}>{t("roundsHint")}</p>
+			{agent ? (
+				<>
+					<NumberField
+						label={t("roundsLabel")}
+						max={50}
+						min={1}
+						onChange={(rounds) => {
+							onChange({ ...draft, rounds });
+						}}
+						value={draft.rounds}
+					/>
+					<p className={styles["quiet"]}>{t("roundsHint")}</p>
+				</>
+			) : null}
 		</div>
 	);
 }
@@ -231,25 +254,5 @@ function LinesField({
 				/>
 			)}
 		</Labelled>
-	);
-}
-
-function Labelled({
-	label,
-	hint,
-	children,
-}: {
-	readonly label: string;
-	readonly hint?: string;
-	readonly children: (id: string) => ReactNode;
-}): ReactNode {
-	const id = useId();
-
-	return (
-		<div className={styles["labelled"]}>
-			<label htmlFor={id}>{label}</label>
-			{children(id)}
-			{hint === undefined ? null : <p className={styles["quiet"]}>{hint}</p>}
-		</div>
 	);
 }

@@ -4,7 +4,10 @@ import type { RequestId } from "@earendil-works/pi-roam/v1";
 import type { RequestFormProps } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
 import type { Draft, DraftAnswer } from "../contract.ts";
+import { valuesProblem } from "./blanks.ts";
+import { FillFields } from "./blanks-field.tsx";
 import { DraftFields } from "./draft-fields.tsx";
+import { isWhole } from "./draft-sheet.tsx";
 import { DraftView } from "./draft-view.tsx";
 import styles from "./routines.module.css";
 import { useWords } from "./words.ts";
@@ -18,7 +21,8 @@ export function DraftForm(props: RequestFormProps<Draft, DraftAnswer>): ReactNod
 	const [editing, setEditing] = useState(false);
 	const open = status === "open" && (canAnswer || refreshing);
 	const draft = mine?.draft ?? props.draft?.draft ?? changes.get(request) ?? input;
-	const ready = canAnswer && draft.name.trim() !== "" && draft.prompt.trim() !== "";
+	const ready = canAnswer && isWhole(draft);
+	const problem = valuesProblem(draft.blanks, []);
 
 	const change = (next: Draft): void => {
 		changes.set(request, next);
@@ -36,7 +40,17 @@ export function DraftForm(props: RequestFormProps<Draft, DraftAnswer>): ReactNod
 			{editing && open ? (
 				<DraftFields draft={draft} onChange={change} />
 			) : (
-				<DraftView draft={draft} {...(open ? { runsAs: t("you") } : {})} />
+				<>
+					{open ? (
+						<FillFields
+							blanks={draft.blanks}
+							onChange={(blanks) => {
+								change({ ...draft, blanks });
+							}}
+						/>
+					) : null}
+					<DraftView draft={draft} {...(open ? { runsAs: t("you") } : {})} />
+				</>
 			)}
 			{failed ? (
 				<Notice.Root live={false} semantic="negative">
@@ -48,7 +62,7 @@ export function DraftForm(props: RequestFormProps<Draft, DraftAnswer>): ReactNod
 				<div className={styles["actions"]}>
 					<Button
 						data-routine-on=""
-						disabled={!ready}
+						disabled={!ready || (draft.starts.length > 0 && problem !== undefined)}
 						onClick={() => {
 							answer("on");
 						}}
@@ -57,7 +71,7 @@ export function DraftForm(props: RequestFormProps<Draft, DraftAnswer>): ReactNod
 						{t("turnOn")}
 					</Button>
 					<Button
-						disabled={!ready || pending}
+						disabled={!ready || pending || problem !== undefined}
 						hierarchy="secondary"
 						onClick={() => {
 							answer("once");
@@ -80,6 +94,7 @@ export function DraftForm(props: RequestFormProps<Draft, DraftAnswer>): ReactNod
 					</Button>
 				</div>
 			) : null}
+			{open && problem !== undefined ? <p className={styles["quiet"]}>{problem}</p> : null}
 			{mine === undefined || mine === null ? null : (
 				<p className={styles["quiet"]}>{mine.how === "once" ? t("outcomeOnce") : t("outcomeOn")}</p>
 			)}

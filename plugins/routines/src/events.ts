@@ -22,8 +22,8 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
-import { SessionControl, type SessionSummary, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { type Happening, RoamEvent, Routine, Rules, type Start, TEXT_MAX } from "../contract.ts";
+import { SessionControl, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import { type Happening, RoamEvent, Routine, Rules, SessionsHere, type Start, TEXT_MAX } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
 import { isAsking } from "./agent.ts";
 import { Clock } from "./clock.ts";
@@ -59,13 +59,6 @@ const SeenValue = routinesPlugin.thingValue(RoamEvent, "seen", {
 	version: 1,
 	schema: obj({ at: int(), name: str(), rows: arr(Seen), happened: arr(Happened) }),
 	empty: { at: 0, name: "", rows: [], happened: [] },
-});
-
-/** The sessions of a place, the ones that changed last first. */
-export const SessionsHere = routinesPlugin.selection("sessions-here", {
-	kinds: [SessionWorkspace],
-	depth: "below",
-	sort: [{ by: "touchedAt", dir: "desc" }],
 });
 
 /** Serves every event. */

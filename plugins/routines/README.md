@@ -1,7 +1,8 @@
 # Routines
 
 Work that starts by itself: every weekday morning, once next Friday, or when something happens. You see all of it on one
-page, and each routine says what its runs may do.
+page, each routine says what its runs may do, and what they find comes to your Inbox. One that works can be a template
+for others to fill in.
 
 ![Every routine by place, with its last result, when it comes next, and its switch](images/routines.webp)
 
@@ -10,6 +11,9 @@ page, and each routine says what its runs may do.
 - **Looking for you.** "Every weekday at 8:30, see if a dependency has a new major version and say what it breaks."
 - **Work that repeats.** Sort new issues every hour, write a digest on Fridays, check the links of a thesis on Sundays.
 - **Work until it is done.** Give a run several rounds, and one that stops early is told to go on.
+- **The same work for something else.** Fill in another repository and the routine is yours, or hand it to someone as a
+  file.
+- **Plain scripts.** A backup every night needs no agent, and costs nothing.
 - **Coming back in ten minutes.** Tell the agent to check the build later, and the session wakes itself up.
 
 ## Install
@@ -24,21 +28,72 @@ and shows it on a card. Nothing runs until you press **Turn on**. **Try it once*
 
 ![An agent's draft: when it starts, what it does, and what it asks for](images/draft.webp)
 
-**Build it by hand** on the Routines page has the same fields.
+**Build it by hand** on the Routines page has the same fields. **Model** picks one for this routine's runs; without it
+they start with what new sessions in the place start with.
 
-## Follow one
+## Start from a template
 
-![A routine with its runs, when it starts, what it does and may use, and its note](images/routine.webp)
+The **Templates** tab of the Routines page has a few that come with the plugin, and the ones you keep. **Use** asks for
+what is missing and shows the whole routine, with your words in it, before you turn it on.
 
-A routine is a place, so it has people, instructions and settings like any other. Each run is a session in it: open one
-to read what the agent did, or to carry on with it. The last 20 runs keep their sessions, older ones go to the archive.
+![Templates, what each may do and what it asks for](images/templates.webp)
 
-One run goes at a time. When Pi was off or the machine slept through a time, the routine runs once when it is back, not
-once for every time it missed.
+![Filling one in: the repository, and the routine as it will run](images/fill-in.webp)
+
+**Save as template** on a routine's page makes one of yours. Keep it with your templates, download it or copy it; someone
+else takes it in with **Import a template**. It leaves out the place, the model, the person and everything typed into a
+blank. The rest is there as you wrote it, so read it before you share it: a name in the text stays a name. A start after
+another routine stays behind too.
+
+An imported template is text that can run commands on your machine. Nothing of it runs before you press **Turn on**, so
+read what it asks for first.
+
+## Blanks
+
+A blank is what differs from one use to the next. Write `{{repo}}` in the text, or `$repo` in a command, and give the
+blank a label and maybe a value or a list of choices.
+
+- One value for all runs is filled in once, on the form.
+- **Ask each time it is started** asks at every **Run now**, so one routine serves many cases. When it starts by itself
+  the blank has the value from the form, and without one a routine with a start can't be turned on.
+
+In a command a blank is a variable and never part of the script, so write `"$repo"` with the quotes.
+
+## Run a command instead of an agent
+
+**A command, no model** runs a shell command in the folder a run would work in, as the person the routine runs as. No
+model, no session, no cost.
+
+| The command | What the run says |
+| --- | --- |
+| prints something | Done. The last line is what the list shows, all of it is the result. |
+| prints nothing | Done, with nothing to say. End it with an `echo` to have a line in the list. |
+| ends with an error code, or goes past the time limit | Failed. |
+
+Banned commands and [Guard](../guard/README.md) don't look at it, since you see the whole command before you turn it on.
+A command that Pi's restart cuts off isn't run again by itself.
+
+## Hear what came out
+
+Under **Tells**, choose who gets a result: your Inbox, a session in the same place, or nobody, and then it is only on the
+routine's page. Choose when, too: when there is something to say, always, or only when it failed.
+
+![A result in the Inbox, with what to look at first](images/result.webp)
+
+The Inbox is the one of the person the routine runs as, and a result nobody opens leaves it after a week. In a session, the
+agent reads the result and goes on with it, so that costs a model answer each time.
+
+## Let agents start it
+
+With **Agents here may start it**, an agent in the same place can start the routine while it is on, as it would use a
+tool, with values for the blanks that are asked for each time. It hears how the run ended. The run keeps the routine's
+own limits and runs as the person who turned the routine on, so give this only to a routine whose work anyone in the
+place may ask for. A run can't start other routines this way.
 
 ## Start when something happens
 
-Instead of at a time, a routine can start when something happens in Pi:
+A routine can have up to ten starts, such as every weekday morning and also when a session fails. Each is a time, or
+something that happens in Pi:
 
 | Starts | What the run is told |
 | --- | --- |
@@ -122,6 +177,7 @@ me**.
 | Tool | What it does |
 | --- | --- |
 | `pedroklein__routines__desk__draft` | drafts a routine, or a change to one, for a person to turn on |
+| `pedroklein__routines__desk__run` | starts a routine that agents may start, and hears how it ended |
 | `pedroklein__routines__desk__list` | the routines of this place and how their last runs went |
 | `pedroklein__routines__rules__finish` | in a run: says that it is done, that there was nothing to do, or that it failed |
 | `pedroklein__routines__rules__remember` | in a run: replaces the note for the next one |
@@ -132,10 +188,12 @@ me**.
 await tools.pedroklein__routines__desk__draft({
 	name: "Release check",
 	prompt: "See if a main dependency has a new major version. Say what it breaks here.",
-	when: { kind: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], at: "08:30" },
+	starts: [{ kind: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], at: "08:30" }],
 	level: "commands",
 	bans: ["git push", "npm publish"],
-	check: { command: "npm outdated --parseable", changed: true },
+	check: { command: 'cd "$folder" && npm outdated --parseable', changed: true },
+	blanks: [{ key: "folder", label: "Folder with the package.json", value: ".", choices: [], ask: false }],
+	tells: { to: "inbox", when: "news" },
 	needs: "It asks npm for the newest versions.",
 });
 ```
@@ -154,8 +212,8 @@ the history and the Inbox work for it as well.
 
 - The sidebar's **Routines** page is for people with a role on the whole Pi. Someone invited to one place finds its
   routines there.
-- The page makes and edits routines that run an agent. Those with another plugin's parts are put together in code.
-- A routine has one start: a time or something that happens, not both.
+- The page makes and edits routines that run an agent or a command. Those with another plugin's parts are put together in code.
+- A routine does one run at a time, also when several agents start it.
 - Nothing starts from the web, mail or chat yet. That takes a plugin with a `Trigger`.
 - A run that only reads can't list a folder, since Pi's only tool for that is a command.
 - Routines need Pi running. On a Mac that sleeps, they wait until it wakes.

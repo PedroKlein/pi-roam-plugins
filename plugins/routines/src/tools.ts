@@ -15,6 +15,8 @@ import {
 	oneOf,
 	opt,
 	type PiRoamPrincipal,
+	type SessionId,
+	sessionOf,
 	str,
 	ThingsList,
 	until,
@@ -31,20 +33,24 @@ import {
 	type SessionObjects,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import {
+	Blank,
 	Checking,
 	Desk,
 	type Draft,
-	Happening,
 	LEAST,
 	Level,
 	LIMITS,
 	Listed,
+	REPORT_MAX,
 	Routine,
 	Rules,
+	Starting,
+	type Tells,
+	Values,
 	WAKE_DAYS,
 	WakeUp,
-	When,
 } from "../contract.ts";
+import { blanksProblem } from "./blanks.ts";
 import { AskDraft, theDesk } from "./drafting.ts";
 import { whenWords } from "./when-words.ts";
 
@@ -62,10 +68,30 @@ export const DESK_INSTRUCTIONS =
 	"run, and say why in `needs`. When a command can tell that there is nothing to do, give it as `check`, so that such " +
 	"a start costs nothing; try it yourself first if you may run commands. Write the prompt for an agent that knows nothing of this chat. To change a routine, " +
 	`take its draft from ${agentTool(Desk.name, "list")}, edit it and draft it again with its \`routine\`. ` +
+	"What differs from use to use, such as a repository, is a blank the person fills in on the card: never ask for it, " +
+	"and give what you know as its value. Work that a script does whole is a `command`, which costs nothing. A template " +
+	`file has the fields of a draft. When a person asks for something a routine here may do, look in that list, not in files: start a \`callable\` one with ${agentTool(Desk.name, "run")}. ` +
 	`To look at something again in this same session, use ${LATER} instead.`;
 
 const PROMPT =
 	"What each run is told, whole: what to do, where, what counts as done, and what to do when there is nothing to do.";
+
+const COMMAND =
+	"Instead of `prompt`, for work that needs no model: a shell command each run is, as the person who turns it on, for " +
+	"at most `minutes`. What it prints is the result, its last line the note, so end one that prints nothing with an " +
+	"`echo` of what it did. An error code: a failed run. It has each blank as `$key`, so quote them, and what started it as `$ROUTINE_TEXT`.";
+
+const BLANKS =
+	"What a person fills in: `{{key}}` in the prompt, `$key` in `check` and `command`. `value`: empty when you don't " +
+	"know it. `choices`: none for any text. `ask`: said at each run that a person or an agent starts, instead of once.";
+
+const SHOWN =
+	"The card is in this chat and waits for a person. You are told what they do with it; until then the routine is in no " +
+	"list. Don't draft it again.";
+
+const STARTED =
+	"It runs now, and how it ends comes to you as a message. Don't look for it in the list: do what else there is to do, " +
+	"then end your turn.";
 
 const CHECK =
 	"A shell command run before each start, where the run would work, within a minute. Nothing printed: no run, and no " +
@@ -81,16 +107,24 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 			parameters: obj({
 				routine: opt(described(WorkspaceId, "The routine to change. Omit for a new one.")),
 				name: described(str({ min: 1, max: 100 }), "What it is for, in a few words."),
-				when: opt(described(When, "When it starts. Omit when only a person or `on` starts it.")),
-				zone: opt(described(str({ min: 1, max: 60 }), "The schedule's time zone. Omit for this machine's.")),
-				on: opt(
+				starts: opt(
 					described(
-						Happening,
-						"Starts when this happens in sessions here, or to another routine here, instead of `when`.",
+						arr(Starting, { max: 10 }),
+						"Each starts it by itself: a time, or what happens in sessions here (`session`) or to another routine here (`routine`). Omit when only a person or an agent starts it.",
 					),
 				),
+				zone: opt(described(str({ min: 1, max: 60 }), "The time zone of its times. Omit for this machine's.")),
 				check: opt(described(Checking, CHECK)),
-				prompt: described(str({ min: 1, max: 20_000 }), PROMPT),
+				prompt: opt(described(str({ min: 1, max: 20_000 }), PROMPT)),
+				command: opt(described(str({ min: 1, max: 4000 }), COMMAND)),
+				blanks: opt(described(arr(Blank, { max: 20 }), BLANKS)),
+				tells: opt(
+					described(
+						obj({ to: oneOf("nobody", "inbox", "here"), when: oneOf("news", "always", "failed") }),
+						"Who gets each result: the person's Inbox, or this session, whose agent goes on with it. `news`: not when there was nothing to do. The Inbox and `news` without; `nobody` when its page is enough.",
+					),
+				),
+				callable: opt(described(bool(), "Whether agents of this place may start it, as you would use a tool.")),
 				rounds: opt(
 					described(
 						int({ min: 1, max: 50 }),
@@ -118,35 +152,56 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 					described(num({ min: 0.01, max: 1000 }), `The most a run may cost. ${String(LIMITS.dollars)} without.`),
 				),
 			}),
-			structuredOutputSchema: obj({ next: arr(str()) }),
-			execute: async ({ routine, when, zone, ...asked }, api, context) => {
-				if (when !== undefined && asked.on !== undefined) {
-					throw invalid("args", "Give `when` or `on`, not both.");
+			structuredOutputSchema: obj({ next: arr(str()), shown: str() }),
+			execute: async ({ routine, starts = [], zone, tells, blanks = [], prompt = "", ...asked }, api, context) => {
+				if ((prompt === "") === (asked.command === undefined)) {
+					throw invalid("args", "Give `prompt` or `command`, one of them.");
+				}
+
+				const problem = blanksProblem(blanks);
+
+				if (problem !== undefined) {
+					throw invalid("args", problem);
 				}
 
 				const local = zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 				const { place, next } = await chord(async (ctx) => {
-					const times = when === undefined ? [] : await (await theDesk(ctx)).times({ when, zone: local }, ctx);
+					const desk = await theDesk(ctx);
+					const all: number[] = [];
 
-					if (when !== undefined && times.length === 0) {
-						throw invalid("args", `${whenWords(when)} has passed.`);
+					for (const when of starts) {
+						if (when.kind !== "session" && when.kind !== "routine") {
+							const times = await desk.times({ when, zone: local }, ctx);
+
+							if (times.length === 0) {
+								throw invalid("args", `${whenWords(when)} has passed.`);
+							}
+
+							all.push(...times);
+						}
 					}
 
-					return { place: await placeOf(routine ?? here.info.value.workspace, ctx), next: times };
+					return {
+						place: await placeOf(routine ?? here.info.value.workspace, ctx),
+						next: all.sort((one, other) => one - other).slice(0, 3),
+					};
 				}, context);
 
 				const draft: Draft = {
 					place,
 					...(routine === undefined ? {} : { routine }),
-					...(when === undefined ? {} : { when }),
+					starts,
 					zone: local,
 					rounds: 1,
 					...LEAST,
 					...asked,
-					name: asked.name,
-					prompt: asked.prompt,
-					needs: asked.needs,
+					prompt,
+					blanks,
+					tells: {
+						when: tells?.when ?? "news",
+						to: whom(tells?.to, sessionOf(here.info.value.workspace)),
+					},
 				};
 
 				await api.commit(
@@ -159,7 +214,22 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 					context,
 				);
 
-				return answered({ next: next.map((at) => new Date(at).toISOString()) });
+				return answered({ next: next.map((at) => new Date(at).toISOString()), shown: SHOWN });
+			},
+		}),
+		defineTool({
+			name: "run",
+			description:
+				"Starts a run of a `callable` routine of this place, in a session of its own. Never wait for it: how it ended comes here as a message.",
+			parameters: obj({
+				routine: described(WorkspaceId, "Its id, from the list."),
+				values: opt(described(Values, "For each of its blanks with `ask`.")),
+			}),
+			structuredOutputSchema: str(),
+			execute: async ({ routine, values = [] }, _api, context) => {
+				await chord(async (ctx) => (await theDesk(ctx)).run({ routine, values }, ctx), context);
+
+				return answered(STARTED);
 			},
 		}),
 		defineTool({
@@ -173,6 +243,9 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 		}),
 	];
 }
+
+const whom = (to: "here" | "inbox" | "nobody" | undefined, session: SessionId): Tells["to"] =>
+	to === "here" ? { kind: "session", session } : { kind: to ?? "inbox" };
 
 /** The place `inside` is in, past the routine a run is in. */
 async function placeOf(inside: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<WorkspaceId> {
@@ -210,6 +283,12 @@ export function rulesTools({ here }: SessionObjects): readonly CodeModeTool[] {
 			parameters: obj({
 				result: oneOf("done", "nothing", "failed"),
 				note: described(str({ min: 1, max: 300 }), "What came out, in one line for a list of runs."),
+				report: opt(
+					described(
+						str({ max: REPORT_MAX }),
+						"What a person who wasn't here should read, in Markdown, when the note doesn't say it all.",
+					),
+				),
 			}),
 			structuredOutputSchema: nul(),
 			execute: async (ending, _api, context) =>

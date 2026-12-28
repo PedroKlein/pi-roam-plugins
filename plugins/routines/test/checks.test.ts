@@ -43,7 +43,7 @@ const HOURLY = { kind: "every", minutes: 60 } as const;
 async function checking(check: Checking, change: Partial<Draft> = {}): Promise<[World, WorkspaceId]> {
 	w = await newWorld(["Looked at it."]);
 
-	return [w, await save(w, "on", draftIn(w, { when: HOURLY, check, ...change }))];
+	return [w, await save(w, "on", draftIn(w, { starts: [HOURLY], check, ...change }))];
 }
 
 /** An hour goes by, and the check says something. */
@@ -117,7 +117,7 @@ it("runs in any case when a person starts it, and is told the same", async () =>
 
 it("is changed and taken away with the draft", async () => {
 	const [world, routine] = await checking({ command: "echo one", changed: false });
-	const again = draftIn(world, { routine, when: HOURLY });
+	const again = draftIn(world, { routine, starts: [HOURLY] });
 	await save(world, "on", { ...again, check: { command: "true", changed: true } });
 	assert.equal((await anHourOn(world, routine)).said, "nothing");
 	await save(world, "on", again);
@@ -133,7 +133,10 @@ it("lets nobody have it run as somebody else", async () => {
 
 	await assert.rejects(
 		as(world, ana, async (ctx) =>
-			withTicks(await held(Check, routine, ctx), "work")?.ask({ run: "mine", person: world.owner.person }, ctx),
+			withTicks(await held(Check, routine, ctx), "work")?.ask(
+				{ run: "mine", person: world.owner.person, values: [] },
+				ctx,
+			),
 		),
 		/Only the routine's own clock/,
 	);

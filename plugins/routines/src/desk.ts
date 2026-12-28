@@ -1,5 +1,6 @@
 // Pi's desk for routines on the server: makes and changes them, always with the rights of the person who says so, and
 // lists them to agents.
+import { isDeepStrictEqual } from "node:util";
 import {
 	allow,
 	arr,
@@ -33,9 +34,11 @@ import {
 	Agent,
 	AllRoutines,
 	Check,
+	CommandLine,
 	Desk,
 	type Draft,
 	type DraftAnswer,
+	type Happening,
 	type Listed,
 	Making,
 	RoamEvent,
@@ -43,16 +46,22 @@ import {
 	Rules,
 	Schedule,
 	type Setup,
+	type Starting,
+	type When,
 	type Who,
 } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
-import { type Part, thingOf } from "./parts.ts";
+import { blanksProblem, valuesProblem } from "./blanks.ts";
+import { type Part, thingOf, thingsOf } from "./parts.ts";
 import { asPerson, mayMakeIn, type ServerCtx, whoIs } from "./people.ts";
 import { localZone, nextAfter } from "./schedule.ts";
 import { checked } from "./schedules.ts";
+import { Shelf } from "./shelf.ts";
+import { maySpeakIn } from "./telling.ts";
 
 const TIMES = 3;
 const HANDLED = 200;
+const KEPT_MAX = 100;
 
 /** The accepted drafts that are made: a task that asks again after a crash gets the same routine. */
 const HandledValue = routinesPlugin.thingValue(Desk, "handled", {
@@ -67,8 +76,14 @@ export function serveDesk(host: FacetHost<PiRoamPrincipal>): void {
 		Making,
 		(_params, _principal, { person }, self) => {
 			const runtime = self.registry(ServerRuntime);
+			const shelf = self.get(Shelf, {});
 
 			return {
+				kept: self.derive([self.liveQuery(shelf.kept.of, { person }, { first: KEPT_MAX })], ([{ rows }]) => [
+					...rows,
+				]),
+				keep: async (template, ctx) => shelf.keep({ person, template }, ctx),
+				drop: async ({ id }, ctx) => shelf.drop({ person, id }, ctx),
 				save: async (answer, ctx) => saveAs(runtime.value, await whoIs(person, ctx), answer, ctx),
 				times: async (times) => Promise.resolve(nextTimes(times)),
 			};
@@ -121,6 +136,34 @@ export function serveDesk(host: FacetHost<PiRoamPrincipal>): void {
 
 					return runtime.value.host.root(async (root) => listedFor(caller.session, root), ctx);
 				},
+				run: async ({ routine, values }, ctx) => {
+					if (caller.kind !== "agent") {
+						throw forbidden("A person starts a run on the routine's page.");
+					}
+
+					const { session } = caller;
+
+					return runtime.value.host.root(async (root) => {
+						const { name, parent } = (await root.get(Workspace, { workspace: session })).info.value;
+						const above = parent === null ? null : (await root.get(Workspace, { workspace: parent })).info.value;
+
+						// Otherwise two routines could start each other for ever.
+						if (above?.kind === Routine.name) {
+							throw forbidden("A run can't start another one. A routine can start when another one ends.");
+						}
+
+						if ((await listedFor(session, root)).every((each) => each.routine !== routine)) {
+							throw invalid("args", "There is no such routine here.");
+						}
+
+						const id = await thingOf(Rules, routine, root);
+						const held = id && (await root.get(Rules.contract, { workspace: routine, thing: id }));
+
+						await (held && withTicks(held, "serve"))?.called({ session, name, values }, root);
+
+						return null;
+					}, ctx);
+				},
 			};
 		},
 	});
@@ -144,6 +187,7 @@ async function saveAs(
 	{ how, draft }: DraftAnswer,
 	ctx: ServerCtx,
 ): Promise<WorkspaceId> {
+	await fits(draft, how, runtime, who, ctx);
 	const routine = draft.routine ?? (await runtime.host.root(async (root) => made(draft, who, root), ctx));
 
 	await asPerson(
@@ -168,7 +212,37 @@ async function saveAs(
 	return routine;
 }
 
-const setupOf = ({ level, tools, bans, memory, minutes, dollars, failures }: Draft): Setup => ({
+/** Refuses a draft that couldn't work. */
+async function fits(
+	{ prompt, command, blanks, starts, tells, routine }: Draft,
+	how: DraftAnswer["how"],
+	runtime: ServerRuntime,
+	who: Who,
+	ctx: ServerCtx,
+): Promise<void> {
+	const runs = how === "once" || (how === "on" && starts.length > 0);
+
+	const problem =
+		(prompt.trim() === "" && command === undefined ? "It has nothing to do yet." : undefined) ??
+		blanksProblem(blanks) ??
+		(runs ? valuesProblem(blanks, []) : undefined);
+
+	if (problem !== undefined) {
+		throw invalid("args", problem);
+	}
+
+	const session = tells.to.kind === "session" && routine === undefined ? tells.to.session : undefined;
+
+	// Asked again whenever it tells the session; a routine that is changed may run as somebody else.
+	if (
+		session !== undefined &&
+		!(await runtime.host.root(async (root) => maySpeakIn(session, who.person, root), ctx))
+	) {
+		throw forbidden("You may not write to the session it would tell.");
+	}
+}
+
+const setupOf = ({
 	level,
 	tools,
 	bans,
@@ -176,36 +250,81 @@ const setupOf = ({ level, tools, bans, memory, minutes, dollars, failures }: Dra
 	minutes,
 	dollars,
 	failures,
-});
+	blanks,
+	tells,
+	callable,
+	needs,
+}: Draft): Setup => ({ level, tools, bans, memory, minutes, dollars, failures, blanks, tells, callable, needs });
+
+const isTime = (start: Starting): start is When => start.kind !== "session" && start.kind !== "routine";
+
+interface Input<K extends Part> {
+	readonly kind: K;
+	readonly name: string;
+	readonly inputs: readonly JsonValue[];
+	/** Gives what a thing of `kind` in the routine holds its input at that place, unless it does already. */
+	readonly change: (held: Reference<K["contract"]>, input: never, ctx: ServerCtx) => Promise<unknown>;
+}
+
+const input = <K extends Part, I extends JsonValue>(
+	kind: K,
+	name: string,
+	inputs: readonly I[],
+	change: (held: Reference<K["contract"]>, input: I, ctx: ServerCtx) => Promise<unknown>,
+): Input<Part> => ({ kind, name, inputs, change }) as unknown as Input<Part>;
+
+/** The things a draft asks for beside the rules. */
+function partsOf({ starts, zone, prompt, rounds, model, command, check }: Draft): readonly Input<Part>[] {
+	const times = starts.filter(isTime).map((when) => ({ when, zone }));
+	const events = starts.filter((start): start is Happening => !isTime(start));
+	const task = { prompt, rounds, ...(model === undefined ? {} : { model }) };
+
+	return [
+		input(Agent, "Agent", command === undefined ? [task] : [], async (held, next, ctx) =>
+			withTicks(held, "edit")?.setTask(next, ctx),
+		),
+		input(CommandLine, "Command", command === undefined ? [] : [{ command }], async (held, next, ctx) =>
+			withTicks(held, "edit")?.setCommand(next, ctx),
+		),
+		input(Schedule, "Schedule", times, async (held, next, ctx) => withTicks(held, "edit")?.setTimes(next, ctx)),
+		input(RoamEvent, "Event", events, async (held, next, ctx) => {
+			const edit = withTicks(held, "edit");
+
+			// Setting it again would lose what it has seen.
+			return isDeepStrictEqual(edit?.happening.value, next) ? undefined : edit?.setHappening(next, ctx);
+		}),
+		input(Check, "Check", check === undefined ? [] : [check], async (held, next, ctx) =>
+			withTicks(held, "edit")?.setChecking(next, ctx),
+		),
+	];
+}
 
 /** Makes the routine for `who`, off. */
 async function made(draft: Draft, who: Who, ctx: ServerCtx): Promise<WorkspaceId> {
-	const { place, name, when, zone, prompt, rounds, check, on } = draft;
+	const { place, name, starts, zone } = draft;
 
 	if (!(await mayMakeIn(place, who.person, ctx))) {
 		throw forbidden("You may not make a routine there.");
 	}
 
-	if (when !== undefined && nextTimes({ when, zone }).length === 0) {
+	if (starts.some((start) => isTime(start) && nextTimes({ when: start, zone }).length === 0)) {
 		throw invalid("args", "That time has passed.");
 	}
 
 	const things = await ctx.get(Things, {});
 	const by = { kind: "person", person: who.person } as const;
-	const input = { setup: setupOf(draft), on: false };
-	const { workspace } = await makeWorkspace(things, Routine, { workspace: place, name, input, by }, ctx);
-	await makeThing(things, Agent, { workspace, name: "Agent", input: { prompt, rounds }, by }, ctx);
+	const setup = { setup: setupOf(draft), on: false };
+	const { workspace } = await makeWorkspace(things, Routine, { workspace: place, name, input: setup, by }, ctx);
 
-	if (when !== undefined) {
-		await makeThing(things, Schedule, { workspace, name: "Schedule", input: { when, zone }, by }, ctx);
-	}
-
-	if (on !== undefined) {
-		await makeThing(things, RoamEvent, { workspace, name: "Event", input: on, by }, ctx);
-	}
-
-	if (check !== undefined) {
-		await makeThing(things, Check, { workspace, name: "Check", input: check, by }, ctx);
+	for (const part of partsOf(draft)) {
+		for (const each of part.inputs) {
+			await makeThing(
+				things,
+				part.kind as typeof Check,
+				{ workspace, name: part.name, input: each as never, by },
+				ctx,
+			);
+		}
 	}
 
 	return workspace;
@@ -219,11 +338,11 @@ async function edited(
 	who: Who,
 	ctx: ServerCtx,
 ): Promise<void> {
-	const { name, when, zone, prompt, rounds, check, on } = draft;
+	const { name, starts, zone } = draft;
 	const own = await ctx.get(Workspace, { workspace: routine });
 	const rules = await rulesOf(routine, ctx);
 
-	if (when !== undefined) {
+	for (const when of starts.filter(isTime)) {
 		checked({ when, zone });
 	}
 
@@ -233,45 +352,32 @@ async function edited(
 		await withTicks(own, "rename")?.setName({ name }, ctx);
 	}
 
-	/** Leaves the one thing of `kind` in the routine with `input`, and none without. */
-	const fit = async <K extends Part, I extends JsonValue>(
-		kind: K,
-		input: I | undefined,
-		change: (held: Reference<K["contract"]>, input: I) => Promise<unknown>,
-	): Promise<void> => {
-		const thing = await thingOf(kind, routine, ctx);
+	const by = { kind: "person", person: who.person } as const;
 
-		if (input === undefined) {
-			await (thing === undefined ? undefined : withTicks(own, "move")?.removeThing({ thing }, ctx));
-		} else if (thing === undefined) {
-			const by = { kind: "person", person: who.person } as const;
-			const at = { workspace: routine, name: NAMES[kind.name] ?? "", input, by };
+	for (const part of partsOf(draft)) {
+		const things = await thingsOf(part.kind, routine, ctx);
 
-			await runtime.host.root(
-				async (as) => makeThing(await as.get(Things, {}), kind as typeof Check, at as never, as),
-				ctx,
-			);
-		} else {
-			await change(await ctx.get(kind.contract as K["contract"], { workspace: routine, thing } as never), input);
+		for (const thing of things.slice(part.inputs.length)) {
+			await withTicks(own, "move")?.removeThing({ thing }, ctx);
 		}
-	};
 
-	await fit(Agent, { prompt, rounds }, async (held, task) => withTicks(held, "edit")?.setTask(task, ctx));
+		for (const [index, each] of part.inputs.entries()) {
+			const thing = things[index];
 
-	await fit(Schedule, when === undefined ? undefined : { when, zone }, async (held, times) =>
-		withTicks(held, "edit")?.setTimes(times, ctx),
-	);
+			if (thing === undefined) {
+				const at = { workspace: routine, name: part.name, input: each as never, by };
 
-	await fit(RoamEvent, on, async (held, happening) => withTicks(held, "edit")?.setHappening(happening, ctx));
-	await fit(Check, check, async (held, checking) => withTicks(held, "edit")?.setChecking(checking, ctx));
+				await runtime.host.root(
+					async (as) => makeThing(await as.get(Things, {}), part.kind as typeof Check, at, as),
+					ctx,
+				);
+			} else {
+				const held = await ctx.get(part.kind.contract, { workspace: routine, thing });
+				await part.change(held, each as never, ctx);
+			}
+		}
+	}
 }
-
-const NAMES: Partial<Record<string, string>> = {
-	[Agent.name]: "Agent",
-	[Check.name]: "Check",
-	[RoamEvent.name]: "Event",
-	[Schedule.name]: "Schedule",
-};
 
 /** The rules of `routine` as an Editor there holds them. */
 async function rulesOf(routine: WorkspaceId, ctx: ServerCtx) {
@@ -313,41 +419,36 @@ async function listed(
 	ctx: ServerCtx,
 ): Promise<Listed | undefined> {
 	const info = (await ctx.get(Workspace, { workspace: routine })).info.value;
-	const rulesId = await thingOf(Rules, routine, ctx);
-	const agentId = await thingOf(Agent, routine, ctx);
-	const scheduleId = await thingOf(Schedule, routine, ctx);
-	const checkId = await thingOf(Check, routine, ctx);
-	const eventId = await thingOf(RoamEvent, routine, ctx);
 
-	if (!info.present || info.private || rulesId === undefined || agentId === undefined) {
+	/** What the things of `kind` in it hold, for those who may read. */
+	const seen = async <K extends Part, T>(
+		kind: K,
+		read: (held: Reference<K["contract"]>) => T | undefined,
+	): Promise<readonly T[]> => {
+		const things = await thingsOf(kind, routine, ctx);
+
+		const all = await Promise.all(
+			things.map(async (thing) =>
+				read(await ctx.get(kind.contract as K["contract"], { workspace: routine, thing } as never)),
+			),
+		);
+
+		return all.flatMap((each) => each ?? []);
+	};
+
+	const [rules] = await seen(Rules, (held) => withTicks(held, "read"));
+	const [task] = await seen(Agent, (held) => withTicks(held, "see")?.task.value);
+	const [command] = await seen(CommandLine, (held) => withTicks(held, "see")?.command.value);
+	const [check] = await seen(Check, (held) => withTicks(held, "see")?.checking.value);
+	const times = await seen(Schedule, (held) => withTicks(held, "see")?.times.value);
+	const events = await seen(RoamEvent, (held) => withTicks(held, "see")?.happening.value);
+
+	if (!info.present || info.private || rules === undefined || (task === undefined && command === undefined)) {
 		return undefined;
 	}
 
-	const held = withTicks(await ctx.get(Rules.contract, { workspace: routine, thing: rulesId }), "read");
-	const does = withTicks(await ctx.get(Agent.contract, { workspace: routine, thing: agentId }), "see");
-
-	const starts =
-		scheduleId === undefined
-			? undefined
-			: withTicks(await ctx.get(Schedule.contract, { workspace: routine, thing: scheduleId }), "see");
-
-	const checks =
-		checkId === undefined
-			? undefined
-			: withTicks(await ctx.get(Check.contract, { workspace: routine, thing: checkId }), "see");
-
-	const event =
-		eventId === undefined
-			? undefined
-			: withTicks(await ctx.get(RoamEvent.contract, { workspace: routine, thing: eventId }), "see");
-
-	if (held === undefined || does === undefined) {
-		return undefined;
-	}
-
-	const { on, starts: labels } = held.status.value;
-	const [last] = held.runs.value;
-	const times = starts?.times.value;
+	const { on, starts: labels } = rules.status.value;
+	const [last] = rules.runs.value;
 
 	return {
 		routine,
@@ -359,13 +460,12 @@ async function listed(
 			place,
 			routine,
 			name,
-			...(times === undefined ? {} : { when: times.when }),
-			zone: times?.zone ?? localZone(),
-			...(event === undefined ? {} : { on: event.happening.value }),
-			...(checks === undefined ? {} : { check: checks.checking.value }),
-			...does.task.value,
-			...held.setup.value,
-			needs: "",
+			starts: [...times.map(({ when }) => when), ...events],
+			zone: times[0]?.zone ?? localZone(),
+			...(check === undefined ? {} : { check }),
+			...(task ?? { prompt: "", rounds: 1 }),
+			...(command === undefined ? {} : { command }),
+			...rules.setup.value,
 		},
 	};
 }

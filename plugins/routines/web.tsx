@@ -1,4 +1,4 @@
-// The plugin on the page: every routine, one routine's page, the cards of a draft and of a pause, and the line of a
+// The plugin on the page: every routine, one routine's page, the cards of a draft, a pause and a result, and the line of a
 // session's wake-up.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import {
@@ -17,6 +17,7 @@ import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import {
 	Agent,
 	Check,
+	CommandLine,
 	Desk,
 	NewRoutine,
 	Paused,
@@ -26,6 +27,7 @@ import {
 	RoutineView,
 	Rules,
 	Schedule,
+	Told,
 	WakeUp,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
@@ -33,6 +35,7 @@ import { routinesPlugin } from "./plugin.ts";
 import { DraftForm } from "./src/draft-form.tsx";
 import { RoutinesPage, WaitingCount } from "./src/list-page.tsx";
 import { PausedForm } from "./src/paused-form.tsx";
+import { ResultForm } from "./src/result-form.tsx";
 import { RoutinePage } from "./src/routine-page.tsx";
 import { WakeLine } from "./src/wake-line.tsx";
 
@@ -52,6 +55,7 @@ export default defineFacet((_host, self) => {
 	// No views of their own: the routine's page shows them.
 	thingPage(self, Rules, { title: messages.message("rules"), icon: SettingsIcon, views: [] });
 	thingPage(self, Agent, { title: messages.message("agent"), icon: SmartToyIcon, views: [] });
+	thingPage(self, CommandLine, { title: messages.message("commandLabel"), icon: TerminalIcon, views: [] });
 	thingPage(self, Schedule, { title: messages.message("schedule"), icon: CalendarMonthIcon, views: [] });
 	thingPage(self, Check, { title: messages.message("checks"), icon: TerminalIcon, views: [] });
 	thingPage(self, RoamEvent, { title: messages.message("event"), icon: BoltIcon, views: [] });
@@ -59,6 +63,7 @@ export default defineFacet((_host, self) => {
 
 	requestForm(self, NewRoutine, DraftForm, { icon: HistoryIcon, keepDraft: true });
 	requestForm(self, Paused, PausedForm, { icon: HistoryIcon });
+	requestForm(self, Told, ResultForm, { icon: HistoryIcon });
 	composerPart(self, { slot: "below", part: routinesPlugin.id("wake-up-line"), component: WakeLine });
 
 	self.contribute(CodingRailRows, [{ kind: Desk.name, line: WaitingCount }]);

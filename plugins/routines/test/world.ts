@@ -41,6 +41,7 @@ import { BackendKind } from "../../../testing/gateway-backend/contract.ts";
 import {
 	type Agent,
 	type Check,
+	type CommandLine,
 	type Draft,
 	LIMITS,
 	Making,
@@ -49,6 +50,7 @@ import {
 	type Run,
 	type Schedule,
 	type Status,
+	UNUSED,
 } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -122,6 +124,7 @@ export const as = async <T>(w: World, who: PagePerson, work: (ctx: Client) => Pr
 export const draftIn = (w: World, change: Partial<Draft> = {}): Draft => ({
 	place: w.place,
 	name: "Release check",
+	starts: [],
 	zone: "UTC",
 	prompt: "Check for a new release.",
 	rounds: 1,
@@ -129,17 +132,15 @@ export const draftIn = (w: World, change: Partial<Draft> = {}): Draft => ({
 	tools: [],
 	bans: [],
 	memory: false,
-	needs: "",
 	...LIMITS,
+	...UNUSED,
 	...change,
 });
 
 /** The one thing of `kind` held at `workspace`, once it is there. */
-export async function held<K extends typeof Agent | typeof Check | typeof RoamEvent | typeof Rules | typeof Schedule>(
-	kind: K,
-	workspace: WorkspaceId,
-	ctx: Client,
-): Promise<Reference<K["contract"]>> {
+export async function held<
+	K extends typeof Agent | typeof Check | typeof CommandLine | typeof RoamEvent | typeof Rules | typeof Schedule,
+>(kind: K, workspace: WorkspaceId, ctx: Client): Promise<Reference<K["contract"]>> {
 	const { list } = await ctx.get(ThingsList, { workspace, kind: kind.name, from: "" });
 	const [row] = (await until(list, ({ rows }) => rows.length > 0, within(kind.name, ctx))).rows;
 	const thing = row === undefined ? undefined : idOf(kind, row);
@@ -169,7 +170,7 @@ export async function soon<T>(wait: Promise<T>, shown: () => string): Promise<T>
 }
 
 /** Makes `draft` as a person does from the page. */
-export const save = async (w: World, how: "on" | "once", draft: Draft, who = w.owner): Promise<WorkspaceId> =>
+export const save = async (w: World, how: "keep" | "on" | "once", draft: Draft, who = w.owner): Promise<WorkspaceId> =>
 	as(w, who, async (ctx) => (await ctx.get(Making, {})).save({ how, draft }, ctx));
 
 /** What `work` does with the rules of `routine` as an Editor there. */

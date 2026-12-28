@@ -129,6 +129,7 @@ it("builds a routine by hand, runs it, turns it off and gives it a memory", { sk
 	await press("Shop / Backend");
 	await fill("Name", "Link check");
 	await fill("What it does", "Open every link and list the dead ones.");
+	await press("Add a start", "[role=dialog]");
 	await press("Starts", "[role=dialog]");
 	await press("Every so often");
 	await fill("Minutes between two", "30");
@@ -137,8 +138,8 @@ it("builds a routine by hand, runs it, turns it off and gives it a memory", { sk
 		String.raw`/Next: in \d+ min, \d\d:\d\d, \d\d:\d\d/.test(document.querySelector("[role=dialog]").innerText)`,
 	);
 
-	await press("Starts", "[role=dialog]");
-	await press("Only when I start it");
+	await browser.click('[data-routine-start] button[aria-label="Remove"]');
+	await reads("[data-routine-starts]", "Only when someone starts it");
 	await fill("Only if this prints something", "echo two");
 	await reads("[role=dialog]", "Only when it prints something new");
 	await browser.screenshot(join(SHOTS, "by-hand.png"));
@@ -183,6 +184,7 @@ it("has a routine start after another one", { skip: BROWSER_SKIP }, async () => 
 		await fill("What it does", "Look.");
 
 		if (starts !== undefined) {
+			await press("Add a start", "[role=dialog]");
 			await press("Starts", "[role=dialog]");
 			await press(starts);
 		}
@@ -213,7 +215,7 @@ it("has an agent draft a routine, and turns on what the person made of it", { sk
 	const draft = {
 		name: "Release check",
 		prompt: "Look for a new release.",
-		when: { kind: "weekly", days: ["mon"], at: "08:30" },
+		starts: [{ kind: "weekly", days: ["mon"], at: "08:30" }],
 		needs: "It asks npm.",
 		level: "commands",
 		bans: ["git push"],
@@ -257,6 +259,107 @@ it("says why a routine paused itself and tries again", { skip: BROWSER_SKIP }, a
 	await gone("[data-routine-banner]");
 	await reads("[data-routine-page] header", "On");
 	await gone("[data-routines-waiting]");
+	clean();
+});
+
+it("makes a routine of a template with its blanks filled in", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(["Nothing was merged."]);
+	await press("Routines");
+	await press("Templates");
+	await reads("[data-routine-template='Back up a folder']", "Asks for: Folder to copy, Where to");
+	await browser.screenshot(join(SHOTS, "templates.png"));
+	await press("Use", "[data-routine-template='Review my pull requests']");
+	await reads("[role=dialog]", "Fill in Repository, as owner/name first.");
+	await open().wait(`document.querySelector("[data-routine-save]").disabled`);
+	await fill("Repository, as owner/name", "acme/shop");
+	await reads("[role=dialog] mark", "acme/shop");
+	await press("What to report", "[role=dialog]");
+	await press("also style");
+	await reads("[role=dialog] [data-routine-asks=commands]", "gh pr merge");
+	await browser.screenshot(join(SHOTS, "fill-in.png"));
+	await press("Turn on", "[role=dialog]");
+	await reads("[data-routine-page] h1", "Review my pull requests");
+	await reads("[data-routine-page]", "acme/shop");
+	await reads("[data-routine-tells=inbox]", "The Inbox, when there is something to say");
+	clean();
+});
+
+it("runs a command with what each run asks for, and puts the result in the Inbox", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(["Not asked."]);
+	await press("Routines");
+	await press("Build it by hand");
+	await fill("Name", "Look up");
+	await press("A command, no model", "[role=dialog]");
+	await fill("Command", 'echo "$repo is fine"');
+	await press("Add a blank", "[role=dialog]");
+	await fill("Name", "Look up");
+	await browser.click("[data-routine-blanks] [role=switch]");
+	const named = `[...document.querySelectorAll("[data-routine-blanks] input")]`;
+	await open().evaluate(`(${named}[0].focus(), ${named}[0].select())`);
+	await open().call("Input.insertText", { text: "repo" });
+	await fill("Asks for", "Repository");
+	await browser.screenshot(join(SHOTS, "command.png"));
+	await press("Turn on", "[role=dialog]");
+
+	await reads("[data-routine-page] h1", "Look up");
+	await press("Run now");
+	await fill("Repository", "acme/api");
+	await browser.screenshot(join(SHOTS, "run-now.png"));
+	await browser.click("[data-routine-run-with]");
+	await reads("[data-routine-run-state=done]", "acme/api is fine");
+	await reads("[data-routine-run-state=done]", ", acme/api");
+	await reads("[data-routine-printed]", "is fine");
+	await browser.screenshot(join(SHOTS, "command-page.png"));
+
+	await open().evaluate(
+		`[...document.querySelectorAll("a, button")].find((e) => /^inbox/i.test(e.getAttribute("aria-label") ?? "")).click()`,
+	);
+
+	await press("acme/api is fine");
+	await reads("[data-routine-result=done]", "Done. Repository: acme/api.");
+	await browser.screenshot(join(SHOTS, "result.png"));
+	await browser.click("[data-routine-seen]");
+	await gone("[data-routine-seen]");
+	clean();
+});
+
+it("saves a routine as a template without its values, and takes it back in", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(["Fine."]);
+	const box = `document.querySelector("[role=dialog] textarea")`;
+
+	const paste = async (text: string): Promise<void> => {
+		await open().wait(box);
+		await open().evaluate(`(${box}.focus(), ${box}.select())`);
+		await open().call("Input.insertText", { text });
+		await browser.click("[data-routine-import]");
+	};
+
+	await press("Routines");
+	await press("Templates");
+	await press("Import a template");
+	await paste('{ "format": "pi-routine/1", "name": "Greet", "when": 3 }');
+	await reads("[role=dialog]", "This is no template: ");
+
+	const blanks = [{ key: "who", label: "Whom", value: "Ana", choices: [], ask: false }];
+	await paste(JSON.stringify({ format: "pi-routine/1", name: "Greet", prompt: "Say hello to {{who}}.", blanks }));
+	await reads("[role=dialog] mark", "Ana");
+	await press("Turn on", "[role=dialog]");
+	await reads("[data-routine-page] h1", "Greet");
+
+	await press("Save as template");
+	await reads("[data-routine-template-sheet]", "Read it before you share it");
+	const file = await open().evaluate(`${box}.value`);
+	assert.doesNotMatch(String(file), /Ana/);
+	await fill("What it is good for", "Says hello.");
+	await browser.screenshot(join(SHOTS, "save-template.png"));
+	await browser.click("[data-routine-keep]");
+	await gone("[data-routine-template-sheet]");
+
+	await press("Routines");
+	await press("Templates");
+	await reads("[data-routine-template=Greet]", "Says hello.");
+	await browser.click('[data-routine-template=Greet] button[aria-label="Remove"]');
+	await gone("[data-routine-template=Greet]");
 	clean();
 });
 

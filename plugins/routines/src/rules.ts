@@ -44,14 +44,18 @@ import {
 	Status,
 	type StopAnswer,
 	Trigger,
+	UNUSED,
+	type Values,
 	type Who,
 	Work,
 } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
+import { valuesOf, valuesProblem } from "./blanks.ts";
 import { Clock } from "./clock.ts";
 import { asPerson, mayMakeIn, type ServerCtx, whoIs } from "./people.ts";
 import {
 	changed,
+	type Ending,
 	ended,
 	failuresInARow,
 	goingOn,
@@ -62,6 +66,7 @@ import {
 	withAsked,
 	withStarts,
 } from "./runs.ts";
+import { tellOf } from "./telling.ts";
 
 const FOLLOW_MS = 2000;
 const PAUSED_MS = 5000;
@@ -93,16 +98,24 @@ const NOBODY: Status = {
 	does: [],
 };
 
+const UNTOLD = { values: [], asker: null, report: "" } satisfies Partial<Run>;
+
 const BookValue = routinesPlugin.thingValue(Rules, "book", {
-	version: 1,
+	version: 2,
 	schema: Book,
 	empty: { status: NOBODY, looked: 0, followed: 0, runs: [], told: "" },
+	migrate: (old) => {
+		const book = old as unknown as Omit<Book, "runs"> & { readonly runs: readonly Omit<Run, "told">[] };
+
+		return { ...book, runs: book.runs.map((run) => ({ ...run, ...UNTOLD, told: true })) };
+	},
 });
 
 const SetupValue = routinesPlugin.thingValue(Rules, "setup", {
-	version: 1,
+	version: 2,
 	schema: Setup,
 	empty: LEAST,
+	migrate: (old) => ({ ...(old as unknown as Setup), ...UNUSED }),
 });
 
 const NotesValue = routinesPlugin.thingValue(Rules, "notes", { version: 1, schema: str(), empty: "" });
@@ -171,6 +184,19 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		return run;
 	};
 
+	/** Refuses a run that couldn't go well with `values`. */
+	const mayStart = (values: Values): void => {
+		const problem = valuesProblem(setup.value.value.blanks, values);
+
+		if (problem !== undefined) {
+			throw invalid("args", problem);
+		}
+
+		if (book.value.value.status.paused !== null) {
+			throw invalid("args", "It paused itself. Turn it on first.");
+		}
+	};
+
 	const kindsOf = async (kind: string, ctx: ServerCtx): Promise<readonly ThingId[]> => {
 		const { list } = await ctx.get(ThingsList, { workspace, kind: kind as typeof Rules.name, from: "here" });
 
@@ -236,7 +262,12 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 	};
 
 	/** What the run is told, or nothing when a condition holds it back. */
-	const askedOf = async (run: Run, person: Who["person"], ctx: ServerCtx): Promise<string | undefined> => {
+	const askedOf = async (
+		run: Run,
+		person: Who["person"],
+		values: Values,
+		ctx: ServerCtx,
+	): Promise<string | undefined> => {
 		const told = [run.text];
 
 		for (const each of await kindsOf(Condition.name, ctx)) {
@@ -246,7 +277,7 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 				throw new Error("it isn't there now");
 			}
 
-			const { go, text } = await held.ask({ run: run.run, person }, ctx);
+			const { go, text } = await held.ask({ run: run.run, person, values }, ctx);
 
 			if (!go && run.trigger !== null) {
 				return undefined;
@@ -281,10 +312,20 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 			return;
 		}
 
+		const { blanks } = setup.value.value;
+		const values = valuesOf(blanks, run.values);
+		const problem = valuesProblem(blanks, run.values);
+
+		if (problem !== undefined) {
+			await close(run, "failed", problem, 0, ctx);
+
+			return;
+		}
+
 		let text: string | undefined;
 
 		try {
-			text = run.state === "starting" ? run.text : await askedOf(run, as.person, ctx);
+			text = run.state === "starting" ? run.text : await askedOf(run, as.person, values, ctx);
 		} catch (error) {
 			await close(run, "failed", `The check failed: ${words(error)}`, 0, ctx);
 
@@ -305,7 +346,7 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 
 		try {
 			const held = await workOf(work.thing, ctx);
-			const started = { run: run.run, title: run.why, text, person: as.person };
+			const started = { run: run.run, title: run.why, text, person: as.person, values };
 			const { session } = await held.begin(started, ctx);
 
 			await write(
@@ -332,8 +373,8 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		const held = await workOf(work.thing, ctx);
 		const followed = await held.follow({ run: run.run, finished: run.said !== null }, ctx);
 
-		if (followed.state === "done" || followed.state === "failed" || followed.state === "stopped") {
-			await close(run, followed.state, followed.note, followed.cost, ctx);
+		if (followed.state !== "running" && followed.state !== "asks") {
+			await close(run, followed.state, followed.note, followed.cost, ctx, followed.report);
 
 			return;
 		}
@@ -360,12 +401,13 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 
 	const close = async (
 		{ run }: Run,
-		state: "done" | "failed" | "stopped",
+		state: Ending,
 		note: string,
 		cost: number,
 		ctx: ServerCtx,
+		report?: string,
 	): Promise<void> => {
-		await writeRun(run, (now) => (isEnded(now) ? now : ended(now, state, note, cost)), ctx);
+		await writeRun(run, (now) => (isEnded(now) ? now : ended(now, state, note, { cost, report })), ctx);
 		const { runs, status } = book.value.value;
 		const ending = runs.find((each) => each.run === run)?.state;
 
@@ -472,6 +514,22 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 		}
 	};
 
+	/** Lets everyone hear of the runs that ended. One who can't be reached any more doesn't hold up the others. */
+	const tellEnded = async (ctx: ServerCtx): Promise<void> => {
+		const { runs, status } = book.value.value;
+
+		for (const run of runs.filter((each) => isEnded(each) && !each.told).reverse()) {
+			try {
+				const { name } = (await ctx.get(Workspace, { workspace })).info.value;
+				await tellOf({ run, routine: { workspace, name, as: status.as }, setup: setup.value.value }, ctx);
+			} catch (error) {
+				reportError(`routines: telling of run ${run.run}`, error, ctx);
+			}
+
+			await writeRun(run.run, (now) => ({ ...now, told: true, report: "" }), ctx);
+		}
+	};
+
 	/** What lists show of it, written when it changed. */
 	const tell = async (ctx: ServerCtx): Promise<void> => {
 		const { status, runs, told } = book.value.value;
@@ -534,19 +592,35 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 
 			return notes.update(() => next, ctx);
 		},
-		runNow: async ({ trying }: { trying?: boolean | undefined }, ctx: ServerCtx) => {
+		runNow: async (
+			{ trying, values = [] }: { trying?: boolean | undefined; values?: Values | undefined },
+			ctx: ServerCtx,
+		) => {
 			const { name } = await me(ctx);
-
-			if (book.value.value.status.paused !== null) {
-				throw invalid("args", "It paused itself. Turn it on first.");
-			}
+			mayStart(values);
 
 			return act(
 				({ runs }) => ({
-					runs: withAsked(runs, `${name} ${trying === true ? "tried it once" : "pressed Run now"}`),
+					runs: withAsked(runs, `${name} ${trying === true ? "tried it once" : "pressed Run now"}`, values),
 				}),
 				ctx,
 			);
+		},
+		called: async (
+			{ session, name, values }: { session: SessionId; name: string; values: Values },
+			ctx: ServerCtx,
+		) => {
+			if (caller.kind !== "server") {
+				throw forbidden("Agents ask for a run at Pi's desk.");
+			}
+
+			if (!setup.value.value.callable || !book.value.value.status.on) {
+				throw invalid("args", "Agents may start it only while it is on and says so.");
+			}
+
+			mayStart(values);
+
+			return act(({ runs }) => ({ runs: withAsked(runs, `An agent in ${name} asked`, values, session) }), ctx);
 		},
 		halt: async ({ run: id }: { run: string }, ctx: ServerCtx) => {
 			const { name } = await me(ctx);
@@ -562,15 +636,22 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 				ctx,
 			);
 
-			if (run.session !== null && work !== undefined) {
+			if (isOpen(run) && work !== undefined) {
 				await asServer(async (root) => (await workOf(work.thing, root)).halt({ run: id }, root), ctx);
 			}
 
 			return null;
 		},
-		finish: async ({ result, note }: { result: Exclude<Run["said"], null>; note: string }, ctx: ServerCtx) => {
+		finish: async (
+			{
+				result,
+				note,
+				report = "",
+			}: { result: Exclude<Run["said"], null>; note: string; report?: string | undefined },
+			ctx: ServerCtx,
+		) => {
 			const { run } = ownRun();
-			await writeRun(run, (now) => ({ ...now, said: result, note }), ctx);
+			await writeRun(run, (now) => ({ ...now, said: result, note, report }), ctx);
 
 			return null;
 		},
@@ -596,6 +677,7 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 					await askAbout(ctx);
 				}
 
+				await tellEnded(ctx);
 				await tell(ctx);
 				const { runs, status } = book.value.value;
 				const soon = runs.some((run) => !isEnded(run)) ? FOLLOW_MS : undefined;
