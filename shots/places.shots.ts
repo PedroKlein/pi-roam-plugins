@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { it, type TestContext } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
 	BACKGROUND_CONTEXT as context,
 	idOf,
@@ -136,10 +137,10 @@ async function write(folder: string, { file, instructions, skills }: Written): P
 }
 
 /** Answers the plugin's `repos list` with the shop's repos. */
-async function withRepos(t: TestContext): Promise<void> {
+async function withRepos(t: TestContext, more: readonly string[]): Promise<void> {
 	const folder = await folderNamed(t, "machine");
 
-	const rows = ["storefront", "orders-api"].map((name) => ({
+	const rows = ["storefront", "orders-api", ...more].map((name) => ({
 		path: repo(name),
 		fullPath: join(folder, name),
 	}));
@@ -154,9 +155,9 @@ async function withRepos(t: TestContext): Promise<void> {
 	});
 }
 
-async function imported(t: TestContext, at: Stage) {
+async function imported(t: TestContext, at: Stage, more: readonly string[] = []) {
 	const folder = await folderNamed(t, "places");
-	await withRepos(t);
+	await withRepos(t, more);
 	const by = { kind: "person", person: at.page.as.person } as const;
 	await modelIn(at.page, at.pi, ["ok"]);
 	await write(folder, PROFILE);
@@ -265,6 +266,17 @@ it("the machines a session can run on", async (t) => {
 	await at.browser.click("[data-places-runs-on]");
 	await at.reads("Sandbox with Go");
 	await at.shot("runs-on");
+});
+
+it("a repo to add, some of them from another plugin", async (t) => {
+	const sources = fileURLToPath(new URL("../testing/repo-sources/", import.meta.url));
+	const at = await stage(t, "places", { more: [sources], viewport: { ...WINDOW, height: 660 } });
+	const { work, checkout, open } = await imported(t, at, ["payments-docs"]);
+	await open(work, checkout);
+	await at.choose("Add");
+	await at.type("[role=dialog] input", "payment");
+	await at.reads("The payment form");
+	await at.shot("add-repo");
 });
 
 it("a workstream on a phone", async (t) => {

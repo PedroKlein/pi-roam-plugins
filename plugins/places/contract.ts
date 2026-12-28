@@ -167,14 +167,17 @@ export const LocalRepo = obj({ identity: str(), path: str() });
 /** A repo a GitHub host offers: its identity and description. */
 export const RemoteRepo = obj({ identity: str(), description: str() });
 
+/** What a plugin offers to add (`source`: its name for them), or why it can't be searched now (`""`: it can). */
+export const OfferedRepos = obj({ source: str(), repos: arr(RemoteRepo), problem: str() });
+
 /**
  * A workstream's repos, by identity (`repos` finds or clones them), the repos and pages it references for reading, and
  * how the repos connect.
  */
 // Version 2 moved what reaches this machine and the owner's GitHub accounts from `edit` to `find`; version 3 added the
-// workstreams it references, version 4 the links.
+// workstreams it references, version 4 the links, version 5 what other plugins offer (and `add` and `remove` in `find`).
 export const ReposKind = placesPlugin.thing("repos", {
-	version: 4,
+	version: 5,
 	make: { atLeast: editor },
 	state: {
 		repos: arr(str()),
@@ -204,6 +207,8 @@ export const ReposKind = placesPlugin.thing("repos", {
 		local: method(obj({ query: str({ max: 200 }) }), arr(LocalRepo)),
 		/** The repos not cloned yet matching `query`: the person's and their orgs', on every account `gh` is signed in to. */
 		remote: method(obj({ query: str({ min: 2, max: 200 }) }), arr(RemoteRepo)),
+		/** What other plugins offer for `query` (the first 30 of each), and whether the person may reach this machine. */
+		offered: method(obj({ query: str({ max: 200 }) }), obj({ device: bool(), sources: arr(OfferedRepos) })),
 		/** Clones `repo` (a URL or identity) if it isn't local yet and adds it; answers its folder. */
 		clone: method(obj({ repo: str({ min: 3, max: 500 }) }), str()),
 	},
@@ -217,8 +222,6 @@ export const ReposKind = placesPlugin.thing("repos", {
 			label: messages.message("tickEdit"),
 			gives: [
 				"read",
-				"add",
-				"remove",
 				"unrefer",
 				"referWorkstream",
 				"unreferWorkstream",
@@ -232,7 +235,7 @@ export const ReposKind = placesPlugin.thing("repos", {
 		},
 		find: {
 			label: messages.message("tickFind"),
-			gives: ["edit", "local", "remote", "clone", "refer"],
+			gives: ["edit", "add", "remove", "local", "remote", "offered", "clone", "refer"],
 			atLeast: { people: editor, agents: participant },
 		},
 	},
