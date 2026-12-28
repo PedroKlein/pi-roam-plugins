@@ -48,12 +48,14 @@ A session works in one folder and gets that folder's `AGENTS.md` and skills. On 
 message ("fix the retry bug in orders-api") and the session starts in it. **Starts in**, below the message box, shows
 where before you send. Click it to pick another repo or any folder.
 
-![The message names a repo, and the session will start in it](images/start.webp)
+![The message names a repo, and the session will start in it. The menu also has the repos that are only on GitHub](images/start.webp)
 
 - It looks for the repo's name as a whole word. With several, the first one named counts. With none, the session starts
   in the workstream's first repo.
 - What you pick stays, whatever you type. **Undo** goes back to the message.
-- A repo that isn't on this machine can't be picked.
+- A repo that is only on GitHub is cloned with `repos` when the session starts, if you pick it. Naming it in the message
+  doesn't clone anything. If the clone fails, you get your message back with the reason.
+- **Find another repo…** adds one the workstream doesn't have yet, from this machine or from GitHub, and picks it.
 - People who can't use this machine's repos get Roam's own message box, without this. Roam's start screen doesn't have it
   either.
 

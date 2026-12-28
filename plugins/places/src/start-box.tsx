@@ -10,7 +10,15 @@ import {
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { type SendPart, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { type Held, useLinks, useMessages, useThings, useWatch, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import {
+	type Held,
+	useLinks,
+	useMessages,
+	useSheet,
+	useThings,
+	useWatch,
+	useWorkspace,
+} from "@earendil-works/pi-roam/v1/web";
 import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
 import { firstOffered, ModelCommands, ModelPicker, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { MakeDefaultCommand, useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
@@ -24,6 +32,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type JSX, useEffect, useMemo, useRef, useState } from "react";
 import { messages } from "../messages.ts";
+import { AddRepoSheet } from "./add-repo.tsx";
 import { useOverlap } from "./overlap.ts";
 import styles from "./places.module.css";
 import type { ReposHeld } from "./repos-section.tsx";
@@ -130,10 +139,13 @@ function RepoStart({
 	const { repos } = held.data;
 	const [local, setLocal] = useState<readonly LocalRepo[] | undefined>(undefined);
 	const [pick, setPick] = useState<Pick | undefined>(undefined);
+	const [cloning, setCloning] = useState<string | undefined>(undefined);
 	const [on, setOn] = useState<MachineId | undefined>(undefined);
 	const [chosen, setChosen] = useState<ModelChoice | undefined>(undefined);
 	const model = chosen ?? defaults?.model ?? firstOffered(models);
 	const usual = defaults?.location ?? null;
+	const clones = machines.some(({ sandbox }) => sandbox === undefined);
+	const sheet = useSheet();
 	const composer = useRef<ComposerHandle>(null);
 	const screen = useRef<AbortController>(undefined);
 
@@ -152,6 +164,27 @@ function RepoStart({
 		});
 	}, [find, overlap]);
 
+	const cloned = async (repo: string, context: Context): Promise<LocalRepo> => {
+		setCloning(repo);
+
+		try {
+			return { identity: repo, path: await find.clone({ repo }, context) };
+		} finally {
+			setCloning(undefined);
+		}
+	};
+
+	const pickAdded = async (path: string): Promise<void> => {
+		const result = await overlap(async (ctx) => find.local({ query: "" }, ctx));
+		sheet.close();
+
+		if (result.kind === "done") {
+			setLocal(result.value);
+			const added = result.value.find((each) => each.path === path);
+			setPick(added === undefined ? undefined : { repo: added.identity });
+		}
+	};
+
 	const send = async (
 		parts: readonly SendPart[],
 		_how: SendHow,
@@ -160,7 +193,13 @@ function RepoStart({
 	): Promise<void> => {
 		const closing = screen.current?.signal ?? AbortSignal.abort();
 		const text = parts.filter((part) => typeof part === "string").join(" ");
-		const known = local ?? (await find.local({ query: "" }, withAbortSignal(closing, context)));
+		let known = local ?? (await find.local({ query: "" }, withAbortSignal(closing, context)));
+
+		if (pick !== undefined && "repo" in pick && !known.some(({ identity }) => identity === pick.repo)) {
+			known = [...known, await cloned(pick.repo, context)];
+			setLocal(known);
+		}
+
 		const { location } = startPlace({ text, repos, local: known, machines, usual, pick, on });
 
 		const { workspace: made } = await make.makeWorkspace(
@@ -208,6 +247,15 @@ function RepoStart({
 									workspace={workspace}
 									repos={repos}
 									local={local ?? []}
+									clones={clones && local !== undefined}
+									cloning={cloning}
+									onFind={
+										clones
+											? () => {
+													sheet.open("find");
+												}
+											: undefined
+									}
 									machines={machines}
 									usual={usual}
 									pick={pick}
@@ -227,6 +275,16 @@ function RepoStart({
 						send={send}
 						where={writes}
 					/>
+					{sheet.isOpen("find") && (
+						<AddRepoSheet
+							find={find}
+							held={held}
+							onAdded={(path) => void pickAdded(path)}
+							onClose={() => {
+								sheet.close();
+							}}
+						/>
+					)}
 				</div>
 			</TranscriptColumn>
 		</AttachDrop>

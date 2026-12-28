@@ -139,7 +139,7 @@ async function write(folder: string, { file, instructions, skills }: Written): P
 async function withRepos(t: TestContext): Promise<void> {
 	const folder = await folderNamed(t, "machine");
 
-	const rows = ["storefront", "orders-api", "mailer", "infra"].map((name) => ({
+	const rows = ["storefront", "orders-api"].map((name) => ({
 		path: repo(name),
 		fullPath: join(folder, name),
 	}));

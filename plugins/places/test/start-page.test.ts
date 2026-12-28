@@ -41,6 +41,14 @@ const STARTS_IN = "[data-places-starts-in]";
 const RUNS_ON = "[data-places-runs-on]";
 const LOGIN_SHELL = process.env["SHELL"];
 
+/** A login shell that answers `repos list`, and `repos resolve --clone` after a second. */
+const REPOS_COMMAND = `#!/bin/sh
+case "$*" in
+	*resolve*) sleep 1; cat "FOLDER/infra.json" 2>/dev/null || { echo "infra can't be cloned" >&2; exit 1; } ;;
+	*) cat "FOLDER/repos.json" ;;
+esac
+`;
+
 let folder = "";
 let page: OpenedPage;
 let pi: WorkspaceId;
@@ -54,7 +62,7 @@ beforeEach(async () => {
 	folder = await realpath(await mkdtemp(join(tmpdir(), "places-start-")));
 
 	const rows = await Promise.all(
-		["storefront", "orders-api", "mailer"].map(async (name) => {
+		["storefront", "orders-api", "mailer", "docs"].map(async (name) => {
 			await mkdir(join(folder, name));
 
 			return { path: `github.com/acme/${name}`, fullPath: join(folder, name) };
@@ -62,7 +70,14 @@ beforeEach(async () => {
 	);
 
 	await writeFile(join(folder, "repos.json"), JSON.stringify(rows));
-	await writeFile(join(folder, "shell"), `#!/bin/sh\ncat "${folder}/repos.json"\n`, { mode: 0o755 });
+	await mkdir(join(folder, "infra"));
+
+	await writeFile(
+		join(folder, "infra.json"),
+		JSON.stringify({ path: "github.com/acme/infra", fullPath: join(folder, "infra") }),
+	);
+
+	await writeFile(join(folder, "shell"), REPOS_COMMAND.replaceAll("FOLDER", folder), { mode: 0o755 });
 	process.env["SHELL"] = join(folder, "shell");
 
 	page = await openPage({ plugins: [ROOT, SANDBOXES, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
@@ -70,7 +85,7 @@ beforeEach(async () => {
 	[pi, shop] = await page.server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
 		const root = await things.pi({}, ctx);
-		const repos = [...rows.map(({ path }) => path), "github.com/acme/infra"];
+		const repos = ["storefront", "orders-api", "mailer", "infra"].map((name) => `github.com/acme/${name}`);
 		const by = { kind: "person", person: page.as.person } as const;
 
 		return [
@@ -135,14 +150,45 @@ it(
 	},
 );
 
-it("doesn't offer a repo that isn't on this machine", { skip: BROWSER_SKIP }, async () => {
+it("clones a repo that isn't on this machine when the session starts", { skip: BROWSER_SKIP }, async () => {
 	await startsIn("storefront");
 	await page.browser.type(FIELD, "Look at infra");
-	await page.browser.click(STARTS_IN);
-	await page.browser.wait(`${item("infra")}?.innerText.includes("not on this machine")`);
-	assert.equal(await page.browser.evaluate(`${item("infra")}.getAttribute("aria-disabled")`), "true");
-	await page.browser.screenshot(join(SHOTS, "places-start-menu.png"));
 	await startsIn("storefront");
+	await page.browser.click(STARTS_IN);
+	await page.browser.wait(shows("On GitHub, cloned when the session starts"));
+	await page.browser.screenshot(join(SHOTS, "places-start-menu.png"));
+	await page.browser.evaluate(`${item("infra")}.click()`);
+	await startsIn("infra");
+	await page.browser.click('button[aria-label="Send"]');
+	await page.browser.wait(shows("Cloning infra…"));
+	await page.browser.screenshot(join(SHOTS, "places-cloning.png"));
+	await page.browser.wait(shows("On it."));
+	assert.equal((await sessionLocation()).folder, join(folder, "infra"));
+	noErrors();
+});
+
+it("keeps the message when the repo can't be cloned", { skip: BROWSER_SKIP }, async () => {
+	await rm(join(folder, "infra.json"));
+	await startsIn("storefront");
+	await page.browser.type(FIELD, "Why does the backup skip Sundays?");
+	await pick("infra");
+	await page.browser.click('button[aria-label="Send"]');
+	await page.browser.wait(shows("infra can't be cloned"));
+	await page.browser.wait(`document.querySelector('${FIELD}').innerText.includes("skip Sundays?")`);
+	await startsIn("infra");
+	await page.browser.screenshot(join(SHOTS, "places-clone-failed.png"));
+});
+
+it("finds a repo the workstream doesn't have yet, and starts in it", { skip: BROWSER_SKIP }, async () => {
+	await startsIn("storefront");
+	await page.browser.click(STARTS_IN);
+	await page.browser.wait(`${item("Find another repo")} !== undefined`);
+	await page.browser.evaluate(`${item("Find another repo")}.click()`);
+	await page.browser.wait(`${addButton("docs")} !== undefined`);
+	await page.browser.evaluate(`${addButton("docs")}.click()`);
+	await startsIn("docs");
+	await say("Hi");
+	assert.equal((await sessionLocation()).folder, join(folder, "docs"));
 	noErrors();
 });
 
@@ -299,6 +345,9 @@ async function sessionLocation(): Promise<{ readonly machine: string; readonly f
 
 const item = (repo: string): string =>
 	`[...document.querySelectorAll("[role=menuitem]")].find((i) => i.innerText.startsWith(${JSON.stringify(repo)}))`;
+
+const addButton = (repo: string): string =>
+	`[...document.querySelectorAll("li")].find((i) => i.innerText.startsWith(${JSON.stringify(repo)}))?.querySelector("button")`;
 
 const shows = (text: string): string => `document.body.innerText.includes(${JSON.stringify(text)})`;
 

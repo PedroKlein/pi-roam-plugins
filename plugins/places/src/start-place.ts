@@ -34,7 +34,7 @@ interface StartPlace {
 	readonly usualRepo: string | undefined;
 	readonly usualMachine: MachineId | undefined;
 	readonly repo: string | undefined;
-	/** `usual` itself where nothing differs from it. */
+	/** `usual` itself where nothing differs from it, and for a repo that has yet to be cloned. */
 	readonly location: LocationChoice | null;
 	/** One of the machines; none for a folder of another one. */
 	readonly runsOn: StartMachine | undefined;
@@ -67,10 +67,11 @@ export function startPlace({ text, repos, local, machines, usual, pick, on }: As
 	const other = folder ?? usual;
 	const chosen = machines.find(({ machine }) => machine === on);
 
-	if (path !== undefined && repo !== usualRepo) {
+	if (repo !== usualRepo && repo !== undefined) {
 		const runsOn = chosen ?? known(usual) ?? machines[0];
+		const location = runsOn === undefined || path === undefined ? usual : folderAt(path, runsOn.machine);
 
-		return { ...facts, runsOn, location: runsOn === undefined ? usual : folderAt(path, runsOn.machine) };
+		return { ...facts, runsOn, location };
 	}
 
 	if (other !== null && known(other) === undefined) {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Starts in** also offers the workstream's repos that are only on GitHub, cloned when the session starts, and finds
+  others to add.
 - With the [Sandboxes](../sandboxes/README.md) plugin, **Runs on** below a workstream's message box says whether the
   session runs on This device or in a sandbox. A repo named or picked no longer takes the session out of the sandbox
   that Session defaults ask for, and a new workstream keeps the sandbox of the defaults above it.

@@ -4,10 +4,12 @@ import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import type { LocationChoice } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	CheckIcon,
+	DownloadIcon,
 	ExpandMoreIcon,
 	FolderOpenIcon,
 	LockIcon,
 	Menu,
+	SearchIcon,
 	useMessages,
 	usePopup,
 } from "@earendil-works/pi-roam/v1/web";
@@ -25,22 +27,30 @@ export function StartWhere({
 	workspace,
 	repos,
 	local,
+	clones,
+	cloning,
 	machines,
 	usual,
 	pick,
 	on,
 	onPick,
 	onMachine,
+	onFind,
 }: {
 	readonly workspace: WorkspaceId;
 	readonly repos: readonly string[];
 	readonly local: readonly LocalRepo[];
+	/** Whether the person may clone the repos that aren't local. */
+	readonly clones: boolean;
+	/** The repo being cloned for the message just sent. */
+	readonly cloning: string | undefined;
 	readonly machines: readonly StartMachine[];
 	readonly usual: LocationChoice | null;
 	readonly pick: Pick | undefined;
 	readonly on: MachineId | undefined;
 	readonly onPick: (pick: Pick | undefined) => void;
 	readonly onMachine: (machine: MachineId) => void;
+	readonly onFind: (() => void) | undefined;
 }): JSX.Element {
 	const { t } = useMessages(messages);
 	const popup = usePopup();
@@ -50,7 +60,13 @@ export function StartWhere({
 	const { named, repo, usualRepo, location, runsOn } = start;
 	const isLocal = (each: string): boolean => local.some((l) => l.identity === each);
 
+	const away = clones ? repos.filter((each) => !isLocal(each)) : [];
+
 	const why = (): string | undefined => {
+		if (cloning !== undefined) {
+			return t("cloningRepo", repoWords(cloning).name);
+		}
+
 		if (pick !== undefined) {
 			return t("startChosen");
 		}
@@ -64,7 +80,7 @@ export function StartWhere({
 
 	const noteOf = (each: string): string | undefined => {
 		if (!isLocal(each)) {
-			return t("notLocal");
+			return clones ? undefined : t("notLocal");
 		}
 
 		if (named.includes(each)) {
@@ -74,6 +90,19 @@ export function StartWhere({
 		return each === usualRepo ? t("startUsual") : undefined;
 	};
 
+	const item = (each: string): JSX.Element => (
+		<Menu.Item
+			key={each}
+			disabled={!isLocal(each) && !clones}
+			icon={each === repo ? <CheckIcon /> : <span />}
+			onClick={() => {
+				onPick({ repo: each });
+			}}
+		>
+			{repoWords(each).name} <span className={styles["quiet"]}>{noteOf(each)}</span>
+		</Menu.Item>
+	);
+
 	return (
 		<span className={styles["startsIn"]}>
 			<Menu.Root popup={popup}>
@@ -81,6 +110,7 @@ export function StartWhere({
 					render={
 						<Button hierarchy="tertiary" iconEnd={<ExpandMoreIcon />} data-places-starts-in="">
 							<span className={styles["quiet"]}>{t("startsIn")}</span>{" "}
+							{repo !== undefined && !isLocal(repo) && <DownloadIcon />}{" "}
 							<strong>
 								{repo === undefined ? folderName(location, t("scratchFolder")) : repoWords(repo).name}
 							</strong>
@@ -90,18 +120,29 @@ export function StartWhere({
 				<Menu.Portal>
 					<Menu.Positioner align="start" sideOffset={4}>
 						<Menu.Popup>
-							{repos.map((each) => (
-								<Menu.Item
-									key={each}
-									disabled={!isLocal(each)}
-									icon={each === repo ? <CheckIcon /> : <span />}
-									onClick={() => {
-										onPick({ repo: each });
-									}}
-								>
-									{repoWords(each).name} <span className={styles["quiet"]}>{noteOf(each)}</span>
+							{away.length === 0 ? (
+								repos.map(item)
+							) : (
+								<>
+									{away.length < repos.length && (
+										<Menu.Group>
+											<Menu.GroupLabel className={styles["startGroup"]}>{t("onThisDevice")}</Menu.GroupLabel>
+											{repos.filter(isLocal).map(item)}
+										</Menu.Group>
+									)}
+									{away.length < repos.length && <Menu.Separator />}
+									<Menu.Group>
+										<Menu.GroupLabel className={styles["startGroup"]}>{t("clonedAtStart")}</Menu.GroupLabel>
+										{away.map(item)}
+									</Menu.Group>
+									<Menu.Separator />
+								</>
+							)}
+							{onFind !== undefined && (
+								<Menu.Item icon={<SearchIcon />} onClick={onFind}>
+									{t("findRepo")}
 								</Menu.Item>
-							))}
+							)}
 							{open !== undefined && (
 								<Menu.Item
 									icon={<FolderOpenIcon />}
@@ -128,7 +169,7 @@ export function StartWhere({
 				</Menu.Portal>
 			</Menu.Root>
 			<span className={styles["quiet"]}>{why()}</span>
-			{pick !== undefined && (
+			{pick !== undefined && cloning === undefined && (
 				<Button
 					hierarchy="tertiary"
 					onClick={() => {
