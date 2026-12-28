@@ -42,6 +42,7 @@ A click also opens a small chat above it. Tell it what you want:
 
 - "come here", "go home", "climb the sessions list", "go sit in the corner", "stay", "do what you like"
 - "jump", "dance", "flip", "spin", "sit", "read", "nap"
+- "take off your hat", "put it back on": it stays off until you say so
 - "good night" lets it sleep for an hour, "wake up" ends that
 
 ![The cat on the first session of the sidebar, with its small chat open](images/chat.webp)

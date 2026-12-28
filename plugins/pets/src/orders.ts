@@ -3,7 +3,8 @@ import type { Act, Place } from "../contract.ts";
 import type { Pet } from "./pet.ts";
 import { trickOf } from "./tricks.ts";
 
-const POLITE = /\b(?:please|now|hey|ok|okay|can you|could you|will you|go and|a bit|for me|then|little one)\b/g;
+const POLITE =
+	/\b(?:please|now|hey|ok|okay|for a (?:while|bit|moment)|can you|could you|will you|go and|a bit|for me|then|little one)\b/g;
 
 const PLACES: readonly (readonly [RegExp, Place])[] = [
 	[
@@ -39,11 +40,15 @@ const STATES: readonly (readonly [RegExp, NonNullable<Act["be"]>])[] = [
 const PETTED =
 	/^(?:good (?:boy|girl|dog|cat|pet|job|one)|pet pet|pets?|there there|i love you|love you|cuddles?|hugs?|pat pat|<3|❤️?)$/;
 
+const TAKEN_OFF = /^(?:take off (.+)|(?:take|remove|lose|drop) (.+?)(?: off)?|(.+) off)$/;
+const PUT_ON = /^(?:put on (.+)|(?:put|wear) (.+?)(?: back)?(?: on)?(?: again)?)$/;
+const HATS = ["hat", "cap", "crown", "brim", "helmet"];
+
 /** What `pet` does when it is told `text`; `undefined` when it takes more to understand. */
 export function orderIn(text: string, pet: Pet): readonly Act[] | "petted" | undefined {
 	const parts = text
 		.toLowerCase()
-		.split(/\s*(?:,|\.|!|\band then\b|\bthen\b|\band\b(?! sit| stand| stay| hide))\s*/)
+		.split(/\s*(?:,|\.|!|\?|\band then\b|\bthen\b|\band\b(?! sit| stand| stay| hide))\s*/)
 		.map((part) =>
 			part.replaceAll(new RegExp(`\\b${escaped(pet.name.toLowerCase())}\\b`, "g"), "").replaceAll(POLITE, ""),
 		)
@@ -60,6 +65,12 @@ export function orderIn(text: string, pet: Pet): readonly Act[] | "petted" | und
 }
 
 function actIn(part: string, pet: Pet): readonly Act[] | undefined {
+	const worn = wornIn(part, pet);
+
+	if (worn !== undefined) {
+		return [worn];
+	}
+
 	const [, trick = ""] = /^(?:do )?(?:a |an |the |your )?(.+?)(?: trick| down| again)?$/.exec(part) ?? [];
 
 	if (trickOf(pet, trick) !== undefined) {
@@ -76,6 +87,31 @@ function actIn(part: string, pet: Pet): readonly Act[] | undefined {
 	const sits = /\bsit\b/.test(part) ? [{ trick: "sit" }] : [];
 
 	return go === undefined ? undefined : [{ go }, ...sits];
+}
+
+function wornIn(part: string, pet: Pet): Act | undefined {
+	const isOff = TAKEN_OFF.test(part);
+	const things: readonly (string | undefined)[] = (isOff ? TAKEN_OFF : PUT_ON).exec(part)?.slice(1) ?? [];
+	const thing = things.find((one) => one !== undefined)?.replace(/^(?:your|the|that|my) /, "");
+
+	if (thing === undefined || "sheet" in pet) {
+		return undefined;
+	}
+
+	const words = HATS.includes(thing) ? HATS : [thing];
+	const isAll = !isOff && /^(?:it|them|everything)$/.test(thing);
+
+	const names = pet.parts
+		.map(({ name }) => name)
+		.filter((name) => isAll || words.some((word) => new RegExp(`\\b${escaped(word)}\\b`, "i").test(name)));
+
+	const parts = [...new Set(names)];
+
+	if (parts.length === 0) {
+		return undefined;
+	}
+
+	return isOff ? { off: parts } : { on: parts };
 }
 
 function escaped(text: string): string {

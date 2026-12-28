@@ -24,7 +24,8 @@ export function Preview({ pet }: { readonly pet: Pet }): ReactNode {
 	const mine = useMine();
 	const keeping = useAction();
 	const [isKept, setKept] = useState(false);
-	const [only, more] = mine === undefined || mine.isNew ? [] : mine.pets;
+	const own = mine === undefined || mine.isNew ? [] : mine.pets;
+	const before = own.length === 1 ? own[0] : own.find((one) => one.pet.name === pet.name);
 
 	const keep = async (inPlaceOf?: Owned) => {
 		const kept = await keeping.run(async (context) => {
@@ -49,9 +50,14 @@ export function Preview({ pet }: { readonly pet: Pet }): ReactNode {
 					<output>{t("kept", pet.name)}</output>
 				) : (
 					<>
-						{only === undefined || more !== undefined ? null : (
-							<Button hierarchy="secondary" onClick={() => void keep(only)} pending={keeping.pending}>
-								{t("keepInstead", only.pet.name)}
+						{before === undefined ? null : (
+							<Button
+								data-pet-replace=""
+								hierarchy="secondary"
+								onClick={() => void keep(before)}
+								pending={keeping.pending}
+							>
+								{t("keepInstead", before.pet.name)}
 							</Button>
 						)}
 						<Button data-pet-keep="" onClick={() => void keep()} pending={keeping.pending}>

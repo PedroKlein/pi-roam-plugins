@@ -48,6 +48,9 @@ acts, in order, at most 8, each one of:
   you like. You walk, hop and climb there by yourself.
 - { "trick": "name" } one of the tricks you know.
 - { "be": "stay" } stop walking about, "free" do as you like again, "asleep" sleep for an hour, "awake".
+- { "off": ["name", ...] } take off what you wear, such as a hat, by the names of all its parts in your_drawing: a hat may
+  be a crown and a brim. It stays off until an { "on": ["name", ...] }. A trick can't take anything off, whatever its name
+  says.
 
 You can't work on the code, answer for the person or press anything: say so in your own way when they ask.
 
@@ -196,9 +199,16 @@ function read(
 			: [],
 	);
 
+	const parts = new Set(drawn?.parts.map(({ name }) => name));
+
+	const strange = value.acts
+		.flatMap(({ off = [], on = [] }) => [...off, ...on])
+		.filter((name) => !parts.has(name))
+		.map((name) => `acts: your drawing has no part "${name}".`);
+
 	return {
 		value: trick === undefined ? value : { ...value, learned: trick },
-		problems: [...(wrong === undefined ? [] : [wrong]), ...problems, ...missing],
+		problems: [...(wrong === undefined ? [] : [wrong]), ...problems, ...missing, ...strange],
 	};
 }
 

@@ -110,11 +110,16 @@ const Place = oneOf("box", "home", "corner", "sessions", "top", "chat", "around"
 /** Where a pet can be told to go: Pi's own parts, or anything up there. */
 export type Place = Static<typeof Place>;
 
+const PartNames = arr(str({ min: 1, max: 40 }), { max: 60 });
+
 const Act = obj({
 	go: opt(Place),
 	/** The name of a trick. */
 	trick: opt(str({ min: 1, max: 30 })),
 	be: opt(oneOf("stay", "free", "asleep", "awake")),
+	/** Parts it takes off, until it puts them on again. */
+	off: opt(PartNames),
+	on: opt(PartNames),
 });
 
 /** One thing a pet was told to do. */
@@ -168,7 +173,7 @@ export type Mused = Static<typeof Mused>;
 
 /** A session's model, thinking for a person's pet. */
 export const Brain = petsPlugin.remote("brain", {
-	version: 1,
+	version: 2,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
@@ -221,6 +226,8 @@ const Post = obj({
 	stays: bool(),
 	/** Where a hand put it, from 0 to 1 of its ground. */
 	at: opt(num({ min: 0, max: 1 })),
+	/** The parts it took off. */
+	without: opt(PartNames),
 });
 
 /** Where a person told a pet to be. */
