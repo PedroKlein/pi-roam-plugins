@@ -34,6 +34,8 @@ import { type JSX, useEffect, useMemo, useRef, useState } from "react";
 import { messages } from "../messages.ts";
 import { AddRepoSheet } from "./add-repo.tsx";
 import { useOverlap } from "./overlap.ts";
+import { ParticipantStart } from "./participant-start.tsx";
+import type { IndexHeld } from "./place-screen.tsx";
 import styles from "./places.module.css";
 import type { ReposHeld } from "./repos-section.tsx";
 import { type Pick, SANDBOX, type StartMachine, startPlace } from "./start-place.ts";
@@ -52,14 +54,16 @@ const SANDBOXES = { kind: { kind: "thing", name: SANDBOX } } as const;
 /**
  * A workstream's box for a new session, which starts in the repo the message names or the person picks. Roam's own
  * box, which can't be told a folder, stands in where that choice can't be offered: no repos, no machine that has them,
- * or no model yet (it asks for the sign-in).
+ * or no model yet (it asks for the sign-in). `ParticipantStart` is the box of those who may make no session.
  */
 export function StartBox({
 	workspace,
+	index,
 	repos,
 	loading,
 }: {
 	readonly workspace: WorkspaceId;
+	readonly index: IndexHeld;
 	readonly repos: ReposHeld | undefined;
 	readonly loading: boolean;
 }): JSX.Element {
@@ -76,6 +80,17 @@ export function StartBox({
 
 	if (loading || [place, offered, nearest, devices, sandboxes].some(({ kind }) => kind === "loading")) {
 		return <div className={styles["startLoading"]} />;
+	}
+
+	if (make === undefined && repos !== undefined && nearest.kind === "ready") {
+		return (
+			<ParticipantStart
+				workspace={workspace}
+				index={index}
+				repos={repos.data.repos}
+				model={modelName(nearest.defaults, offered.kind === "ready" ? offered.rows : [])}
+			/>
+		);
 	}
 
 	if (
@@ -102,6 +117,12 @@ export function StartBox({
 			models={offered.rows}
 		/>
 	);
+}
+
+function modelName(defaults: Ready["defaults"], models: Models): string | undefined {
+	const id = (defaults?.model ?? firstOffered(models))?.model;
+
+	return models.flatMap((row) => row.models).find(({ model }) => model === id)?.name ?? id;
 }
 
 function usable(things: ReturnType<typeof useThings>): readonly ThingListRow[] {

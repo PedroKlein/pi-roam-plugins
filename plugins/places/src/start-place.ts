@@ -94,8 +94,8 @@ export function startPlace({ text, repos, local, machines, usual, pick, on }: As
 	};
 }
 
-const machineOf = (choice: LocationChoice): MachineId =>
+export const machineOf = (choice: LocationChoice): MachineId =>
 	choice.kind === "folder" ? choice.location.machine : choice.machine;
 
-const folderAt = (folder: string, machine: MachineId): LocationChoice =>
+export const folderAt = (folder: string, machine: MachineId): LocationChoice =>
 	({ kind: "folder", location: { machine, folder } }) as LocationChoice;

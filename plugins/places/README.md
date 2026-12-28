@@ -56,8 +56,8 @@ where before you send. Click it to pick another repo or any folder.
 - A repo that is only on GitHub is cloned with `repos` when the session starts, if you pick it. Naming it in the message
   doesn't clone anything. If the clone fails, you get your message back with the reason.
 - **Find another repo…** adds one the workstream doesn't have yet, from this machine or from GitHub, and picks it.
-- People who can't use this machine's repos get Roam's own message box, without this. Roam's start screen doesn't have it
-  either.
+- Editors who can't use this machine's repos get Roam's own message box, without this. Roam's start screen doesn't have
+  it either.
 
 With the [Sandboxes](../sandboxes/README.md) plugin, **Runs on** next to it says which machine the session gets: This
 device, where it works in your own folder, or a sandbox, where it works on a copy.
@@ -74,6 +74,27 @@ device is disabled and there is one sandbox, it says so and there is nothing to 
 ![The instructions a session gets, and which place each comes from](images/instructions.webp)
 
 ![A profile and its workstreams](images/profile.webp)
+
+### Let participants start sessions
+
+Roam lets only Editors start sessions. With the [Sandboxes](../sandboxes/README.md) plugin, an Admin can let Participants
+do it too: **Who can start sessions…** in the ⋯ menu of a workstream, or of a profile for every workstream in it. It is
+off until then.
+
+![The switch that lets participants start sessions](images/who-starts.webp)
+
+A Participant then gets a message box on the workstream's page. Their session always runs in the sandbox that the place's
+Session defaults name, with the model they name, and never on This device. If the message names a repo of the workstream
+that is already on This device and the sandbox lists it, the session starts on a copy of it.
+
+![A participant's message box: the sandbox is the only choice](images/participant.webp)
+
+- They stay Participants in their session: they can write, stop it and read its files. Its model, settings and terminal
+  stay with Editors. Everyone in the workstream sees it.
+- Without a sandbox in Session defaults, or once that sandbox is deleted, nobody but Editors can start one, and the page
+  says why.
+- Each session costs model use and a container, and there is no limit on how many a Participant starts.
+- Participants reach whatever the sandbox does: its variables, its network and the repos it can copy.
 
 ### Talk to a coordinator
 
@@ -207,7 +228,7 @@ plugin that gives a session access to its repos. It checks nobody's role: keep i
 
 - `repos` (which uses `gh` for GitHub) and the config folder are read on the Pi's own machine (This device). Choosing a
   config folder, importing, exporting and searching GitHub need Use on it. Editors without it can still add a repo by its
-  URL or from another plugin: it is listed, but not cloned. With a sandbox that lists This device's folders, people can start sessions in the
+  URL or from another plugin: it is listed, but not cloned. With a sandbox that lists This device's folders, Editors can start sessions in the
   workstream's repos that are already there.
 - The index answers only places the caller may see, with their current names. A session's agents are present only in
   their session, so for them it answers every place outside a Private one, and the places their session sits in.
