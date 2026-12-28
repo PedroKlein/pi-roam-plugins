@@ -4,13 +4,14 @@ import { Button } from "@earendil-works/elanor-react";
 import { agentTool, checkValue, type FacetSelf } from "@earendil-works/pi-roam/v1";
 import { useLinks, useThing } from "@earendil-works/pi-roam/v1/web";
 import {
+	type CardCall,
 	type EntryRendererProps,
 	type ItemCall,
 	toolCard,
 	useSessionSide,
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { ReactNode } from "react";
-import { Answered, type PlanId, PlanKind, type Step } from "../contract.ts";
+import { Answered, type PlanId, PlanKind, type Step, type Who } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { PlanIcon } from "./icons.tsx";
 import { useMeHere } from "./me.ts";
@@ -22,10 +23,12 @@ import { ended, resultOf, took, useWords } from "./words.ts";
 
 export function planToolCards(self: FacetSelf): void {
 	const words = (
-		done: "callMade" | "callStep" | "callRead",
-		running: "callMaking" | "callStepping" | "callReading",
+		done: "callMade" | "callStep" | "callRead" | "callRun" | "callWaited",
+		running: "callMaking" | "callStepping" | "callReading" | "callRunning" | "callWaiting",
 	) => ({
-		describe: () => ({ kind: "tool", verb: messages.message(done) }) as const,
+		// A call that waits for a person is parked, which Roam words as done.
+		describe: ({ status }: CardCall) =>
+			({ kind: "tool", verb: messages.message(status === "parked" ? running : done) }) as const,
 		running: () => ({ kind: "tool", verb: messages.message(running) }) as const,
 	});
 
@@ -33,6 +36,15 @@ export function planToolCards(self: FacetSelf): void {
 	toolCard(self, agentTool(PlanKind.name, "make"), { ...words("callMade", "callMaking"), ...moment });
 	toolCard(self, agentTool(PlanKind.name, "step"), { ...words("callStep", "callStepping"), ...moment });
 	toolCard(self, agentTool(PlanKind.name, "change"), { ...words("callStep", "callStepping"), ...moment });
+
+	toolCard(self, agentTool(PlanKind.name, "run"), {
+		...words("callRun", "callRunning"),
+		...moment,
+		// A row takes room even when it is empty: a split step's subagents stand in the pane alone.
+		standalone: (args) => (args.kind === "cut" ? !args.text.includes('"part":') : args.value["part"] === undefined),
+	});
+
+	toolCard(self, agentTool(PlanKind.name, "wait"), { ...words("callWaited", "callWaiting"), ...moment });
 	toolCard(self, agentTool(PlanKind.name, "read"), words("callRead", "callReading"));
 }
 
@@ -45,7 +57,7 @@ function Moment({ call }: { readonly call: ItemCall }): ReactNode {
 	}
 
 	if (told.kind === "made") {
-		return <PlanCard call={call} plan={told.plan} said={t("newPlan", told.steps, told.yours)} />;
+		return <MadeCard call={call} plan={told.plan} steps={told.steps} yours={told.yours} />;
 	}
 
 	if (told.kind === "changed") {
@@ -59,6 +71,10 @@ function Moment({ call }: { readonly call: ItemCall }): ReactNode {
 				</div>
 			</PlanCard>
 		);
+	}
+
+	if (told.kind === "sentBack") {
+		return <SentBackLine said={told.said} title={told.title} who={told.by} />;
 	}
 
 	if (told.finished) {
@@ -86,10 +102,14 @@ function StartedLine({
 	const hold = useThing(PlanKind, call.session, plan, ["steps"]);
 	const now = hold.kind === "ready" ? hold.held.data.steps.find(({ id }) => id === step) : undefined;
 
-	return now?.status === "doing" ? <StepLine status="doing" title={title} /> : null;
+	return now?.status === "doing" ? <StepLine again={(now.round ?? 1) > 1} status="doing" title={title} /> : null;
 }
 
-function StepLine({ status, title }: Pick<Step, "status" | "title">): ReactNode {
+function StepLine({
+	status,
+	title,
+	again = false,
+}: Pick<Step, "status" | "title"> & { readonly again?: boolean }): ReactNode {
 	const t = useWords();
 
 	const line = {
@@ -103,14 +123,52 @@ function StepLine({ status, title }: Pick<Step, "status" | "title">): ReactNode 
 	return (
 		<div className={styles["moment"]} data-plan-moment={status}>
 			<StepIcon status={status} />
-			{t(line[status], title)}
+			{t(again ? "stepAgain" : line[status], title)}
 		</div>
 	);
 }
 
-/** What the call did: its kept subject, else its answer while its script still runs. */
-function toldBy({ subject, output }: ItemCall): Told | undefined {
-	let said: unknown = subject?.["told"];
+function MadeCard({
+	steps,
+	yours,
+	...props
+}: CardProps & { readonly steps: number; readonly yours: number }): ReactNode {
+	const t = useWords();
+	const hold = useThing(PlanKind, props.call.session, props.plan, ["script"]);
+	const scripted = hold.kind === "ready" && hold.held.data.script !== null;
+	const made = t("newPlan", steps, yours);
+
+	return <PlanCard {...props} said={scripted ? `${made}. ${t("aScriptRuns")}` : made} />;
+}
+
+function SentBackLine({
+	title,
+	said,
+	who,
+}: {
+	readonly title: string;
+	readonly said: string;
+	readonly who: Who | undefined;
+}): ReactNode {
+	const t = useWords();
+	const me = useMeHere();
+
+	return (
+		<>
+			<div className={styles["moment"]} data-plan-moment="sent-back">
+				<StepIcon status="todo" yours />
+				{who === undefined || who.person === me.person
+					? t("youSentBack", title)
+					: t("theySentBack", who.name, title)}
+			</div>
+			{said === "" ? null : <div className={styles["words"]}>{said}</div>}
+		</>
+	);
+}
+
+/** What the call did: its kept subject, else its answer or what it says of itself while its script still runs. */
+function toldBy({ subject, output, details }: ItemCall): Told | undefined {
+	let said: unknown = subject?.["told"] ?? (details as { told?: unknown } | undefined)?.told;
 
 	if (said === undefined && output !== undefined) {
 		try {

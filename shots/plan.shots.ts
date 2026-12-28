@@ -99,6 +99,111 @@ it("a plan on a phone", async (t) => {
 	await at.shot("phone");
 });
 
+const PLUGINS = ["adhd", "annotate", "ask", "coordinator", "gateway", "pets", "plan", "repos", "themes"];
+const SLOW = ["browser", "guard", "places", "routines"];
+const LATER = ["titles", "tree", "web"];
+
+const MOVE: readonly NewStep[] = [
+	{ id: "read", title: "Read what changed in 1.13" },
+	{ id: "update", title: "Update each plugin", after: ["read"] },
+	{ id: "review", title: "Look over the changes", after: ["update"], review: true },
+	{ id: "open", title: "Open the pull requests", after: ["review"] },
+];
+
+const SAYS: Readonly<Record<string, string>> = {
+	browser: "Fixing 2 tests",
+	guard: "Running the tests",
+	places: "Reading the changes",
+	routines: "Reading the changes",
+	"your note": "Adding a check for the version",
+};
+
+const DONE = "Its tests pass on 1.13.";
+
+/**
+ * What the main agent answers: it makes the plan, then runs `code`. Its subagents get the same answers: each then says
+ * of every part what `notes` has, and one that has bash takes a while.
+ */
+function scripted(
+	code: string,
+	{ notes, status, end }: { notes: Readonly<Record<string, string>>; status: "doing" | "stuck"; end: string },
+): readonly string[] {
+	const opening = `const has = (use) => { try { use(); return true; } catch { return false; } };
+if (!has(() => tools.pedroklein__plan__plan__run)) {
+	await Promise.allSettled(Object.entries(${JSON.stringify(notes)}).map(async ([part, note]) =>
+		tools.pedroklein__plan__plan__step({ step: "update", part, status: "${status}", note })));
+	await (async () => tools.bash({ command: "sleep 14" }))().catch(() => undefined);
+	return;
+}
+${call("make", { title: "Move the plugins to Roam 1.13", steps: MOVE })}
+${call("step", { step: "read", status: "done", note: "3 changes concern the plugins" })}`;
+
+	return [script(opening), script(code), end];
+}
+
+/** The script of the pictures; `also` goes into each part's call. */
+const work = (also = ""): string => `const plugins = [
+	"${PLUGINS.join('", "')}",
+	"${[...SLOW, ...LATER].join('", "')}",
+];
+const run = (args) => tools.pedroklein__plan__plan__run(args);
+const wait = (args) => tools.pedroklein__plan__plan__wait(args);
+
+await Promise.all(plugins.map((name) =>
+	run({ step: "update", part: name, task: \`Move \${name} to 1.13\`${also} })));
+
+let answer = await wait({ step: "review", show:
+	"All 16 plugins pass their tests on 1.13. " +
+	"Browser and Guard needed real changes, the others only a new version number." });
+
+while (!answer.go) {
+	await run({ step: "update", part: "your note",
+		task: \`Change this: \${answer.said}\` });
+	answer = await wait({ step: "review", show: "Guard works on 1.12 and 1.13." });
+}`;
+
+const QUICK = `, tools: ["codemode", "pedroklein__plan__plan"]`;
+const ASKING = "Move all 16 plugins to Roam 1.13. Show me before you open the pull requests.";
+
+it("a plan that a script runs", async (t) => {
+	const at = await stage(t, "plan", { viewport: TALL });
+	const { shot, press, type, reads, browser } = at;
+	const code = work(`, ...(${JSON.stringify(SLOW)}.includes(name) ? {} : { ${QUICK.slice(2)} })`);
+	const { session, open } = await homeWith(at, "Plugins", scripted(code, { notes: SAYS, status: "doing", end: DONE }));
+	await open(await session("Move to Roam 1.13"));
+	await browser.wait(`document.querySelector('[contenteditable="true"]')`);
+	await browser.type('[contenteditable="true"]', ASKING);
+	await browser.click('button[aria-label="Send"]');
+	await press("[data-plan-line] button");
+	await reads("9 of 16 done, 4 at work, 3 to go", "[data-plan]");
+	await shot("script");
+	await reads("If you go on: Open the pull requests", "[data-plan-review]");
+	await type("[data-plan-change]", "Keep Guard working on 1.12 too.");
+	await shot("script-review");
+	await press("[data-plan-back]");
+	await reads("Round 2, 1 at work", "[data-plan]");
+	await reads("Adding a check", "[data-plan]");
+	await shot("script-again");
+	await at.size(PHONE);
+	await reads("Guard works on 1.12", "[data-plan-review]");
+	await shot("script-phone");
+});
+
+it("a plan whose script stopped", async (t) => {
+	const at = await stage(t, "plan", { viewport: TALL });
+	const { shot, press, reads, say } = at;
+	const notes = { browser: "2 tests still fail after 3 tries", places: "The new version needs a newer Node" };
+	const end = "14 plugins are done. Browser and Places failed, so the script stopped. The 14 stay done.";
+	const { session, open } = await homeWith(at, "Plugins", scripted(work(QUICK), { notes, status: "stuck", end }));
+	await open(await session("Move to Roam 1.13"));
+	await say(ASKING, end);
+	await press("[data-plan-line] button");
+	await reads("14 of 16 done, 2 failed", "[data-plan]");
+	await shot("script-stopped");
+	await press("[data-plan-script]");
+	await shot("script-code");
+});
+
 it("a plan that several sessions share", async (t) => {
 	const at = await stage(t, "plan", { viewport: { ...WINDOW, height: 640 } });
 	const { page, pi, press, reads, shot } = at;

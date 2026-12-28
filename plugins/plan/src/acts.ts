@@ -12,18 +12,19 @@ import {
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import type { Held, useHost } from "@earendil-works/pi-roam/v1/web";
-import type { PlanKind, Step } from "../contract.ts";
+import type { PlanKind, ReviewAnswer, Step, StepAnswer } from "../contract.ts";
 
-export const PLAN_READ = ["name", "steps"] as const;
+export const PLAN_READ = ["name", "steps", "script"] as const;
 
 export type HeldPlan = Held<(typeof PlanKind)["contract"], typeof PLAN_READ>;
 type Edit = NonNullable<HeldPlan["can"]["edit"]>;
 type PageHost = ReturnType<typeof useHost>;
 
 export async function doneByPerson(edit: Edit, step: Step, host: PageHost, context: Context): Promise<void> {
-	const { status, request } = step;
+	const { status, request, review } = step;
+	const answer = review === true ? { go: true } : { did: true };
 
-	if (status === "todo" && request !== undefined && (await replied(request, "did", host, context))) {
+	if (status === "todo" && request !== undefined && (await replied(request, answer, host, context))) {
 		return;
 	}
 
@@ -42,11 +43,16 @@ async function withdrawn(requests: readonly RequestId[], host: PageHost, context
 }
 
 /** Answers the question of a step; false when it went to someone else. */
-async function replied(request: RequestId, how: "did" | "decline", host: PageHost, context: Context): Promise<boolean> {
+export async function replied(
+	request: RequestId,
+	how: StepAnswer | ReviewAnswer | "decline",
+	host: PageHost,
+	context: Context,
+): Promise<boolean> {
 	try {
 		return await host.root(async (ctx) => {
 			const { answer, decline } = await ctx.get(Request, { request });
-			await (how === "did" ? answer?.({ answer: { did: true } }, ctx) : decline?.({}, ctx));
+			await (how === "decline" ? decline?.({}, ctx) : answer?.({ answer: how }, ctx));
 
 			return answer !== undefined;
 		}, context);

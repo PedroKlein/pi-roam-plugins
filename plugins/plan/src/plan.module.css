@@ -492,3 +492,137 @@ summary.groupTitle {
 	justify-content: space-between;
 	gap: 8px;
 }
+
+.headFoot {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.fold {
+	align-self: flex-start;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-information);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.fold:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.parts {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 0 12px 12px 36px;
+}
+
+.meter {
+	display: flex;
+	gap: 2px;
+	overflow: hidden;
+	border-radius: 3px;
+}
+
+.meter span {
+	flex-basis: 0;
+	block-size: 6px;
+	background: var(--semantic-color-border-secondary);
+}
+
+.meter span[data-kind="done"] {
+	background: var(--semantic-color-icon-positive);
+}
+
+.meter span[data-kind="atWork"] {
+	background: var(--semantic-color-text-information);
+}
+
+.meter span[data-kind="failed"] {
+	background: var(--semantic-color-text-warning);
+}
+
+.partList {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.part {
+	display: flex;
+	gap: 10px;
+	padding-block: 6px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.partWords {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.partName {
+	align-self: start;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.partName:hover {
+	text-decoration: underline;
+}
+
+.part > :last-child:not(.partWords) {
+	flex: none;
+}
+
+.lineNote {
+	flex: 1 0 100%;
+	margin: 4px 0 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.words {
+	padding: 2px 0 2px 14px;
+	border-inline-start: 3px solid var(--semantic-color-border-secondary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.reviewActions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.script.script {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	box-sizing: border-box;
+	inline-size: min(760px, 100%);
+	max-block-size: 90dvh;
+}
+
+.script .titleLine :is(h2) {
+	margin: 0;
+}
+
+.scriptCode {
+	tab-size: 2;
+	min-block-size: 0;
+	overflow: auto;
+}

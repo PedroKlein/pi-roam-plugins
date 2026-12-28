@@ -199,7 +199,7 @@ export async function followUp(
 }
 
 function toAsk(steps: readonly Step[]): Step[] {
-	return freeSteps(steps).filter((step) => step.yours && step.request === undefined);
+	return freeSteps(steps).filter((step) => step.yours && step.review !== true && step.request === undefined);
 }
 
 function asking(plan: PlanId, step: Step, steps: readonly Step[], callId: string): Asking {
@@ -219,7 +219,7 @@ function asking(plan: PlanId, step: Step, steps: readonly Step[], callId: string
 	};
 }
 
-async function withdraw(requests: readonly RequestId[], context: Context): Promise<void> {
+export async function withdraw(requests: readonly RequestId[], context: Context): Promise<void> {
 	for (const request of requests) {
 		try {
 			await chord(async (ctx) => {

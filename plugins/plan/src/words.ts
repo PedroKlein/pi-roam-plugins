@@ -1,9 +1,10 @@
 // The page's texts, and those made of several of them.
 import type { Messages, Translator } from "@earendil-works/pi-roam/v1";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
-import type { Step } from "../contract.ts";
+import type { Part, Step } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { Me } from "./me.ts";
+import { isClosed, partsOf } from "./steps.ts";
 
 const MINUTE = 60_000;
 
@@ -33,4 +34,38 @@ export function resultOf({ status, note, yours, doneBy }: Step, me: Pick<Me, "na
 	}
 
 	return note !== undefined && yours ? t("saidBy", doneBy === undefined ? t("you") : me.name(doneBy), note) : note;
+}
+
+/** How the parts of `step`'s newest round stand; `all` counts those the script has yet to start too. */
+export function countsOf(step: Step): { done: number; atWork: number; failed: number; toGo: number; all: number } {
+	const parts = partsOf(step);
+	const count = (status: Part["status"]) => parts.filter((part) => part.status === status).length;
+	const all = Math.max(parts.length, step.of ?? 0);
+	const [done, atWork, failed] = [count("done"), count("doing"), count("stuck")];
+
+	return { done, atWork, failed, toGo: all - done - atWork - failed, all };
+}
+
+/** "9 of 16 done, 4 at work, 3 to go". */
+export function partsText(step: Step, t: Words): string {
+	const { done, atWork, failed, toGo, all } = countsOf(step);
+	const { round = 1 } = step;
+	const words: string[] = [];
+
+	if (round > 1 && !isClosed(step)) {
+		words.push(t("round", round));
+	}
+
+	if (all > 1) {
+		words.push(t("doneOf", done, all));
+	} else if (done > 0) {
+		words.push(t("partsDone", done));
+	}
+
+	return [
+		...words,
+		...(atWork === 0 ? [] : [t("partsAtWork", atWork)]),
+		...(failed === 0 ? [] : [t("partsFailed", failed)]),
+		...(toGo === 0 ? [] : [t("partsToGo", toGo)]),
+	].join(", ");
 }

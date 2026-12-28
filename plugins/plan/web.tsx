@@ -3,7 +3,7 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { requestForm, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { composerPart, entryRenderer } from "@earendil-works/pi-roam/v1/web/transcript";
-import { AnsweredEntry, PlanKind, PlanView, YourStep } from "./contract.ts";
+import { AnsweredEntry, PlanKind, PlanView, Review, YourStep } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { planPlugin } from "./plugin.ts";
 import { PLAN_READ } from "./src/acts.ts";
@@ -11,6 +11,7 @@ import { PlanIcon, YoursIcon } from "./src/icons.tsx";
 import { AnsweredLine, planToolCards } from "./src/plan-cards.tsx";
 import { PlanLine } from "./src/plan-line.tsx";
 import { PlanPane } from "./src/plan-pane.tsx";
+import { ReviewForm } from "./src/review-form.tsx";
 import { StepForm } from "./src/step-form.tsx";
 
 export default defineFacet((_host, self) => {
@@ -24,5 +25,6 @@ export default defineFacet((_host, self) => {
 	planToolCards(self);
 	entryRenderer(self, AnsweredEntry, AnsweredLine);
 	requestForm(self, YourStep, StepForm, { icon: YoursIcon, keepDraft: true });
+	requestForm(self, Review, ReviewForm, { icon: YoursIcon, keepDraft: true });
 	self.contribute(Translations, messages.translations);
 });

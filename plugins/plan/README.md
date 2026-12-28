@@ -33,6 +33,29 @@ A plan is a thing in the session whose agent made it. It goes where the session 
 
 ![The finished plan with what came out of each step](images/finished.webp)
 
+## Watch a script run the plan
+
+For many alike pieces of work the agent can write a script that runs the plan: it gives each piece to a subagent, four
+at a time, and goes on when they are all done. Ask for it in words such as "write a script that runs the plan": from "one subagent
+per file" alone, agents tend to start subagents without a plan. You see it in the plan:
+
+- **The step** says how many are done, with a row for each subagent at work and its last words. Press a row's name to
+  read along. The rest is folded.
+- **See the script** shows what the agent wrote. You can read it, not change it.
+- **Stop** ends the script and its subagents. What was done stays done.
+
+![A script runs a step: 9 of 16 plugins done, four subagents at work](images/script.webp)
+
+The script can wait for you before it goes on. Read what came out, then **Go on**, or write what should change and
+**Send back**: the script works on it and asks you once more.
+
+![The script waits for you to look over the changes](images/script-review.webp)
+
+When a subagent fails, the others go on, and the later steps wait. **Continue** asks the agent to run only the failed
+ones again.
+
+![A stopped script: 14 of 16 done, two failed, with the reasons](images/script-stopped.webp)
+
 ## Do your step
 
 Your steps arrive in the Inbox once the steps before them are done, with an answer to give back or **I can't do this**.
@@ -62,7 +85,8 @@ shared one shows who works on what and how far they are. A step belongs to one s
 
 ## What the agent gets
 
-Four tools, in every conversation of the session, subagents too:
+Six tools. The first four are in every conversation of the session, subagents too; `run` and `wait` are for the scripts
+of its main conversation:
 
 | Tool | What it does |
 | --- | --- |
@@ -70,6 +94,8 @@ Four tools, in every conversation of the session, subagents too:
 | `pedroklein__plan__plan__step` | says where a step stands: `doing`, `stuck`, `done`, `skipped`, with a note |
 | `pedroklein__plan__plan__change` | adds, edits and skips steps, with the reason |
 | `pedroklein__plan__plan__read` | reads a plan in full |
+| `pedroklein__plan__plan__run` | gives a step, or a `part` of it, to a subagent and answers what it said |
+| `pedroklein__plan__plan__wait` | shows a person what came out and answers `{ go, said, by }` |
 
 ```js
 await tools.pedroklein__plan__plan__make({
@@ -83,6 +109,26 @@ await tools.pedroklein__plan__plan__make({
 });
 ```
 
+A script that runs a plan is an ordinary code mode script. The step it waits at is made with `review: true`:
+
+```js
+const { run, wait } = {
+	run: (args) => tools.pedroklein__plan__plan__run(args),
+	wait: (args) => tools.pedroklein__plan__plan__wait(args),
+};
+
+await Promise.all(files.map((file) => run({ step: "port", part: file, task: `Port ${file} to the new API` })));
+
+let answer = await wait({ step: "review", show: "All files are ported and their tests pass." });
+
+while (!answer.go) {
+	await run({ step: "port", part: "your note", task: `Change this: ${answer.said}` });
+	answer = await wait({ step: "review", show: "Changed as you asked." });
+}
+```
+
+A script survives a restart of Pi Roam: it waits for the subagents it had already started, and for your answer.
+
 Its main conversation also has the open steps in its prompt, so a plan survives a long conversation and a restart. A
 step can't start before the steps it comes after, and there is no "finish": a plan ends with its last open step.
 
@@ -92,6 +138,10 @@ step can't start before the steps it comes after, and there is no "finish": a pl
   agent.
 - The line follows one plan, the newest of the session.
 - A plan that changed its title or was reopened shows as it is now in older cards too.
+- The agent reads your messages only once its script ends, as a script is one call. A note on a step
+  reaches the subagents that start on it later. To change course at once, press Stop.
+- After its worker crashed, a script goes on once somebody opens the session.
+- Subagents at work side by side share the folder unless the script gives each its own.
 - No phases, time estimates or reordering by drag.
 
 It takes the ideas of the pi CLI extensions
