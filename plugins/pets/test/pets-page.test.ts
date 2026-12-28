@@ -275,12 +275,12 @@ it("takes off its hat until it is told to put it on again", { skip: BROWSER_SKIP
 });
 
 it("walks along what it climbed", { skip: BROWSER_SKIP }, async () => {
-	const { browser, ...pi } = await at(DESKTOP, ["Here:\n\n```ts\nconst step = 1;\n```"]);
-	await say(pi.session, "Show me.");
-	await browser.wait(`document.body.innerText.includes("const step")`);
+	const { browser, ...pi } = await at(DESKTOP, ["Sure."]);
+	await say(pi.session, "Please go through the checkout copy and tell me what reads badly. ".repeat(3));
+	await browser.wait(`document.body.innerText.includes("Sure.")`);
 	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: ALWAYS_STROLLS });
 	await browser.call("Page.reload");
-	await tell("jump onto the code");
+	await tell("jump onto the message");
 	await browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 600 });
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground^=ledge] [data-mood=calm]")`);
 
@@ -291,7 +291,7 @@ it("walks along what it climbed", { skip: BROWSER_SKIP }, async () => {
 
 	await browser.wait(`(() => {
 		const pet = document.querySelector("[data-pet=Pip][data-ground=${first.ground}]");
-		return pet !== null && Math.abs(pet.getBoundingClientRect().left - ${String(first.left)}) > pet.offsetWidth;
+		return pet !== null && Math.abs(pet.getBoundingClientRect().left - ${String(first.left)}) > 40;
 	})()`);
 
 	assert.deepEqual(browser.errors, []);
