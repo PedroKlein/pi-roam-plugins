@@ -30,6 +30,8 @@ export const Thread = obj({
 	task: str(),
 	repo: str(),
 	branch: str(),
+	/** Where it works; `""` where new sessions of the place start. */
+	folder: str(),
 	started: bool(),
 	/** Whether it waits for a person's answer. */
 	asking: bool(),
@@ -44,6 +46,8 @@ export const Standing = obj({
 	task: str(),
 	repo: str(),
 	branch: str(),
+	/** Where it works; `""` where new sessions of the place start. */
+	folder: str(),
 });
 
 export const Start = {

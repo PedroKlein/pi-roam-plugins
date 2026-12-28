@@ -1,4 +1,5 @@
 // The coordinator's tools. The model calls them directly: they are most of what it does.
+import { createHash } from "node:crypto";
 import {
 	arr,
 	bool,
@@ -31,6 +32,9 @@ const withDesk = async <T extends JsonValue>(
 	context: Context,
 ) => answered(await chord(async (ctx) => work(await heldBy(at, ctx), ctx), context));
 
+/** Some providers' call ids are longer than Roam's request ids may be. */
+const keyOf = (callId: string): string => createHash("sha256").update(callId).digest("hex");
+
 /** The tools of the coordinator whose desk is `at`. */
 export function deskTools(at: DeskId): readonly HarnessTool[] {
 	return [
@@ -42,7 +46,7 @@ export function deskTools(at: DeskId): readonly HarnessTool[] {
 			parameters: obj(Start),
 			structuredOutputSchema: Thread,
 			execute: async (asked, { callId }, context) =>
-				withDesk(at, async (held, ctx) => held.start({ ...asked, call: callId }, ctx), context),
+				withDesk(at, async (held, ctx) => held.start({ ...asked, call: keyOf(callId) }, ctx), context),
 		}),
 		defineTool({
 			name: "tell_thread",
@@ -52,7 +56,7 @@ export function deskTools(at: DeskId): readonly HarnessTool[] {
 			parameters: obj({ session, message: str({ min: 1, max: 50_000 }) }),
 			structuredOutputSchema: nul(),
 			execute: async (asked, { callId }, context) =>
-				withDesk(at, async (held, ctx) => held.tell({ ...asked, call: callId }, ctx), context),
+				withDesk(at, async (held, ctx) => held.tell({ ...asked, call: keyOf(callId) }, ctx), context),
 		}),
 		defineTool({
 			name: "stop_thread",

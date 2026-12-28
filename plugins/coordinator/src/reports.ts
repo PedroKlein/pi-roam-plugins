@@ -65,7 +65,7 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 
 			await (await ctx.get(SessionControl, { session: row.coordinator })).send(
 				{
-					text: reportText({ session, name: thread.name, outcome, answer, said: since.said }),
+					text: reportText({ session, name: thread.name, folder: row.folder, outcome, answer, said: since.said }),
 					entry: { kind: Report.kind, data: { session, outcome, answer } },
 					author: { kind: "plugin", plugin: coordinatorPlugin.name, name: thread.name },
 					requestId: `report:${session}:${String(since.last)}`,

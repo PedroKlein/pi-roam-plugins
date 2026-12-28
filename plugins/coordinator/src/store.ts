@@ -26,6 +26,7 @@ const columns = {
 	task: str(),
 	repo: str(),
 	branch: str(),
+	folder: str(),
 	started: bool(),
 	/** The agent's call that started it, `""` for a session a person let report: a call made again finds its thread. */
 	call: str(),
@@ -76,6 +77,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						"task",
 						"repo",
 						"branch",
+						"folder",
 						"started",
 						"call",
 						"seen",

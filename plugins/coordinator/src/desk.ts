@@ -31,11 +31,12 @@ const LISTED = 500;
 /** Who made the desk: a Private coordinator's threads are theirs, or nobody could open them. */
 const OwnerValue = coordinatorPlugin.thingValue(Desk, "owner", { version: 1, schema: str(), empty: "" });
 
-const threadOf = ({ session, task, repo, branch, started, asking }: ThreadRow): Thread => ({
+const threadOf = ({ session, task, repo, branch, folder, started, asking }: ThreadRow): Thread => ({
 	session,
 	task,
 	repo,
 	branch,
+	folder,
 	started,
 	asking,
 });
@@ -180,6 +181,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 								task: firstLine(task),
 								repo: worktree?.repo ?? "",
 								branch: worktree?.branch ?? "",
+								folder: path ?? "",
 								started: true,
 								call,
 								seen: 0,
@@ -189,7 +191,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 							};
 
 							await store.put(row, ctx);
-							await say(row.session, briefText(task, worktree, folder), `start:${call}`, ctx);
+							await say(row.session, briefText(task, worktree, path), `start:${call}`, ctx);
 
 							return threadOf(row);
 						}, given),
@@ -217,11 +219,11 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 						async (ctx) =>
 							Promise.all(
 								(await rows(ctx)).map(async (row) => {
-									const { session, task, repo, branch } = row;
+									const { session, task, repo, branch, folder } = row;
 									const name = (await placed(session, ctx))?.name;
 									const state = name === undefined ? "gone" : await stateOf(runtime.value, row, ctx);
 
-									return { session, name: name ?? "", state, task, repo, branch } as const;
+									return { session, name: name ?? "", state, task, repo, branch, folder } as const;
 								}),
 							),
 						given,
@@ -266,6 +268,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 									task: "",
 									repo: "",
 									branch: "",
+									folder: "",
 									started: false,
 									call: "",
 									seen,

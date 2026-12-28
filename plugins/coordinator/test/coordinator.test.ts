@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, sessionOf, Workspace } from "@earendil-works/pi-roam/v1";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { callAnswer, person, testHarness } from "@earendil-works/pi-roam/v1/testing";
-import { fauxAssistantMessage, fauxText } from "@earendil-works/pi-roam/v1/worker";
+import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { Desk } from "../contract.ts";
 import {
 	addDesk,
@@ -164,6 +164,7 @@ it("starts a thread on a repo in a new worktree of it, or in the folder it names
 	await say(world, world.session, "Go.");
 	const talk = await talkWith(world, world.session, "Started.");
 	assert.match(talk, /ok .*"repo":"mailer","branch":"thread\/fix-login"/);
+	assert.ok(talk.includes(`"branch":"thread/fix-login","folder":"${folder}"`));
 	assert.match(talk, /NO .*Give `repo` or `folder`, not both/);
 	assert.equal(await readFile(join(folder, "asked"), "utf8"), "repos wt -r 'mailer' 'thread/fix-login' --json\n");
 
@@ -213,6 +214,21 @@ it("tells a coordinator's main agent how it works, and no other session", async 
 	h.respond([fauxAssistantMessage([fauxText("Hi.")])]);
 	await h.ask("Hello again.", context);
 	assert.match(h.sections().get("pedroklein-coordinator") ?? "", /You are the coordinator of this place/);
+});
+
+it("starts a thread for a call with a long id", async () => {
+	const { server, owner } = await started(["unused"], ["unused"]);
+	const h = await testHarness(server, { plugins: [PLUGINS[0]], settings: "agent thing" }, context);
+
+	try {
+		await addDesk(server, owner, sessionOf(h.workspace));
+		const call = fauxToolCall("start_thread", task("Fix login"), { id: "x".repeat(300) });
+		h.respond([fauxAssistantMessage([call], { stopReason: "toolUse" }), fauxAssistantMessage([fauxText("Ok.")])]);
+		await h.ask("Fix the login.", context);
+		assert.match(JSON.stringify(h.results()), /Do Fix login\./);
+	} finally {
+		await h.close(context);
+	}
 });
 
 it("is made only in a session, and only its own agents run threads", async () => {

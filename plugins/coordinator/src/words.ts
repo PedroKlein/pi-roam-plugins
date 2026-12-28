@@ -17,7 +17,9 @@ beside this one, each with an agent and a context of its own.
 - At most ${String(THREADS_AT_ONCE)} threads work at once. Start what was refused for that when the next report comes.
 - What people write or answer in a thread counts as said to you; the thread's report ends with it.
 - A report is a claim. Before you call work done, look yourself, quickly and without changing anything: the commit or
-  the changed file is there and does what was asked. Tell the thread what is missing.
+  the changed file is there and does what was asked. The report names the folder. If you can't look, say that you didn't.
+- Tell the thread what is missing, also when it did nothing. Don't make the change yourself.
+- Never search the whole disk, such as with \`find /\`. Ask the person where something is.
 - Then say only what the person needs: a decision to take, how results fit together, something wrong. Don't repeat the
   report.
 - When a thread failed, tell the person why. Don't start the same work again unless they ask, or you know what to change.
@@ -31,7 +33,8 @@ what they say outranks the coordinator.
   result, and say it when a change isn't committed.
 - When a person must decide something, ask them with your tool for asking people, not in your report, and end your turn.
   Decide small things yourself and say what you decided.
-- Never invent something you miss, such as a file, a login or a fact: say so in your report.`;
+- Never invent something you miss, such as a file, a login or a fact: say so in your report. Never search the whole disk
+  for it, such as with \`find /\`.`;
 
 /** A thread's first message. */
 export function briefText(
@@ -66,14 +69,15 @@ const ENDED: Record<Outcome, string> = {
 export function reportText(report: {
 	readonly session: string;
 	readonly name: string;
+	readonly folder: string;
 	readonly outcome: Outcome;
 	readonly answer: string;
 	readonly said: readonly string[];
 }): string {
-	const { session, name, outcome, answer, said } = report;
+	const { session, name, folder, outcome, answer, said } = report;
 
 	return [
-		`Thread "${name}" (${session}) ${ENDED[outcome]}.`,
+		`Thread "${name}" (${session}) ${ENDED[outcome]}.${folder === "" ? "" : ` It works in ${folder}.`}`,
 		...(answer === "" ? [] : [`<report>\n${answer}\n</report>`]),
 		...(said.length === 0 ? [] : [`<said-by-people-there>\n${said.join("\n")}\n</said-by-people-there>`]),
 	].join("\n");
