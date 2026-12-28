@@ -5,7 +5,7 @@ import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing, SessionObjects } from "@earendil-works/pi-roam/v1/worker/harness";
 import { PlanKind, type Step } from "../contract.ts";
-import { freeSteps, isClosed, isFinished, waitsFor } from "./steps.ts";
+import { failedParts, freeSteps, isClosed, isFinished, isSplit, partsOf, waitsFor } from "./steps.ts";
 
 type Held = HeldThing<typeof PlanKind>;
 
@@ -69,8 +69,33 @@ function stepText(step: Step, steps: readonly Step[]): string {
 		...(step.detail === undefined ? [] : [`  ${step.detail}`]),
 		...(step.doneWhen === undefined ? [] : [`  Done when: ${step.doneWhen}`]),
 		...(step.note === undefined ? [] : [`  Note: ${step.note}`]),
+		...partsText(step),
+		...(step.review === true
+			? [
+					`  Hold a script here with ${agentTool(PlanKind.name, "wait")}, in a loop that works on it again when sent back.`,
+				]
+			: []),
+		...(step.sentBack === undefined
+			? []
+			: [`  ${step.sentBack.by?.name ?? "A person"} sent the work back: ${step.sentBack.text}`]),
 		...step.comments.map(({ text, by }) => `  ${by?.name ?? "A person"} wrote: ${text}`),
 	].join("\n");
+}
+
+/** What a script that stopped leaves to do. While one runs, the agent isn't asked, so this names no part at work. */
+function partsText(step: Step): string[] {
+	if (!isSplit(step)) {
+		return [];
+	}
+
+	const done = partsOf(step).filter(({ status }) => status === "done");
+	const failed = failedParts(step);
+
+	return [
+		`  Parts done, not to be run again: ${done.length === 0 ? "none" : done.map(({ name }) => name).join(", ")}`,
+		...failed.map(({ name, note }) => `  Part failed: ${name}${note === undefined ? "" : ` (${note})`}`),
+		...(failed.length === 0 ? [] : [`  Run the failed parts again with ${agentTool(PlanKind.name, "run")}.`]),
+	];
 }
 
 function stateText({ status, request, who }: Step, waits: readonly string[]): string {

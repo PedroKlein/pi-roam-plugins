@@ -7,13 +7,15 @@ import { TimeAgo, useMainConversation, useSessionAgent } from "@earendil-works/p
 import { type ComposerButtonProps, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { ReactNode } from "react";
 import type { Step } from "../contract.ts";
-import { PLAN_READ, send } from "./acts.ts";
+import { send } from "./acts.ts";
 import { type Me, useMeHere } from "./me.ts";
 import { type OwnPlan, useOwnPlan } from "./own-plan.ts";
 import styles from "./plan.module.css";
 import { StepIcon } from "./step-icon.tsx";
-import { finishedAt, freeSteps, isClosed } from "./steps.ts";
-import { ended, useWords } from "./words.ts";
+import { finishedAt, freeSteps, isClosed, isOpen, isSplit, partsOf } from "./steps.ts";
+import { countsOf, ended, useWords, type Words } from "./words.ts";
+
+const LINE_READ = ["name", "steps"] as const;
 
 /** How long after the plan's end the run that ended it may still speak; a later one takes the line away. */
 const LAST_WORDS_MS = 5 * 60_000;
@@ -30,7 +32,7 @@ interface Where {
 }
 
 function SessionLine(where: Where): ReactNode {
-	const own = useOwnPlan(where.session, PLAN_READ);
+	const own = useOwnPlan(where.session, LINE_READ);
 	const main = useMainConversation(where.session);
 
 	return own !== undefined && main.kind === "ready" && main.main === where.conversation ? (
@@ -38,7 +40,7 @@ function SessionLine(where: Where): ReactNode {
 	) : null;
 }
 
-function Line({ session, conversation, plan, held }: Where & OwnPlan<typeof PLAN_READ>): ReactNode {
+function Line({ session, conversation, plan, held }: Where & OwnPlan<typeof LINE_READ>): ReactNode {
 	const t = useWords();
 	const agent = useSessionAgent(session, ["conversations"]);
 	const side = useSessionSide();
@@ -77,49 +79,69 @@ function Line({ session, conversation, plan, held }: Where & OwnPlan<typeof PLAN
 		}
 	};
 
+	const progress = told.kind === "done" ? undefined : progressOf(told.step, t);
+	const waits = steps.some((step) => step.review === true && step.request !== undefined);
+	const scripted = run?.run.kind === "busy" && (waits || steps.some((step) => partsOf(step).some(isOpen)));
+
 	return (
-		<div className={styles["line"]} data-plan-line={told.kind}>
-			<button aria-label={t("openPlan")} className={styles["lineOpen"]} onClick={open} type="button">
-				<LineIcon kind={told.kind} />
-				<span className={styles["lineParts"]}>
-					<span className={styles["linePart"]}>
-						<b>{words}</b>
-						<span className={styles["cut"]}>{told.kind === "done" ? name : titleOf(told.step)}</span>
-						{told.kind === "stopped" && run !== undefined ? (
-							<TimeAgo at={run.lastActivityAt} className={styles["quiet"]} />
-						) : null}
-						{told.kind === "done" ? <span className={styles["quiet"]}>{ended(steps, t)}</span> : null}
-					</span>
-					{told.kind === "now" && told.next !== undefined ? (
-						<span className={styles["linePart"]} data-next="">
-							<span className={styles["quiet"]}>{t("next")}</span>
-							<span className={`${styles["quiet"] ?? ""} ${styles["cut"] ?? ""}`}>{told.next.title}</span>
+		<>
+			<div className={styles["line"]} data-plan-line={told.kind}>
+				<button aria-label={t("openPlan")} className={styles["lineOpen"]} onClick={open} type="button">
+					<LineIcon kind={told.kind} />
+					<span className={styles["lineParts"]}>
+						<span className={styles["linePart"]}>
+							<b>{words}</b>
+							<span className={styles["cut"]}>{told.kind === "done" ? name : titleOf(told.step)}</span>
+							{progress === undefined ? null : <span className={styles["quiet"]}>{progress}</span>}
+							{told.kind === "stopped" && progress === undefined && run !== undefined ? (
+								<TimeAgo at={run.lastActivityAt} className={styles["quiet"]} />
+							) : null}
+							{told.kind === "done" ? <span className={styles["quiet"]}>{ended(steps, t)}</span> : null}
 						</span>
-					) : null}
-				</span>
-				<span className={styles["quiet"]}>{t("count", steps.filter(isClosed).length, steps.length)}</span>
-				<ChevronRightIcon />
-			</button>
-			{told.kind === "stopped" ? (
-				<Button
-					data-plan-continue=""
-					hierarchy="secondary"
-					onClick={() =>
-						void action.run(async (context) =>
-							send(host, { session, conversation }, t("continueMessage"), context),
-						)
-					}
-					pending={action.pending}
-				>
-					{t("continue")}
-				</Button>
-			) : null}
-		</div>
+						{told.kind === "now" && told.next !== undefined && progress === undefined ? (
+							<span className={styles["linePart"]} data-next="">
+								<span className={styles["quiet"]}>{t("next")}</span>
+								<span className={`${styles["quiet"] ?? ""} ${styles["cut"] ?? ""}`}>{told.next.title}</span>
+							</span>
+						) : null}
+					</span>
+					<span className={styles["quiet"]}>{t("count", steps.filter(isClosed).length, steps.length)}</span>
+					<ChevronRightIcon />
+				</button>
+				{told.kind === "stopped" ? (
+					<Button
+						data-plan-continue=""
+						hierarchy="secondary"
+						onClick={() =>
+							void action.run(async (context) =>
+								send(host, { session, conversation }, t("continueMessage"), context),
+							)
+						}
+						pending={action.pending}
+					>
+						{t("continue")}
+					</Button>
+				) : null}
+			</div>
+			{scripted ? <p className={styles["lineNote"]}>{t("readsLater")}</p> : null}
+		</>
 	);
 }
 
-function titleOf({ title, status, note }: Step): string {
-	return status === "stuck" && note !== undefined ? `${title}: ${note}` : title;
+function progressOf(step: Step, t: Words): string | undefined {
+	const { done, all } = countsOf(step);
+
+	if (!isSplit(step) || partsOf(step).length === 0) {
+		return undefined;
+	}
+
+	return (step.round ?? 1) > 1 ? t("round", step.round ?? 1) : t("count", done, all);
+}
+
+function titleOf(step: Step): string {
+	const { title, status, note } = step;
+
+	return !isSplit(step) && status === "stuck" && note !== undefined ? `${title}: ${note}` : title;
 }
 
 type LineState =
@@ -134,7 +156,7 @@ function stateOf(steps: readonly Step[], running: boolean, me: Me): LineState {
 	const step = doing ?? free.find((each) => !each.yours) ?? free.find((each) => !me.leaves(each)) ?? free[0];
 
 	if (stuck !== undefined && !(running && doing !== undefined)) {
-		return { kind: "stuck", step: stuck };
+		return { kind: isSplit(stuck) && !running ? "stopped" : "stuck", step: stuck };
 	}
 
 	if (step === undefined) {

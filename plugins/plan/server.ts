@@ -5,36 +5,64 @@ import {
 	defineFacet,
 	forbidden,
 	invalid,
+	nul,
 	type PersonId,
 	type PiRoamPrincipal,
 	type RequestId,
+	union,
 } from "@earendil-works/pi-roam/v1";
 import { People, RequestOutcomeOf, serveRequestTypes, thingServer } from "@earendil-works/pi-roam/v1/server";
-import { type Edited, type NewStep, PlanKind, type Step, Steps, type Who, YourStep } from "./contract.ts";
+import {
+	type Edited,
+	type NewStep,
+	PlanKind,
+	Review,
+	Script,
+	type Step,
+	Steps,
+	type Who,
+	YourStep,
+} from "./contract.ts";
 import { planPlugin } from "./plugin.ts";
 import { changed, checked, commented, found, marked, newSteps } from "./src/edits.ts";
+import { begun, partMarked, partSaid, reviewed, sentBack } from "./src/runs.ts";
 import { isClosed } from "./src/steps.ts";
 
 const PlanSteps = planPlugin.thingValue(PlanKind, "steps", {
-	version: 2,
+	version: 3,
 	schema: Steps,
 	migrate: (old) => old as Step[],
 	empty: [],
 });
 
+const PlanScript = planPlugin.thingValue(PlanKind, "script", {
+	version: 1,
+	schema: union([Script, nul()]),
+	empty: null,
+});
+
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
 export default defineFacet((host, facet) => {
-	serveRequestTypes(facet, [YourStep]);
+	serveRequestTypes(facet, [YourStep, Review]);
 
 	thingServer(host, PlanKind, {
-		values: [PlanSteps],
+		values: [PlanSteps, PlanScript],
 		making: async ({ thing, input }, ctx) => {
 			await PlanSteps.start(thing, checked(newSteps(input.steps, await peopleOf(input.steps, ctx))), ctx);
 		},
 		implement: ({ thing, caller, self }) => {
 			const plan = PlanSteps.at(self, thing);
+			const run = PlanScript.at(self, thing);
 			const by = caller.kind === "agent" ? caller.session : null;
+
+			const agents = () => {
+				if (by === null) {
+					throw forbidden("Only a session's agents do this.");
+				}
+
+				return by;
+			};
 
 			const edit = async (write: (steps: Step[]) => Edited, ctx: ServerCtx): Promise<Edited> => {
 				let withdraw: Edited["withdraw"] = [];
@@ -51,7 +79,12 @@ export default defineFacet((host, facet) => {
 
 			return {
 				steps: () => plan.value,
-				mark: async (mark, ctx) => {
+				script: () => run.value,
+				mark: async ({ part, ...mark }, ctx) => {
+					if (part !== undefined) {
+						return edit((steps) => partSaid(steps, mark, part), ctx);
+					}
+
 					const { request } = found(plan.value.value, mark.step);
 					const doneBy = by === null ? await whoIs(caller, ctx) : await whoAnswered(request, ctx);
 
@@ -68,9 +101,7 @@ export default defineFacet((host, facet) => {
 					return plan.update((steps) => commented(steps, step, text, author), ctx);
 				},
 				asked: async ({ step: id, request }, ctx) => {
-					if (by === null) {
-						throw forbidden("Only a session's agents ask for a step.");
-					}
+					agents();
 
 					const { steps: now } = await edit((steps) => {
 						const step = found(steps, id);
@@ -85,6 +116,32 @@ export default defineFacet((host, facet) => {
 					const step = found(now, id);
 
 					return !isClosed(step) && step.request === request;
+				},
+				begin: async ({ source, ...begin }, ctx) => {
+					const session = agents();
+					const edited = await edit((steps) => begun(steps, begin, session), ctx);
+
+					if (source !== undefined && run.value.value?.call !== begin.script) {
+						await run.update(() => ({ call: begin.script, source, at: Date.now() }), ctx);
+					}
+
+					return edited;
+				},
+				part: async (mark, ctx) => {
+					agents();
+
+					return edit((steps) => partMarked(steps, mark), ctx);
+				},
+				review: async ({ step, request }, ctx) => {
+					agents();
+
+					return edit((steps) => reviewed(steps, step, request), ctx);
+				},
+				sendBack: async ({ step, request, text }, ctx) => {
+					agents();
+					const who = await whoAnswered(request, ctx);
+
+					return edit((steps) => sentBack(steps, step, request, text, who), ctx);
 				},
 			};
 		},

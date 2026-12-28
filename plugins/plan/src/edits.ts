@@ -10,7 +10,7 @@ type People = ReadonlyMap<string, Who>;
 export function newSteps(added: readonly NewStep[], people: People, why?: string): Step[] {
 	return added.map(({ yours, who, ...step }) => ({
 		...step,
-		...personOf({ yours, who }, people),
+		...personOf({ yours: yours === true || step.review === true, who }, people),
 		after: step.after ?? [],
 		status: "todo",
 		comments: [],
@@ -69,6 +69,11 @@ export function marked(
 
 	if (by !== null && note === undefined && (status === "stuck" || status === "skipped")) {
 		throw invalid("args", `Say in \`note\` why "${id}" is ${status}.`);
+	}
+
+	// What a person closed stays as they said it: an agent's note would show as theirs.
+	if (by !== null && status === "done" && step.status === "done" && step.doneBy !== undefined) {
+		return { steps, withdraw: [] };
 	}
 
 	if (status === "doing") {
@@ -141,18 +146,23 @@ export function changed(
 
 		const { yours, who, ...rest } = change;
 
-		if (yours === undefined && who === undefined) {
+		if (yours === undefined && who === undefined && rest.review === undefined) {
 			return { ...step, ...rest, ...reason };
 		}
 
 		// It is asked for anew, so the question to whoever had it goes.
-		const { who: _who, request, ...kept } = step;
+		const { who: before, request, ...kept } = step;
+
+		const person =
+			yours === undefined && who === undefined
+				? { yours: rest.review === true || step.yours, ...(before === undefined ? {} : { who: before }) }
+				: personOf({ yours, who }, people);
 
 		if (request !== undefined) {
 			withdraw.push(request);
 		}
 
-		return { ...kept, ...rest, ...personOf({ yours, who }, people), ...reason };
+		return { ...kept, ...rest, ...person, ...reason };
 	});
 
 	let result: Edited = { steps: checked([...edited, ...newSteps(add, people, reason.changed)]), withdraw };

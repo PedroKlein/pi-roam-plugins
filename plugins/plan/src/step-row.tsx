@@ -15,13 +15,15 @@ import { TimeAgo, useSessionAgent } from "@earendil-works/pi-roam/v1/web/session
 import { useOpenConversation } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ReactNode, useId, useState } from "react";
 import type { Step } from "../contract.ts";
-import { doneByPerson, type HeldPlan, skipped } from "./acts.ts";
+import { doneByPerson, type HeldPlan, replied, skipped } from "./acts.ts";
 import { type Me, useMeHere } from "./me.ts";
 import { useOwnPlan } from "./own-plan.ts";
+import { StepParts } from "./parts.tsx";
 import styles from "./plan.module.css";
+import { ReviewFields } from "./review-form.tsx";
 import { StepIcon } from "./step-icon.tsx";
-import { freeSteps, heldBy, isClosed, waitsFor } from "./steps.ts";
-import { resultOf, took, useWords, type Words } from "./words.ts";
+import { freeSteps, heldBy, isClosed, isSplit, partsOf, waitsFor } from "./steps.ts";
+import { partsText, resultOf, took, useWords, type Words } from "./words.ts";
 
 interface StepRowProps {
 	readonly step: Step;
@@ -43,6 +45,7 @@ export function StepRow({ step, held, session, offer }: StepRowProps): ReactNode
 	const me = useMeHere();
 	const asked = step.yours && !me.leaves(step) && freeSteps(steps).includes(step);
 	const live = step.status === "doing" || step.status === "stuck";
+	const waits = asked && step.review === true ? step.request : undefined;
 
 	return (
 		<li className={styles["step"]} data-open={open} data-plan-step={step.id} data-tone={toneOf(step, asked)}>
@@ -58,14 +61,27 @@ export function StepRow({ step, held, session, offer }: StepRowProps): ReactNode
 					type="button"
 				>
 					<span className={live || asked ? styles["strong"] : undefined}>{step.title}</span>
-					{open && step.status !== "doing" ? null : <StepNote step={step} steps={steps} />}
+					{open && step.status !== "doing" && !isSplit(step) ? null : <StepNote step={step} steps={steps} />}
 				</button>
-				{step.by === undefined || isClosed(step) ? null : <Worker by={step.by} session={session} />}
+				{step.by === undefined || isClosed(step) || isSplit(step) ? null : <Worker session={session} step={step} />}
 				{offer}
 				{open && step.startedAt !== undefined && step.endedAt !== undefined ? (
 					<span className={styles["quiet"]}>{took(step.endedAt - step.startedAt, t)}</span>
 				) : null}
-				{asked && edit !== undefined ? (
+				{waits !== undefined && !open ? (
+					<Button
+						className={styles["small"]}
+						data-plan-answer=""
+						density="compact"
+						hierarchy="secondary"
+						onClick={() => {
+							setOpen(true);
+						}}
+					>
+						{t("answer")}
+					</Button>
+				) : null}
+				{asked && waits === undefined && edit !== undefined ? (
 					<Button
 						aria-label={t("doneYours", step.title)}
 						className={styles["small"]}
@@ -81,7 +97,18 @@ export function StepRow({ step, held, session, offer }: StepRowProps): ReactNode
 				{open && edit !== undefined ? <StepMenu edit={edit} step={step} /> : null}
 			</div>
 			{action.error === undefined ? null : <ErrorLine text={action.error} />}
+			{isSplit(step) && live ? <StepParts session={session} step={step} steps={steps} /> : null}
 			<div hidden={!open} id={details}>
+				{open && waits !== undefined && edit !== undefined ? (
+					<div className={styles["details"]}>
+						<ReviewFields
+							onAnswer={(answer) => void action.run(async (context) => replied(waits, answer, host, context))}
+							pending={action.pending}
+							request={waits}
+						/>
+					</div>
+				) : null}
+				{open && isSplit(step) && !live ? <StepParts session={session} step={step} steps={steps} /> : null}
 				{open ? <Details held={held} step={step} /> : null}
 			</div>
 		</li>
@@ -101,10 +128,16 @@ function StepNote({ step, steps }: { readonly step: Step; readonly steps: readon
 	const me = useMeHere();
 	const waits = waitsFor(step, steps);
 
+	if (isSplit(step) && partsOf(step).length > 0) {
+		return <span className={styles["quiet"]}>{partsText(step, t)}</span>;
+	}
+
 	if (step.status === "doing") {
+		const note = partsOf(step)[0]?.note ?? step.note;
+
 		return (
 			<span className={styles["quiet"]}>
-				{step.note === undefined ? null : `${step.note}, `}
+				{note === undefined ? null : `${note}, `}
 				<TimeAgo at={(step.startedAt ?? 0) as EpochMs} />
 			</span>
 		);
@@ -118,6 +151,10 @@ function StepNote({ step, steps }: { readonly step: Step; readonly steps: readon
 function pendingOf(step: Step, waits: readonly Step[], me: Me, t: Words): string | undefined {
 	if (waits.length > 0) {
 		return t("after", waits.map(({ title }) => title).join(", "));
+	}
+
+	if (step.review === true && step.request !== undefined) {
+		return step.who !== undefined && me.leaves(step) ? t("scriptWaitsFor", step.who.name) : t("scriptWaits");
 	}
 
 	if (step.who !== undefined && me.leaves(step)) {
@@ -268,22 +305,38 @@ function StepMenu({
 }
 
 interface WorkerProps {
-	readonly by: NonNullable<Step["by"]>;
+	readonly step: Step;
 	readonly session: SessionId | undefined;
 }
 
 /** Who has the step: a subagent of this session, or the session that took it from a shared plan. */
-function Worker({ by, session }: WorkerProps): ReactNode {
-	return by.session === session ? <SubagentChip by={by} /> : <SessionChip session={by.session} />;
+function Worker({ step: { by, parts }, session }: WorkerProps): ReactNode {
+	if (by === undefined) {
+		return null;
+	}
+
+	return by.session === session ? (
+		<SubagentChip agent={parts?.at(-1)?.agent} by={by} />
+	) : (
+		<SessionChip session={by.session} />
+	);
 }
 
-function SubagentChip({ by: { session, conversation } }: Pick<WorkerProps, "by">): ReactNode {
+interface SubagentChipProps {
+	readonly by: NonNullable<Step["by"]>;
+	/** The subagent a script gave the step to; without, the one that took it. */
+	readonly agent: string | undefined;
+}
+
+function SubagentChip({ by: { session, conversation }, agent: name }: SubagentChipProps): ReactNode {
 	const agent = useSessionAgent(session, ["subagents"]);
 	const open = useOpenConversation();
 
 	const row =
 		agent.kind === "ready"
-			? agent.held.data.subagents.rows.find((subagent) => subagent.conversation === conversation)
+			? agent.held.data.subagents.rows.find((subagent) =>
+					name === undefined ? subagent.conversation === conversation : subagent.name === name,
+				)
 			: undefined;
 
 	if (row === undefined) {
@@ -294,7 +347,7 @@ function SubagentChip({ by: { session, conversation } }: Pick<WorkerProps, "by">
 		<button
 			className={styles["chip"]}
 			disabled={open === undefined}
-			onClick={() => open?.(conversation)}
+			onClick={() => open?.(row.conversation)}
 			type="button"
 		>
 			{row.name}

@@ -7,7 +7,6 @@ import {
 	idOf,
 	int,
 	invalid,
-	type JsonValue,
 	NO_THING,
 	obj,
 	opt,
@@ -17,6 +16,7 @@ import {
 	ThingsList,
 	until,
 	WorkspaceId,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
@@ -32,9 +32,11 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { CHANGES, NewStep, Note, PlanId, PlanKind, type Step, StepId, StepStatus, Steps } from "../contract.ts";
 import { followUp } from "./asking.ts";
+import { found } from "./edits.ts";
 import { answerers } from "./people.ts";
-import { freeSteps, isFinished } from "./steps.ts";
-import { Told, tellChange } from "./told.ts";
+import { freeSteps, isFinished, partsOf } from "./steps.ts";
+import { type ScriptHost, scriptTools } from "./scripts.ts";
+import { subjectOf, Told, tellChange } from "./told.ts";
 
 const Which = opt(described(PlanId, "The plan's id. Omit for your session's own, its newest."));
 
@@ -42,9 +44,11 @@ const Free = described(arr(StepId), "Steps that can start now.");
 
 const BY_NAME = (verb: string) => agentTool(PlanKind.name, verb);
 
+/** The prompt keeps only its first 120 characters. */
 export const PLAN_DESCRIPTION =
-	"Plans: steps you keep current while you work, shown to the people beside the chat. Make one for work of several " +
-	"steps, never for a short task.";
+	"Plans people watch, for work of several steps. A script runs one when subagents share a step or a person reviews " +
+	`it. ${BY_NAME("run")} gives a step or a \`part\` of it to a subagent, ${BY_NAME("wait")} holds the script at a ` +
+	"step made with `review: true` until a person answers. Never for a short task.";
 
 export const PLAN_INSTRUCTIONS =
 	`Make a plan with ${BY_NAME("make")}, then keep it true: ${BY_NAME("step")} with \`doing\` before you work on a ` +
@@ -57,11 +61,14 @@ export const PLAN_INSTRUCTIONS =
 	"step is then taken by a session, which keeps its own plan for it. The plan is finished once every step is done or " +
 	"skipped.";
 
-export function planTools({ here }: SessionObjects): readonly CodeModeTool[] {
+export function planTools(objects: SessionObjects, harness: ScriptHost["harness"]): readonly CodeModeTool[] {
+	const { here, agent } = objects;
+
 	const named = async (plan: PlanId | undefined, ctx: Ctx<PiRoamPrincipal>) =>
 		plan ?? ownPlan(here.info.value.workspace, ctx);
 
 	return [
+		...scriptTools({ ...objects, planOf: named, harness }),
 		defineTool({
 			name: "make",
 			description:
@@ -111,21 +118,32 @@ export function planTools({ here }: SessionObjects): readonly CodeModeTool[] {
 							"the proof (a commit, a test result). skipped: why.",
 					),
 				),
+				part: opt(described(str({ max: 120 }), "Only for a subagent that a script gave a part of the step.")),
 				plan: Which,
 			}),
 			structuredOutputSchema: obj({ told: Told, free: Free }),
 			subject: subjectOf,
-			execute: async ({ step, status, note, plan }, api, context) => {
+			execute: async ({ step, status, note, part, plan }, api, context) => {
 				const marked = await chord(async (ctx) => {
 					const id = await named(plan, ctx);
 					const ref = await getThingWith(PlanKind, id, "edit", ctx);
-					const before = ref.steps.value.find((each) => each.id === step)?.status;
+					const now = found(ref.steps.value, step);
+					const before = now.status;
+					const main = withTicks(agent, "read")?.main.value === conversationKey(api.conversationId);
+
+					if (part === undefined && !main && partsOf(now).some(({ endedAt }) => endedAt === undefined)) {
+						throw invalid(
+							"args",
+							`A script runs "${step}". Give the \`part\` you were told, also when it is "".`,
+						);
+					}
 
 					const mark = {
 						step,
 						status,
 						...(note === undefined ? {} : { note }),
 						conversation: conversationKey(api.conversationId),
+						...(part === undefined ? {} : { part }),
 					};
 
 					return { id, before, edited: await ref.mark(mark, ctx) };
@@ -141,7 +159,7 @@ export function planTools({ here }: SessionObjects): readonly CodeModeTool[] {
 						step,
 						title: edited.steps.find((each) => each.id === step)?.title ?? step,
 						status,
-						fresh: before !== status,
+						fresh: part === undefined && before !== status,
 						finished: isFinished(edited.steps),
 					},
 					free: idsOf(freeSteps(edited.steps)),
@@ -202,13 +220,6 @@ export function planTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				),
 		}),
 	];
-}
-
-/** What a call's card needs, from its answer. */
-function subjectOf(_args: unknown, outcome?: { readonly structuredOutput: unknown }): Record<string, JsonValue> {
-	const told = (outcome?.structuredOutput as { told?: Told } | undefined)?.told;
-
-	return told === undefined ? {} : { told };
 }
 
 /** `steps` with the id of each person they name, of those who can answer in `session`. */

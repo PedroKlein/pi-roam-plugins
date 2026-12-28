@@ -1,7 +1,7 @@
 // What a plan tool's call did, as its card in the conversation shows it. Small: a settled script keeps at most 1,024
 // characters of it.
-import { arr, bool, int, lit, obj, opt, type Static, str, union } from "@earendil-works/pi-roam/v1";
-import { type Change, PlanId, type Step, StepId, StepStatus } from "../contract.ts";
+import { arr, bool, int, type JsonValue, lit, obj, opt, type Static, str, union } from "@earendil-works/pi-roam/v1";
+import { type Change, Note, PlanId, type Step, StepId, StepStatus, Who } from "../contract.ts";
 
 const Names = obj({ first: arr(str()), more: int() });
 
@@ -16,6 +16,7 @@ export const Told = union([
 		fresh: bool(),
 		finished: bool(),
 	}),
+	obj({ kind: lit("sentBack"), plan: PlanId, title: str(), said: Note, by: opt(Who) }),
 	obj({ kind: lit("changed"), plan: PlanId, added: Names, edited: Names, skipped: Names, why: opt(str()) }),
 ]);
 
@@ -46,6 +47,13 @@ export function tellChange(
 	};
 }
 
-function cut(text: string, max: number): string {
+/** What a call's card needs, from its answer. */
+export function subjectOf(_args: unknown, outcome?: { readonly structuredOutput: unknown }): Record<string, JsonValue> {
+	const told = (outcome?.structuredOutput as { told?: Told } | undefined)?.told;
+
+	return told === undefined ? {} : { told };
+}
+
+export function cut(text: string, max: number): string {
 	return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }

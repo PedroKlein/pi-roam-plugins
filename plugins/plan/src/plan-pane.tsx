@@ -21,15 +21,16 @@ import { type HeldPlan, type PLAN_READ, send, skipped } from "./acts.ts";
 import { AddStep } from "./add-step.tsx";
 import { useMeHere } from "./me.ts";
 import styles from "./plan.module.css";
+import { SeeScript } from "./script-view.tsx";
 import { StepRow } from "./step-row.tsx";
-import { freeSteps, isClosed } from "./steps.ts";
+import { freeSteps, isClosed, isSplit } from "./steps.ts";
 import { useWords } from "./words.ts";
 
 export function PlanPane({ workspace, thing, held }: ThingViewProps<typeof PlanKind, typeof PLAN_READ>): ReactNode {
 	const t = useWords();
 	const place = useWorkspace(workspace, ["info"]);
 	const me = useMeHere();
-	const { name, steps } = held.data;
+	const { name, steps, script } = held.data;
 
 	if (place.kind !== "ready") {
 		return null;
@@ -52,11 +53,15 @@ export function PlanPane({ workspace, thing, held }: ThingViewProps<typeof PlanK
 					<PlanMenu held={held} />
 				</div>
 				<Bar steps={steps} />
-				<span className={styles["quiet"]}>{t("doneOf", closed.length, steps.length)}</span>
+				<div className={styles["headFoot"]}>
+					<span className={styles["quiet"]}>{t("doneOf", closed.length, steps.length)}</span>
+					{script === null ? null : <SeeScript source={script.source} />}
+				</div>
 			</header>
 			<Group title={t("now")}>
-				{steps.filter((step) => step.status === "doing" || step.status === "stuck").map(row)}
+				{steps.filter((step) => step.status === "doing" || (step.status === "stuck" && !isSplit(step))).map(row)}
 			</Group>
+			<Group title={t("stopped")}>{steps.filter((step) => step.status === "stuck" && isSplit(step)).map(row)}</Group>
 			<Group title={t("yourStep")}>{yours.map(row)}</Group>
 			{[...theirs].map(([person, waited]) => (
 				<Group key={person} title={t("theirStep", waited[0]?.who?.name ?? "")}>

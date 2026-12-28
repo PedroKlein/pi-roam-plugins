@@ -17,6 +17,7 @@ import {
 	SessionId,
 	type Static,
 	str,
+	union,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
@@ -25,15 +26,21 @@ import { planPlugin } from "./plugin.ts";
 
 const STEPS_MAX = 100;
 
+const PARTS_MAX = 500;
+
 const Title = str({ min: 1, max: 200 });
 
 export const Note = str({ max: 2000 });
 
 export const StepId = str({ min: 1, max: 40, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" });
 
+const PartName = str({ max: 120 });
+
+const Call = str({ min: 1, max: 2000 });
+
 const Request = str<RequestId>();
 
-const Who = obj({ person: PersonId, name: str() });
+export const Who = obj({ person: PersonId, name: str() });
 
 /** A person, with the name they had then. */
 export type Who = Static<typeof Who>;
@@ -50,6 +57,12 @@ export const NewStep = obj({
 	after: opt(described(After, "Ids of the steps that must be done first.")),
 	yours: opt(described(bool(), "True for a step only a person can do. The people here are asked once it is free.")),
 	who: opt(described(Asked, "The one person who should do it, by name. They alone are asked.")),
+	review: opt(
+		described(
+			bool(),
+			"True where a script waits for a person to look at what came out: they say Go on or Send back. Makes it `yours`.",
+		),
+	),
 });
 
 /** A step as an agent or a person writes it. */
@@ -63,9 +76,30 @@ const StepEdit = obj({
 	after: opt(After),
 	yours: opt(bool()),
 	who: opt(Asked),
+	review: opt(bool()),
 });
 
 export const StepStatus = oneOf("todo", "doing", "stuck", "done", "skipped");
+
+const PartStatus = oneOf("todo", "doing", "stuck", "done");
+
+const Part = obj({
+	name: PartName,
+	status: PartStatus,
+	round: int({ min: 1 }),
+	agent: str({ min: 1, max: 200 }),
+	call: Call,
+	script: Call,
+	note: opt(Note),
+	startedAt: opt(int()),
+	endedAt: opt(int()),
+});
+
+/**
+ * One subagent's share of a step: `agent` is the subagent's name, `call` the tool call that started it and `script` the
+ * script that call is from. An empty `name` is the whole step, done by one subagent.
+ */
+export type Part = Static<typeof Part>;
 
 const Step = obj({
 	id: StepId,
@@ -84,12 +118,18 @@ const Step = obj({
 	comments: arr(obj({ text: Note, at: int(), by: opt(Who) }), { max: 50 }),
 	request: opt(Request),
 	doneBy: opt(Who),
+	review: opt(bool()),
+	round: opt(int({ min: 1 })),
+	of: opt(int({ min: 1 })),
+	parts: opt(arr(Part, { max: PARTS_MAX })),
+	sentBack: opt(obj({ text: Note, at: int(), by: opt(Who) })),
 });
 
 /**
  * One step: `note` says how it goes, what is in the way, what came out or why it was skipped, by its status; `changed`
  * why it was added or edited later; `by` the conversation that took it; `request` what asked for it, `who` the one
- * person it is for (anyone here without), and `doneBy` the person who did it or said they can't.
+ * person it is for (anyone here without), and `doneBy` the person who did it or said they can't. A script's step has
+ * `parts`, at least `of` in each `round`; its `review` step holds what a person wrote when they `sentBack` the work.
  */
 export type Step = Static<typeof Step>;
 
@@ -111,6 +151,7 @@ const Mark = obj({
 	status: StepStatus,
 	note: opt(Note),
 	conversation: opt(ConversationKey),
+	part: opt(PartName),
 });
 
 /** A step's new status. */
@@ -121,25 +162,57 @@ const Edited = obj({ steps: Steps, withdraw: arr(Request) });
 /** A plan after a write, and the requests to a person it made pointless. */
 export type Edited = Static<typeof Edited>;
 
+export const Script = obj({ call: Call, source: str({ max: 200_000 }), at: int() });
+
+/** The script that runs a plan, as its agent wrote it; `call` names its run. */
+export type Script = Static<typeof Script>;
+
+const Begin = obj({
+	step: StepId,
+	part: PartName,
+	of: opt(int({ min: 1, max: PARTS_MAX })),
+	agent: str({ min: 1, max: 200 }),
+	call: Call,
+	script: Call,
+	conversation: ConversationKey,
+	source: opt(str({ max: 200_000 })),
+});
+
+/** A part of a step that a script gives to a subagent. */
+export type Begin = Static<typeof Begin>;
+
+const PartMark = obj({ step: StepId, call: Call, status: PartStatus, note: opt(Note) });
+
+/** How the part of a call goes. */
+export type PartMark = Static<typeof PartMark>;
+
 /** A plan: in a session its agent's own, in a place above shared by the sessions below. */
 export const PlanKind = planPlugin.thing("plan", {
-	version: 2,
+	version: 3,
 	// A session's agents are at most Participant above it.
 	make: { atLeast: participant },
 	input: obj({ steps: arr(NewStep, { min: 1, max: STEPS_MAX }) }),
-	state: { steps: Steps },
+	state: { steps: Steps, script: union([Script, nul()]) },
 	methods: {
 		mark: method(Mark, Edited),
 		change: method(Change, Edited),
 		comment: method(obj({ step: StepId, text: Note }), nul()),
 		/** Agents only: notes the request that asks the person for a step; false when the step no longer needs one. */
 		asked: method(obj({ step: StepId, request: Request }), bool()),
+		/** Agents only: a script's part of a step is about to start. */
+		begin: method(Begin, Edited),
+		/** Agents only: says how a script's part goes; the step ends with its last part. */
+		part: method(PartMark, Edited),
+		/** Agents only: a script waits for a person at this step with `request`, instead of any request before it. */
+		review: method(obj({ step: StepId, request: Request }), Edited),
+		/** Agents only: the person sent the work before this step back. */
+		sendBack: method(obj({ step: StepId, request: Request, text: Note }), Edited),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["steps"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["steps", "script"], atLeast: viewer },
 		edit: {
 			label: messages.message("tickEdit"),
-			gives: ["read", "mark", "change", "comment", "asked"],
+			gives: ["read", "mark", "change", "comment", "asked", "begin", "part", "review", "sendBack"],
 			atLeast: participant,
 		},
 	},
@@ -176,6 +249,30 @@ export const YourStep = planPlugin.request("your-step", {
 	raisedBy: "agents",
 	workerRaise: true,
 	// The plugin's waiting task writes the answer into the plan and tells the agent.
+	notice: false,
+	title: messages.message("yourStep"),
+	describe: ({ title }) => title,
+});
+
+const ReviewAnswer = obj({ go: bool(), said: opt(Note) });
+
+/** What a person says of the work so far: go on, or work on it again, and what to change. */
+export type ReviewAnswer = Static<typeof ReviewAnswer>;
+
+const ReviewAsk = obj({ title: Title, about: opt(Note), next: arr(Title) });
+
+/** A review as the person is asked for it: `about` what came out, `next` the steps that start if they go on. */
+export type ReviewAsk = Static<typeof ReviewAsk>;
+
+/** A script waits here for a person's look at the work. */
+export const Review = planPlugin.request("review", {
+	version: 1,
+	input: ReviewAsk,
+	answer: ReviewAnswer,
+	answeredBy: { atLeast: participant },
+	raisedBy: "agents",
+	workerRaise: true,
+	// The waiting script gets the answer.
 	notice: false,
 	title: messages.message("yourStep"),
 	describe: ({ title }) => title,

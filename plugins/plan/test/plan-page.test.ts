@@ -199,6 +199,46 @@ it("shows which subagent has a step", { skip: BROWSER_SKIP }, async () => {
 	assert.deepEqual(server.errors, []);
 });
 
+it("shows a script's subagents, and sends its work back", { skip: BROWSER_SKIP }, async () => {
+	const steps = [
+		{ id: "port", title: "Port the tests" },
+		{ id: "look", title: "Look over the tests", after: ["port"], review: true },
+		{ id: "open", title: "Open the pull request", after: ["look"] },
+	];
+
+	// The subagents get the same answers: only the main agent may use `run`, so only it makes the plan.
+	const { browser, server } = await sessionSaying([
+		script(`try { tools.pedroklein__plan__plan__run; } catch { return; } ${call("make", { title: TITLE, steps })}`),
+		"The chip tests pass.",
+		script(
+			`await Promise.all(["chips", "editor"].map((part) =>
+				tools.pedroklein__plan__plan__run({ step: "port", part, task: "Port " + part })));`,
+			'const said = await tools.pedroklein__plan__plan__wait({ step: "look", show: "Both files are ported." });',
+			'await tools.pedroklein__plan__plan__run({ step: "port", part: "your note", task: said.said });',
+			call("wait", { step: "look", show: "The old helper is back." }),
+		),
+		"The tests are ported.",
+	]);
+
+	await browser.type('[contenteditable="true"]', "Go on.");
+	await browser.click('button[aria-label="Send"]');
+	await browser.click("[data-plan-line] button");
+	await reads(browser, "[data-plan-review]", "Both files are ported.");
+	await reads(browser, "[data-plan-review]", "If you go on: Open the pull request");
+	await reads(browser, '[data-plan-step="port"]', "2 of 2 done");
+	await browser.click("[data-plan-change]");
+	await browser.call("Input.insertText", { text: "Keep the old helper" });
+	await browser.click("[data-plan-back]");
+	await reads(browser, "[data-plan-review]", "The old helper is back.");
+	await press(browser, "e.matches('[data-plan-script]')");
+	await reads(browser, "[data-plan-script-view]", 'part: "your note"');
+	await press(browser, "e.closest('[data-plan-script-view]')");
+	await press(browser, "e.matches('[data-plan-go]')");
+	await reads(browser, "body", "The tests are ported.");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
 it("asks for my step in the Inbox", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await sessionSaying([MADE, "The chip tests pass.", "Thanks."]);
 	await press(browser, "/^inbox/i.test(e.getAttribute('aria-label') ?? '')");
