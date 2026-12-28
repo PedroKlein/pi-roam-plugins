@@ -101,9 +101,8 @@ function actForIn(part: string, pet: Pet, others: readonly string[]): readonly A
 	}
 
 	const seconds = (NUMBERS[many] ?? (Number.parseInt(many, 10) || 1)) * (SECONDS[unit] ?? 1);
-	const lasting = { ...last, for: Math.min(LONGEST_S, Math.max(1, seconds)) };
 
-	return [...acts.slice(0, -1), lasting, ...(last.off === undefined ? [] : [{ on: last.off }])];
+	return [...acts.slice(0, -1), { ...last, for: Math.min(LONGEST_S, Math.max(1, seconds)) }];
 }
 
 function actIn(part: string, pet: Pet, others: readonly string[]): readonly Act[] | undefined {

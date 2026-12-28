@@ -23,8 +23,8 @@ const LINE_MS = 6000;
 const PAUSE_MS = 2000;
 /** The same while it is busy. */
 const BREATH_MS = 300;
-const REST_MS = 4000;
-const RESTS = 0.15;
+const REST_MS = 1500;
+const RESTS_EVERY_MS = 15_000;
 const SETTLE_MS = 350;
 const TYPING_MS = 4000;
 
@@ -114,6 +114,7 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 	const [beats, setBeats] = useState<readonly Beat[]>([]);
 	const needs = useRef<Needs>(RESTED);
 	const last = useRef<Urge>("idle");
+	const restedAt = useRef<number>(undefined);
 	const [beat] = beats;
 	const isFree = doing === "free" || doing === "work";
 	const isIdle = isFree && freedom !== "still" && !isStill;
@@ -140,14 +141,17 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 		};
 	}, [beat]);
 
-	/** One more round of what it is busy with, or a short rest; answers for how long. */
+	/** One more round of what it is busy with, or now and then a short rest; answers for how long. */
 	const goOn = (trick: Trick): number => {
 		if (!life.isThere()) {
 			return BREATH_MS;
 		}
 
-		if (Math.random() < RESTS) {
-			setIdle(({ at }) => ({ mood: "calm", at, line: life.line()?.say }));
+		restedAt.current ??= performance.now();
+
+		if (performance.now() - restedAt.current > RESTS_EVERY_MS) {
+			restedAt.current = performance.now();
+			setIdle(({ at }) => ({ mood: "calm", at }));
 
 			return REST_MS;
 		}

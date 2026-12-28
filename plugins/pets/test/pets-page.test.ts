@@ -271,6 +271,11 @@ it("takes off its hat until it is told to put it on again", { skip: BROWSER_SKIP
 	await comesTo(false);
 	await setTimeout(1000);
 	assert.equal(await hasHat(), false);
+	await tell("put it back on");
+	await comesTo(true);
+	await tell("take off your hat for 2 seconds");
+	await comesTo(false);
+	await comesTo(true);
 	assert.deepEqual(browser.errors, []);
 });
 

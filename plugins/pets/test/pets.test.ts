@@ -127,6 +127,23 @@ describe("pets on the server", () => {
 		return h.results().at(-1)?.text ?? "";
 	};
 
+	const hear = async (text: string) => {
+		const heard = {
+			text,
+			pet: { name: "Kite", about: "A kite", lines: [] },
+			drawing: JSON.stringify(KITE),
+			tricks: ["sit"],
+			others: ["Moss"],
+			talk: [],
+			scene: "You are on the message box.",
+		};
+
+		return h.host.root(
+			async (ctx) => withTicks(await ctx.get(Brain, { session: h.session }), "send")?.hear(heard, ctx),
+			context,
+		);
+	};
+
 	it("belong to one person, who changes them and lets them go", async () => {
 		await keep(ana, "kite");
 		await keep(ana, "pip", FIRST);
@@ -171,22 +188,19 @@ describe("pets on the server", () => {
 			},
 		]);
 
-		const heard = {
-			text: "Go and see Moss",
-			pet: { name: "Kite", about: "A kite", lines: [] },
-			tricks: [],
-			others: ["Moss"],
-			talk: [],
-			scene: "You are on the message box.",
-		};
-
-		const answer = await h.host.root(
-			async (ctx) => withTicks(await ctx.get(Brain, { session: h.session }), "send")?.hear(heard, ctx),
-			context,
-		);
-
-		assert.deepEqual(answer, { say: "I am back.", acts: [{ visit: "moss" }] });
+		assert.deepEqual(await hear("Go and see Moss"), { say: "I am back.", acts: [{ visit: "moss" }] });
 		assert.match(asked, /I renamed the button.*\[…\]/);
+	});
+
+	it("know how long something stays off when the model says it too late", async () => {
+		h.respond([
+			fauxAssistantMessage([fauxText('{"acts":[{"off":["sail"]},{"be":"stay","for":20},{"trick":"sit"}]}')]),
+		]);
+
+		assert.deepEqual((await hear("Tira a vela por 20 segundos"))?.acts, [
+			{ off: ["sail"], for: 20 },
+			{ trick: "sit" },
+		]);
 	});
 
 	it("only meet in a session both may open", async () => {

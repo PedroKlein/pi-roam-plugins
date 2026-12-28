@@ -11,7 +11,7 @@ import {
 import { conversationId } from "@earendil-works/pi-roam/v1/harness";
 import { admitBySessionAccess, defineTask, type Message, recordUsage } from "@earendil-works/pi-roam/v1/worker";
 import { SessionHarness, SessionSettings } from "@earendil-works/pi-roam/v1/worker/harness";
-import { Answer, Brain, type Heard, type Mused, type Thought, Thoughts } from "../contract.ts";
+import { type Act, Answer, Brain, type Heard, type Mused, type Thought, Thoughts } from "../contract.ts";
 import { petsPlugin } from "../plugin.ts";
 import { INVENTS, inventedFor } from "./invent.ts";
 import { type Drawn, isSame } from "./pet.ts";
@@ -58,7 +58,8 @@ acts, in order, at most 8, each one of:
   do for a time. Only when they ask for that.
 - { "off": ["name", ...] } take off what you wear, such as a hat, by the names of all its parts in your_drawing: a hat may
   be a crown and a brim. Only what you wear or hold, never a part of your body; say so when you wear no such thing.
-  It stays off until they ask for it again, then answer { "on": ["name", ...] }. A trick can't take anything off, whatever its name
+  It stays off until they ask for it again, or for as
+  long as "for" in the same act says, then answer { "on": ["name", ...] }. A trick can't take anything off, whatever its name
   says.
 
 Any of these can hold "for": seconds, when they say how long, up to 43200: you go on with it until the time is up, and
@@ -248,7 +249,8 @@ function read(
 	const { learned, ...rest } = isRecord(said) ? said : {};
 	const answer = { acts: [], ...rest };
 	const wrong = checkValue(Answer, answer);
-	const value = wrong === undefined ? (answer as Answer) : { acts: [] };
+	const { acts, ...others } = wrong === undefined ? answer : { acts: [] };
+	const value = { ...others, acts: timed(acts) };
 	const drawn = wanted.drawing === undefined ? undefined : (JSON.parse(wanted.drawing) as Drawn);
 	const { trick, problems } = learned === undefined ? NOTHING : inventedFor(drawn, learned);
 
@@ -287,6 +289,25 @@ function read(
 			...(hasty ? ["acts: leave off what you took off, without an on."] : []),
 		],
 	};
+}
+
+/** Small models put the time something stays off on what comes after it. */
+function timed(acts: readonly Act[]): Act[] {
+	return acts.flatMap((act, at) => {
+		const isLate = (one: Act | undefined, off: Act | undefined) =>
+			off?.off !== undefined &&
+			off.for === undefined &&
+			one?.for !== undefined &&
+			(one.be === "stay" || one.be === "done");
+
+		if (isLate(act, acts[at - 1])) {
+			return [];
+		}
+
+		const next = acts[at + 1];
+
+		return isLate(next, act) && next?.for !== undefined ? [{ ...act, for: next.for }] : [act];
+	});
 }
 
 const NOTHING = { trick: undefined, problems: [] } as const;

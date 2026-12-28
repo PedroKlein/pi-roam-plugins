@@ -324,11 +324,14 @@ export function Resident(props: ResidentProps): ReactNode {
 
 		const known = [learned].find((one) => one?.name === trick) ?? trickOf(pet, trick ?? "");
 
-		if (known !== undefined && known.name !== RUN) {
-			perform(known);
+		// What goes on for a time begins once it is where it should be.
+		const once = seconds === undefined && known?.name !== RUN ? known : undefined;
+
+		if (once !== undefined) {
+			perform(once);
 		}
 
-		return Math.max(go === undefined && visit === undefined ? 0 : GO_LEAST_MS, known === undefined ? 0 : msOf(known));
+		return Math.max(go === undefined && visit === undefined ? 0 : GO_LEAST_MS, once === undefined ? 0 : msOf(once));
 	});
 
 	const isThereNow = useEffectEvent(() => shown.isThere);
@@ -386,11 +389,14 @@ export function Resident(props: ResidentProps): ReactNode {
 		}
 
 		onPost({ busy: undefined });
-		setActs(busy.next);
+		setActs([...putBackAfter(busy), ...busy.next]);
 
-		if (isFree && isBound(busy.act) && (busy.act.for ?? 0) >= LONG_S) {
+		if (isFree && hasOrder) {
 			perform(REST);
-			say(t("timeIsUp"));
+
+			if ((busy.act.for ?? 0) >= LONG_S) {
+				say(t("timeIsUp"));
+			}
 		}
 	});
 
@@ -423,11 +429,9 @@ export function Resident(props: ResidentProps): ReactNode {
 			return;
 		}
 
-		// What it took off for a time it doesn't lose.
-		const back = busy.act.off === undefined ? [] : busy.next;
 		perform(REST);
 		onPost({ busy: undefined });
-		setActs([...back, ...(isStop ? next.slice(1) : next)]);
+		setActs([...putBackAfter(busy), ...(isStop ? next.slice(1) : next)]);
 	};
 
 	const answer = (text: string | undefined) => {
@@ -710,6 +714,11 @@ function Hearts(): ReactNode {
 	);
 }
 
+/** What it took off for a time it puts on again. */
+function putBackAfter({ act: { off } }: Busy): readonly Act[] {
+	return off === undefined ? [] : [{ on: off }];
+}
+
 /** Whether it can't do as it likes meanwhile. */
 function isBound(act: Act | undefined): boolean {
 	return (
@@ -748,7 +757,7 @@ function sceneOf(props: {
 			: `Other pets here: ${others.map(({ name, about }) => `${name} (${about})`).join("; ")}.`,
 		busy === undefined
 			? ""
-			: `You were told to do this for a time: ${JSON.stringify(busy.act)}. Left: ${String(Math.ceil((busy.until - Date.now()) / 60_000))} minutes.`,
+			: `You were told to do this for a time: ${JSON.stringify(busy.act)}. Left: ${String(Math.ceil((busy.until - Date.now()) / 1000))} seconds.`,
 		without.length === 0 ? "" : `You took off: ${without.join(", ")}.`,
 		working.length === 0 ? "No agent works right now." : `Agents work in: ${working.join(", ")}.`,
 	]
