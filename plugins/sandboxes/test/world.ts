@@ -41,11 +41,16 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
+import { SessionContainers } from "../contract.server.ts";
 import { Box, FIRST_MAKING, type Making, Sandbox, type SandboxId } from "../contract.ts";
 import { Boxes } from "../src/kept.ts";
 import { thisDevice } from "../src/this-device.ts";
 
-export const PLUGINS = [fileURLToPath(new URL("../", import.meta.url)), TEST_MODEL_PROVIDER];
+export const PLUGINS = [
+	fileURLToPath(new URL("../", import.meta.url)),
+	fileURLToPath(new URL("../../../testing/container-parts/", import.meta.url)),
+	TEST_MODEL_PROVIDER,
+];
 
 /** Small, with a shell and git. */
 export const IMAGE = "alpine/git:latest";
@@ -277,6 +282,10 @@ export const later = async (w: World, minutes: number): Promise<unknown> =>
 		async (ctx) => (await ctx.get(Boxes, {})).tend({ at: Date.now() + minutes * 60_000 }, ctx),
 		context,
 	);
+
+/** Another plugin asks for every part to be updated now. */
+export const updateNow = async (w: World, session: SessionId): Promise<unknown> =>
+	w.server.host.root(async (ctx) => (await ctx.get(SessionContainers, {})).update({ session }, ctx), context);
 
 export const removeSession = async (w: World, session: SessionId): Promise<unknown> =>
 	w.server.host.root(async (ctx) => {

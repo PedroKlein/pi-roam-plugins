@@ -71,6 +71,7 @@ export function serveBox(host: FacetHost<PiRoamPrincipal>): void {
 						source: box.source,
 						branch: box.branch,
 					})),
+				parts: () => self.derive([boxes.parts], ([all]) => all.find((one) => one.session === session)?.all ?? []),
 				look: async (_args, ctx) => boxes.look({ session }, ctx).catch(inWords),
 				bringBack: async (_args, ctx) => {
 					if ((await boxes.kept.get(session, ctx))?.making.anyone !== true) {

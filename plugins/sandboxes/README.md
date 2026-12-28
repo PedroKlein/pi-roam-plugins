@@ -131,6 +131,38 @@ git branch rescued refs/sandbox/kept/<session>
   allow it to everyone who works in the session.
 - Everyone who can read the session sees what the sandbox has.
 
+## What other plugins put in
+
+A plugin can add variables and files to every sandbox, for example to sign Git in or to clone a repository into an empty
+one. The Sandbox tab lists these plugins under **From other plugins**. If one fails while a sandbox starts, it doesn't
+start and says why. If one fails later, the session goes on, and the tab shows it until it works again.
+
+<img src="./images/parts.webp" alt="The Sandbox tab: GitHub is ready, Package registry fails and says why" width="420">
+
+- **The agent can read everything they put in**, tokens too, and can send it anywhere the sandbox can reach. Such a
+  plugin should only use tokens that expire soon and open little.
+- Bring back covers only the copy of your folder. Push what was done in a repository that a plugin cloned, or it is
+  deleted with the sandbox's files.
+
+To write such a plugin, contribute a `ContainerPart` to `ContainerParts` from
+[contract.server.ts](https://github.com/PedroKlein/pi-roam-plugins/tree/main/plugins/sandboxes/contract.server.ts), of
+which your plugin declares an exact copy:
+
+```ts
+self.contribute(ContainerParts, {
+	name: "GitHub",
+	variables: { TOKEN_FILE: "/opt/github/token" },
+	update: async ({ session, isNew, shell }, ctx) => {
+		const token = await tokenFor(session, ctx);
+		await shell('umask 077; mkdir -p "$1"; cat > "$1/token"', ["/opt/github"], { input: token });
+	},
+});
+```
+
+`update` runs in each new container before the start script and the agent, then every minute. Pass secrets as `input`:
+`docker inspect` shows variables, and a script's arguments show in the list of processes. `SessionContainers` runs every
+`update` of a session at once, for example when a token was withdrawn.
+
 ## On a phone
 
 <img src="./images/phone.webp" alt="The Sandbox tab on a phone" width="300">
@@ -150,7 +182,8 @@ A container is a good fence against mistakes, not against someone who attacks it
 
 - The folder has to be in a Git repository with at least one commit.
 - Submodules and files kept with Git LFS aren't copied.
-- The agent can't push or open pull requests from inside: it has none of your keys. Bring the work back first.
+- The agent can't push or open pull requests from inside: it has none of your keys. Bring the work back first. Another
+  plugin can change that, see below.
 - Pi doesn't remove old images. `docker image ls pi-sandbox` lists them, and `docker image prune -a` removes all that no
   container uses.
 - It uses the Docker of the device Pi runs on. Other computers and clusters aren't supported yet.

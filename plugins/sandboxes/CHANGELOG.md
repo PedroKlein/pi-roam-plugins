@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Other plugins can put variables and files in every sandbox and keep them up to date. The Sandbox tab lists them and shows
+  which of them fail.
+- A sandbox whose first start was cut off, because Pi ended, starts afresh. It used to go on without its start script.
 - The code is in a folder named after its repository, also when you pick a worktree that is named after its branch.
 - A **Sandbox** can be picked as the machine of a session. The session then works in a container of its own, on a copy of
   the folder with the changes that aren't committed. It needs only Docker.

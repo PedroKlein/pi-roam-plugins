@@ -105,6 +105,34 @@
 	white-space: nowrap;
 }
 
+.parts {
+	display: grid;
+	gap: 8px;
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+.parts li {
+	display: flex;
+	gap: 8px;
+	overflow-wrap: anywhere;
+}
+
+.parts svg {
+	flex: none;
+	margin-block-start: 3px;
+	color: var(--semantic-color-text-positive);
+}
+
+.parts [data-failing="true"] svg {
+	color: var(--semantic-color-text-negative);
+}
+
+.parts li > div {
+	min-inline-size: 0;
+}
+
 .added,
 .removed {
 	flex: none;

@@ -111,11 +111,22 @@ export const Seen = obj({ commits: int(), files: arr(Change), more: int() });
 /** What a box has that This device doesn't. */
 export type Seen = Static<typeof Seen>;
 
+/** What another plugin adds to a running box. */
+export const PartNow = obj({
+	name: str(),
+	/** Why its last call failed; empty when it worked. */
+	problem: str(),
+	/** When it worked last, for one that fails now; 0 when it works, or never did. */
+	workedAt: int(),
+});
+
+export type PartNow = Static<typeof PartNow>;
+
 /** The machine of one session, kept in that session and made by the server alone. */
 export const Box = sandboxesPlugin.thing("box", {
 	implements: Machine,
 	version: 1,
-	state: { now: Now },
+	state: { now: Now, parts: arr(PartNow) },
 	methods: {
 		look: method(obj({}), Seen),
 		/** Puts what `look` tells of on a branch of the folder it came from. */
@@ -124,7 +135,7 @@ export const Box = sandboxesPlugin.thing("box", {
 		ready: method(obj({}), obj({ inside: arr(str()) })),
 	},
 	ticks: {
-		see: { label: messages.message("tickSee"), gives: ["now", "look"], atLeast: viewer, for: "people" },
+		see: { label: messages.message("tickSee"), gives: ["now", "parts", "look"], atLeast: viewer, for: "people" },
 		bring: { label: messages.message("tickBring"), gives: ["see", "bringBack"], atLeast: editor, for: "people" },
 		reach: { label: messages.message("tickReach"), gives: ["ready"], atLeast: viewer, for: "agents" },
 	},
