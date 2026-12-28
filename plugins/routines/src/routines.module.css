@@ -37,6 +37,12 @@
 	overflow-wrap: anywhere;
 }
 
+/* The picker keeps a path in one line, which is wider than this column. */
+.folder p > span {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 .quiet,
 .figure,
 .lastRun,

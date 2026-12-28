@@ -23,6 +23,7 @@ import {
 	type Static,
 	str,
 	type ThingId,
+	TypedPath,
 	union,
 	viewer,
 	type WorkspaceId,
@@ -153,12 +154,12 @@ export const Work = routinesPlugin.interface("work", {
  * same. Only the server calls these: a kind that does something as `person` refuses every other caller.
  */
 export const Condition = routinesPlugin.interface("condition", {
-	version: 3,
+	version: 4,
 	state: { label: str() },
 	methods: {
 		/** Whether to go, and what the run is told. One that can't tell throws, and the run counts as failed. */
 		ask: method(
-			obj({ run: RunId, person: PersonId, values: Values }),
+			obj({ run: RunId, person: PersonId, values: Values, at: union([Location, nul()]) }),
 			obj({ go: bool(), text: str({ max: TEXT_MAX }) }),
 		),
 		/** The run ended; when it went `well`, what it was told is dealt with. */
@@ -188,7 +189,7 @@ export type Last = Static<typeof Last>;
 /** A check: a command on the machine, run before each run. */
 export const Check = routinesPlugin.thing("check", {
 	implements: Condition,
-	version: 3,
+	version: 4,
 	make: { atLeast: editor, for: "people" },
 	state: { checking: Checking, last: Last },
 	methods: { setChecking: method(Checking) },
@@ -381,6 +382,8 @@ const Used = {
 	atOnce: opt(int({ min: 1, max: 10 })),
 	/** Each run works in a git worktree of its own. */
 	apart: opt(bool()),
+	/** Where its runs, checks and watches work; without: where new sessions of its place do. */
+	at: opt(Location),
 };
 
 export const LIMITS = { minutes: 30, dollars: 1, failures: 3 } as const;
@@ -522,7 +525,7 @@ export const SessionsHere = routinesPlugin.selection("sessions-here", {
 
 /** A routine's fixed part: whether it is on, what its runs may use, its notes and its runs. */
 export const Rules = routinesPlugin.thing("rules", {
-	version: 3,
+	version: 4,
 	state: { status: Status, setup: Setup, notes: str(), runs: arr(Run) },
 	methods: {
 		setSetup: method(Setup),
@@ -625,7 +628,7 @@ export type DraftAnswer = Static<typeof DraftAnswer>;
 
 /** An agent's draft: whoever turns it on is who the routine runs as. */
 export const NewRoutine = routinesPlugin.request("new", {
-	version: 5,
+	version: 6,
 	input: Draft,
 	answer: DraftAnswer,
 	answeredBy: { atLeast: editor },
@@ -773,9 +776,15 @@ export const Callable = obj({ routine: Place, name: str(), asks: Used.blanks });
 /** A routine agents may start now, with what it asks for each time. */
 export type Callable = Static<typeof Callable>;
 
+export const Elsewhere = obj({
+	/** Without: the machine Pi runs on. */
+	machine: opt(str({ min: 1, max: 200 })),
+	folder: TypedPath,
+});
+
 /** Makes and changes routines from any page. */
 export const Making = routinesPlugin.remote("making", {
-	version: 6,
+	version: 7,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ person: PersonId }),
@@ -798,7 +807,7 @@ export const Making = routinesPlugin.remote("making", {
 
 /** Pi's one desk for routines: agents draft at it, and its view lists them all. */
 export const Desk = routinesPlugin.thing("desk", {
-	version: 6,
+	version: 7,
 	state: {},
 	methods: {
 		times: method(Times, arr(int())),
@@ -811,6 +820,8 @@ export const Desk = routinesPlugin.thing("desk", {
 		callable: method(obj({}), arr(Callable)),
 		templates: method(obj({}), arr(Offered)),
 		template: method(obj({ id: str({ max: 200 }) }), Template),
+		/** The folder as its machine spells it; the machine by name or id. */
+		folder: method(Elsewhere, Location),
 		/** Starts a run of a routine that agents may start; it ends with a message to the calling session. */
 		run: method(obj({ routine: Place, values: Values })),
 	},
@@ -818,7 +829,7 @@ export const Desk = routinesPlugin.thing("desk", {
 		read: { label: messages.message("tickRead"), gives: ["times"], atLeast: viewer },
 		draft: {
 			label: messages.message("tickDraft"),
-			gives: ["read", "accepted", "routines", "callable", "templates", "template", "run"],
+			gives: ["read", "accepted", "routines", "callable", "templates", "template", "folder", "run"],
 			atLeast: viewer,
 			for: "agents",
 		},

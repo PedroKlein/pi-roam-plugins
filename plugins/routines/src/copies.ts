@@ -1,5 +1,6 @@
 // A run's own copy of the code: a git worktree on a new branch, beside the repository its routine works in.
 import type { FolderPath, PersonId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import type { MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
 import type { Copy } from "../contract.ts";
 import { type Reached, reached } from "./machine.ts";
@@ -10,6 +11,8 @@ const SECONDS = 120;
 interface Whose {
 	readonly workspace: WorkspaceId;
 	readonly person: PersonId;
+	/** Without: where new sessions of the workspace work. */
+	readonly at?: Location | undefined;
 }
 
 /**

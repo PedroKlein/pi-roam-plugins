@@ -1,6 +1,8 @@
 // Routines as agents meet them: what a run may use and remember, the draft a person turns on, and a session's wake-ups.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { realpath } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
@@ -233,6 +235,24 @@ it("drafts from a template another plugin brings, with what the agent knows fill
 	);
 
 	assert.deepEqual(draft.starts, [{ kind: "every", minutes: 60 }]);
+});
+
+it("drafts a routine for another folder, on a machine that is there", async () => {
+	const draft = { name: "Papers", prompt: "Read them.", starts: [] };
+
+	const world = await started([
+		script(
+			call("desk__draft", { ...draft, at: { folder: "/nowhere/at/all" } }),
+			call("desk__draft", { ...draft, at: { folder: tmpdir(), machine: "attic" } }),
+			call("desk__draft", { ...draft, at: { folder: tmpdir() } }),
+		),
+		"Drafted.",
+	]);
+
+	const talk = await talkWith(world, await chat(world), "Drafted.");
+	assert.match(talk, /NO .*nowhere/);
+	assert.match(talk, /NO .*You can work on no such machine. Those here: This device/);
+	assert.equal(((await asked(world)).input as Draft).at?.folder, await realpath(tmpdir()));
 });
 
 it("offers agents a person's own template only once that person lends it", async () => {

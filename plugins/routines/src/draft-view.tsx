@@ -1,5 +1,6 @@
 // A routine drafted by an agent, to read: when it starts, what it does, and what it asks for, set apart.
 import { InlineCode } from "@earendil-works/elanor-react";
+import { LocationPicker } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
 import type { Blank, Draft } from "../contract.ts";
 import { CheckLine } from "./check-line.tsx";
@@ -16,7 +17,7 @@ import { dollars, useWords } from "./words.ts";
 export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly runsAs?: string }): ReactNode {
 	const t = useWords();
 	const { starts, zone, prompt, command, rounds, level, bans, tools, memory, needs, minutes, failures, check } = draft;
-	const { blanks, tells, callable, model } = draft;
+	const { blanks, tells, callable, model, at } = draft;
 
 	return (
 		<dl className={styles["draft"]}>
@@ -60,6 +61,14 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 				{model === undefined ? null : <p className={styles["quiet"]}>{`${t("model")}: ${model.model}`}</p>}
 				{rounds > 1 ? <p className={styles["quiet"]}>{t("roundsLine", rounds)}</p> : null}
 			</dd>
+			{at === undefined ? null : (
+				<>
+					<dt>{t("worksIn")}</dt>
+					<dd>
+						<LocationPicker look="row" value={at} workspace={draft.place} />
+					</dd>
+				</>
+			)}
 			<dt>{t("tells")}</dt>
 			<dd>
 				<TellsLine tells={tells} />

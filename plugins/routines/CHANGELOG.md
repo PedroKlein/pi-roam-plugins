@@ -19,6 +19,7 @@
 - Other plugins can bring templates.
 - Up to ten starts for one routine, and a model of its own.
 - Several runs at the same time, up to ten, and a git worktree of its own for each run.
+- A folder of its own for a routine, on this device or another machine that Pi knows.
 - A check, a command that runs before each start: without output there is no run and no cost.
 - A routine can start when something happens in Pi: an agent answers, a session fails, an agent waits for a person, or
   another routine ends.
