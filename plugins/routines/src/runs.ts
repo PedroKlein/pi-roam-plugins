@@ -44,6 +44,9 @@ function newRun(trigger: ThingId | null, start: Start, values: Values = [], aske
 		asker,
 		report: "",
 		told: false,
+		followedAt: 0,
+		copy: null,
+		branch: "",
 	};
 }
 
@@ -90,6 +93,7 @@ export const startedIn = (run: Run, session: SessionId | null): Run => ({
 	session,
 	text: "",
 	startedAt: Date.now(),
+	followedAt: Date.now(),
 });
 
 /** How a run's work can end. */
@@ -111,11 +115,12 @@ export function ended(run: Run, state: Ending, note: string, { cost = run.cost, 
 }
 
 /** `run` as its work goes on, `ms` after the last look. */
-export const goingOn = (run: Run, { state, cost }: Followed, ms: number): Run => ({
+export const goingOn = (run: Run, { state, cost }: Followed, now: number, ms: number): Run => ({
 	...run,
 	state: state === "asks" ? "asks" : "running",
 	workedMs: run.workedMs + (run.state === "asks" ? 0 : ms),
 	askedMs: run.askedMs + (run.state === "asks" ? ms : 0),
+	followedAt: now,
 	cost,
 });
 
@@ -130,6 +135,18 @@ export function overLimit(run: Run, { minutes, dollars }: Pick<Setup, "minutes" 
 	}
 
 	return run.workedMs > minutes * MINUTE ? `Stopped at its limit of ${String(minutes)} minutes` : undefined;
+}
+
+/** Those that begin now, when `atOnce` may go on at the same time: first what a restart cut off, then the oldest. */
+export function nextRuns(runs: readonly Run[], atOnce: number): Run[] {
+	const busy = runs.filter(({ state }) => state === "running" || state === "asks").length;
+
+	const [starting, waiting] = [
+		runs.filter(({ state }) => state === "starting"),
+		runs.filter(({ state }) => state === "waiting"),
+	];
+
+	return [...starting, ...waiting.reverse()].slice(0, Math.max(0, atOnce - busy));
 }
 
 /** How many of the newest ended runs failed in a row. */

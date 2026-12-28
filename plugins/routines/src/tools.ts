@@ -49,6 +49,7 @@ import {
 	WAKE_DAYS,
 	WakeUp,
 } from "../contract.ts";
+import { clashes } from "./at-once.ts";
 import { blankDraft } from "./blank-draft.ts";
 import { blanksProblem } from "./blanks.ts";
 import { AskDraft, theDesk } from "./drafting.ts";
@@ -161,6 +162,18 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				bans: opt(described(arr(str()), "Commands it must never run, by how they start, such as `git push`.")),
 				memory: opt(
 					described(bool(), "Whether its runs keep a note for the next ones, such as what they last saw."),
+				),
+				atOnce: opt(
+					described(
+						int({ min: 1, max: 10 }),
+						"How many runs may go on at the same time; 1 without. Above 1, runs that change files need `apart`.",
+					),
+				),
+				apart: opt(
+					described(
+						bool(),
+						"Each run gets a git worktree of its own, on a new branch, so that nothing it does touches the folder people work in. For runs that change code.",
+					),
 				),
 				needs: opt(described(str({ max: 500 }), "Why it needs what it may use, in a line for the person.")),
 				minutes: opt(
@@ -278,13 +291,19 @@ function filledWith(blanks: readonly Blank[], values: Values): Blank[] {
 	}
 }
 
-function draftProblem({ name, prompt, command, blanks }: Draft): string | undefined {
+function draftProblem(draft: Draft): string | undefined {
+	const { name, prompt, command, blanks } = draft;
+
 	if (name.trim() === "") {
 		return "Give it a `name`.";
 	}
 
-	return (prompt === "") === (command === undefined)
-		? "Give `prompt` or `command`, one of them."
+	if ((prompt === "") === (command === undefined)) {
+		return "Give `prompt` or `command`, one of them.";
+	}
+
+	return clashes(draft)
+		? "Several runs that change files at the same time need their own copy of the code: `apart`."
 		: blanksProblem(blanks);
 }
 

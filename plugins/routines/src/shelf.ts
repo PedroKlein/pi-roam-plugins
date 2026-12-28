@@ -28,8 +28,12 @@ const RowsV1 = routinesPlugin.table("templates", {
 	key: ["person", "id"],
 });
 
-const Rows = evolveTable(RowsV1, (t) =>
+const RowsV2 = evolveTable(RowsV1, (t) =>
 	t.add("lent", bool({ default: false })).index("by_lent", ["lent", "person", "id"]),
+);
+
+const Rows = evolveTable(RowsV2, (t) =>
+	t.json("template", json(Template, { version: 2, migrate: (old) => old as Template })),
 );
 
 /** Enough for agents to choose from. */

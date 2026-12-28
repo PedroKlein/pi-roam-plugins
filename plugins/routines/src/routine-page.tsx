@@ -240,6 +240,13 @@ function Body({
 										)}
 									</li>
 								))}
+								{(setup.atOnce ?? 1) > 1 ? <li>{t("atOnceLine", setup.atOnce ?? 1)}</li> : null}
+								{setup.apart === true ? (
+									<li>
+										<b>{t("apart")}</b>
+										<p className={styles["quiet"]}>{t("apartNote")}</p>
+									</li>
+								) : null}
 							</ul>
 							{draft.model === undefined ? null : (
 								<p className={styles["quiet"]}>{`${t("model")}: ${draft.model.model}`}</p>
@@ -371,7 +378,8 @@ function Head({
 	const { status } = held.data;
 	const { edit, run } = held.can;
 	const paused = status.paused !== null;
-	const busy = held.data.runs.some(({ endedAt }) => endedAt === 0);
+	const going = held.data.runs.filter(({ endedAt }) => endedAt === 0);
+	const busy = going.length >= (held.data.setup.atOnce ?? 1);
 
 	return (
 		<header className={styles["header"]}>

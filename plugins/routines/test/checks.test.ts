@@ -93,6 +93,14 @@ it("starts again only for something new, when it says so", async () => {
 	await runEnds(world, routine, 2);
 });
 
+it("starts no second run for what one under way was told", async () => {
+	const change = { prompt: "", command: "sleep 12", atOnce: 2 };
+	const [world, routine] = await checking({ command: "echo Review 41 waits", changed: true }, change);
+	assert.equal((await anHourOn(world, routine)).said, "go");
+	assert.equal((await anHourOn(world, routine)).said, "nothing");
+	assert.equal((await runsWhen(world, routine, () => true)).length, 1);
+});
+
 it("fails a run whose check fails, and pauses like after any failure", async () => {
 	const [world, routine] = await checking({ command: "cat version.txt", changed: false }, { failures: 1 });
 	const last = await anHourOn(world, routine);

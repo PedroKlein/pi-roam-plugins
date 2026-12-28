@@ -113,6 +113,13 @@ async function fill(label: string, text: string): Promise<void> {
 	await open().call("Input.insertText", { text });
 }
 
+/** Presses the switch of the row that starts with `label`. */
+async function turn(label: string): Promise<void> {
+	await open().evaluate(
+		`[...document.querySelectorAll("[role=dialog] [role=switch]")].find((e) => { let row = e; while (row.innerText.trim() === "") row = row.parentElement; return row.innerText.trim().startsWith(${JSON.stringify(label)}); }).click()`,
+	);
+}
+
 async function say(text: string): Promise<void> {
 	await open().type(BOX, text);
 	await open().click('button[aria-label="Send"]');
@@ -324,6 +331,26 @@ it("runs a command with what each run asks for, and puts the result in the Inbox
 	await browser.screenshot(join(SHOTS, "result.png"));
 	await browser.click("[data-routine-seen]");
 	await gone("[data-routine-seen]");
+	clean();
+});
+
+it("gives several runs their own copies of the code, and says why one got none", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(["Fixed."]);
+	await press("Routines");
+	await press("Build it by hand");
+	await fill("Name", "Fix links");
+	await fill("What it does", "Fix the dead links.");
+	await press("On the machine", "[role=dialog]");
+	await press("Edit files");
+	await fill("Runs at the same time", "2");
+	await reads("[role=dialog]", "need their own copy of the code");
+	await turn("Own copy of the code");
+	await browser.screenshot(join(SHOTS, "at-once.png"));
+	await press("Turn on", "[role=dialog]");
+	await reads("[data-routine-page]", "Up to 2 runs at the same time");
+	await press("Run now");
+	await reads("[data-routine-run-state=failed]", "is in no git repository");
+	await browser.screenshot(join(SHOTS, "at-once-page.png"));
 	clean();
 });
 

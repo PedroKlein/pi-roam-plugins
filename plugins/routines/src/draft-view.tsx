@@ -71,6 +71,8 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 				{command === undefined && tools.length > 0 ? <Codes label={t("tools")} names={tools} /> : null}
 				{memory ? <p>{t("withMemory")}</p> : null}
 				{callable ? <p>{t("callableLine")}</p> : null}
+				{(draft.atOnce ?? 1) > 1 ? <p>{t("atOnceLine", draft.atOnce ?? 1)}</p> : null}
+				{draft.apart === true ? <p>{t("apartNote")}</p> : null}
 			</div>
 			<dt>{t("limits")}</dt>
 			<dd>{t("limitsLine", minutes, command === undefined ? dollars(draft.dollars) : undefined, failures)}</dd>

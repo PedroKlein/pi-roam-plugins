@@ -149,6 +149,23 @@ banned commands and [Guard](../guard/README.md) don't stop it, so read it on the
 A run stops after 30 minutes of work or one dollar, unless you say otherwise. Time spent waiting for your answer doesn't
 count, but a question nobody answers for 8 hours fails the run.
 
+## Several runs at once
+
+A routine does one run at a time, and the next ones wait. **Runs at the same time** lets up to ten go on together, for a
+routine that starts often or that agents ask a lot of.
+
+With **Own copy of the code** each run works in a git worktree of its own, on a new branch from the last commit. Nothing it
+does touches the folder you work in. Runs that change files need this to go on at the same time; those that only read, and
+commands, don't.
+
+- The worktree is beside your repository, as `shop-fix-the-links-1a2b3c4d` for `shop`, on the branch
+  `fix-the-links-1a2b3c4d`. The page of the routine names the branch of each run.
+- What a run commits stays on its branch. Pushing it or opening a pull request is up to the run or to you.
+- A command's worktree goes when it ends, an agent's with its session: a routine keeps the last 20. A worktree with changes
+  that are in no commit is never removed, and a branch only when it has no commit of its own.
+- Deleting the routine leaves its worktrees where they are (`git worktree remove`).
+- With **Memory**, the run that writes last wins.
+
 ## When it pauses itself
 
 When the model fails in the middle of a run, the run goes on once by itself after a minute; a second failure ends it.
@@ -228,7 +245,6 @@ server part. Give each a name of its own, since a second one with the same name 
 - The sidebar's **Routines** page is for people with a role on the whole Pi. Someone invited to one place finds its
   routines there.
 - The page makes and edits routines that run an agent or a command. Those with another plugin's parts are put together in code.
-- A routine does one run at a time, also when several agents start it.
 - Nothing starts from the web, mail or chat yet. That takes a plugin with a `Trigger`.
 - A run that only reads can't list a folder, since Pi's only tool for that is a command.
 - Routines need Pi running. On a Mac that sleeps, they wait until it wakes.

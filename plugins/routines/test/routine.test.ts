@@ -346,7 +346,10 @@ it("lets nobody start its agent past its rules, as somebody else", async () => {
 		as(world, ana, async (ctx) => {
 			const work = withTicks(await held(Agent, routine, ctx), "work");
 
-			return work?.begin({ run: "mine", title: "", text: "", person: world.owner.person, values: [] }, ctx);
+			return work?.begin(
+				{ run: "mine", title: "", text: "", person: world.owner.person, values: [], at: null },
+				ctx,
+			);
 		}),
 		/Only the routine's own clock/,
 	);
