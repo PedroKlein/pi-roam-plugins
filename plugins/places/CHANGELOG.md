@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- With the [Sandboxes](../sandboxes/README.md) plugin, **Runs on** below a workstream's message box says whether the
+  session runs on This device or in a sandbox. A repo named or picked no longer takes the session out of the sandbox
+  that Session defaults ask for, and a new workstream keeps the sandbox of the defaults above it.
 - With the [Coordinator](../coordinator/README.md) plugin, a workstream's message box can also go to its coordinator, and
   its threads are listed below the box. Nothing changes without that plugin.
 - Config folders, imports, exports, clones and lists of repos need Use on This device, whose files and GitHub accounts

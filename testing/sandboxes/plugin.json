@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.sandboxes",
+	"version": "0.0.1",
+	"title": "Sandbox",
+	"description": "A machine that isn't This device, for the tests."
+}

@@ -5,9 +5,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, idOf, ThingsList, until, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	idOf,
+	type PiRoamPrincipal,
+	ThingsList,
+	until,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { makeThing, makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { AgentKind, type LocationChoice, SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	BROWSER_SKIP,
 	DESKTOP,
@@ -20,11 +31,14 @@ import {
 	targetPath,
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
+import { Sandbox } from "../../../testing/sandboxes/contract.ts";
 import { Workstream } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const SANDBOXES = fileURLToPath(new URL("../../../testing/sandboxes/", import.meta.url));
 const FIELD = '[contenteditable="true"]';
 const STARTS_IN = "[data-places-starts-in]";
+const RUNS_ON = "[data-places-runs-on]";
 const LOGIN_SHELL = process.env["SHELL"];
 
 let folder = "";
@@ -51,7 +65,7 @@ beforeEach(async () => {
 	await writeFile(join(folder, "shell"), `#!/bin/sh\ncat "${folder}/repos.json"\n`, { mode: 0o755 });
 	process.env["SHELL"] = join(folder, "shell");
 
-	page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
+	page = await openPage({ plugins: [ROOT, SANDBOXES, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
 
 	[pi, shop] = await page.server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
@@ -83,7 +97,7 @@ afterEach(async () => {
 it("starts in the first repo when the message names none", { skip: BROWSER_SKIP }, async () => {
 	await startsIn("storefront");
 	await say("Make it faster");
-	assert.equal(await sessionFolder(), join(folder, "storefront"));
+	assert.equal((await sessionLocation()).folder, join(folder, "storefront"));
 	noErrors();
 });
 
@@ -94,7 +108,7 @@ it("starts in the repo the message names", { skip: BROWSER_SKIP }, async () => {
 	await page.browser.wait(shows("Named in your message"));
 	await page.browser.screenshot(join(SHOTS, "places-start-named.png"));
 	await send();
-	assert.equal(await sessionFolder(), join(folder, "orders-api"));
+	assert.equal((await sessionLocation()).folder, join(folder, "orders-api"));
 	noErrors();
 });
 
@@ -116,7 +130,7 @@ it(
 		await startsIn("mailer");
 		await pick("storefront");
 		await send();
-		assert.equal(await sessionFolder(), join(folder, "storefront"));
+		assert.equal((await sessionLocation()).folder, join(folder, "storefront"));
 		noErrors();
 	},
 );
@@ -132,7 +146,66 @@ it("doesn't offer a repo that isn't on this machine", { skip: BROWSER_SKIP }, as
 	noErrors();
 });
 
+it("doesn't ask what to run on without a sandbox", { skip: BROWSER_SKIP }, async () => {
+	await startsIn("storefront");
+	assert.equal(await page.browser.evaluate(`document.querySelector("${RUNS_ON}") === null`), true);
+});
+
+it("starts in the sandbox the person picks, in the repo the message names", { skip: BROWSER_SKIP }, async () => {
+	await addSandbox("Sandbox");
+	const go = await addSandbox("Sandbox with Go");
+	await runsOn("This device");
+	await page.browser.type(FIELD, "Fix the retry bug in orders-api");
+	await startsIn("orders-api");
+	await page.browser.click(RUNS_ON);
+	await page.browser.wait(`${item("This device")}?.innerText.includes("In your own folder, the usual one here")`);
+	await page.browser.wait(`${item("Sandbox with Go")}?.innerText.includes("On a copy")`);
+	await page.browser.screenshot(join(SHOTS, "places-runs-on.png"));
+	await page.browser.evaluate(`${item("Sandbox with Go")}.click()`);
+	await runsOn("Sandbox with Go");
+	await startsIn("orders-api");
+	await send();
+	assert.deepEqual(await sessionLocation(), { machine: go, folder: join(folder, "orders-api") });
+	noErrors();
+});
+
+it("keeps the sandbox of the session defaults when a repo is named", { skip: BROWSER_SKIP }, async () => {
+	const sandbox = await addSandbox("Sandbox");
+	await defaultsAt({ kind: "scratch", machine: sandbox });
+	await runsOn("Sandbox");
+	await say("Fix the retry bug in orders-api");
+	assert.deepEqual(await sessionLocation(), { machine: sandbox, folder: join(folder, "orders-api") });
+	noErrors();
+});
+
+it("starts a new workstream in the sandbox of the defaults above it", { skip: BROWSER_SKIP }, async () => {
+	const sandbox = await addSandbox("Sandbox");
+	await defaultsAt({ kind: "scratch", machine: sandbox }, pi);
+	const tools = await makeWorkstream("Tools");
+	await page.open(targetPath([pi, tools], { kind: "workspace", workspace: tools }));
+	await startsIn("storefront");
+	await runsOn("Sandbox");
+	await say("Hi");
+	assert.deepEqual(await sessionLocation(), { machine: sandbox, folder: join(folder, "storefront") });
+	noErrors();
+});
+
+it("offers only the sandbox where This device is disabled", { skip: BROWSER_SKIP }, async () => {
+	const sandbox = await addSandbox("Team sandbox");
+	await defaultsAt({ kind: "scratch", machine: sandbox });
+	await disableThisDevice();
+	await page.browser.wait(shows("the only machine here"));
+	await runsOn("Team sandbox");
+	await page.browser.type(FIELD, "Fix the retry bug in orders-api");
+	await startsIn("orders-api");
+	await page.browser.screenshot(join(SHOTS, "places-only-sandbox.png"));
+	await send();
+	assert.deepEqual(await sessionLocation(), { machine: sandbox, folder: join(folder, "orders-api") });
+	noErrors();
+});
+
 it("fits a phone", { skip: BROWSER_SKIP }, async () => {
+	await addSandbox("Sandbox with Go and Postgres");
 	await page.browser.size(PHONE);
 	await startsIn("storefront");
 	await page.browser.type(FIELD, "Fix the retry bug in orders-api");
@@ -145,6 +218,52 @@ it("fits a phone", { skip: BROWSER_SKIP }, async () => {
 async function startsIn(repo: string): Promise<void> {
 	await page.browser.wait(`document.querySelector("${STARTS_IN} strong")?.textContent === ${JSON.stringify(repo)}`);
 }
+
+async function runsOn(machine: string): Promise<void> {
+	await page.browser.wait(`document.querySelector("${RUNS_ON} strong")?.textContent === ${JSON.stringify(machine)}`);
+}
+
+async function addSandbox(name: string): Promise<MachineId> {
+	return page.server.host.root(async (ctx) => {
+		const own = { workspace: pi, name, input: {}, by: { kind: "person", person: page.as.person } } as const;
+		const { thing } = await makeThing(await ctx.get(Things, {}), Sandbox, own, ctx);
+
+		return thing as string as MachineId;
+	}, context);
+}
+
+async function makeWorkstream(name: string): Promise<WorkspaceId> {
+	return page.server.host.root(async (ctx) => {
+		const by = { kind: "person", person: page.as.person } as const;
+		const input = { repos: ["github.com/acme/storefront"] };
+
+		return (await makeWorkspace(await ctx.get(Things, {}), Workstream, { workspace: pi, name, input, by }, ctx))
+			.workspace;
+	}, context);
+}
+
+async function defaultsAt(location: LocationChoice, workspace = shop): Promise<void> {
+	await asOwner(async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace, kind: SessionDefaultsKind.name, from: "" });
+		const { rows } = await until(list, (all) => all.rows.some(({ from }) => from === null), ctx);
+		const thing = idOf(SessionDefaultsKind, rows.find(({ from }) => from === null) ?? assert.fail());
+		assert.ok(thing);
+		const defaults = withTicks(await ctx.get(SessionDefaultsKind.contract, { workspace, thing }), "edit");
+		await (defaults ?? assert.fail()).setFields({ location }, ctx);
+	});
+}
+
+async function disableThisDevice(): Promise<void> {
+	const { thing } = await page.server.host.root(async (ctx) => ctx.get(OneThing, { kind: ThisDevice.name }), context);
+
+	await asOwner(async (ctx) => {
+		const place = withTicks(await ctx.get(Workspace, { workspace: shop }), "hide");
+		await (place ?? assert.fail()).hideThing({ thing: thing.value, shown: false }, ctx);
+	});
+}
+
+const asOwner = async (work: (ctx: Ctx<PiRoamPrincipal>) => Promise<void>): Promise<void> =>
+	(await page.server.client(page.as, context)).root(work, context);
 
 async function pick(repo: string): Promise<void> {
 	await page.browser.click(STARTS_IN);
@@ -163,8 +282,8 @@ async function send(): Promise<void> {
 	await page.browser.wait(shows("On it."));
 }
 
-/** The folder the session on the page works in. */
-async function sessionFolder(): Promise<string | undefined> {
+/** Where the session on the page works. */
+async function sessionLocation(): Promise<{ readonly machine: string; readonly folder: string }> {
 	const session = (await page.browser.evaluate<string>("location.pathname")).split("/").at(-1) as WorkspaceId;
 
 	return page.server.host.root(async (ctx) => {
@@ -174,7 +293,7 @@ async function sessionFolder(): Promise<string | undefined> {
 		assert.ok(thing);
 		const agent = await ctx.get(AgentKind.contract, { workspace: session, thing });
 
-		return (await until(agent.location, (at) => at !== null, ctx))?.folder;
+		return (await until(agent.location, (at) => at !== null, ctx)) ?? assert.fail();
 	}, context);
 }
 

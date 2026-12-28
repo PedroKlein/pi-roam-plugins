@@ -49,6 +49,7 @@ import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, rem
 import { MemoryTexts } from "./src/memory-text.ts";
 import { fingerprintOf, instructionsItem, parsePlaceFile, type WantedLink } from "./src/place-file.ts";
 import { livePlace, server } from "./src/roam.ts";
+import { isSandbox, reposInSandboxes } from "./src/sandbox.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
 import { checkThisDevice, mayUseThisDevice } from "./src/this-device.ts";
@@ -341,7 +342,7 @@ export default defineFacet((host) => {
 				remove: async ({ repo }, ctx) => change((all) => all.filter((r) => r !== repo), ctx),
 				local: async ({ query }, ctx) => {
 					if (!(await mayUseThisDevice(workspace, caller, ctx))) {
-						return [];
+						return caller.kind === "person" ? reposInSandboxes(workspace, repos.value, caller, ctx) : [];
 					}
 
 					const q = query.toLowerCase();
@@ -787,7 +788,10 @@ function startThings(input: { readonly configFolder?: string; readonly instructi
 		: [{ kind: ConfigKind, name: "Config folder", input: { folder }, fixed: true }];
 }
 
-/** Session defaults starting in the first of `repos` that is local; none when none is (the defaults above apply). */
+/**
+ * Session defaults starting in the first of `repos` that is local, in the sandbox of the defaults above if they have
+ * one; none when no repo is local (the defaults above apply).
+ */
 async function startDefaults(
 	parent: WorkspaceId,
 	repos: readonly string[],
@@ -812,12 +816,14 @@ async function startDefaults(
 	}
 
 	const above = await nearestDefaults(parent, ctx);
+	const usual = above.location?.kind === "folder" ? above.location.location.machine : above.location?.machine;
+	const machine = usual !== undefined && (await isSandbox(parent, usual, ctx)) ? usual : device;
 
 	return {
 		model: above.model,
 		location: {
 			kind: "folder",
-			location: await placedLocation(parent, { machine: device, folder: first.path }, ctx),
+			location: await placedLocation(parent, { machine, folder: first.path }, ctx),
 		},
 		shared: above.shared,
 		opensWith: above.opensWith,

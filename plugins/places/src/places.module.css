@@ -95,9 +95,27 @@
 	gap: 4px;
 }
 
-.startsIn [data-places-starts-in] {
+.startsIn :is([data-places-starts-in], [data-places-runs-on]) {
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
+}
+
+.onlyMachine {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding-inline: 8px;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.onlyMachine svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+.machine {
+	display: grid;
 }
 
 .columns {
