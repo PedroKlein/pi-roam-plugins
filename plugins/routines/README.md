@@ -214,7 +214,8 @@ the routine pauses and asks. A template doesn't carry the folder, since that is 
 A folder on **Sandbox**, from the [Sandboxes](../sandboxes/README.md) plugin, gives each run a new container with its own
 copy of the code, so several runs can go on there at the same time without **Own copy of the code**. Only one agent per
 run can work there: a routine with a command, several steps, an "only if" check or a start from what a command prints
-isn't saved. Starts from GitHub work, and `gh` is asked on this device.
+isn't saved. Starts from GitHub work, and `gh` is asked on this device. In a place where this device is disabled they can't
+look, and the routine's page says so.
 
 ## Several runs at once
 
