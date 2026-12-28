@@ -106,7 +106,8 @@ function runSection(setupOf: () => Setup | undefined, notesOf: () => string | un
 				...(setup.apart === true && level !== "read" ? [APART] : []),
 				...(tools.length === 0 ? [] : [`Other tools you may use: ${tools.join(", ")}.`]),
 				...(bans.length === 0 ? [] : [`Never run: ${bans.join(", ")}.`]),
-				`At the end call ${finish} with what came out, in one line, or that there was nothing to do.`,
+				`At the end say what came out, in a codemode script: \`await tools.${finish}({ result: "done", note: "<in one line>" })\`. ` +
+					'`result` is "nothing" when there was nothing to do, and "failed" when it couldn\'t be done.',
 				...(memory
 					? [
 							`Keep what the next run has to know with ${agentTool(Rules.name, "remember")}; it replaces the note.`,

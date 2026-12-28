@@ -4,6 +4,7 @@ import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, PickRow, RowList, SheetFrame, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
 import { type Draft, type DraftAnswer, Making } from "../contract.ts";
+import { clashes } from "./at-once.ts";
 import { valuesProblem } from "./blanks.ts";
 import { FillFields } from "./blanks-field.tsx";
 import { DraftFields } from "./draft-fields.tsx";
@@ -15,8 +16,8 @@ import { useWords } from "./words.ts";
 const NO_READ = [] as const;
 
 /** Whether `draft` says all a routine needs, but for its blanks. */
-export const isWhole = ({ name, prompt, command }: Draft): boolean =>
-	name.trim() !== "" && (command ?? prompt).trim() !== "";
+export const isWhole = (draft: Draft): boolean =>
+	draft.name.trim() !== "" && (draft.command ?? draft.prompt).trim() !== "" && !clashes(draft);
 
 export function DraftSheet({
 	first,
