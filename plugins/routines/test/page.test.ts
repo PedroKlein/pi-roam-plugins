@@ -306,6 +306,17 @@ it("makes a routine of a template with its blanks filled in", { skip: BROWSER_SK
 	clean();
 });
 
+it("names the repository of a template that starts from GitHub", { skip: BROWSER_SKIP }, async () => {
+	await at([]);
+	await press("Routines");
+	await press("Templates");
+	await press("Use", "[data-routine-template='Build an issue']");
+	await fill("Repository, as owner/name", "acme/shop");
+	await press("Turn on", "[role=dialog]");
+	await reads("[data-routine-page]", "For each new issue in acme/shop with the label build");
+	clean();
+});
+
 it("runs a command with what each run asks for, and puts the result in the Inbox", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(["Not asked."]);
 	await press("Routines");
