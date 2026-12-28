@@ -8,7 +8,14 @@ import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, Workspace, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	BACKGROUND_CONTEXT as context,
+	editor,
+	participant,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { callAnswer, person } from "@earendil-works/pi-roam/v1/testing";
 import { Endless, PaperAdded, Reindex } from "../../../testing/routine-parts/contract.ts";
@@ -451,3 +458,12 @@ for (const { name, when, zone, since, starts } of [
 		});
 	});
 }
+
+it("lets an Editor of the place make a routine, and no Participant", async () => {
+	const world = await started();
+	const ana = await person(world.server, { name: "Ana", in: [world.place], role: editor }, context);
+	const ben = await person(world.server, { name: "Ben", in: [world.place], role: participant }, context);
+
+	await save(world, "on", draftIn(world), ana);
+	await assert.rejects(save(world, "on", draftIn(world), ben), /may not make a routine/);
+});

@@ -2,7 +2,7 @@ import { constant, contribute, defineFacet } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { RoutineTemplates } from "../../plugins/routines/contract.server.ts";
 import { LEAST } from "../../plugins/routines/contract.ts";
-import { Endless, PaperAdded, Reindex } from "./contract.ts";
+import { Endless, PaperAdded, Reindex, Remark } from "./contract.ts";
 import { partsPlugin } from "./plugin.ts";
 
 export default defineFacet((host) => {
@@ -26,6 +26,8 @@ export default defineFacet((host) => {
 			},
 		]);
 	});
+
+	thingServer(host, Remark, { implement: () => ({}) });
 
 	thingServer(host, PaperAdded, {
 		implement: () => ({

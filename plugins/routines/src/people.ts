@@ -2,12 +2,13 @@
 import {
 	type Ctx,
 	callerKeyOf,
+	mayMake,
 	type PersonId,
 	type PiRoamPrincipal,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { People, type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
-import type { Who } from "../contract.ts";
+import { Routine, type Who } from "../contract.ts";
 
 export type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -15,13 +16,13 @@ export async function whoIs(person: PersonId, ctx: ServerCtx): Promise<Who> {
 	return (await (await ctx.get(People, {})).named({ person }, ctx)) ?? { person, name: "" };
 }
 
-/** Whether `person` may make things in `place` now, which running a routine there takes. */
+/** Whether `person` may make a routine in `place` now, which running one there takes too. */
 export async function mayMakeIn(place: WorkspaceId, person: PersonId, ctx: ServerCtx): Promise<boolean> {
 	const things = await ctx.get(Things, {});
 	const callerKey = callerKeyOf({ kind: "person", person });
 	const answer = await things.answerOf({ workspace: place, thing: place, callerKey }, ctx);
 
-	return answer?.ticks.includes("make") === true;
+	return mayMake(answer?.makes ?? [], Routine);
 }
 
 /** Runs `work` as `who` would from their page, so every check is theirs. */
