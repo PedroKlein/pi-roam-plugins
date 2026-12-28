@@ -1,11 +1,14 @@
 // One pet on the page: it lives its life, brings what its errand is, takes a poke or a stroke, and does what it is told.
 import type { RequestView, SelectionRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import { useLinks } from "@earendil-works/pi-roam/v1/web";
 import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import type { Act, Busy, Owned, Place, Post, Said } from "../contract.ts";
+import type { Act, Busy, Job, Owned, Place, Post, Said } from "../contract.ts";
+import { useShown } from "./around.ts";
 import { useHear, useThoughts } from "./brain-here.ts";
 import { ChatNote } from "./chat-note.tsx";
 import { useHands } from "./hands.ts";
+import { cardFor, JobNote, type Shown } from "./jobs.tsx";
 import { isSecret } from "./memory.ts";
 import { AskNote, Badge, ToldNote } from "./notes.tsx";
 import { orderIn } from "./orders.ts";
@@ -15,6 +18,7 @@ import { Posed } from "./posed.tsx";
 import { freeSpot, isOutOfTheWay, othersOn, petOnPage } from "./room.ts";
 import { anyOf, type Freedom, msOf, useRoutine } from "./routine.ts";
 import { type Ended, sessionStateOf } from "./runs.ts";
+import { areAlike, type Spot, spotsFor, wishIn } from "./spots.ts";
 import { spriteSize } from "./sprite.tsx";
 import type { Part } from "./talking.ts";
 import { CHEER, PONDER, PURR, pokeOf, REST, RUN, SIGH, trickOf } from "./tricks.ts";
@@ -87,6 +91,12 @@ export interface ResidentProps {
 	readonly onLater: () => void;
 	readonly onPost: (change: Partial<Post>) => void;
 	readonly onTold: (ended: Ended) => void;
+	/** Everything that waits for the person, also what another pet brings. */
+	readonly asked: readonly RequestView[];
+	/** The sessions and places the person can mean. */
+	readonly spots: readonly Spot[];
+	/** It will tell when a run in this session ends. */
+	readonly onPromise: (session: WorkspaceId) => void;
 	/** For that long; wakes it with 0. */
 	readonly onSleep: (ms: number) => void;
 	readonly onLearn: (trick: Trick) => void;
@@ -127,9 +137,14 @@ export function Resident(props: ResidentProps): ReactNode {
 		onLearn,
 		onForget,
 		onVisit,
+		asked,
+		spots,
+		onPromise,
 	} = props;
 
 	const t = useWords();
+	const links = useLinks();
+	const here = useShown();
 	const { pet } = owned;
 	const without = post?.without ?? NOTHING;
 	const worn = useMemo(() => withoutParts(pet, without), [pet, without]);
@@ -148,6 +163,10 @@ export function Resident(props: ResidentProps): ReactNode {
 	const [acts, setActs] = useState<readonly Doing[]>([]);
 	const [learned, setLearned] = useState<Trick>();
 	const [draft, setDraft] = useState("");
+	/** What its note shows instead of the chat. */
+	const [job, setJob] = useState<Shown>();
+	/** Its chat is open although it brings a question. */
+	const [isAside, setAside] = useState(false);
 	const [talk, setTalk] = useState<readonly Said[]>([]);
 	const [said, say] = useForAWhile<string>(SAID_MS);
 	const [isObeying, obey] = useForAWhile<true>(OBEYS_MS);
@@ -170,7 +189,8 @@ export function Resident(props: ResidentProps): ReactNode {
 
 	const { hasThought, takeThought } = useThoughts({ pet, memory }, thinks ? watched : undefined, scene);
 
-	const isChatting = open === "pressed" && (isFree || errand.kind === "asleep");
+	const isAsking = errand.kind === "ask" || errand.kind === "nap";
+	const isChatting = open === "pressed" && (isFree || errand.kind === "asleep" || (isAsking && isAside));
 	const isActing = acts.length > 0;
 	const isHeld = !isActing && ((open === "pressed" && !hasOrder) || (isReached && isFree));
 
@@ -516,6 +536,51 @@ export function Resident(props: ResidentProps): ReactNode {
 		}
 	}, [visits]);
 
+	const goThere = (to: Spot, words?: string) => {
+		setJob({ kind: "there", to, from: spots.find(({ workspace }) => workspace === here), say: words });
+		links.open({ kind: "workspace", workspace: to.workspace });
+	};
+
+	const goToOneOf = (found: readonly Spot[], words?: string) => {
+		const [only, more] = found;
+
+		if (only === undefined) {
+			answer(t("cantFind"));
+		} else if (more === undefined) {
+			goThere(only, words);
+		} else {
+			setJob({ kind: "which", among: found });
+		}
+	};
+
+	/** Says that something is the person's to do, and brings them to it. */
+	const offer = (where: string) => {
+		const [question, more] = asked;
+		const [named] = spotsFor(where, spots);
+		const to = named ?? spots.find(({ workspace }) => workspace === question?.workspace);
+
+		if (named === undefined && more !== undefined) {
+			setJob({ kind: "waits" });
+		} else {
+			setJob({ kind: "offer", to: to?.workspace === here ? undefined : to });
+		}
+	};
+
+	const take = (wanted: Job, text: string, words: string | undefined) => {
+		const { do: what, where = "" } = wanted;
+
+		if (what === "waits") {
+			setJob({ kind: "waits" });
+		} else if (what === "open") {
+			goToOneOf(spotsFor(where, spots), words);
+		} else if (what === "offer") {
+			// A model may name another session than the person did.
+			offer(areAlike(where, text) ? where : "");
+		} else {
+			setJob(cardFor(wanted, text, spots, here === "inbox" ? undefined : here));
+		}
+	};
+
 	const tell = async (text: string) => {
 		setTalk((before) => [...before, { who: "person", text } as const].slice(-TALK_KEPT));
 
@@ -525,6 +590,7 @@ export function Resident(props: ResidentProps): ReactNode {
 			others.map(({ name }) => name),
 		);
 
+		const wish = order === undefined ? wishIn(text, spots) : undefined;
 		const mine = ++orders.current;
 		giveUp();
 
@@ -541,6 +607,14 @@ export function Resident(props: ResidentProps): ReactNode {
 		} else if (order !== undefined) {
 			answer(anyOf([t("okay"), t("onMyWay"), t("yesBoss")]));
 			start(order);
+		} else if (wish !== undefined) {
+			if (wish.kind === "waits") {
+				setJob(wish);
+			} else if (wish.kind === "offer") {
+				offer(wish.where);
+			} else {
+				goToOneOf(wish.among);
+			}
 		} else if (thinksIn === undefined) {
 			say(t("cantThink"));
 		} else {
@@ -583,21 +657,36 @@ export function Resident(props: ResidentProps): ReactNode {
 			}
 
 			answer(told.say);
+
+			if (told.job !== undefined) {
+				take(told.job, text, told.say);
+			}
+
 			start(isShown ? told.acts : [...told.acts, { trick: made.name }]);
 		}
 	};
 
-	const waiting = errand.kind === "ask" || errand.kind === "nap" ? errand.asked : NONE;
+	const waiting = isAsking ? errand.asked : NONE;
 
 	const poke = (at: number) => {
-		if (waiting.length > 0 || errand.kind === "told" || errand.kind === "meet") {
+		if (errand.kind === "told" || errand.kind === "meet") {
 			onOpen(!isOpen);
+
+			return;
+		}
+
+		setAside(waiting.length > 0 && isOpen);
+
+		if (waiting.length > 0 && !isOpen) {
+			onOpen(true);
 
 			return;
 		}
 
 		const count = at - pokes.at < POKES_MS ? pokes.count + 1 : 1;
 		setPokes({ count, all: pokes.all + 1, at });
+		// A message that wasn't sent is never lost.
+		setJob((before) => (before?.kind === "card" ? before : undefined));
 		onOpen(true);
 
 		if (isFree && !isActing) {
@@ -647,7 +736,7 @@ export function Resident(props: ResidentProps): ReactNode {
 	const leaveOff = useEffectEvent((event: Event) => {
 		const isOutside = !(event.target instanceof Node) || body.current?.contains(event.target) !== true;
 
-		if (event instanceof KeyboardEvent ? event.key === "Escape" : isChatting && isOutside) {
+		if (event instanceof KeyboardEvent ? event.key === "Escape" : isChatting && isOutside && job?.kind !== "card") {
 			onOpen(false);
 		}
 	});
@@ -673,6 +762,22 @@ export function Resident(props: ResidentProps): ReactNode {
 		const line = isFree ? own : undefined;
 
 		const isOnItsWay = isActing && !shown.isThere;
+
+		if (isChatting && job !== undefined) {
+			return (
+				<JobNote
+					asked={asked}
+					onClose={() => {
+						onOpen(false);
+					}}
+					onGo={goThere}
+					onSend={onPromise}
+					onShow={setJob}
+					shown={job}
+					spots={spots}
+				/>
+			);
+		}
 
 		if (isChatting) {
 			return (

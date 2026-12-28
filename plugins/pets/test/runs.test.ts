@@ -1,7 +1,7 @@
 // Which runs a pet tells of, from the sessions' list before and after.
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import type { SelectionRow } from "@earendil-works/pi-roam/v1";
+import type { SelectionRow, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import type { Owned } from "../contract.ts";
 import { keeperOf } from "../src/care.ts";
@@ -32,6 +32,16 @@ it("says nothing of short runs, stopped ones, and those before it looked", () =>
 	assert.deepEqual(runs.ended(list(0, 10), MINUTE / 2), []);
 	runs.ended(list(1, 10), MINUTE);
 	assert.deepEqual(runs.ended(list(0, 10), 5 * MINUTE), []);
+});
+
+it("tells of a short run when it said it would, once", () => {
+	const runs = new Runs();
+	runs.ended(list(0, 1), 0);
+	runs.promise("copy" as WorkspaceId);
+	runs.ended(list(1, 1), 10);
+	assert.deepEqual([runs.ended(list(0, 20), 20)[0]?.name], ["Copy"]);
+	runs.ended(list(1, 20), 30);
+	assert.deepEqual(runs.ended(list(0, 40), 40), []);
 });
 
 it("tells of a failure however short, once", () => {

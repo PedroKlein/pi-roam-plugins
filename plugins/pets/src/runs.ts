@@ -12,6 +12,8 @@ export interface Ended {
 	readonly minutes: number;
 	/** Why it failed; none when it finished. */
 	readonly failed: string | undefined;
+	/** The person's pet said that it would tell. */
+	readonly isPromised: boolean;
 }
 
 interface Seen {
@@ -26,7 +28,13 @@ const NEW: Seen = { since: undefined, answeredAt: 0, hasFailed: false };
 /** Follows the list: `ended` answers the runs that ended since it was last called, short ones only when they failed. */
 export class Runs {
 	readonly #seen = new Map<string, Seen>();
+	readonly #promised = new Set<string>();
 	#hasLooked = false;
+
+	/** Tells of the next end of a run in `session`, however short. */
+	promise(session: WorkspaceId): void {
+		this.#promised.add(session);
+	}
 
 	ended(rows: readonly SelectionRow[], now: number): readonly Ended[] {
 		const isNews = this.#hasLooked;
@@ -54,12 +62,18 @@ export class Runs {
 
 			const ms = now - (before.since ?? now);
 			// A stopped run ends with neither a new answer nor a failure.
-			const hasFinished = ms >= LONG_MS && summary.answeredAt > before.answeredAt;
+			const isPromised = this.#promised.has(row);
+			const hasFinished = (ms >= LONG_MS || isPromised) && summary.answeredAt > before.answeredAt;
 			const failed = hasFailed && !before.hasFailed ? (summary.reason ?? "") : undefined;
 
-			return hasFinished || failed !== undefined
-				? [{ session: row as WorkspaceId, name, place: parent, minutes: Math.round(ms / LONG_MS), failed }]
-				: [];
+			if (!hasFinished && failed === undefined) {
+				return [];
+			}
+
+			this.#promised.delete(row);
+			const minutes = Math.round(ms / LONG_MS);
+
+			return [{ session: row as WorkspaceId, name, place: parent, minutes, failed, isPromised }];
 		});
 	}
 }

@@ -204,6 +204,17 @@ describe("pets on the server", () => {
 		]);
 	});
 
+	it("ask the model again when it wants to start work without saying which", async () => {
+		const job = { do: "start", message: "Fix the cart test." };
+
+		h.respond([
+			fauxAssistantMessage([fauxText('{"job":{"do":"start"}}')]),
+			fauxAssistantMessage([fauxText(JSON.stringify({ job }))]),
+		]);
+
+		assert.deepEqual(await hear("Get someone to fix the cart test"), { acts: [], job });
+	});
+
 	it("only meet in a session both may open", async () => {
 		const session = sessionOf(h.workspace);
 
