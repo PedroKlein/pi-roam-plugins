@@ -56,6 +56,13 @@ export const Rest = obj({
 });
 export type Rest = Static<typeof Rest>;
 
+/**
+ * The file a gateway is kept in, on Pi's machine (`path` `""`: none), the providers it names that aren't here, and why it
+ * can't be used now (`""`: it can).
+ */
+export const SettingsFile = obj({ path: str(), missing: arr(str()), problem: str() });
+export type SettingsFile = Static<typeof SettingsFile>;
+
 /** What a failed request says of its provider: it hit a limit, or it is failing for now. */
 export const Failure = obj({ kind: oneOf("limit", "transient"), reason: str({ max: 500 }), retryAfterMs: opt(int()) });
 export type Failure = Static<typeof Failure>;
@@ -87,7 +94,7 @@ export const GatewayKind = gatewayPlugin.thing("gateway", {
 	implements: ModelProvider,
 	version: 1,
 	make: { atLeast: editor, for: "people" },
-	state: { setup: Setup, resting: arr(Rest) },
+	state: { setup: Setup, resting: arr(Rest), file: SettingsFile },
 	methods: {
 		route: method(obj({ alias: Alias, tried: arr(ProviderId) }), NextRoute),
 		report: method(obj({ provider: ProviderId, failure: Failure })),
@@ -106,6 +113,8 @@ export const GatewayKind = gatewayPlugin.thing("gateway", {
 		/** Leaves `provider` alone until its limit would reset. */
 		rest: method(OfProvider),
 		wake: method(OfProvider),
+		/** Keeps the gateway in the file at `path`: what it holds, or a new one with the setup as it is (`""`: in no file). */
+		keepIn: method(obj({ path: str({ max: 1000 }) })),
 	},
 	ticks: {
 		run: {
@@ -114,7 +123,7 @@ export const GatewayKind = gatewayPlugin.thing("gateway", {
 			gives: ["route", "report"],
 			atLeast: viewer,
 		},
-		look: { label: messages.message("tickLook"), gives: ["setup", "resting"], atLeast: viewer },
+		look: { label: messages.message("tickLook"), gives: ["setup", "resting", "file"], atLeast: viewer },
 		configure: {
 			label: messages.message("tickConfigure"),
 			gives: [
@@ -130,6 +139,7 @@ export const GatewayKind = gatewayPlugin.thing("gateway", {
 				"wake",
 			],
 		},
+		keep: { label: messages.message("tickFile"), for: "people", gives: ["look", "keepIn"] },
 	},
 	input: obj({}),
 });

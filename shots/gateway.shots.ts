@@ -1,7 +1,7 @@
 import { cp, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { it, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
@@ -165,6 +165,28 @@ it("a session on an alias, the aliases and the providers", async (t) => {
 	await press('[data-gateway-open="Bedrock"]');
 	await at.browser.settled('[role="dialog"]');
 	await shot("provider");
+});
+
+it("the settings file", async (t) => {
+	const { at, open } = await gateway(t, 480);
+	const { shot, press, reads, type } = at;
+	const folder = await folderNamed(t, "dotfiles");
+	const home = process.env["HOME"];
+	process.env["HOME"] = dirname(folder);
+
+	t.after(() => {
+		process.env["HOME"] = home;
+	});
+
+	await open();
+	await openAlias(at);
+	await press("[data-gateway-file]");
+	await at.browser.settled('[role="dialog"]');
+	await type("input[data-gateway-file-path]", "~/dotfiles/gateway.json");
+	await at.browser.enter();
+	await reads("~/dotfiles/gateway.json", "[data-gateway-file]");
+	await at.browser.wait(`document.querySelector('[role="dialog"]') === null`);
+	await shot("file");
 });
 
 it("the aliases on a phone", async (t) => {

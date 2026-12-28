@@ -67,6 +67,39 @@ line to see those providers in order, with the model each runs and how it is. Fr
 
 <img src="./images/phone.webp" alt="The aliases on a phone" width="300">
 
+## Keep it in a file
+
+Press **Settings file** at the top of the gateway's page and give a path on Pi's machine, such as
+`~/my-setup/gateway.json`. The gateway then lives in that file, ready to commit. If the file exists, its settings
+replace the gateway's; if not, it is made from them.
+
+![The gateway's page with its settings file at the top](images/file.webp)
+
+```json
+{
+  "order": ["Work", "Personal", "OpenRouter"],
+  "reserve": ["OpenRouter"],
+  "resets": { "Work": "utc-day" },
+  "aliases": {
+    "heavy-1": { "Work": "gpt-5", "Personal": "gpt-5" }
+  }
+}
+```
+
+To share it, commit the file in your dotfiles. On another machine, add a **Model gateway**, press **Settings file** and
+give the path there: it takes the settings from the file. The file can be a link, as Stow makes them: Roam reads and
+writes the file it points to.
+
+- `order` and `aliases` are required. `resets` takes `utc-hour`, `utc-day` or `utc-month`; a provider without one is
+  tried again after an hour.
+- A change on the page is written to the file. A change to the file, such as a `git pull`, shows on the page. The
+  gateway never commits.
+- Providers go by the name they have in Roam. One that isn't on this Pi is skipped and stays in the file, so the same file
+  works on Pis with different sign-ins. To share a file, give your providers the same names on each Pi. Two providers with the same name can't be told apart: rename one.
+- While the file is broken or gone, the last good settings stay in use, the page says why, and changes are refused.
+- Sign-ins, keys, the pin and rests are never in the file. Provider and model names are: mind them in a public repo.
+- Only a person with Admin on the gateway chooses the file. **Stop using this file** keeps the settings and the file.
+
 ## Settings
 
 | Setting | Does |

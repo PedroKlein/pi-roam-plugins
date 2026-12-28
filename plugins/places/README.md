@@ -169,7 +169,9 @@ Agents can also make places: `pedroklein__places__profile__make`, `pedroklein__p
 
 ## Limits
 
-- `repos` (which uses `gh` for GitHub) and the config folder are read on the Pi's own machine (This device).
+- `repos` (which uses `gh` for GitHub) and the config folder are read on the Pi's own machine (This device). Choosing a
+  config folder, importing, exporting and searching GitHub need Use on it. People and agents without it can still name
+  repos: these are listed, but not cloned.
 - The index answers only places the caller may see, with their current names. A session's agents are present only in
   their session, so for them it answers every place outside a Private one, and the places their session sits in.
 - A model changed by hand on a profile reaches the workstreams below at the next apply, not at once.

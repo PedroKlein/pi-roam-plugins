@@ -106,7 +106,8 @@ function track(): CodeModeTool {
 		name: agentTool(ToolsKind.name, "track"),
 		description:
 			"Adds `repo` (a URL or host/owner/repo) to your workstream's repos, cloning it with `repos clone` if it " +
-			"isn't on this machine. Answers `{ path }`, its folder.",
+			"isn't on this machine. Answers `{ path }`, its folder: empty, and nothing cloned, when your session may not " +
+			"use Pi's machine.",
 		parameters: obj({ repo: described(str({ min: 3, max: 500 }), "A repo URL or host/owner/repo.") }),
 		structuredOutputSchema: obj({ path: str() }),
 		execute: async ({ repo }, _api, context) =>
@@ -142,7 +143,8 @@ function reference(): CodeModeTool {
 		description:
 			"Adds `repo` (a URL or host/owner/repo) to your workstream's references, with `reason`: a repo kept on this " +
 			"machine for reading (an API, a library, docs), not worked on. Clones it with `repos clone` if it isn't " +
-			"here; adding it again updates the reason. Answers `{ path }`, its folder. Give `workstream` (another " +
+			"here; adding it again updates the reason. Answers `{ path }`, its folder: empty, and nothing cloned, when your " +
+			"session may not use Pi's machine. Give `workstream` (another " +
 			"workstream's id, from search or your prompt) instead of `repo` to reference that workstream: its repos " +
 			"then show in your prompt. Give `url` and `name` instead to reference a page (a ticket project, a wiki page, " +
 			"a dashboard) that every session here needs; one a single task needs belongs in the memory. " +

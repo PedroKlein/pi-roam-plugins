@@ -3,8 +3,27 @@
 	font: var(--semantic-typography-ui-primary);
 }
 
+.head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px 16px;
+	min-block-size: 32px;
+	margin-block-end: 2px;
+}
+
+.head .file {
+	flex-shrink: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: end;
+	white-space: normal;
+}
+
 .title {
-	margin: 0 0 6px;
+	margin: 0;
 	font-size: 1.25rem;
 	font-weight: var(--semantic-font-weight-ui-emphasis);
 	line-height: 1.3;
