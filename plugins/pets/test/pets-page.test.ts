@@ -325,7 +325,7 @@ it("goes to another pet, and never stands in one", { skip: BROWSER_SKIP }, async
 		const [one, other] = ["Pip", "Bolt"].map((name) => document.querySelector(\`[data-pet=\${name}][data-ground^=${ground}]\`));
 		const apart = Math.abs((one?.getBoundingClientRect().left ?? 0) - (other?.getBoundingClientRect().left ?? 0));
 		const isStill = document.querySelectorAll("[data-pet] [data-mood=walk]").length === 0;
-		return one && other && isStill && apart > one.offsetWidth / 2 && apart < one.offsetWidth * 1.5;
+		return one && other && isStill && apart > one.offsetWidth * 0.69 && apart < one.offsetWidth * 1.5;
 	})()`;
 
 	await tell("come here", "Bolt");

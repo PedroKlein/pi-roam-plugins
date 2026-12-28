@@ -28,6 +28,8 @@ const ASIDE_LOOKS = 2;
 const HELD = 0.5;
 /** Pi shows who is there at the message box's top right corner. */
 const CLEAR = 100;
+/** How much of its picture two pets keep between them. */
+const APART = 0.7;
 const SAID_MS = 9000;
 const POKES_MS = 4000;
 const OBEYS_MS = 3 * 60_000;
@@ -172,8 +174,8 @@ export function Resident(props: ResidentProps): ReactNode {
 
 	const stepAside = useEffectEvent(() => {
 		const near = othersOn(body.current, ground.name);
-		const isIn = (spot: number) => near.some((other) => Math.abs(other.x - spot) < width / 2);
-		const isInAnother = near.some((other) => other.isFirst && Math.abs(other.x - x) < width / 2);
+		const isIn = (spot: number) => near.some((other) => Math.abs(other.x - spot) < width * APART);
+		const isInAnother = near.some((other) => other.isFirst && Math.abs(other.x - x) < width * APART);
 		const isBlocking = isInAnother || (seat === undefined && !isOutOfTheWay(floor, x, { width, height }));
 		blocked.current = isBlocking ? blocked.current + 1 : 0;
 
