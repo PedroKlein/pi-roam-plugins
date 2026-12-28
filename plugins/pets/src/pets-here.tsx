@@ -79,6 +79,8 @@ function Residents(props: {
 	const [napUntil, setNapUntil] = useState(0);
 	const isNapping = useBefore(napUntil);
 	const waiting = questions === "off" || isAsleep ? NONE : asked;
+	/** The pet everyone starts with, once it is kept: it goes on living where it is. */
+	const [keptId, setKept] = useState<string>();
 	const [open, setOpen] = useOpenNote(isNapping ? undefined : waiting.at(-1));
 	const meeting = useMeeting(pets, places, rows, isAsleep || grounds.box.name !== "box");
 
@@ -145,7 +147,7 @@ function Residents(props: {
 			return of(open.asked) === id ? "itself" : undefined;
 		}
 
-		return open.pet === id ? "pressed" : undefined;
+		return open.pet === keyOf(id) ? "pressed" : undefined;
 	};
 
 	const wayOf = (errand: Errand): Way => {
@@ -186,6 +188,8 @@ function Residents(props: {
 		return { slot: row.findIndex(({ owned }) => owned.id === id), isAlone: row.length === 1 };
 	};
 
+	const keyOf = (id: string) => (id === keptId ? "" : id);
+
 	const learn = ({ id, pet, place }: Owned, trick: Trick) => {
 		const others = (pet.tricks ?? []).filter(({ name }) => name !== trick.name);
 		const tricks = [...others, trick].slice(-TRICKS_MAX);
@@ -193,6 +197,7 @@ function Residents(props: {
 		void saving.overlap(async (ctx) => mine.keep({ id: kept, pet: { ...pet, tricks }, place }, ctx));
 
 		if (kept !== id) {
+			setKept(kept);
 			post(kept, { ...postOf(id), pet: kept });
 		}
 	};
@@ -204,14 +209,14 @@ function Residents(props: {
 					errand={errand}
 					grounds={grounds}
 					isOver={isOver}
-					key={owned.id}
+					key={keyOf(owned.id)}
 					freedom={freedomOf(free, postOf(owned.id))}
 					onLater={() => {
 						setNapUntil(Date.now() + LATER_MS);
 						setOpen(undefined);
 					}}
 					onOpen={(isOpen) => {
-						setOpen(isOpen ? owned.id : undefined);
+						setOpen(isOpen ? keyOf(owned.id) : undefined);
 					}}
 					onPost={(change) => {
 						post(owned.id, change);

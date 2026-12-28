@@ -6,6 +6,8 @@ import type { Ground } from "./walk.ts";
 
 const LEAST_WIDE = 1.2;
 const LEAST_HIGH = 14;
+/** How much of a pet's picture it fills when it doesn't jump. */
+const HEADROOM = 0.7;
 const TRIES = 7;
 const WATCH_MS = 250;
 const LEDGE = "ledge-";
@@ -100,11 +102,13 @@ export function useWorld({ width, height }: Size): World {
 
 		const timer = setInterval(watch, WATCH_MS);
 		document.addEventListener("scroll", watch, { capture: true, passive: true });
+		window.addEventListener("resize", watch);
 
 		return () => {
 			cancelAnimationFrame(frame);
 			clearInterval(timer);
 			document.removeEventListener("scroll", watch, { capture: true });
+			window.removeEventListener("resize", watch);
 		};
 	}, [seated, width, height]);
 
@@ -117,23 +121,25 @@ export function useWorld({ width, height }: Size): World {
 		seat,
 		look: useCallback(() => ledges({ width, height }).map(({ ground }) => ground), [width, height]),
 		seek: (where, isTold) => {
-			const others = ledges({ width, height }).filter(({ element }) => element !== last.current);
+			const all = ledges({ width, height }).filter(
+				({ element }) => where === "top" || where === "around" || isInRail(element) === (where === "sessions"),
+			);
 
-			const found = others
-				.filter(
-					({ element }) => where === "top" || where === "around" || isInRail(element) === (where === "sessions"),
-				)
-				.map((ledge) => ({ ledge, offset: freeSpot(ledge.ground, { width, height }) }))
-				.filter(({ offset }) => isTold || offset !== undefined);
+			const others = all.filter(({ element }) => element !== last.current);
+			const open = isTold && others.length === 0 ? all : others;
 
-			const [best] =
+			const sorted =
 				where === "top" || where === "sessions"
-					? found.toSorted((a, b) => b.ledge.ground.bottom - a.ledge.ground.bottom)
-					: shuffled(found);
+					? open.toSorted((a, b) => b.ground.bottom - a.ground.bottom)
+					: shuffled(open);
+
+			const best = isTold
+				? sorted[0]
+				: sorted.find(({ ground }) => freeSpot(ground, { width, height }) !== undefined);
 
 			if (best !== undefined) {
-				const { ledge, offset } = best;
-				sit(ledge, offset ?? ledge.ground.right - ledge.ground.left - width);
+				const { left, right } = best.ground;
+				sit(best, freeSpot(best.ground, { width, height }) ?? right - left - width);
 			}
 
 			return best !== undefined;
@@ -165,7 +171,7 @@ function ledges({ width, height }: Size): readonly Ledge[] {
 	for (const element of document.body.querySelectorAll("*")) {
 		const rect = element.getBoundingClientRect();
 
-		if (rect.width < width * LEAST_WIDE || rect.height < LEAST_HIGH || rect.top < height) {
+		if (rect.width < width * LEAST_WIDE || rect.height < LEAST_HIGH || rect.top < height * HEADROOM) {
 			continue;
 		}
 
@@ -192,7 +198,7 @@ function groundOf(element: Element, height: number): Ground | undefined {
 		return undefined;
 	}
 
-	if (top < height * 0.75 || top > window.innerHeight - LEAST_HIGH) {
+	if (top < height * HEADROOM || top > window.innerHeight - LEAST_HIGH) {
 		return undefined;
 	}
 
@@ -237,8 +243,8 @@ function freeSpot({ left, right, bottom }: Ground, { width, height }: Size): num
 	const floor = window.innerHeight - bottom;
 
 	return shuffled(Array.from({ length: TRIES }, (_try, at) => Math.round((room * at) / (TRIES - 1)))).find((offset) =>
-		[0.3, 0.5, 0.7].every((across) =>
-			[0.15, 0.4, 0.62].every((up) => isBare(left + offset + width * across, floor - height * up)),
+		[0.2, 0.35, 0.5, 0.65, 0.8].every((across) =>
+			[0.06, 0.18, 0.3, 0.42, 0.54, 0.64].every((up) => isBare(left + offset + width * across, floor - height * up)),
 		),
 	);
 }

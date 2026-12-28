@@ -31,7 +31,7 @@ export const messages = petsPlugin.messages({
 		onMyWay: "On it.",
 		yesBoss: "If I must.",
 		cantGetThere: "I can't get up there from here.",
-		cantThink: "That went over my head. Try: come here, climb the sessions list, dance, stay.",
+		cantThink: "My mind is blank. I do know: come here, climb the sessions list, dance, stay.",
 		callOver: "Call pets over",
 		sendHome: "Send pets home",
 		yours: "Yours",

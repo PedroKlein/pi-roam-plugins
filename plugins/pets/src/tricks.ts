@@ -104,6 +104,19 @@ export function pokeOf(pet: Pet, count: number): Trick {
 	}
 }
 
+/** Waits for a thought. */
+export const PONDER: Trick = {
+	name: "ponder",
+	times: 8,
+	steps: [
+		{ ms: 1800, turn: -4 },
+		{ ms: 1400, left: true, turn: -4 },
+	],
+};
+
+/** Stops whatever it was at. */
+export const REST: Trick = { name: "rest", steps: [{ ms: 150 }] };
+
 export const PURR: Trick = {
 	name: "petted",
 	times: 3,

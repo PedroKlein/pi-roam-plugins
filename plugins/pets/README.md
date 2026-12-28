@@ -47,7 +47,7 @@ A click also opens a small chat above it. Tell it what you want:
 ![The cat on the first session of the sidebar, with its small chat open](images/chat.webp)
 
 It understands these by itself, at once. Anything else goes to the model of the session on your screen, or of the one you
-used last: "tell me how it's going", "hide behind the code block", "juggle three oranges". When you ask for a movement
+used last: "how is it going?", "juggle three oranges", "do a moonwalk with a top hat". When you ask for a movement
 it doesn't know, it makes one up, with what it needs to hold or wear for it. The new trick is kept with the pet, so it
 knows it from then on, and takes it along when you share the pet.
 

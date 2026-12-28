@@ -155,6 +155,9 @@ it("does what it is told", { skip: BROWSER_SKIP }, async () => {
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box][data-doing=free]")`);
 	await tell("dance!");
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-trick=dance] [data-mood=done]")`);
+	await tell("jump");
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-trick=jump]")`);
+	await browser.wait(`document.querySelector("[data-pet=Pip] [data-mood=calm]:not([data-trick=jump] *)")`);
 	await setTimeout(500);
 	await browser.call("Page.reload");
 	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box]")`);
@@ -178,7 +181,8 @@ it("climbs the sessions list, and falls when what it sits on goes away", { skip:
 
 	await browser.wait(`(() => {
 		const { bottom } = document.querySelector("[data-pet=Pip]").getBoundingClientRect();
-		return [...document.querySelectorAll("[data-coding-item]")].some((row) => Math.abs(row.getBoundingClientRect().top - bottom) < 2);
+		const isStill = document.querySelector("[data-pet=Pip] [data-mood=calm]") !== null;
+		return isStill && Math.abs(document.querySelector("[data-coding-item]").getBoundingClientRect().top - bottom) < 2;
 	})()`);
 
 	await browser.screenshot(join(SHOTS, "pets-list.png"));
@@ -225,14 +229,18 @@ it("asks the session's model what it doesn't understand, and learns a new trick"
 	};
 
 	const wrong = JSON.stringify({ acts: [], learned: { ...juggle, colours: [] } });
-	const right = JSON.stringify({ say: "Behold.", acts: [{ go: "box" }], learned: juggle });
+	const right = JSON.stringify({ say: "Behold.", acts: [{ go: "sessions" }], learned: juggle });
 	const { browser } = await at(DESKTOP, [wrong, `Sure:\n${right}`]);
+	await browser.wait(`document.querySelector("[data-pet=Pip]")`);
+	await watchLeaps();
 	await tell("juggle some oranges for my demo");
 	await browser.wait(`document.querySelector("[data-pet=Pip]").innerText.includes("Behold.")`);
-	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground=box] [data-trick=juggle]")`);
+	await browser.wait(`document.querySelector("[data-pet=Pip][data-ground^=ledge] [data-trick=juggle]")`);
 	await browser.screenshot(join(SHOTS, "pets-juggle.png"));
 
 	await mine((pets) => pets.some(({ tricks }) => tricks?.[0]?.name === "juggle"));
+	await setTimeout(1000);
+	assert.deepEqual(await browser.evaluate("window.leaps"), []);
 
 	assert.deepEqual(browser.errors, []);
 });

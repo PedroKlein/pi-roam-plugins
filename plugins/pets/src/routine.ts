@@ -21,6 +21,7 @@ const MOOD: Record<Doing, Mood> = {
 const LINE_MS = 6000;
 /** Between something it did and its next idea. */
 const PAUSE_MS = 2000;
+const SETTLE_MS = 350;
 const TYPING_MS = 4000;
 
 /** How it looks while it does what it feels like, and for how long. */
@@ -88,6 +89,14 @@ export function msOf({ steps, times = 1 }: Trick): number {
 	return times * steps.reduce((sum, { ms }) => sum + ms, 0);
 }
 
+/** What brings a pet back to where `trick` began when that ends elsewhere. */
+function backFrom(trick: Trick): readonly Beat[] {
+	const { by, stretch, turn = 0, left } = trick.steps.at(-1) ?? {};
+	const step: Step = { ms: SETTLE_MS, mood: "walk", turn, ...(left === undefined ? {} : { left }) };
+
+	return by === undefined && stretch === undefined ? [] : [{ step, trick }];
+}
+
 /** What `pet` does now. */
 export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 	const { freedom, isHeld, start, isUp, hasNews } = life;
@@ -102,9 +111,9 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 	const isWaiting = freedom === "still" || isStill || isHeld || beat !== undefined;
 
 	const perform = (trick: Trick) => {
-		const once = trick.steps.map((step) => ({ step, trick }));
+		const rounds = Array.from({ length: trick.times ?? 1 }, () => trick.steps.map((step) => ({ step, trick })));
 		setIdle(({ at }) => ({ mood: "calm", at }));
-		setBeats(isStill ? [] : Array.from({ length: trick.times ?? 1 }, () => once).flat());
+		setBeats(isStill ? [] : [...rounds.flat(), ...backFrom(trick)]);
 	};
 
 	useEffect(() => {

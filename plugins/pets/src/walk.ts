@@ -260,7 +260,7 @@ export function useWalk(
 		}
 
 		if (isHeld && !isStill) {
-			going.current = held(after(going.current, performance.now()), next);
+			going.current = held(after(ridden(going.current, was.ground, ground), performance.now()), next);
 			go();
 
 			return;
@@ -269,7 +269,12 @@ export function useWalk(
 		going.current =
 			isStill || document.hidden
 				? standing(next)
-				: planned(ridden(going.current, was.ground, ground), next, { grounds, isMoved, width, pet });
+				: planned(isLedge(ground.name) ? ridden(going.current, was.ground, ground) : going.current, next, {
+						grounds,
+						isMoved,
+						width,
+						pet,
+					});
 
 		go();
 	}, [ground, x, mood, left, look, grounds, width, pet, isStill, isHeld, go]);
@@ -540,7 +545,7 @@ function ridden(going: Going, was: Ground, is: Ground): Going {
 	const [leg] = going.legs;
 	const isOnIt = leg === undefined || leg.kind === "stand" || leg.kind === "walk";
 
-	if (!isLedge(is.name) || was.name !== is.name || going.ground !== is.name || !isOnIt) {
+	if (was.name !== is.name || going.ground !== is.name || !isOnIt) {
 		return going;
 	}
 

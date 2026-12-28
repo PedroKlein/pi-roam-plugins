@@ -28,7 +28,8 @@ const PLAY =
 	"assistant, in the language the person writes. Answer with one JSON value and nothing else.";
 
 const ASK_MUSE = `Say three things, each about something particular that you see, such as a file, a bug, a decision or a long
-wait. Each at most 90 characters. Funny is good, wrong is not: claim only what you see. Never repeat a secret, a key, a
+wait. Each at most 90 characters. Funny is good, wrong is not: claim only what you see. The agent
+does the work and the person asks for it. Never repeat a secret, a key, a
 name of a person or a number of money. An encouraging word is welcome when things go badly.
 
 [{ "say": "...", "feels": "happy" | "sorry" | "curious" }, ...]`;
@@ -41,12 +42,13 @@ acts, in order, at most 8, each one of:
 - { "go": "box" } the message box, "home" the foot of the sidebar, "corner" the window's lower left corner,
   "sessions" up into the list of sessions, "top" as high as it gets, "chat" onto something in the chat, "around" wherever
   you like. You walk, hop and climb there by yourself.
-- { "trick": "name" } one of the tricks you know, or the one you make up now.
+- { "trick": "name" } one of the tricks you know.
 - { "be": "stay" } stop walking about, "free" do as you like again, "asleep" sleep for an hour, "awake".
 
 You can't work on the code, answer for the person or press anything: say so in your own way when they ask.
 
-Only when they want a movement you don't know, make up a trick. It is added to what you know, so give it a short name:
+When they ask for a movement, an act or a costume you don't know, always make up a trick, however silly: you can juggle,
+fish or play the drums. Never refuse one or say that you can't. It is added to what you know, so give it a short name:
 
 { "name", "says"?, "parts"?, "colours"?, "times"?, "steps": [{ "ms", "mood"?, "by"?, "turn"?, "stretch"?, "left"? }] }
 
@@ -61,7 +63,11 @@ Only when they want a movement you don't know, make up a trick. It is added to w
 - parts: what you wear or hold meanwhile, such as a hat, a guitar or a ball, drawn on your grid as in your drawing:
   { "name", "at": [x, y], "rows": ["..aa..", ".aaaa."] } with a letter per pixel, "frames": [rows, rows] to make it move, or
   "oval": [w, h] or "box": [w, h] with "colour": "a". x goes right and y down from your upper left corner; there are 6
-  more pixels at each side and 11 above you. Put a hat on your head and a thing in front of you, not across your eyes.
+  more pixels at each side and 11 above you, so y may go down to -11. <your_body> says where your head, eyes and sides
+  are. A hat is centred on the middle, as wide as your head, and its last row touches the top of your head. A thing you
+  hold is beside or below your face, never across your eyes. Things that fly change place from frame to frame: give each
+  of three balls its own part. Nothing smaller than 3 by 3 pixels, round things with cut corners; a line is drawn around
+  everything by itself. No black or very dark colours: the page may be dark.
 - colours: [{ "key": "a", "hex": "#rrggbb" }] for those parts, with keys your drawing doesn't use.`;
 
 export const Think = defineTask<Wanted, { phase: "think" }, { readonly value: unknown; readonly error?: string }>({
@@ -224,12 +230,38 @@ function askOf(wanted: Wanted, messages: readonly Message[]): string {
 
 	return [
 		...seen,
-		...(drawing === undefined ? [] : [told("your_drawing", drawing)]),
+		...(drawing === undefined
+			? []
+			: [told("your_drawing", drawing), told("your_body", bodyOf(JSON.parse(drawing) as Drawn))]),
 		told("tricks_you_know", tricks.join(", ")),
 		told("you_talked", talk.map((line) => `[${line.who}] ${line.text}`).join("\n")),
 		ASK_HEAR,
 		told("the_person_tells_you", text),
 	].join("\n\n");
+}
+
+/** Where the parts of `pet` are, which models are bad at reading from pixels. */
+function bodyOf({ size, parts }: Pick<Drawn, "size" | "parts">): string {
+	const [width = 1, height = 1] = size;
+
+	const boxes = parts.map(({ name, at: [x = 0, y = 0], rows, frames, oval, box, mirror }) => {
+		const shown = rows ?? frames?.[0];
+		const [wide = 1, high = 1] = shown === undefined ? (oval ?? box ?? []) : [shown[0]?.length ?? 1, shown.length];
+		const other = mirror === true ? ` and x ${String(width - x - wide)} to ${String(width - x - 1)}` : "";
+
+		return `${name}: x ${String(x)} to ${String(x + wide - 1)}${other}, y ${String(y)} to ${String(y + high - 1)}`;
+	});
+
+	const [top = 0] = parts
+		.filter(({ oval, box }) => (oval ?? box) !== undefined)
+		.map(({ at }) => at[1] ?? 0)
+		.sort((a, b) => a - b);
+
+	return [
+		`You are ${String(width)} wide and ${String(height)} high; your middle is x ${String(Math.floor(width / 2))}.`,
+		`The top of your head is around y ${String(top)}.`,
+		...boxes,
+	].join("\n");
 }
 
 function endOf(messages: readonly Message[]): string {

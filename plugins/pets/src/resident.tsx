@@ -14,7 +14,7 @@ import { freeSpot, isOutOfTheWay } from "./room.ts";
 import { anyOf, type Freedom, msOf, useRoutine } from "./routine.ts";
 import type { Ended } from "./runs.ts";
 import { spriteSize } from "./sprite.tsx";
-import { PURR, pokeOf, trickOf } from "./tricks.ts";
+import { PONDER, PURR, pokeOf, REST, trickOf } from "./tricks.ts";
 import { type Ground, type Grounds, useWalk } from "./walk.ts";
 import { useWords } from "./words.ts";
 import { type Aloft, useWorld } from "./world.ts";
@@ -282,12 +282,15 @@ export function Resident(props: ResidentProps): ReactNode {
 			answer(anyOf([t("okay"), t("onMyWay"), t("yesBoss")]));
 			setActs(order);
 		} else if (thinksIn === undefined) {
-			answer(t("cantThink"));
+			say(t("cantThink"));
 		} else {
+			perform(PONDER);
 			const told = await hear(thinksIn, pet, { text, talk: [...talk], scene: scene() });
 
+			perform(REST);
+
 			if (told === undefined) {
-				answer(t("cantThink"));
+				say(t("cantThink"));
 
 				return;
 			}
