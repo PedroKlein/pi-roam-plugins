@@ -1,0 +1,72 @@
+// Every text a person reads.
+import { sandboxesPlugin } from "./plugin.ts";
+
+const counted = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
+
+export const messages = sandboxesPlugin.messages({
+	en: {
+		tickSee: "See",
+		tickEdit: "Change",
+		tickBring: "Bring work back",
+		tickReach: "Work inside",
+		sandbox: "Sandbox",
+		box: "Session's sandbox",
+		about: "Every session that picks it gets a container of its own.",
+		image: "Image",
+		imageHint: "A shell and git have to be in it.",
+		setup: "Setup",
+		setupHint: "Runs once, as root, before any code is there. Pi keeps the result.",
+		start: "Start",
+		startHint:
+			"Runs each time a sandbox starts, in the folder of the code. For what has to be running, such as a database.",
+		also: "Also copy",
+		alsoHint: "Files git ignores, one a line. The agent can read them.",
+		copies: "Start on a copy of a folder of This device",
+		returns: "Bring the work back as a branch each time it stops",
+		anyone: "Everyone who works in a session may bring its work back, also without access to This device",
+		copiesHint:
+			"Whoever may use this sandbox can then copy any Git repository there. Without it, every session starts empty.",
+		cpus: "CPUs",
+		memory: "GB memory",
+		stops: "minutes without work, then it stops",
+		limitsHint: "For each session.",
+		code: "Code",
+		save: "Save",
+		tryIt: "Try it",
+		tried: "It works. The image is ready.",
+		trying: "Preparing the image. The first time can take minutes.",
+		badMaking: "Give an image, and numbers above zero.",
+		inSandbox: (folder: string) => `${folder}, in a sandbox`,
+		emptySandbox: "An empty sandbox",
+		gettingReady: "getting ready",
+		notStarted: "couldn't start",
+		making: "Getting ready. The first time can take minutes.",
+		failed: "It couldn't start. The next message tries again.",
+		running: "Running",
+		stopped: "Stopped. The next message starts it again, with its files.",
+		only: (commits: number, files: number) =>
+			commits === 0
+				? `${counted(files, "changed file", "changed files")} only the sandbox has`
+				: `${counted(commits, "commit", "commits")} only the sandbox has`,
+		onlyText: "Bringing it back makes a branch in your folder and changes nothing you have open.",
+		nothingNew: "Nothing to bring back",
+		nothingNewText: "Your folder has all the sandbox has.",
+		looking: "Looking…",
+		notSeen: "What the sandbox has can't be read now",
+		added: "Added",
+		changed: "Changed",
+		deleted: "Deleted",
+		more: (count: number) => `and ${counted(count, "more file", "more files")}`,
+		bringBack: "Bring back",
+		seeChanges: "See changes",
+		broughtBack: "Brought back to branch",
+		machine: "The machine",
+		imageSetUp: (image: string) => `${image}, set up once`,
+		runsOn: "Runs on",
+		runsOnDocker: "This device, with Docker",
+		limits: "Limits",
+		limitsValue: (cpus: number, memory: number) => `${counted(cpus, "CPU", "CPUs")}, ${String(memory)} GB memory`,
+		stopsLabel: "Stops",
+		stopsValue: (minutes: number) => `After ${counted(minutes, "minute", "minutes")} without work`,
+	},
+});

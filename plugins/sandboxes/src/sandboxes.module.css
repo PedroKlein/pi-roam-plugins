@@ -1,0 +1,184 @@
+.pane,
+.settings {
+	box-sizing: border-box;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.pane {
+	block-size: 100%;
+	padding: 20px 24px 32px;
+	overflow: auto;
+}
+
+.pane > * + * {
+	margin-block-start: 16px;
+	padding-block-start: 16px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.pane h2,
+.pane h3,
+.pane p,
+.settings p {
+	margin: 0;
+}
+
+.pane h2,
+.pane h3,
+.field strong {
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.head > svg {
+	flex: none;
+	font-size: 26px;
+	color: var(--semantic-color-text-link);
+}
+
+.head h2 {
+	overflow-wrap: anywhere;
+}
+
+.quiet,
+.facts dt {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.pane code,
+.mono {
+	font-family: var(--semantic-font-family-code);
+}
+
+.pane section > * + * {
+	margin-block-start: 10px;
+}
+
+.brought {
+	display: flex;
+	gap: 8px;
+	overflow-wrap: anywhere;
+}
+
+.brought > svg {
+	flex: none;
+	margin-block-start: 3px;
+	color: var(--semantic-color-text-positive);
+}
+
+.files {
+	display: grid;
+	gap: 4px;
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+.files li {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+}
+
+.files abbr {
+	flex: none;
+	inline-size: 14px;
+	color: var(--semantic-color-text-secondary);
+	text-decoration: none;
+}
+
+.files code {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	direction: rtl;
+	text-align: end;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.added,
+.removed {
+	flex: none;
+	min-inline-size: 36px;
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+
+.added {
+	color: var(--semantic-color-text-positive);
+}
+
+.removed {
+	color: var(--semantic-color-text-negative);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: minmax(72px, 100px) 1fr;
+	gap: 8px;
+	align-items: baseline;
+	margin: 0;
+}
+
+.facts dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.settings {
+	container-type: inline-size;
+	display: grid;
+	gap: 16px;
+}
+
+.field {
+	display: grid;
+	gap: 8px 24px;
+	padding-block: 16px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.numbers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 20px;
+}
+
+.checks {
+	display: grid;
+	gap: 10px;
+	align-content: start;
+}
+
+.number,
+.check {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.number input {
+	inline-size: 64px;
+}
+
+@container (width >= 36rem) {
+	.field {
+		grid-template-columns: 220px minmax(0, 1fr);
+	}
+}

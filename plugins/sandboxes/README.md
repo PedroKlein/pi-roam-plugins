@@ -1,0 +1,152 @@
+# Sandboxes
+
+A session in a sandbox works in a container of its own, on a copy of your code. The agent can install, delete and break
+what it wants there. Your folder stays as it is until you bring the work back, as a branch.
+
+![A session in a sandbox: beside the chat, the one commit only the sandbox has, and Bring back](images/sandbox.webp)
+
+## When it helps
+
+- **Let an agent run free.** It can't touch your files, your keys or your other programs.
+- **Several sessions on one repo.** Each has its own copy, its own ports and its own installed packages.
+- **A clean machine.** The code runs on the image you choose, not on what your computer happens to have.
+
+For a quick question about your code, a normal session starts faster.
+
+## Install
+
+[Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/sandboxes`. It needs no other plugin.
+
+It does need [Docker](https://docs.docker.com/get-started/get-docker/) on the device Pi runs on: Docker Desktop, OrbStack
+and Colima all work, as long as `docker ps` does in your terminal.
+
+## Start a session in one
+
+1. Open a project and press **Change folder**.
+2. Choose **Sandbox** under Other machines.
+3. Type or browse to the folder of your code, or choose **Scratch folder** to start empty.
+
+![Choosing the folder /tmp/webshop on the machine Sandbox](images/pick.webp)
+
+The first message makes the container and copies the folder: the last commit, the branches, and the changes you haven't
+committed. The very first time, Docker also has to get the image, which can take minutes. The Sandbox tab says so.
+
+To start every session of a place this way, choose the same in its settings, under **Session defaults**.
+
+In a project, the row marked **Current** at the top of the list is still your own folder on This device.
+
+## Bring the work back
+
+The **Sandbox** button under the message box opens a tab with what only the sandbox has. **Bring back** puts it on a new
+branch in your folder, such as `sandbox/round-the-basket-total`. It changes no file you have open and doesn't switch
+branches. What the agent didn't commit comes along as one more commit.
+
+Changes you hadn't committed yourself stay out of it, as your folder has them already. If the agent worked on the same
+file, the branch has yours in it too: commit or stash your own before you switch to it.
+
+<img src="./images/brought.webp" alt="After Bring back: the name of the branch in your folder" width="420">
+
+Bring back again later, and the new commits go on the same branch. If you changed that branch yourself in the meantime, they
+get a branch with a new name.
+
+## Settings
+
+Open **Sandbox** in Pi's settings. You can add more sandboxes, in any place, for example one for each kind of project.
+
+![The settings: image, setup, files to copy, limits, and where the code comes from](images/settings.webp)
+
+| Setting | What it is for |
+| --- | --- |
+| Image | Any Linux image with a shell and git in it, for Intel or ARM. |
+| Setup | A script that installs what is missing. It runs once, and every new session starts from the result. |
+| Start | A script that runs each time a sandbox starts, in the folder of the code, for what has to be running. |
+| Also copy | Files git ignores that the code needs, such as `.env.test`. The agent can read them. |
+| Limits | CPUs and memory of each session, and after how many quiet minutes it stops. |
+| Code | Whether sessions may start on a copy of a folder of This device, whether their work comes back by itself each time they stop, and who may bring it back. |
+
+**Try it** prepares the image and shows what went wrong, before you save. A change is for new sessions: those you have keep
+what they started with.
+
+### One with a database
+
+Make a second sandbox, say "With Postgres", and pick it for the sessions that need one. **Setup** installs it:
+
+```sh
+apt-get update && apt-get install -y postgresql
+```
+
+**Start** has it running before the agent begins:
+
+```sh
+service postgresql start
+su postgres -c "createuser --superuser root && createdb root"
+psql -c "alter role root password 'root'"
+```
+
+`psql` then works as it is, and an app connects to `postgres://root:root@localhost/root`.
+
+Each session then has a database of its own, which begins empty each time the sandbox starts. To keep one, have Postgres
+store it below `/work`, next to the code.
+
+### A place where every session has to use one
+
+A default can be changed for a single session. To rule that out, choose the sandbox under **Session defaults** of the
+place, then **Disable here** on This device. Other choices are refused, and a session whose sandbox can't start can't
+run anything. Editors of the place can enable This device again.
+
+Bringing work back needs access to This device. For such a place, switch on **Everyone who works in a session may bring
+its work back** in the sandbox's settings.
+
+## Routines in a sandbox
+
+With the [Routines](../routines/README.md) plugin, choose a folder on **Sandbox** as the routine's own folder. Each run then
+gets a new container. Switch on **Bring the work back as a branch each time it stops** in the sandbox's settings, and what a
+run made waits for you as a branch.
+
+This is for routines whose work an agent does. A command or an "only if" check of a routine can't run in a sandbox.
+
+## When it stops
+
+After 30 minutes without work the container is thrown away. The files in `/work` and in the home folder `/root` stay, and
+the next message starts it again with them. Programs that were running are gone, and so is what was installed anywhere
+else: put that in the setup script. An open terminal keeps a sandbox running.
+
+When a session is deleted, its files stay for a week. A copy of its last state is also kept in your repository when it
+stops, so you can still get it after that:
+
+```sh
+git for-each-ref refs/sandbox/kept
+git branch rescued refs/sandbox/kept/<session>
+```
+
+## With several people
+
+- Whoever may use a sandbox can copy any Git repository of This device into it. To allow someone a sandbox but not your
+  repositories, make one with **Code** switched off. Each session then starts empty.
+- Making a sandbox that copies needs access to This device. So does bringing work back, unless the sandbox's settings
+  allow it to everyone who works in the session.
+- Everyone who can read the session sees what the sandbox has.
+
+## On a phone
+
+<img src="./images/phone.webp" alt="The Sandbox tab on a phone" width="300">
+
+## What keeps the agent in
+
+The agents of the session lose access to This device, also when they ask for it by name. If Docker isn't running or the
+image can't be had, the agent's commands fail and say why. They never run on your computer instead.
+
+A container is a good fence against mistakes, not against someone who attacks it on purpose:
+
+- It shares the kernel with your computer, or with Docker's virtual machine on a Mac.
+- It can reach the internet and your local network. What you copy in can be sent out.
+- Other machines you added to Pi, such as SSH hosts, stay reachable for the agent if they were before.
+
+## Limits
+
+- The folder has to be in a Git repository with at least one commit.
+- Submodules and files kept with Git LFS aren't copied.
+- The agent can't push or open pull requests from inside: it has none of your keys. Bring the work back first.
+- Pi doesn't remove old images. `docker image ls pi-sandbox` lists them, and `docker image prune -a` removes all that no
+  container uses.
+- It uses the Docker of the device Pi runs on. Other computers and clusters aren't supported yet.
