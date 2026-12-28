@@ -30,9 +30,11 @@ import {
 	Things,
 	thingServer,
 } from "@earendil-works/pi-roam/v1/server";
+import { RoutineTemplates } from "../contract.server.ts";
 import {
 	Agent,
 	AllRoutines,
+	type Callable,
 	Check,
 	CommandLine,
 	Desk,
@@ -44,9 +46,11 @@ import {
 	RoamEvent,
 	Routine,
 	Rules,
+	type Run,
 	Schedule,
 	type Setup,
 	type Starting,
+	type Template,
 	type When,
 	type Who,
 } from "../contract.ts";
@@ -54,10 +58,12 @@ import { routinesPlugin } from "../plugin.ts";
 import { blanksProblem, valuesProblem } from "./blanks.ts";
 import { type Part, thingOf, thingsOf } from "./parts.ts";
 import { asPerson, mayMakeIn, type ServerCtx, whoIs } from "./people.ts";
+import { isEnded } from "./runs.ts";
 import { localZone, nextAfter } from "./schedule.ts";
 import { checked } from "./schedules.ts";
 import { Shelf } from "./shelf.ts";
 import { maySpeakIn } from "./telling.ts";
+import { SHIPPED } from "./templates.ts";
 
 const TIMES = 3;
 const HANDLED = 200;
@@ -77,12 +83,15 @@ export function serveDesk(host: FacetHost<PiRoamPrincipal>): void {
 		(_params, _principal, { person }, self) => {
 			const runtime = self.registry(ServerRuntime);
 			const shelf = self.get(Shelf, {});
+			const brought = self.registry(RoutineTemplates);
 
 			return {
 				kept: self.derive([self.liveQuery(shelf.kept.of, { person }, { first: KEPT_MAX })], ([{ rows }]) => [
 					...rows,
 				]),
-				keep: async (template, ctx) => shelf.keep({ person, template }, ctx),
+				brought: self.derive([brought], ([templates]) => [...templates]),
+				keep: async (kept, ctx) => shelf.keep({ person, ...kept }, ctx),
+				lend: async (loan, ctx) => shelf.lend({ person, ...loan }, ctx),
 				drop: async ({ id }, ctx) => shelf.drop({ person, id }, ctx),
 				save: async (answer, ctx) => saveAs(runtime.value, await whoIs(person, ctx), answer, ctx),
 				times: async (times) => Promise.resolve(nextTimes(times)),
@@ -103,6 +112,15 @@ export function serveDesk(host: FacetHost<PiRoamPrincipal>): void {
 		implement: ({ thing, caller, self }) => {
 			const handled = HandledValue.at(self, thing);
 			const runtime = self.registry(ServerRuntime);
+			const brought = self.registry(RoutineTemplates);
+			const shelf = self.get(Shelf, {});
+
+			/** Every template an agent may draft from, by an id that stays. */
+			const offered = async (ctx: ServerCtx): Promise<ReadonlyMap<string, Template>> =>
+				new Map([
+					...(await shelf.lent({}, ctx)).map(({ id, template }) => [id, template] as const),
+					...[...brought.value, ...SHIPPED].map((template) => [template.name, template] as const),
+				]);
 
 			return {
 				times: async (times) => Promise.resolve(nextTimes(times)),
@@ -136,6 +154,21 @@ export function serveDesk(host: FacetHost<PiRoamPrincipal>): void {
 
 					return runtime.value.host.root(async (root) => listedFor(caller.session, root), ctx);
 				},
+				callable: async (_args, ctx) =>
+					caller.kind === "agent"
+						? runtime.value.host.root(async (root) => callableFor(caller.session, root), ctx)
+						: [],
+				templates: async (_args, ctx) =>
+					[...(await offered(ctx))].map(([id, { name, about, blanks }]) => ({ id, name, about, blanks })),
+				template: async ({ id }, ctx) => {
+					const template = (await offered(ctx)).get(id);
+
+					if (template === undefined) {
+						throw invalid("args", "There is no such template. The list of templates has their ids.");
+					}
+
+					return template;
+				},
 				run: async ({ routine, values }, ctx) => {
 					if (caller.kind !== "agent") {
 						throw forbidden("A person starts a run on the routine's page.");
@@ -144,11 +177,10 @@ export function serveDesk(host: FacetHost<PiRoamPrincipal>): void {
 					const { session } = caller;
 
 					return runtime.value.host.root(async (root) => {
-						const { name, parent } = (await root.get(Workspace, { workspace: session })).info.value;
-						const above = parent === null ? null : (await root.get(Workspace, { workspace: parent })).info.value;
+						const { name } = (await root.get(Workspace, { workspace: session })).info.value;
 
 						// Otherwise two routines could start each other for ever.
-						if (above?.kind === Routine.name) {
+						if (await isRun(session, root)) {
 							throw forbidden("A run can't start another one. A routine can start when another one ends.");
 						}
 
@@ -392,6 +424,24 @@ async function rulesOf(routine: WorkspaceId, ctx: ServerCtx) {
 	return rules;
 }
 
+/** Whether `session` is a run of a routine. */
+async function isRun(session: SessionId, ctx: ServerCtx): Promise<boolean> {
+	const { parent } = (await ctx.get(Workspace, { workspace: session })).info.value;
+
+	return parent !== null && (await ctx.get(Workspace, { workspace: parent })).info.value.kind === Routine.name;
+}
+
+/** The routines the agents of `session` may start now. */
+async function callableFor(session: SessionId, ctx: ServerCtx): Promise<Callable[]> {
+	if (await isRun(session, ctx)) {
+		return [];
+	}
+
+	return (await listedFor(session, ctx))
+		.filter(({ on, draft }) => on && draft.callable)
+		.map(({ routine, name, draft }) => ({ routine, name, asks: draft.blanks.filter(({ ask }) => ask) }));
+}
+
 /** The routines in the place of `session` and below it, which its agents reach through that place. */
 async function listedFor(session: SessionId, ctx: ServerCtx): Promise<Listed[]> {
 	const { parent } = (await ctx.get(Workspace, { workspace: session })).info.value;
@@ -411,6 +461,12 @@ async function listedFor(session: SessionId, ctx: ServerCtx): Promise<Listed[]> 
 
 	return all.filter((each) => each !== undefined);
 }
+
+/** Agents that look again while a run goes on read that they needn't. */
+const lastWords = (run: Run): string =>
+	isEnded(run)
+		? [run.state, run.note].filter((text) => text !== "").join(": ")
+		: `${run.state} now. Whoever started it gets a message when it ends: don't look again, end your turn`;
 
 async function listed(
 	routine: WorkspaceId,
@@ -455,7 +511,7 @@ async function listed(
 		name,
 		on,
 		starts: labels.map(({ label }) => label).join(", "),
-		last: last === undefined ? "not run yet" : [last.state, last.note].filter((text) => text !== "").join(": "),
+		last: last === undefined ? "not run yet" : lastWords(last),
 		draft: {
 			place,
 			routine,

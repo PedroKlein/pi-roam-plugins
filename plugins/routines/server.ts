@@ -2,6 +2,7 @@
 // session's wake-ups.
 import { defineFacet, forbidden } from "@earendil-works/pi-roam/v1";
 import { serveRequestTypes, serveSelections, thingInterface, workspaceServer } from "@earendil-works/pi-roam/v1/server";
+import { RoutineTemplates } from "./contract.server.ts";
 import {
 	AllRoutines,
 	Condition,
@@ -24,11 +25,13 @@ import { serveEvents } from "./src/events.ts";
 import { serveRules } from "./src/rules.ts";
 import { serveSchedules } from "./src/schedules.ts";
 import { serveShelf } from "./src/shelf.ts";
+import { composeTemplates } from "./src/templates.ts";
 import { serveWakeUps } from "./src/wake-ups.ts";
 
 export default defineFacet((host, facet) => {
 	serveRequestTypes(facet, [NewRoutine, Paused, Told]);
 	serveSelections(host, [AllRoutines, SessionsHere]);
+	host.serve(RoutineTemplates, { compose: composeTemplates });
 	thingInterface(host, Trigger);
 	thingInterface(host, Work);
 	thingInterface(host, Condition);

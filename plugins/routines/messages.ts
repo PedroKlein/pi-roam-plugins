@@ -199,6 +199,8 @@ export const messages = routinesPlugin.messages({
 		templateDefaults: "What the blanks start with. Whoever uses it sees this, so leave out what is yours.",
 		templateRead: "This is all of it. Read it before you share it.",
 		keepTemplate: "Keep with my templates",
+		agentsMayUse: "Agents may use it",
+		agentsMayUseHint: "In every place of this Pi, also for other people. They read all of its text.",
 		download: "Download",
 		copy: "Copy",
 		leftOut: "Left out: the other routine or session it is tied to here.",

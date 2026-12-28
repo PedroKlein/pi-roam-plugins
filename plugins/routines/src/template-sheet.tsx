@@ -1,6 +1,14 @@
 // The sheet that makes a template of a routine: what it is good for, what its blanks start with, and all of its text.
 import { Button, CopyButton, Input, TextArea } from "@earendil-works/elanor-react";
-import { DownloadIcon, ErrorLine, SheetFrame, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
+import {
+	DownloadIcon,
+	ErrorLine,
+	RowList,
+	SheetFrame,
+	SwitchRow,
+	useAction,
+	useHeld,
+} from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
 import { type Draft, Making } from "../contract.ts";
 import { FillFields } from "./blanks-field.tsx";
@@ -14,6 +22,7 @@ const NO_READ = [] as const;
 export function TemplateSheet({ draft, onClose }: { readonly draft: Draft; readonly onClose: () => void }): ReactNode {
 	const t = useWords();
 	const [{ template, tied }, setMade] = useState(() => templateOf(draft));
+	const [lent, setLent] = useState(false);
 	const making = useHeld(Making, {}, NO_READ);
 	const action = useAction();
 	const file = fileOf(template);
@@ -27,7 +36,7 @@ export function TemplateSheet({ draft, onClose }: { readonly draft: Draft; reado
 			return;
 		}
 
-		const kept = await action.run(async (context) => making.held.plain.keep(template, context));
+		const kept = await action.run(async (context) => making.held.plain.keep({ template, lent }, context));
 
 		if (kept.kind === "done") {
 			onClose();
@@ -84,6 +93,14 @@ export function TemplateSheet({ draft, onClose }: { readonly draft: Draft; reado
 				<Labelled hint={t("templateRead")} label={t("templateText")}>
 					{(id) => <TextArea id={id} monospace readOnly rows={12} value={file} />}
 				</Labelled>
+				<RowList>
+					<SwitchRow
+						checked={lent}
+						description={t("agentsMayUseHint")}
+						label={t("agentsMayUse")}
+						onChange={setLent}
+					/>
+				</RowList>
 				<ErrorLine text={action.error} />
 				<div className={styles["actions"]}>
 					<Button

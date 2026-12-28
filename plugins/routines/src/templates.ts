@@ -1,6 +1,6 @@
 // Templates: routines without what belongs to one person or place, as files, and the ones that come with the plugin.
-import { checkValue, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { type Blank, type Draft, LEAST, Template } from "../contract.ts";
+import { type ComposeContext, checkValue, type RegistryTable, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type Blank, type Draft, LEAST, Template, type Values } from "../contract.ts";
 
 const FORMAT = "pi-routine/1";
 
@@ -114,6 +114,40 @@ export function draftFrom({ format: _format, about: _about, tells, ...rest }: Te
 		zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 		tells: { to: { kind: tells.to }, when: tells.when },
 	};
+}
+
+/** What plugins bring, one a name: agents and the page know a template by it. */
+export function composeTemplates(
+	table: RegistryTable<readonly Template[]>,
+	context: ComposeContext,
+): readonly Template[] {
+	const names = new Set(SHIPPED.map(({ name }) => name));
+	const kept: Template[] = [];
+
+	for (const { value, plugin } of table) {
+		for (const template of value) {
+			if (names.has(template.name)) {
+				context.report({ message: `the template "${template.name}" is there twice`, plugins: [plugin] });
+			} else {
+				names.add(template.name);
+				kept.push(template);
+			}
+		}
+	}
+
+	return kept;
+}
+
+/** `blanks` with `values` in them; a value for none of them is refused. */
+export function withValues(blanks: readonly Blank[], values: Values): Blank[] {
+	const given = new Map(values.map(({ key, value }) => [key, value]));
+	const unknown = values.find(({ key }) => blanks.every((blank) => blank.key !== key));
+
+	if (unknown !== undefined) {
+		throw new Error(`It has no blank "${unknown.key}".`);
+	}
+
+	return blanks.map((blank) => ({ ...blank, value: given.get(blank.key) ?? blank.value }));
 }
 
 export const fileOf = (template: Template): string => `${JSON.stringify(template, null, "\t")}\n`;

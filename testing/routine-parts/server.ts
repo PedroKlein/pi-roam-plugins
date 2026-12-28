@@ -1,9 +1,31 @@
-import { constant, defineFacet } from "@earendil-works/pi-roam/v1";
+import { constant, contribute, defineFacet } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
+import { RoutineTemplates } from "../../plugins/routines/contract.server.ts";
+import { LEAST } from "../../plugins/routines/contract.ts";
 import { Endless, PaperAdded, Reindex } from "./contract.ts";
+import { partsPlugin } from "./plugin.ts";
 
 export default defineFacet((host) => {
 	const told = new Map<string, string>();
+
+	contribute(host, partsPlugin.id("templates"), (self) => {
+		self.contribute(RoutineTemplates, [
+			{
+				...LEAST,
+				format: "pi-routine/1",
+				name: "Sum up new papers",
+				about: "Reads the papers that came in and sums them up.",
+				starts: [{ kind: "every", minutes: 60 }],
+				prompt: "Sum up the new papers in {{folder}} for {{reader}}.",
+				rounds: 1,
+				blanks: [
+					{ key: "folder", label: "Folder", choices: [], value: "papers", ask: false },
+					{ key: "reader", label: "Reader", choices: [], value: "", ask: false },
+				],
+				tells: { to: "inbox", when: "news" },
+			},
+		]);
+	});
 
 	thingServer(host, PaperAdded, {
 		implement: () => ({
