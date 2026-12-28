@@ -297,7 +297,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 
 const PLUGIN = { kind: "plugin", plugin: coordinatorPlugin.name } as const;
 
-async function isCoordinator(session: SessionId, ctx: ServerCtx): Promise<boolean> {
+export async function isCoordinator(session: SessionId, ctx: ServerCtx): Promise<boolean> {
 	const { list } = await ctx.get(ThingsList, { workspace: session, kind: Desk.name, from: "here" });
 
 	return (await until(list, () => true, ctx)).rows.length > 0;

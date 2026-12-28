@@ -198,3 +198,32 @@
 	gap: 12px;
 	font: var(--semantic-typography-ui-secondary);
 }
+
+.letter {
+	display: grid;
+	gap: 12px;
+}
+
+.letter p,
+.posted {
+	margin: 0;
+}
+
+.posted {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.letter textarea {
+	max-block-size: 40vh;
+	field-sizing: content;
+}
+
+.letter .warning {
+	padding-inline-start: 12px;
+	border-inline-start: 3px solid var(--semantic-color-background-fill-primary-warning);
+	font: var(--semantic-typography-ui-secondary);
+}

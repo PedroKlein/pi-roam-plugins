@@ -1,14 +1,19 @@
-// The plugin on the server: the desks, and what their threads report.
+// The plugin on the server: the desks, what their threads report, and what they write to each other.
 import { defineFacet } from "@earendil-works/pi-roam/v1";
-import { serveSelections } from "@earendil-works/pi-roam/v1/server";
-import { Desks } from "./contract.ts";
+import { serveRequestTypes, serveSelections } from "@earendil-works/pi-roam/v1/server";
+import { Desks, SendLetter } from "./contract.ts";
 import { serveDesks } from "./src/desk.ts";
+import { serveLetters } from "./src/letters.ts";
+import { servePost } from "./src/post.ts";
 import { serveReports } from "./src/reports.ts";
 import { serveStore } from "./src/store.ts";
 
-export default defineFacet((host) => {
+export default defineFacet((host, self) => {
 	serveSelections(host, [Desks]);
 	serveStore(host);
 	serveDesks(host);
 	serveReports(host);
+	serveRequestTypes(self, [SendLetter]);
+	serveLetters(host);
+	servePost(host);
 });

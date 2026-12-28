@@ -12,6 +12,7 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
 import { callAnswer, targetPath } from "@earendil-works/pi-roam/v1/testing";
+import { liveModel } from "../plugins/coordinator/test/live-model.ts";
 import { addDesk, answersWith, chat, start } from "../plugins/coordinator/test/world.ts";
 import { Workstream } from "../plugins/places/contract.ts";
 import { folderNamed, homeWith, modelIn, PHONE, pluginFolder, type Stage, script, stage, WINDOW } from "./stage.ts";
@@ -140,4 +141,79 @@ it("a new coordinator", async (t) => {
 	await at.choose("Coordinator\nCoordinator");
 	await at.reads("New coordinator", "[role=dialog]");
 	await at.shot("new");
+});
+
+const ASKS =
+	"The order page shows refunds from today on. Search still lists refunded orders as paid. Could search-index read " +
+	"refundedCents from orders-api? It is in the answer for one order, on branch feat/refund-endpoint.";
+
+const ANSWERS =
+	"Refunded orders now show as refunded in search. It is on branch `feat/refunded-orders` in search-index, and all tests " +
+	"pass. Release orders-api first.";
+
+it("two coordinators that write to each other", async (t) => {
+	const model = await liveModel();
+
+	t.after(() => {
+		model.close();
+	});
+
+	const backend = join(import.meta.dirname, "../testing/gateway-backend");
+	const at = await stage(t, "coordinator", { more: [pluginFolder("places"), backend], viewport: VIEW });
+	const { page, pi, browser } = at;
+
+	const coordinatorOf = async (name: string, queue: string) => {
+		const place = await page.server.host.root(async (ctx) => {
+			const by = { kind: "person", person: page.as.person } as const;
+			const made = { workspace: pi, name, input: {}, by };
+
+			return (await makeWorkspace(await ctx.get(Things, {}), Workstream, made, ctx)).workspace;
+		}, context);
+
+		const world = { server: page.server, owner: page.as, place };
+		const session = await chat(world, "Coordinator");
+		await addDesk(page.server, page.as, session);
+		await answersWith(world, session, model.at(queue));
+
+		return { place, session };
+	};
+
+	const search = await coordinatorOf("Faster search", "search");
+	const checkout = await coordinatorOf("New checkout", "checkout");
+
+	model.next(
+		"checkout",
+		script(`return await tools.write_coordinator(${JSON.stringify({ to: "Faster search", message: ASKS })});`),
+		"No. Search belongs to Faster search, so I would ask its coordinator. Send my message if it is right.",
+		"Search is ready too. Release in this order: orders-api, then search-index and storefront.",
+	);
+
+	model.next(
+		"search",
+		"The field is there, and search needs one change to use it. New checkout gets the answer then.",
+	);
+
+	await openAt(at, checkout.place, checkout.session);
+	await at.say("Does search know about refunds too?", "Send my message if it is right.");
+	await browser.wait('document.querySelector("[data-letter]") !== null');
+	await at.shot("message");
+	await browser.click("[data-letter-send]");
+	await at.reads("Sent to Faster search", "[data-posted]");
+	await openAt(at, search.place, search.session);
+	await at.reads("New checkout gets the answer then.");
+
+	model.next(
+		"search",
+		(held) => {
+			const message = /\(message ([\w-]+)\)/.exec(held)?.[1];
+
+			return script(`return await tools.answer_coordinator(${JSON.stringify({ message, answer: ANSWERS })});`);
+		},
+		"I told New checkout.",
+	);
+
+	await at.say("Is it done?", "I told New checkout.");
+	await openAt(at, checkout.place, checkout.session);
+	await at.reads("Search is ready too.");
+	await at.shot("answered");
 });
