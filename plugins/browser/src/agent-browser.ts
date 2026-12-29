@@ -17,6 +17,10 @@ export async function agentBrowser(
 	args: readonly string[],
 	context: Context,
 ): Promise<Answer> {
+	return closedIfHung(async (command) => runOnce(env, browser, command, context), args);
+}
+
+async function runOnce(env: ExecutionEnv, browser: string, args: readonly string[], context: Context): Promise<Answer> {
 	let stdout = "";
 	let stderr = "";
 
@@ -42,8 +46,8 @@ export async function agentBrowser(
 }
 
 /**
- * The data of what agent-browser printed, with its `warning` if it gave one (a dialog in the way, another tab active);
- * its error thrown.
+ * The data of what agent-browser printed, with its `warning` if it gave one (a dialog in the way, another tab active)
+ * and `launched` if the command started the browser; its error thrown.
  */
 export function answerOf(stdout: string, stderr: string, exitCode: unknown): Answer {
 	const answer = parsed(stdout);
@@ -52,13 +56,50 @@ export function answerOf(stdout: string, stderr: string, exitCode: unknown): Ans
 		throw failure("no-answer", `agent-browser exited ${String(exitCode)}: ${(stderr || stdout).trim()}`);
 	}
 
+	if (isHung(answer)) {
+		throw failure("hung", "agent-browser: the page didn't answer in time");
+	}
+
 	if (answer.success !== true) {
 		throw failure("refused", `agent-browser: ${typeof answer.error === "string" ? answer.error : "failed"}`);
 	}
 
-	const { lifecycle: _lifecycle, ...data } = (answer.data ?? {}) as Record<string, unknown>;
+	const { lifecycle, ...data } = (answer.data ?? {}) as { lifecycle?: { launched?: unknown } } & Record<
+		string,
+		unknown
+	>;
 
-	return typeof answer.warning === "string" ? { ...data, warning: answer.warning } : data;
+	return {
+		...data,
+		...(typeof answer.warning === "string" ? { warning: answer.warning } : {}),
+		...(lifecycle?.launched === true ? { launched: true } : {}),
+	};
+}
+
+/**
+ * Runs `args` through `run`. A browser that hung on them (a page that never loads, a client certificate it can't pick)
+ * would hold every later command, so it is closed and the next command starts a new one.
+ */
+export async function closedIfHung(
+	run: (args: readonly string[]) => Promise<Answer>,
+	args: readonly string[],
+): Promise<Answer> {
+	try {
+		return await run(args);
+	} catch (error) {
+		if (!(error instanceof PluginError) || error.code !== browserPlugin.id("hung")) {
+			throw error;
+		}
+
+		await run(["close"]).catch(() => undefined);
+
+		throw failure(
+			"hung",
+			"agent-browser: the page didn't answer within 30 seconds, so its browser was closed; the next call starts " +
+				"a new one. A site that asks for a client certificate hangs like this: an owner can choose an app that picks " +
+				"it itself in Global's Settings, Agents' browser app.",
+		);
+	}
 }
 
 /** agent-browser's arguments that answer a dialog; `text` is what a prompt asked for. */
@@ -92,7 +133,21 @@ export function asText(value: unknown): string {
 	return typeof value === "string" ? value : "";
 }
 
+/** Whether a page that doesn't answer holds the browser; agent-browser tells it differently from 0.45 on. */
+function isHung({ code, data, error }: Printed): boolean {
+	switch (code) {
+		case "outcome_unknown":
+			return true;
+		case "page_wedged":
+			// A tab it replaced works again.
+			return (data as { replaced?: unknown } | null | undefined)?.replaced !== true;
+		default:
+			return typeof error === "string" && error.endsWith("waiting for the page to start navigating");
+	}
+}
+
 interface Printed {
+	code?: unknown;
 	success?: unknown;
 	data?: unknown;
 	error?: unknown;
@@ -118,26 +173,38 @@ export interface SignIns {
 	readonly keep: boolean;
 }
 
-/** The arguments every command takes: a browser it starts then has the sign-ins kept, and none are saved unless kept. */
-export function signInArgs({ name, keep }: SignIns): string[] {
-	return keep ? ["--restore", name, "--restore-save", "auto"] : ["--restore-save", "never"];
+/** How a browser starts: its sign-ins, and the browser app it runs (`null`: agent-browser's own). */
+export interface Launch {
+	readonly signIns: SignIns;
+	readonly app: string | null;
+}
+
+/**
+ * The arguments every command takes: a browser it starts then has the sign-ins kept and runs the app, and none are
+ * saved unless kept.
+ */
+export function launchArgs({ signIns: { name, keep }, app }: Launch): string[] {
+	return [
+		...(keep ? ["--restore", name, "--restore-save", "auto"] : ["--restore-save", "never"]),
+		...(app === null ? [] : ["--executable-path", app]),
+	];
 }
 
 /** Starts the browser that `run` runs commands in, unless it runs; answers whether it started it. */
 export async function startBrowser(
 	run: (args: readonly string[]) => Promise<Answer>,
 	size: SizeName,
-	signIns: SignIns,
+	launch: Launch,
 ): Promise<boolean> {
 	if ((await run(["stream", "status"]))["connected"] === true) {
 		return false;
 	}
 
-	if (!signIns.keep) {
-		await run(["state", "clear", signIns.name]);
+	if (!launch.signIns.keep) {
+		await run(["state", "clear", launch.signIns.name]);
 	}
 
-	await run([...signInArgs(signIns), ...sizeArgs(size)]);
+	await run([...launchArgs(launch), ...sizeArgs(size)]);
 
 	return true;
 }

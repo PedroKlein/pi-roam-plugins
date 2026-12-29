@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -20,8 +21,8 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 
-import { BrowserView, ToolsKind } from "../contract.ts";
-import { site } from "./browsing.ts";
+import { BrowserApp, BrowserView, ToolsKind } from "../contract.ts";
+import { hangingSite, site } from "./browsing.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -35,6 +36,18 @@ const ASKS =
 const MAIN = "1" as ConversationKey;
 
 const NO_AGENT_BROWSER = installed() ? false : "agent-browser isn't installed";
+
+const EDGE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
+
+const NO_EDGE = existsSync(EDGE) ? NO_AGENT_BROWSER : "Microsoft Edge isn't installed";
+
+const APP = [EDGE, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium"].find(
+	existsSync,
+);
+
+const USER_AGENT = "data:text/html,<title>Agent</title><script>document.write(navigator.userAgent)</script>";
+
+const ME = "<title>Me</title><p></p><script>document.querySelector('p').textContent = document.cookie</script>";
 
 let t: TestServer | undefined;
 let h: TestHarness | undefined;
@@ -89,6 +102,72 @@ it(
 		assert.match(String(answer["path"]), /browser-\d+\.png$/);
 		assert.equal(answer["mime"], "image/png");
 		assert.ok(Number(answer["bytes"]) > 100);
+	},
+);
+
+it("closes a browser whose page hangs, so the next call starts a new one", { skip: NO_AGENT_BROWSER }, async () => {
+	await using hanging = await hangingSite();
+
+	const answer = await script(`
+		const b = tools.pedroklein__browser__tools;
+		let error = null;
+		try {
+			await b.open({ url: ${JSON.stringify(hanging.url)} });
+		} catch (e) {
+			error = String(e);
+		}
+		const started = Date.now();
+		const opened = await b.open({ url: ${JSON.stringify(PAGE)} });
+		return { error, title: opened.title, ms: Date.now() - started };
+	`);
+
+	assert.match(String(answer["error"]), /didn't answer/);
+	assert.equal(answer["title"], "Form");
+	assert.ok(Number(answer["ms"]) < 15_000, `the next open took ${String(answer["ms"])} ms`);
+});
+
+it("runs the browser app an owner chose, and only one installed", { skip: NO_EDGE }, async () => {
+	try {
+		const { apps } = await chooseApp(EDGE);
+		assert.ok(apps.some((app) => app.name === "Microsoft Edge" && app.path === EDGE));
+
+		const answer = await script(`
+			const b = tools.pedroklein__browser__tools;
+			await b.open({ url: ${JSON.stringify(USER_AGENT)} });
+			return await b.read({});
+		`);
+
+		assert.match(String(answer["content"]), /Edg\//);
+		await assert.rejects(chooseApp("/bin/sh"), /not a browser app installed/);
+	} finally {
+		await chooseApp(null);
+	}
+});
+
+it(
+	"keeps a running browser, its page and its sign-ins when an owner chooses another app",
+	{ skip: APP === undefined ? "no other browser app is installed" : NO_AGENT_BROWSER },
+	async () => {
+		assert.ok(APP !== undefined);
+		const at = await site({ "/": `<title>Shop</title><script>document.cookie = "who=ann"</script>`, "/me": ME });
+
+		try {
+			await script(`return await tools.pedroklein__browser__tools__open({ url: "${at.url}/" })`);
+			await chooseApp(APP);
+
+			const answer = await script(`
+				const b = tools.pedroklein__browser__tools;
+				const { tabs } = await b.tab({ action: "list" });
+				await b.open({ url: "${at.url}/me" });
+				return { page: tabs[0].url, ...(await b.read({})) };
+			`);
+
+			assert.equal(answer["page"], `${at.url}/`);
+			assert.match(String(answer["content"]), /who=ann/);
+		} finally {
+			await chooseApp(null);
+			await at[Symbol.asyncDispose]();
+		}
 	},
 );
 
@@ -290,6 +369,21 @@ async function signsOut(on: boolean): Promise<void> {
 		assert.ok(thing);
 		const switches = await ctx.get(ToolsKind.contract, { workspace, thing });
 		await switches.switchTool?.({ tool: "signout", on }, ctx);
+	}, context);
+}
+
+/** Chooses the browser app as the owner does in This Pi's settings; the apps installed. */
+async function chooseApp(path: string | null): Promise<{ apps: readonly { name: string; path: string }[] }> {
+	assert.ok(t);
+	const link = await t.client(await owner(t, context), context);
+
+	return link.root(async (ctx) => {
+		const app = await ctx.get(BrowserApp, {});
+		await app.choose({ path }, ctx);
+		const apps = await app.installed.watch(ctx);
+		await apps.stop();
+
+		return { apps: apps.value };
 	}, context);
 }
 

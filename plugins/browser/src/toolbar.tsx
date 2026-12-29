@@ -1,4 +1,4 @@
-// The browser's own controls over its picture: its tabs, its history, its address and its window's size.
+// The browser's own controls over its picture: its tabs, its history, its address, a window of its own and its window's size.
 import { Button, IconButton, Input, Menu } from "@earendil-works/elanor-react";
 import type { Static } from "@earendil-works/pi-roam/v1";
 import {
@@ -8,6 +8,7 @@ import {
 	ChevronRightIcon,
 	CloseSmallIcon,
 	ExpandMoreIcon,
+	OpenInNewIcon,
 	RefreshIcon,
 	useMessages,
 	usePopup,
@@ -80,7 +81,7 @@ export function TabStrip({
 	);
 }
 
-/** Back, forward, reload and the address of the page at `url`, usable unless `disabled`. */
+/** Back, forward, reload, the address of the page at `url` and a window of its own, usable unless `disabled`. */
 export function NavRow({
 	url,
 	disabled,
@@ -113,6 +114,18 @@ export function NavRow({
 			{button("forward", <ChevronRightIcon />)}
 			{button("reload", <RefreshIcon />)}
 			<Address key={url} onOpen={onAct} readOnly={disabled} url={url} />
+			<IconButton
+				aria-label={t("openWindow")}
+				data-browser-window=""
+				density="default"
+				disabled={disabled}
+				onClick={() => {
+					onAct({ action: "window" });
+				}}
+				title={t("openWindowHint")}
+			>
+				<OpenInNewIcon />
+			</IconButton>
 			{children}
 		</div>
 	);

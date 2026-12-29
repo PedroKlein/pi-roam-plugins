@@ -22,6 +22,10 @@ export interface BrowserState {
 	readonly dialog: Static<typeof PageDialog> | null;
 	readonly closed: Static<typeof ClosedBrowser> | null;
 	readonly asked: string | null;
+	/** The app it was started in (`null`: agent-browser's own); not known of one that ran before the server did. */
+	readonly app?: string | null;
+	/** Whether it runs as a window on its machine. */
+	readonly window: boolean;
 }
 
 type Tabs = Static<typeof TabRow>[];
@@ -40,6 +44,7 @@ const START: BrowserState = {
 	dialog: null,
 	closed: null,
 	asked: null,
+	window: false,
 };
 
 const states = new Map<string, BrowserState>();
@@ -197,6 +202,7 @@ export function browserClosed(browser: string, byAgent: boolean): void {
 	changeBrowser(browser, {
 		tabs: [],
 		dialog: null,
+		window: false,
 		closed: {
 			at: closed?.at ?? Date.now(),
 			byAgent: byAgent || closed?.byAgent === true,
