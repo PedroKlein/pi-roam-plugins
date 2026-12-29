@@ -1,8 +1,6 @@
 // What each pet remembers: a few notes about its person, and its last talk with another pet. Only its person sees them.
-import { useAction } from "@earendil-works/pi-roam/v1/web";
-import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
-import { useEffect, useRef, useState } from "react";
 import { Memories, type Memory } from "../contract.ts";
+import { type PerPet, usePerPet } from "./per-pet.ts";
 
 const DAY_MS = 24 * 3_600_000;
 const NOTE_MAX = 160;
@@ -28,37 +26,20 @@ export interface Remembering {
 	readonly forget: (pet: string, isGone: (at: number) => boolean) => void;
 	readonly forgetAll: (pet: string) => void;
 	readonly talked: (pets: readonly string[], talk: string) => void;
-	/** The pet has another id from now on. */
-	readonly move: (from: string, to: string) => void;
+	readonly move: PerPet<Memory>["move"];
 }
 
 export function useMemories(): Remembering {
-	const [saved, save] = usePreference(Memories);
-	const saving = useAction();
-	const [own, setOwn] = useState<{ readonly all: readonly Memory[]; readonly over: readonly Memory[] }>();
-	const all = own?.over === saved ? own.all : saved;
-	const latest = useRef(all);
-
-	useEffect(() => {
-		latest.current = all;
-	}, [all]);
-
-	const of = (pet: string): Memory => latest.current.find((one) => one.pet === pet) ?? { pet, notes: [] };
-
-	const set = (changed: readonly Memory[]) => {
-		const others = latest.current.filter(({ pet }) => !changed.some((one) => one.pet === pet));
-		const next = [...others, ...changed.filter(({ notes, talk }) => notes.length > 0 || talk !== undefined)];
-		latest.current = next;
-		setOwn({ all: next, over: saved });
-		void saving.overlap(async (ctx) => save(next, ctx));
-	};
-
-	const shownOf = (pet: string): Memory => all.find((one) => one.pet === pet) ?? { pet, notes: [] };
+	const { of, change, forget, move } = usePerPet<Memory>(
+		Memories,
+		(pet) => ({ pet, notes: [] }),
+		({ notes, talk }) => notes.length === 0 && talk === undefined,
+	);
 
 	return {
-		notesOf: (pet) => shownOf(pet).notes,
+		notesOf: (pet) => of(pet).notes,
 		toldOf: (pet) => {
-			const { notes, talk } = shownOf(pet);
+			const { notes, talk } = of(pet);
 			const told = notes.map(({ text, at }) => `${text} (${ago(at)})`);
 
 			return talk === undefined ? told : [...told, `Your last talk with another pet: ${talk}`];
@@ -68,27 +49,21 @@ export function useMemories(): Remembering {
 				return;
 			}
 
-			const { notes, ...rest } = of(pet);
 			const note = { text: text.slice(0, NOTE_MAX), at: Date.now() };
-			const others = notes.filter((one) => one.text !== note.text);
-			set([{ ...rest, notes: [...others, note].slice(-NOTES_MAX) }]);
+
+			change([pet], (before) => ({
+				...before,
+				notes: [...before.notes.filter((one) => one.text !== note.text), note].slice(-NOTES_MAX),
+			}));
 		},
 		forget: (pet, isGone) => {
-			const { notes, ...rest } = of(pet);
-			set([{ ...rest, notes: notes.filter((_note, at) => !isGone(at)) }]);
+			change([pet], (before) => ({ ...before, notes: before.notes.filter((_note, at) => !isGone(at)) }));
 		},
-		forgetAll: (pet) => {
-			set([{ pet, notes: [] }]);
-		},
+		forgetAll: forget,
 		talked: (pets, talk) => {
-			set(pets.map((pet) => ({ ...of(pet), talk: talk.slice(0, TALK_MAX) })));
+			change(pets, (before) => ({ ...before, talk: talk.slice(0, TALK_MAX) }));
 		},
-		move: (from, to) => {
-			set([
-				{ ...of(from), pet: to },
-				{ pet: from, notes: [] },
-			]);
-		},
+		move,
 	};
 }
 

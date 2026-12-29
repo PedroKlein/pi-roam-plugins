@@ -8,17 +8,41 @@ import {
 	usePreference,
 } from "@earendil-works/pi-roam/v1/web/preferences";
 import type { ReactElement } from "react";
-import { Failed, Finished, Free, Meets, Questions, Size, Thinks, type Way } from "../contract.ts";
+import {
+	Failed,
+	Finished,
+	Free,
+	type FreeTime,
+	type HowBig,
+	Meets,
+	Questions,
+	Size,
+	Thinks,
+	type Way,
+} from "../contract.ts";
 import { messages } from "../messages.ts";
 import { useWords, type Words } from "./words.ts";
 
 type Name = Parameters<Words>[0];
-type Options<T extends string> = readonly { readonly value: T; readonly label: Name & `way${string}` }[];
+export type Options<T extends string> = readonly { readonly value: T; readonly label: Name & `way${string}` }[];
 
-const WAYS: Options<Way> = [
+export const WAYS: Options<Way> = [
 	{ value: "over", label: "wayOver" },
 	{ value: "home", label: "wayHome" },
 	{ value: "off", label: "wayOff" },
+];
+
+export const FREE_TIMES: Options<FreeTime> = [
+	{ value: "explore", label: "wayExplore" },
+	{ value: "wander", label: "wayWander" },
+	{ value: "still", label: "wayStill" },
+	{ value: "hide", label: "wayHide" },
+];
+
+export const SIZES: Options<HowBig> = [
+	{ value: "small", label: "waySmall" },
+	{ value: "normal", label: "wayNormal" },
+	{ value: "large", label: "wayLarge" },
 ];
 
 /** The rows, in order. */
@@ -26,28 +50,9 @@ export const SETTINGS: readonly PreferenceView[] = [
 	row(Questions, messages.message("questions"), messages.message("questionsHint"), choiceOf(Questions, WAYS)),
 	row(Finished, messages.message("finished"), messages.message("finishedHint"), choiceOf(Finished, WAYS)),
 	row(Failed, messages.message("failed"), messages.message("failedHint"), choiceOf(Failed, WAYS)),
-	row(
-		Free,
-		messages.message("free"),
-		messages.message("freeHint"),
-		choiceOf(Free, [
-			{ value: "explore", label: "wayExplore" },
-			{ value: "wander", label: "wayWander" },
-			{ value: "still", label: "wayStill" },
-			{ value: "hide", label: "wayHide" },
-		]),
-	),
+	row(Free, messages.message("free"), messages.message("freeHint"), choiceOf(Free, FREE_TIMES)),
 	row(Thinks, messages.message("thinks"), messages.message("thinksHint"), switchOf(Thinks)),
-	row(
-		Size,
-		messages.message("size"),
-		undefined,
-		choiceOf(Size, [
-			{ value: "small", label: "waySmall" },
-			{ value: "normal", label: "wayNormal" },
-			{ value: "large", label: "wayLarge" },
-		]),
-	),
+	row(Size, messages.message("size"), undefined, choiceOf(Size, SIZES)),
 	row(Meets, messages.message("meets"), messages.message("meetsHint"), switchOf(Meets)),
 ];
 

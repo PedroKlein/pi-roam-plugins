@@ -132,7 +132,7 @@ it("a pet with work to hand on", async (t) => {
 	await at.shot("start");
 });
 
-it("two pets with questions, and one that knows what goes on", async (t) => {
+it("two pets with questions, one that is put away, and the settings of one", async (t) => {
 	const at = await stage(t, "pets", { viewport: VIEW });
 	const { home, session } = await shop(at);
 	const setup = await homeWith(at, "My setup", [callAnswer("bash", { command: "sleep 60" })]);
@@ -148,7 +148,13 @@ it("two pets with questions, and one that knows what goes on", async (t) => {
 	await at.press("[data-pet=Moss] button");
 	await at.choose("Pets");
 	await at.reads("Looks after", "[data-pets-page]");
+	await at.press('[aria-label="Put Moss away"]');
+	await at.reads("Moss", "[data-pets-away]");
 	await at.shot("pets", "[role=dialog]");
+	await at.size({ ...VIEW, height: 2200 });
+	await at.press('[aria-label="Settings of Brew"]');
+	await at.type("[data-pet-settings] textarea", "Grumpy before noon. Few words, dry jokes.");
+	await at.shot("settings", "[role=dialog]");
 });
 
 it("a pet an agent drew", async (t) => {

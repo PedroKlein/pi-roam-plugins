@@ -5,7 +5,7 @@ import { useLinks } from "@earendil-works/pi-roam/v1/web";
 import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Act, Busy, Job, Owned, Place, Post, Said } from "../contract.ts";
 import { useShown } from "./around.ts";
-import { useHear, useThoughts } from "./brain-here.ts";
+import { type Someone, useHear, useThoughts } from "./brain-here.ts";
 import { ChatNote } from "./chat-note.tsx";
 import { useHands } from "./hands.ts";
 import { cardFor, JobNote, type Shown } from "./jobs.tsx";
@@ -73,7 +73,8 @@ export interface ResidentProps {
 	readonly company: readonly string[];
 	/** Its part in a talk with another. */
 	readonly part: Part | undefined;
-	readonly memory: readonly string[];
+	/** What a model gets to know of it. */
+	readonly someone: Someone;
 	/** How often another came to it. */
 	readonly visits: number;
 	readonly scale: number;
@@ -83,8 +84,10 @@ export interface ResidentProps {
 	readonly open: "itself" | "pressed" | undefined;
 	/** The session on screen when this pet looks after it. */
 	readonly watched: SelectionRow | undefined;
-	/** Whether it may think about the work. */
-	readonly thinks: boolean;
+	/** Between two remarks of a model about the work; none without. */
+	readonly musesEvery: number | undefined;
+	/** Says nothing by itself. */
+	readonly isSilent: boolean;
 	/** The session whose model it thinks with. */
 	readonly thinksIn: WorkspaceId | undefined;
 	readonly onOpen: (isOpen: boolean) => void;
@@ -119,13 +122,14 @@ export interface Visit {
 type Doing = Act & { readonly isOwn?: boolean };
 
 export function Resident(props: ResidentProps): ReactNode {
-	const { owned, errand, grounds, isOver, slot, isAlone, scale, post, open, watched, thinks, thinksIn } = props;
+	const { owned, errand, grounds, isOver, slot, isAlone, scale, post, open, watched, musesEvery, isSilent, thinksIn } =
+		props;
 
 	const {
 		others,
 		company,
 		part,
-		memory,
+		someone,
 		onRemember,
 		onUnremember,
 		visits,
@@ -187,7 +191,12 @@ export function Resident(props: ResidentProps): ReactNode {
 			where: seat === undefined ? floor.name : "something on the page",
 		});
 
-	const { hasThought, takeThought } = useThoughts({ pet, memory }, thinks ? watched : undefined, scene);
+	const { hasThought, takeThought } = useThoughts(
+		someone,
+		musesEvery === undefined ? undefined : watched,
+		scene,
+		musesEvery ?? 0,
+	);
 
 	const isAsking = errand.kind === "ask" || errand.kind === "nap";
 	const isChatting = open === "pressed" && (isFree || errand.kind === "asleep" || (isAsking && isAside));
@@ -211,6 +220,7 @@ export function Resident(props: ResidentProps): ReactNode {
 			explore: () => world.seek("around", false),
 			pace: world.pace,
 			comeDown: world.leave,
+			isSilent,
 			hasCompany: company.length > 0,
 			visit: () => {
 				const visit = anyOf(company);
@@ -220,6 +230,10 @@ export function Resident(props: ResidentProps): ReactNode {
 				}
 			},
 			line: () => {
+				if (isSilent) {
+					return undefined;
+				}
+
 				const thought = takeThought();
 
 				if (thought !== undefined) {
@@ -620,16 +634,12 @@ export function Resident(props: ResidentProps): ReactNode {
 		} else {
 			perform(PONDER);
 
-			const told = await hear(
-				thinksIn,
-				{ pet, memory },
-				{
-					text,
-					talk: [...talk],
-					scene: scene(),
-					others: others.map(({ name }) => name),
-				},
-			);
+			const told = await hear(thinksIn, someone, {
+				text,
+				talk: [...talk],
+				scene: scene(),
+				others: others.map(({ name }) => name),
+			});
 
 			// It was told something else meanwhile.
 			if (orders.current !== mine) {
