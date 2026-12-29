@@ -1,0 +1,351 @@
+// A mockup as the agent and people work on it, on a real server and a real session's worker with a scripted model: what
+// is drawn, what the agent hears and when, what each role may do, and what stays.
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	idOf,
+	type PiRoamPrincipal,
+	participant,
+	ThingsList,
+	until,
+	viewer,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import {
+	owner as machineOwner,
+	type PagePerson,
+	person,
+	TEST_MODEL_PROVIDER,
+	type TestHarness,
+	type TestServer,
+	testHarness,
+	testServer,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { type MockupId, MockupKind } from "../contract.ts";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const PART = { name: "Book button", path: "button:nth-of-type(1)", text: "Book" };
+const SPOT = { x: 0.5, y: 0.9 };
+const THREE_WAYS = "Three ways";
+
+let t: TestServer;
+let h: TestHarness;
+let owner: PagePerson;
+
+beforeEach(async () => {
+	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+	h = await testHarness(t, { plugins: [ROOT] }, context);
+	owner = await machineOwner(t, context);
+});
+
+afterEach(async () => {
+	try {
+		await h.close(context);
+	} finally {
+		await t.close(context);
+	}
+});
+
+describe("drawing", () => {
+	it("puts screens in their page and section, in the order asked for", async () => {
+		await make();
+		await run(screen("list", { section: THREE_WAYS, option: "A" }));
+		await run(screen("map", { section: THREE_WAYS, option: "B" }));
+		await run(screen("dates", { section: THREE_WAYS, option: "C", before: "map" }));
+		await run(screen("pay", { page: "Later" }));
+
+		const { pages, screens } = await now(owner);
+
+		assert.deepEqual(
+			pages.map(({ title }) => title),
+			["Page 1", "Later"],
+		);
+
+		assert.deepEqual(
+			screens.map(({ id }) => id),
+			["list", "dates", "map", "pay"],
+		);
+
+		assert.equal(screens.at(-1)?.page, pages[1]?.id);
+	});
+
+	it("changes a screen with edits, and refuses one that doesn't fit exactly once", async () => {
+		await make();
+		await run(screen("pay", { html: "<p>Pay</p><p>Now</p>" }));
+		await run(call("screen", { screen: "pay", edits: [{ old: "Pay", new: "Pay €76" }] }));
+		assert.equal(await run(call("source", { screen: "pay" })), "<p>Pay €76</p><p>Now</p>");
+		assert.equal(await run(call("source", { screen: "pay", version: 1 })), "<p>Pay</p><p>Now</p>");
+
+		assert.match(
+			await refused(call("screen", { screen: "pay", edits: [{ old: "<p>", new: "" }] })),
+			/stands 2 times/,
+		);
+
+		assert.match(await refused(call("screen", { screen: "pay", edits: [{ old: "Gone", new: "" }] })), /isn't there/);
+		assert.match(await refused(call("screen", { screen: "new" })), /needs a `title`/);
+	});
+
+	it("says there is no mockup yet when the session has none", async () => {
+		assert.match(await refused(screen("pay")), /no mockup yet/);
+	});
+
+	it("lists what is on it, and Pi Roam's parts", async () => {
+		await make();
+		await run(screen("pay", { section: "Then" }));
+		await run(call("note", { screen: "pay", text: "A guess." }));
+
+		assert.match(
+			await run(call("read", {})),
+			/"Hut booking", round 1\nPage "Page 1"\n {2}"Then"\n {4}pay: Pay, 390x844/u,
+		);
+
+		assert.match(await run(call("read", {})), /by Pi: A guess\./);
+		assert.match(await run(call("parts", {})), /ui-notice \(/);
+		assert.match(await run(call("parts", { parts: ["ui-button"] })), /hierarchy: .*primary/);
+		assert.match(await refused(call("parts", { parts: ["ui-lamp"] })), /No such parts: ui-lamp/);
+	});
+});
+
+describe("a round", () => {
+	it("isn't over while the agent draws its first screens", async () => {
+		h.respond([
+			calls(call("make", { title: "Hut booking" })),
+			calls(`${screen("list")} ${screen("map")}`),
+			calls(screen("dates")),
+			says("Done."),
+		]);
+
+		await h.ask("Draw it.", context);
+		const { round, screens } = await now(owner);
+		assert.deepEqual([round, ...screens.map(({ madeRound }) => madeRound)], [1, 1, 1, 1]);
+	});
+
+	it("starts with the first drawing after people wrote, and keeps what was there before", async () => {
+		await make();
+		await run(screen("map"));
+		assert.equal((await now(owner)).round, 1);
+		await run(`${screen("map", { html: "<p>Two</p>" })} ${call("screen", { screen: "map", html: "<p>Three</p>" })}`);
+
+		const { round, screens } = await now(owner);
+		assert.equal(round, 2);
+		assert.deepEqual([screens[0]?.version, screens[0]?.earlier, screens[0]?.madeRound], [3, 1, 1]);
+	});
+});
+
+describe("comments", () => {
+	it("reach the agent with the next message, and stay until it answers", async () => {
+		await make();
+		await run(screen("map", { option: "B" }));
+		await as(owner, async (ref, ctx) => ref.comment({ id: "c1", ...on("map"), text: "Say what it costs" }, ctx));
+		const [comment] = (await now(owner)).comments;
+		assert.equal(comment?.heard, false);
+
+		assert.match(
+			(await promptAfter()) ?? "",
+			/- comment c1 on the part "Book button" of map \(B\)\. Root: Say what it costs/,
+		);
+
+		assert.equal((await now(owner)).comments[0]?.heard, true);
+		assert.match((await promptAfter()) ?? "", /comment c1/);
+		await run(call("reply", { comment: "c1", text: "Done." }));
+		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1/);
+
+		await as(owner, async (ref, ctx) => ref.reply({ comment: "c1", text: "With the euro sign" }, ctx));
+		assert.match((await promptAfter()) ?? "", /Root: Say what it costs \/ you: Done\. \/ Root: With the euro sign/);
+	});
+
+	it("written while the agent works wait for the next message", async () => {
+		await make();
+		await run(screen("map"));
+
+		h.respond([
+			async () => {
+				await as(owner, async (ref, ctx) => ref.comment({ id: "late", ...on("map"), text: "Wait" }, ctx));
+
+				return calls(call("read", {}));
+			},
+			says("Done."),
+		]);
+
+		await h.ask("Look at it.", context);
+		assert.doesNotMatch(h.sections().get("pedroklein-mockups") ?? "", /comment late/);
+		assert.match((await promptAfter()) ?? "", /comment late/);
+	});
+
+	it("go with their screen", async () => {
+		await make();
+		await run(screen("map"));
+
+		await as(owner, async (ref, ctx) => {
+			await ref.comment({ id: "c1", ...on("map"), text: "Hm" }, ctx);
+
+			return ref.pick({ page: "p", section: "s", screen: "map" }, ctx);
+		});
+
+		await run(call("remove", { screen: "map" }));
+		const { comments, picks, screens } = await now(owner);
+		assert.deepEqual([comments, picks, screens], [[], [], []]);
+	});
+
+	it("of the agent stand on a part that is there", async () => {
+		await make();
+		await run(screen("pay", { html: '<input data-name="Card number">' }));
+		assert.match(await refused(call("ask", { screen: "pay", part: "Name", text: "Needed?" })), /No part of "pay"/);
+		await run(call("ask", { screen: "pay", part: "Card number", text: "Needed?" }));
+		const [comment] = (await now(owner)).comments;
+		assert.deepEqual([comment?.part.name, comment?.said[0]?.by.name], ["Card number", "Pi"]);
+	});
+});
+
+describe("several people", () => {
+	it("each keep one pick in a section, and the agent hears who picked what", async () => {
+		await make();
+		await run(screen("list", { section: THREE_WAYS, option: "A" }));
+		await run(screen("map", { section: THREE_WAYS, option: "B" }));
+		const ana = await person(t, { name: "Ana", in: [h.workspace], role: participant }, context);
+
+		const choose = async (who: PagePerson, id: string) =>
+			as(who, async (ref, ctx) => ref.pick({ page: "p", section: THREE_WAYS, screen: id }, ctx));
+
+		await choose(owner, "list");
+		await Promise.all([choose(owner, "map"), choose(ana, "map")]);
+		assert.equal((await now(ana)).picks.length, 2);
+		assert.match((await promptAfter()) ?? "", /picked in "Three ways": map \(B\), by (Root, Ana|Ana, Root)/);
+	});
+
+	it("change two notes at once without losing either", async () => {
+		await make();
+		await run(screen("map"));
+		const ana = await person(t, { name: "Ana", in: [h.workspace], role: participant }, context);
+		const note = { page: "p", section: "s", text: "Here" };
+		await as(owner, async (ref, ctx) => ref.note({ id: "n1", ...note }, ctx));
+		await as(ana, async (ref, ctx) => ref.note({ id: "n2", ...note }, ctx));
+
+		await Promise.all([
+			as(owner, async (ref, ctx) => ref.note({ id: "n2", spot: { x: 5, y: 6 } }, ctx)),
+			as(ana, async (ref, ctx) => ref.note({ id: "n2", text: "There" }, ctx)),
+		]);
+
+		const { notes } = await now(owner);
+
+		assert.deepEqual(
+			notes.map(({ text, spot, by }) => [text, spot, by.name]),
+			[
+				["Here", undefined, "Root"],
+				["There", { x: 5, y: 6 }, "Ana"],
+			],
+		);
+	});
+
+	it("may look as viewers, take part as participants, and draw as editors", async () => {
+		await make();
+		const vic = await person(t, { name: "Vic", in: [h.workspace], role: viewer }, context);
+		const ana = await person(t, { name: "Ana", in: [h.workspace], role: participant }, context);
+		assert.deepEqual([await gives(vic), await gives(ana), await gives(owner)], ["read", "join", "edit"]);
+	});
+});
+
+type Asked = Record<string, unknown>;
+
+function on(id: string) {
+	return { screen: id, part: PART, spot: SPOT };
+}
+
+function call(tool: string, args: Asked): string {
+	return `return await tools.pedroklein__mockups__mockup__${tool}(${JSON.stringify(args)});`;
+}
+
+function screen(id: string, more: Asked = {}): string {
+	const title = id.replace(/^./u, (first) => first.toUpperCase());
+
+	return `await tools.pedroklein__mockups__mockup__screen(${JSON.stringify({ screen: id, title, html: "<p>One</p>", ...more })});`;
+}
+
+async function make(): Promise<void> {
+	await run(call("make", { title: "Hut booking" }));
+}
+
+function says(text: string) {
+	return fauxAssistantMessage([fauxText(text)]);
+}
+
+function calls(code: string) {
+	return fauxAssistantMessage([fauxToolCall("codemode", { code })], { stopReason: "toolUse" });
+}
+
+/** The agent runs `code` in a turn of its own; what the script gave back. */
+async function run(code: string): Promise<string> {
+	h.respond([calls(`return "<<" + await (async () => { ${code} })() + ">>";`), says("Done.")]);
+	assert.equal((await h.ask("Go on.", context)).status, "done");
+	const text = h.results().at(-1)?.text ?? "";
+	const given = /<<(.*)>>/su.exec(text)?.[1];
+	assert.ok(given !== undefined, text);
+
+	return given;
+}
+
+async function refused(code: string): Promise<string> {
+	return run(`try { await (async () => { ${code} })(); } catch (error) { return error.message; } return "taken";`);
+}
+
+/** The mockups' section of the next request's prompt. */
+async function promptAfter(): Promise<string | undefined> {
+	h.respond([says("ok")]);
+	assert.equal((await h.ask("Hi.", context)).status, "done");
+
+	return h.sections().get("pedroklein-mockups");
+}
+
+async function mockupAs(ctx: Ctx<PiRoamPrincipal>) {
+	const { list } = await ctx.get(ThingsList, { workspace: h.workspace, kind: MockupKind.name, from: "" });
+	const { rows } = await until(list, (each) => each.rows.length > 0, within("the mockup's row", ctx));
+	const row = rows.at(-1);
+	const thing: MockupId | undefined = row === undefined ? undefined : idOf(MockupKind, row);
+	assert.ok(thing);
+
+	return ctx.get(MockupKind.contract, { workspace: h.workspace, thing });
+}
+
+type Joined = NonNullable<ReturnType<typeof joinOf>>;
+
+function joinOf(ref: Awaited<ReturnType<typeof mockupAs>>) {
+	return withTicks(ref, "join");
+}
+
+async function as<T>(who: PagePerson, act: (ref: Joined, ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> {
+	return (await t.client(who, context)).root(async (ctx) => {
+		const ref = joinOf(await mockupAs(ctx));
+		assert.ok(ref);
+
+		return act(ref, ctx);
+	}, context);
+}
+
+async function now(who: PagePerson) {
+	return (await t.client(who, context)).root(async (ctx) => {
+		const ref = withTicks(await mockupAs(ctx), "read");
+		assert.ok(ref);
+
+		return {
+			round: ref.round.value,
+			pages: ref.pages.value,
+			screens: ref.screens.value,
+			notes: ref.notes.value,
+			comments: ref.comments.value,
+			picks: ref.picks.value,
+		};
+	}, context);
+}
+
+async function gives(who: PagePerson): Promise<string | undefined> {
+	return (await t.client(who, context)).root(async (ctx) => {
+		const ref = await mockupAs(ctx);
+
+		return (["edit", "join", "read"] as const).find((tick) => withTicks(ref, tick) !== undefined);
+	}, context);
+}

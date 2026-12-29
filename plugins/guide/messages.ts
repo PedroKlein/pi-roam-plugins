@@ -269,6 +269,17 @@ export const messages = guidePlugin.messages({
 		planLimit:
 			"It follows one plan per session, the newest. An agent reads your notes between its steps, not in the middle of one.",
 		planAlt: "A plan beside the chat, with done steps, one going on and one for you",
+		mockupsName: "Mockups",
+		mockupsWhy: "See a screen before it is built. Point at what is wrong, and it changes while you talk.",
+		mockupsHead: "You see what the agent understood only after it built it.",
+		mockupsDoes:
+			"The agent draws the screens first. You comment on any part, pick between options and press through them, alone or with others.",
+		mockupsGood1: "Choosing between three ways to do a screen",
+		mockupsGood2: "Saying what is wrong by pointing at it",
+		mockupsGood3: "Drawing a plugin on Pi Roam’s own pages",
+		mockupsLimit:
+			"The agent can’t see the screens. It only hears when one doesn’t fit or fails. Nothing checks the built app against the mockup.",
+		mockupsAlt: "A mockup in the large view, with three options for a screen and the chat beside it",
 		treeName: "Tree",
 		treeWhy: "When an answer goes the wrong way, go back, ask differently and keep both.",
 		treeHead: "One bad answer, and the rest of the chat is about it.",

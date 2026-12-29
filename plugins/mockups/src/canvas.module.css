@@ -1,0 +1,265 @@
+.canvas {
+	position: relative;
+	flex: 1;
+	min-block-size: 0;
+	min-inline-size: 0;
+	overflow: hidden;
+	outline: none;
+	background: light-dark(#efefef, #1b1b1b);
+	color: var(--semantic-color-text-primary);
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+}
+
+.canvas[data-tool="comment"] {
+	cursor: crosshair;
+}
+
+.canvas[data-dragging] {
+	cursor: grabbing;
+}
+
+.canvas:focus-visible {
+	box-shadow: inset 0 0 0 2px var(--semantic-color-focus-ring);
+}
+
+.world {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	transform-origin: 0 0;
+}
+
+.heading {
+	position: absolute;
+	display: flex;
+	min-inline-size: max-content;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(16px / var(--k));
+	block-size: calc(26px * var(--u));
+}
+
+.heading h2 {
+	margin: 0;
+	font: var(--semantic-typography-ui-primary);
+	font-size: clamp(calc(12px / var(--k)), calc(19px * var(--u)), calc(18px / var(--k)));
+	font-weight: 700;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+.stages {
+	display: flex;
+	align-items: center;
+	gap: calc(8px / var(--k));
+	margin: 0;
+	padding: 0;
+	border: 0;
+	font: var(--semantic-typography-ui-primary);
+	font-size: calc(16px / var(--k));
+}
+
+.stages legend {
+	float: inline-start;
+	padding: 0;
+	color: var(--semantic-color-text-secondary);
+}
+
+.stages button {
+	min-block-size: calc(36px / var(--k));
+	padding: 0 calc(14px / var(--k));
+	border: calc(1px / var(--k)) solid var(--semantic-color-text-information);
+	border-radius: calc(3px / var(--k));
+	background: none;
+	color: var(--semantic-color-text-information);
+	font: inherit;
+	cursor: pointer;
+}
+
+.stages button[aria-pressed="true"] {
+	background: color-mix(in oklab, var(--semantic-color-background-fill-primary) 20%, transparent);
+}
+
+.screen {
+	position: absolute;
+}
+
+.label {
+	position: absolute;
+	display: flex;
+	inline-size: 100%;
+	block-size: calc(28px * var(--u));
+	inset-block-end: 100%;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(6px / var(--k));
+	font: var(--semantic-typography-ui-primary);
+	font-size: clamp(calc(11px / var(--k)), calc(15px * var(--u)), calc(15px / var(--k)));
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+.name {
+	overflow: hidden;
+	flex: 1;
+	text-overflow: ellipsis;
+}
+
+.name strong {
+	font-weight: 700;
+}
+
+.badge {
+	color: var(--semantic-color-text-information);
+	font-size: 0.87em;
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.pill {
+	display: flex;
+	flex: none;
+	min-block-size: 2em;
+	align-items: center;
+	gap: 0.4em;
+	margin-block-end: calc(6px / var(--k));
+	padding: 0 0.7em;
+	border: calc(1px / var(--k)) solid var(--semantic-color-text-information);
+	border-radius: 2em;
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-information);
+	font: inherit;
+	font-size: 0.94em;
+	cursor: pointer;
+}
+
+.pill:has(.faces) {
+	padding-inline-end: 0.3em;
+}
+
+.pill[aria-pressed="true"] {
+	background: color-mix(
+		in oklab,
+		var(--semantic-color-background-fill-primary) 22%,
+		var(--semantic-color-background-canvas)
+	);
+}
+
+.pill:disabled {
+	cursor: default;
+}
+
+.pill[data-quiet] {
+	position: absolute;
+	inset-inline-end: 0;
+	opacity: 0;
+}
+
+.screen:hover .pill,
+.pill:focus-visible {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.pill[data-quiet] {
+		opacity: 1;
+	}
+}
+
+.pill .faces {
+	display: flex;
+	font-size: 0.72em;
+}
+
+.pill .faces > * {
+	inline-size: 2.2em;
+	block-size: 2.2em;
+	border-width: 0.18em;
+	font-size: 1em;
+}
+
+.pill .faces > * + * {
+	margin-inline-start: -0.3em;
+}
+
+.paper {
+	position: absolute;
+	overflow: hidden;
+	border-radius: calc(6px * var(--u));
+	background: #fff;
+	inset: 0;
+}
+
+.paper[data-chosen] {
+	outline: calc(3px / var(--k)) solid var(--semantic-color-background-fill-primary);
+}
+
+.frame {
+	position: absolute;
+	inline-size: 100%;
+	block-size: 100%;
+	border: 0;
+	inset: 0;
+	pointer-events: none;
+}
+
+.frame[data-pressed] {
+	pointer-events: auto;
+}
+
+.broken {
+	display: grid;
+	block-size: 100%;
+	margin: 0;
+	place-items: center;
+	color: #5a5a5a;
+	font: var(--semantic-typography-ui-primary);
+	font-size: calc(15px * var(--u));
+}
+
+.changing {
+	position: absolute;
+	display: flex;
+	box-sizing: border-box;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	border: calc(3px / var(--k)) solid var(--semantic-color-text-primary);
+	border-radius: inherit;
+	background: color-mix(in srgb, var(--semantic-color-background-canvas) 86%, transparent);
+	font: var(--semantic-typography-ui-primary);
+	font-size: calc(15px * var(--u));
+	inset: 0;
+	text-align: center;
+}
+
+.changing strong {
+	font-size: 1.07em;
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.pickBelow {
+	position: absolute;
+	display: grid;
+	inline-size: calc(100% * var(--k));
+	margin-block-start: calc(8px / var(--k));
+	inset-block-start: 100%;
+	transform: scale(calc(1 / var(--k)));
+	transform-origin: 0 0;
+}
+
+.empty {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+	inset: 0;
+}
+
+.empty strong {
+	color: var(--semantic-color-text-primary);
+}
