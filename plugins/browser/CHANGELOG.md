@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Agents can ask to copy your sign-ins for a few sites from the browser you use (`signins`, a new switch; the stored
+  switches go to version 8). A card asks you first; nothing is read before you say yes, and your browser asks again.
 - **Open in a window** in the pane, for whoever has control: the browser starts again as a window on the machine it runs
   on, at the same page and with the same sign-ins, for passkeys, certificates to pick and password managers.
 - **Agents’ browser app** in This Pi's settings (owners): agent-browser's Chrome for Testing, or a Chromium browser

@@ -62,6 +62,22 @@ all of them say they can't. The request also shows in the Inbox and survives a r
 
 ![You have control; your note goes back with the browser](images/control.webp)
 
+## Your sign-ins, copied
+
+An agent that needs to be signed in to a site can ask to copy your sign-ins for it from the browser you use
+(`signins`). A card in the chat names the sites; nothing is read until a person who may take control says **Yes**.
+Then the plugin reads only the cookies your browser would send to those sites and adds them to the agent's browser.
+The agent learns how many were copied, never what they are.
+
+Your browser has to let itself be reached: turn on remote debugging at `edge://inspect/#remote-debugging` in Edge or
+`chrome://inspect/#remote-debugging` in Chrome (any browser built on Chromium works). It then asks you again each time
+the plugin connects. While the switch is on, any program on the machine can ask your browser for that, so turn it off
+when you don't need it. A browser started with `--remote-debugging-port` on another port than 9222 is reached by
+setting `PI_BROWSER_DEBUG_PORT` for Pi.
+
+The copied cookies stay in the agent's browser like its own: gone when it closes, unless **Sign out when the browser
+closes** is off. Some sites tie a sign-in to the browser it was made in and won't take a copy: sign in by hand then.
+
 ## When a page Web can't read needs you
 
 With the [Web](../web/README.md) plugin, an agent that meets a page behind a sign-in asks you in the chat. **Open in
@@ -136,6 +152,7 @@ screenshots too, stays visible to everyone there. Only people have this switch.
 | `tab` | List tabs, open a new one, switch to one, close one; the other tools and the pane follow the active tab. |
 | `dialog` | Reads or answers the dialog that blocks a page (`confirm`, `prompt`). |
 | `handoff` | Asks a person to do something in the browser (sign in, confirm), without waiting for them. |
+| `signins` | Asks a person to copy their sign-ins for some sites from the browser they use, without waiting for them. |
 | `close` | Closes the agent's browser. It also closes itself after an hour without use. |
 
 The main agent's browser is agent-browser's session `pi-<session id>`, so you can look at it yourself:
@@ -149,5 +166,6 @@ sign-ins of another.
 they wait while a person has control); `test/pane-page.test.ts` has such an agent open a page and a tab in a real
 session and checks that the watching page's Browser pane opens by itself, live, and is skipped when it isn't installed.
 `test/driving.test.ts` drives a page by hand, `test/controls.test.ts` uses the browser's own controls,
-`test/hand-off.test.ts` hands it to a person and back, and `test/subagents.test.ts` has a subagent browse beside the
+`test/hand-off.test.ts` hands it to a person and back, `test/sign-ins.test.ts` copies sign-ins from a stand-in for your
+browser only after a yes, and `test/subagents.test.ts` has a subagent browse beside the
 main agent. Try the pane in a lab Pi (`scripts/lab.sh`).

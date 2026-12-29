@@ -34,6 +34,7 @@ import {
 	startBrowser,
 	tabsOf,
 } from "./agent-browser.ts";
+import { type AskedSites, Copying, raiseCopy } from "./copying.ts";
 import { ConsoleLine, consoleOf, errorsOf, NetworkRequest, requestsOf } from "./inspecting.ts";
 import type { SizeName } from "./sizes.ts";
 import { type Asked, raise, Waiting } from "./waiting.ts";
@@ -407,6 +408,39 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 						.filter((each) => url === undefined || each.url.includes(url))
 						.slice(-REQUESTS_MAX),
 				});
+			},
+		}),
+		defineTool({
+			name: name("signins"),
+			description:
+				"Asks a person to copy their sign-ins for `sites` (host names, as `vault.example.com`; with the sign-in " +
+				"service's own host when it has one) from the browser they use into yours, so you browse those sites signed " +
+				"in as them. Shows them a card and returns a receipt at once; when they answer, a message says how many " +
+				"cookies were copied: end your turn, or go on with work that doesn't need them. You never see the cookies. " +
+				"Their browser must have remote debugging on, and asks them again itself. No longer need it? " +
+				"pi__things__workspace__withdraw({ request }).",
+			parameters: obj({ sites: arr(str({ min: 1, max: 253, pattern: "^[A-Za-z0-9.-]+$" }), { min: 1, max: 10 }) }),
+			structuredOutputSchema: SessionRequestReceipt,
+			execute: async ({ sites }, api, context) => {
+				const { conversationId, callId } = api;
+
+				const asked: AskedSites = {
+					input: { sites, conversation: conversationKey(conversationId) },
+					session: source.session,
+					callId,
+				};
+
+				const taskId = await api.commit(
+					async (tx) =>
+						tx.createTask(Copying, asked, {
+							ownership: { kind: "conversation" },
+							conversationId,
+							background: true,
+						}),
+					context,
+				);
+
+				return answered(await raiseCopy(asked, { taskId, conversationId }, context));
 			},
 		}),
 		defineTool({

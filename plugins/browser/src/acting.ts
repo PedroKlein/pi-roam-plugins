@@ -1,5 +1,5 @@
 // What a person does with a session's browser itself: its address, its history, its tabs and its window's size.
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Static } from "@earendil-works/pi-roam/v1";
@@ -8,6 +8,7 @@ import { asText, type Launch, launchArgs, startBrowser } from "./agent-browser.t
 import { browserState, changeBrowser } from "./browsers.ts";
 import { isRunning, localBrowser } from "./local-browser.ts";
 import { type SizeName, sizeArgs } from "./sizes.ts";
+import type { Cookie } from "./their-browser.ts";
 
 const HAS_SCHEME = /^([a-z][a-z\d+.-]*:\/\/|about:|data:)/i;
 const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|[^/?#]+\.localhost)(?=[:/?#]|$)/i;
@@ -79,6 +80,23 @@ async function toWindow(browser: string, launch: Launch): Promise<void> {
 			await rm(folder, { recursive: true, force: true });
 		}
 	}
+}
+
+/** Adds `cookies` to browser `browser`, starting it as `launch` tells when none runs; how many. */
+export async function addCookies(browser: string, cookies: readonly Cookie[], launch: Launch): Promise<number> {
+	await startBrowser(async (args) => localBrowser(browser, args), browserState(browser).size, launch);
+	// Only this process's user may read it: it holds the sign-ins.
+	const folder = await mkdtemp(join(tmpdir(), "pi-browser-"));
+
+	try {
+		const state = join(folder, "state.json");
+		await writeFile(state, JSON.stringify({ cookies, origins: [] }), { mode: 0o600 });
+		await localBrowser(browser, ["state", "load", state]);
+	} finally {
+		await rm(folder, { recursive: true, force: true });
+	}
+
+	return cookies.length;
 }
 
 /** Gives browser `browser`'s window the size `size`: at once when the browser runs, else when it starts. */

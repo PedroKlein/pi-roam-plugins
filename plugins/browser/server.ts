@@ -36,9 +36,9 @@ import {
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { BrowserView, HandOff, PageOpener, SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
+import { BrowserView, CopySignIns, HandOff, PageOpener, SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
-import { actIn, resize } from "./src/acting.ts";
+import { actIn, addCookies, resize } from "./src/acting.ts";
 import { type BrowserOwner, browserName, type Launch } from "./src/agent-browser.ts";
 import { ChosenApp, serveBrowserApp } from "./src/browser-app.ts";
 import {
@@ -57,13 +57,14 @@ import {
 import { answerDialog, isRunning } from "./src/local-browser.ts";
 import { shownToViewers, signInsOf } from "./src/session-switches.ts";
 import { CLOSE_GONE, type PageSocket, relay } from "./src/stream.ts";
+import { cookiesFor } from "./src/their-browser.ts";
 
 // Version 2 added the tab switch, version 3 the dialog switch, version 4 the hand-off switch, version 5 the
-// switches to inspect and to use more of a page, version 6 `signout`, version 7 `viewers`: a stored list of switches off keeps
-// the ones still known.
+// switches to inspect and to use more of a page, version 6 `signout`, version 7 `viewers`, version 8 `signins`: a stored list
+// of switches off keeps the ones still known.
 const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
 	...switchesValue(SWITCHES),
-	version: 7,
+	version: 8,
 	migrate: (old) =>
 		Array.isArray(old)
 			? old.filter(
@@ -77,7 +78,7 @@ const HIDDEN_CHECK_MS = 5000;
 
 export default defineFacet((host, self) => {
 	serveToolSwitches(host, ToolsKind, SWITCHES, ToolSwitches);
-	serveRequestTypes(self, [HandOff]);
+	serveRequestTypes(self, [HandOff, CopySignIns]);
 	serveView(host);
 	servePageOpener(host);
 	serveViewSocket(host);
@@ -218,6 +219,17 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 					await untilFree(name, ctx.abortSignal);
 
 					return { size: browserState(name).size, ...(await launchOf(session, chosen, ctx)) };
+				},
+				copySignIns: async ({ sites }, ctx) => {
+					// The agents' task calls it once a person allowed these sites; an agent's script can't reach it.
+					if (ctx.principal?.kind !== "worker") {
+						throw forbidden("browser: only the agents' task copies sign-ins");
+					}
+
+					const { from, cookies } = await cookiesFor(sites);
+					const copied = await addCookies(name, cookies, await launchOf(session, chosen, ctx));
+
+					return { copied, from };
 				},
 				did: async (step, ctx) => {
 					if (ctx.principal?.kind !== "worker") {

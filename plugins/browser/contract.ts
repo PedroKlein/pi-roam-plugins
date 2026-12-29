@@ -43,6 +43,7 @@ export const TOOL_SWITCHES = [
 	"upload",
 	"logs",
 	"requests",
+	"signins",
 	"close",
 ] as const;
 
@@ -50,8 +51,8 @@ export const TOOL_SWITCHES = [
 export const SWITCHES = [...TOOL_SWITCHES, "signout", "viewers"] as const;
 
 /** The agents' tools (`pedroklein__browser__tools__<switch>`) `signout` and `viewers`, switchable per place. */
-// Versions 2 and 3 have more switches: a page or worker still on an older one waits until it reloads.
-export const ToolsKind = browserPlugin.thing("tools", { ...toolSwitches(SWITCHES, "Browser"), version: 3 });
+// Versions 2, 3 and 4 have more switches: a page or worker still on an older one waits until it reloads.
+export const ToolsKind = browserPlugin.thing("tools", { ...toolSwitches(SWITCHES, "Browser"), version: 4 });
 
 /** The person driving a session's browser by hand, as the reader sees it: their name, and whether it is them. */
 export const Driver = obj({ name: str(), you: bool() });
@@ -136,6 +137,32 @@ export const HandOff = browserPlugin.request("hand-off", {
 	describe: ({ reason }) => reason,
 });
 
+/** A site whose sign-ins may be copied: a host name, as `vault.example.com`. */
+const Site = str({ min: 1, max: 253, pattern: "^[A-Za-z0-9.-]+$" });
+
+const SignInsInput = obj({ sites: arr(Site, { min: 1, max: 10 }), conversation: ConversationKey });
+
+/** The sites an agent asks to copy the sign-ins of, and for which conversation's browser. */
+export type SignInsInput = Static<typeof SignInsInput>;
+
+/**
+ * May the agent's browser have your sign-ins for these sites, copied from the browser you use? A person who may take
+ * control answers (Use on This device: the copy reads a browser there); the first answer settles it.
+ */
+export const CopySignIns = browserPlugin.request("copy-sign-ins", {
+	version: 1,
+	input: SignInsInput,
+	answer: obj({ allow: bool() }),
+	answeredBy: { atLeast: editor },
+	raisedBy: "agents",
+	workerRaise: true,
+	// The plugin's task copies on a yes and tells the agent itself.
+	notice: false,
+	title: messages.message("copySignIns"),
+	describe: ({ sites }) => `Copy your sign-ins for ${sites.join(", ")} from your browser into the agent's browser?`,
+	waiting: "Waiting for a person to allow copying sign-ins",
+});
+
 export const HandedBack = obj({ status: oneOf("resolved", "declined", "expired"), note: str() });
 
 /** How a hand-off ended, as its entry in the conversation draws it. */
@@ -151,13 +178,15 @@ export const HandedBackEntry = browserPlugin.entry<HandedBack>("handed-back");
  * a Viewer it is hidden from. A person with Use
  * on This device takes control and hands it back, asks the one who has it (`askControl`), who gives it or not (`answerAsker`), moves the browser while they drive it (`act`; anyone may open a page
  * when none runs), sizes its window and answers its dialogs. The agents wait until no one drives it (`free`, which
- * tells the window's size and the sign-ins to start with too), tell what they did (`did`) and which `HandOff` is open (`asks`).
+ * tells the window's size and the sign-ins to start with too), tell what they did (`did`) and which `HandOff` is open (`asks`),
+ * and copy the sign-ins a person allowed (`copySignIns`, the agents' task only).
  */
 // Version 2 added `fit`, version 3 `dialog`; version 4 has the tabs, the steps and a size of the window's own, not `fit`; version
 // 5 `asked`; version 6 more kinds of steps; version 7 has a browser per conversation, and `free` tells the sign-ins; version 8 has `askers`, and
-// `watch` may answer no address; version 9's `free` tells the browser app too; version 10 `act`s `window`.
+// `watch` may answer no address; version 9's `free` tells the browser app too; version 10 `act`s `window`; version 11
+// has `copySignIns`.
 export const BrowserView = browserPlugin.remote("view", {
-	version: 10,
+	version: 11,
 	params: { session: SessionId, conversation: ConversationKey },
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -190,6 +219,7 @@ export const BrowserView = browserPlugin.remote("view", {
 		),
 		did: method(StepInput, nul()),
 		asks: method(obj({ request: union([nul(), Asked]) }), nul()),
+		copySignIns: method(obj({ sites: arr(Site, { min: 1, max: 10 }) }), obj({ copied: int(), from: str() })),
 	},
 });
 

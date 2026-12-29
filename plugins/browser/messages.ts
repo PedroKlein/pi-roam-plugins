@@ -104,6 +104,8 @@ export const messages = browserPlugin.messages({
 		phoneHint: "Drag to scroll, pinch to zoom, tap to click.",
 		keyEscape: "Esc",
 		paste: "Paste",
+		copySignIns: "Copy sign-ins",
+		toolSignins: "Ask to copy your sign-ins",
 		openWindow: "Open in a window",
 		openWindowHint:
 			"Opens this browser as a window on the machine it runs on, at this page and signed in the same, for passkeys, certificates and password managers.",
