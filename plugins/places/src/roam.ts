@@ -88,7 +88,17 @@ export async function modelChoice(
 		: host.root(async (root) => findModel(wanted, workspace, root), ctx);
 }
 
-async function findModel(wanted: WantedModel, workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<ModelChoice> {
+/** The model of a new session at `workspace` whose session defaults name none, as Roam's own message box picks it. */
+export async function firstModel(workspace: WorkspaceId, root: Ctx<PiRoamPrincipal>): Promise<ModelChoice | undefined> {
+	const row = (await modelsAt(workspace, "", root)).findLast(({ models }) => models.length > 0);
+	const [first] = row?.models ?? [];
+
+	return row === undefined || first === undefined
+		? undefined
+		: { provider: row.provider, model: first.model, thinking: "medium" };
+}
+
+async function modelsAt(workspace: WorkspaceId, query: string, ctx: Ctx<PiRoamPrincipal>) {
 	const list = await ctx.get(SessionModels, { workspace, agents: "new" });
 	await until(list.complete, (complete) => complete, ctx);
 	const lister = list.list;
@@ -97,7 +107,11 @@ async function findModel(wanted: WantedModel, workspace: WorkspaceId, ctx: Ctx<P
 		throw new Error("the model list isn't readable here");
 	}
 
-	const rows = await lister({ query: wanted.model }, ctx);
+	return lister({ query }, ctx);
+}
+
+async function findModel(wanted: WantedModel, workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<ModelChoice> {
+	const rows = await modelsAt(workspace, wanted.model, ctx);
 
 	const offering = rows.find(
 		(row) =>

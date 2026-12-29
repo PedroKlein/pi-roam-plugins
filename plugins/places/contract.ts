@@ -2,6 +2,7 @@
 // the things a place is made with (its Config folder, a workstream's Memory and Repos), the index of every workstream
 // (one in Pi) and the agents' tool switches (one in Pi, overridable per place).
 import {
+	admin,
 	arr,
 	bool,
 	editor,
@@ -13,6 +14,7 @@ import {
 	oneOf,
 	opt,
 	participant,
+	SessionId,
 	str,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
@@ -305,6 +307,12 @@ export const PlaceDetail = obj({
 	repos: str(),
 });
 
+/**
+ * Whether Participants may start sessions at a place, whether that is said at one above it (`from`: its name, `""` when
+ * the caller can't see it), and the sandbox of the session defaults, the only machine they start on (`""`: none).
+ */
+export const StartRules = obj({ participants: bool(), above: bool(), from: str(), sandbox: str() });
+
 /** What an import did: the places made and updated (by path), what it couldn't do, and the top place. */
 export const ImportReport = obj({ workspace: str(), made: arr(str()), updated: arr(str()), problems: arr(str()) });
 
@@ -317,9 +325,10 @@ export const ExportReport = obj({ folders: arr(str()) });
  * in it as one (Editor at Global).
  */
 // Version 2 added `around`; version 3 asks it by the workstream's Repos thing (a session holds it from its own place);
-// version 4 added `graph` and what `around` answers as `connected`, version 5 the links `around` and `layers` answer.
+// version 4 added `graph` and what `around` answers as `connected`, version 5 the links `around` and `layers` answer,
+// version 6 sessions started by Participants.
 export const IndexKind = placesPlugin.thing("index", {
-	version: 5,
+	version: 6,
 	state: {},
 	methods: {
 		search: method(obj({ query: str({ min: 1, max: 200 }) }), arr(WorkstreamSummary)),
@@ -331,15 +340,30 @@ export const IndexKind = placesPlugin.thing("index", {
 		place: method(obj({ workspace: str() }), PlaceDetail),
 		/** Every level a session below the place gets, outermost first, this place last if it has a config folder. */
 		layers: method(obj({ workspace: str() }), arr(ConfigLayer)),
+		/** Who may start sessions in the place this is opened from. */
+		startRules: method(obj({}), StartRules),
+		/** Lets Participants start sessions in that place and those in it, or no longer. Needs `people`. */
+		letParticipants: method(obj({ on: bool() }), nul()),
+		/** Starts a session for a Participant of that workstream, in the first of `repos` the sandbox has, if any. */
+		startSession: method(obj({ repos: arr(RepoIdentity, { max: 50 }) }), obj({ session: SessionId })),
 		importFolder: method(obj({ folder: FolderText, parent: str() }), ImportReport),
 		exportPlace: method(obj({ workspace: str(), folder: FolderText, memory: opt(bool()) }), ExportReport),
 	},
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["search", "detail", "around", "graph", "place", "layers"],
+			gives: ["search", "detail", "around", "graph", "place", "layers", "startRules"],
 			atLeast: viewer,
 		},
+		start: {
+			label: messages.message("tickStart"),
+			for: "people",
+			gives: ["read", "startSession", "letParticipants"],
+			atLeast: participant,
+		},
+		// What `letParticipants` asks for. `here`, or an Admin of only that place would count as a Participant: the index
+		// comes from Pi.
+		people: { label: messages.message("tickPeople"), for: "people", atLeast: admin, here: true },
 		files: { label: messages.message("tickFiles"), gives: ["read", "importFolder", "exportPlace"], atLeast: editor },
 	},
 	seed: { name: "Workstreams index", input: {} },

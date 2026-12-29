@@ -34,6 +34,7 @@
 }
 
 .quiet,
+.whyOnly,
 .itemNote,
 .hitDetail,
 .foot,
@@ -117,6 +118,12 @@
 .onlyMachine svg {
 	inline-size: 16px;
 	block-size: 16px;
+}
+
+.cantStart {
+	margin: 0;
+	padding: 18px;
+	border: 1px solid var(--semantic-color-border-secondary);
 }
 
 .machine {
@@ -518,6 +525,10 @@
 
 /* Roam's phone layout: the app pads the page itself, and the composer's box no longer reaches out of its column. */
 @media (width < 48rem) {
+	.whyOnly {
+		display: none;
+	}
+
 	.start :has(> :is([data-coding-start-composer], [data-places-start])) {
 		padding-inline: 0;
 	}
