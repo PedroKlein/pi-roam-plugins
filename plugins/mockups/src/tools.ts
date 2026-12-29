@@ -30,6 +30,7 @@ import {
 import { MockupId, MockupKind, RowId, type Screen, ScreenDraft, ScreenId, Title, Words } from "../contract.ts";
 import { partsText } from "./roam-parts.ts";
 import type { RunOf } from "./section.ts";
+import { subjectOf, Told } from "./told.ts";
 
 const Which = opt(described(MockupId, "The mockup's id. Omit for this session's own, its newest."));
 
@@ -60,10 +61,12 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 		defineTool({
 			name: "make",
 			description:
-				"Makes an empty mockup in this session and answers its id. Only for a new subject: go on with the one there " +
-				`is otherwise. ${MAKER_NOTE}`,
+				"Makes an empty mockup in this session and answers its id. It opens for the person with its first screen, and " +
+				"leaves a card in the conversation. Only for a new subject: go on with the one there is otherwise. " +
+				MAKER_NOTE,
 			parameters: obj({ title: described(Title, 'What it is of, in a few words, such as "Hut booking".') }),
-			structuredOutputSchema: Did,
+			structuredOutputSchema: obj({ mockup: MockupId, name: str(), did: str(), told: Told }),
+			subject: subjectOf,
 			execute: async ({ title }, { conversationId }, context) =>
 				answered(
 					await chord(async (ctx) => {
@@ -75,7 +78,7 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 							await (await open(id, ctx)).ref.hear({ run }, ctx);
 						}
 
-						return { mockup: id, name: title, did: "made" };
+						return { mockup: id, name: title, did: "made", told: { mockup: id, round: 1 } };
 					}, context),
 				),
 		}),
@@ -95,6 +98,24 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 
 							return did(id, ref, version === 1 ? `drew ${title}` : `changed ${title}`);
 						},
+						context,
+					),
+				),
+		}),
+		defineTool({
+			name: "show",
+			description:
+				"Leaves a card of what you drew since people last wrote, which opens the mockup. Call it once, when you are " +
+				"done with a later round.",
+			parameters: obj({ mockup: Which }),
+			structuredOutputSchema: obj({ mockup: MockupId, name: str(), did: str(), told: Told }),
+			subject: subjectOf,
+			execute: async ({ mockup }, _api, context) =>
+				answered(
+					await on(
+						mockup,
+						async (ref, _ctx, id) =>
+							Promise.resolve({ ...did(id, ref, "shown"), told: { mockup: id, round: ref.round.value } }),
 						context,
 					),
 				),

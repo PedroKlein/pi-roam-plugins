@@ -1,6 +1,6 @@
 // What the agent reads before it draws: how a mockup works, how to make screens worth looking at, and how to draw a
 // plugin for Pi Roam. It is asked for with the tools, so it costs nothing in a session that draws nothing.
-import { agentTool, Workspace } from "@earendil-works/pi-roam/v1";
+import { agentTool } from "@earendil-works/pi-roam/v1";
 import { MockupKind } from "../contract.ts";
 
 const TOOL = (verb: string): string => agentTool(MockupKind.name, verb);
@@ -11,9 +11,9 @@ export const MOCKUP_DESCRIPTION =
 	"instructions before you draw.";
 
 const WORK = [
-	`Make one mockup for a subject with ${TOOL("make")}, draw its screens one by one with ${TOOL("screen")}, then show ` +
-		`it with ${agentTool(Workspace.name, "open")} once the first screen is there. After that go on with the same ` +
-		"mockup: change its screens, add new ones, answer what people say on it.",
+	`Make one mockup for a subject with ${TOOL("make")}, draw its screens one by one with ${TOOL("screen")}. It opens ` +
+		"over the whole page with the first screen, so don't open it yourself. After that go on with the same mockup: " +
+		`change its screens, add new ones, answer what people say on it, and end each later round with ${TOOL("show")}.`,
 	"A page holds sections, a section is a row of screens under a heading. When there is a real choice, draw two or " +
 		"three options in one section with `option` A, B, C: ways that differ in how they work, not in colour. Say in the " +
 		"chat which you would take and why. Put the screens that follow in a section of their own.",

@@ -38,20 +38,18 @@ import { HUTS, NEXT } from "./huts.ts";
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const VIEW = { width: 1440, height: 900, phone: false };
 const LARGE = "[data-large]";
-const DRAWN = "iframe[data-drawn=true]";
+const CARD = "[data-mockup-card]";
+const DRAWN = "[data-canvas] iframe[data-drawn=true]";
 
 const call = (verb: string, args: object): string =>
 	`await tools.pedroklein__mockups__mockup__${verb}(${JSON.stringify(args)});`;
 
 const script = (...calls: readonly string[]) => callAnswer("codemode", { code: calls.join("\n") });
 
-const SHOW = `const [{ thing }] = await tools.pi__things__workspace__things({ kind: "pedroklein__mockups__mockup" });
-await tools.pi__things__workspace__open({ thing });`;
-
 const HUT_BOOKING = [
 	script(call("make", { title: "Hut booking" })),
 	...HUTS.map((hut) => script(call("screen", hut))),
-	script(call("note", { screen: "map-first", text: "I left search out." }), SHOW),
+	script(call("note", { screen: "map-first", text: "I left search out." })),
 ];
 
 let page: OpenedPage | undefined;
@@ -69,10 +67,43 @@ afterEach(async () => {
 	await page?.close(context);
 });
 
+it("opens by itself once, and again from its card or its tab", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying([
+		...HUT_BOOKING,
+		"I’d take B.",
+		...NEXT.map((next) => script(call("screen", next))),
+		script(call("show", {})),
+		"The button says the price.",
+	]);
+
+	const large = `document.querySelectorAll("${LARGE} ${DRAWN}").length`;
+	await browser.wait(`${large} === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
+	await browser.click(`${LARGE} button[aria-label="Close"]`);
+	await browser.wait(`document.querySelector("${LARGE}") === null`);
+	await reads(browser, CARD, "5 screens");
+	await browser.wait(`document.querySelectorAll("${CARD} iframe[data-drawn=true]").length === 3`);
+	await browser.screenshot(join(SHOTS, "mockup-card.png"));
+
+	await browser.type('[contenteditable="true"]', "Let people choose beds");
+	await browser.click('button[aria-label="Send"]');
+	await reads(browser, CARD, "2 screens changed");
+	assert.ok(await browser.evaluate<boolean>(`document.querySelector("${LARGE}") === null`), "it opened again");
+
+	await press(browser, "Open");
+	await browser.wait(`${large} === 6`);
+	await press(browser, "Make small");
+	await browser.wait(`document.querySelectorAll("[data-mockup] ${DRAWN}").length === 6`);
+	await browser.screenshot(join(SHOTS, "mockup-tab.png"));
+	assert.ok(await browser.evaluate<boolean>(`document.body.innerText.includes("I’d take B.")`), "the chat is gone");
+	await press(browser, "Open large");
+	await browser.wait(`${large} === 6`);
+	noErrors(browser);
+});
+
 it("keeps a comment closed that was closed while it was being added", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying([...HUT_BOOKING, "I’d take B."]);
 
-	await press(browser, "Open large");
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
 	await pressPart(browser, "map-first", { x: 0.5, y: 0.9 });
 	await browser.type("[data-aside] textarea", "Say what it costs, too.");
@@ -95,9 +126,6 @@ it("sends a comment and a pick with the next message, and shows what changed", {
 		"The button says the price.",
 	]);
 
-	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 5`);
-	await browser.screenshot(join(SHOTS, "mockup-tab.png"));
-	await press(browser, "Open large");
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
 
 	await press(browser, "Pick B", LARGE);
@@ -137,7 +165,6 @@ it("draws a plugin's part on Pi Roam's own pages", { skip: BROWSER_SKIP }, async
 		script(
 			call("make", { title: "Routines" }),
 			call("screen", { screen: "list", title: "The list", look: "roam", html }),
-			SHOW,
 		),
 		"Here it is.",
 		// What the agent reads of it goes on a note, where the page shows it.
@@ -148,11 +175,9 @@ it("draws a plugin's part on Pi Roam's own pages", { skip: BROWSER_SKIP }, async
 		"I see.",
 	]);
 
-	await press(browser, "Open large");
-
 	for (const name of ["Session", "Session, dark", "Start page", "Phone"]) {
 		await press(browser, name, LARGE);
-		await browser.wait(`document.querySelectorAll("${LARGE} iframe").length === 1`);
+		await browser.wait(`document.querySelectorAll("${LARGE} [data-canvas] iframe").length === 1`);
 		await browser.wait(`document.querySelector("${LARGE} ${DRAWN}")`);
 		await browser.screenshot(join(SHOTS, `mockup-roam-${name.toLowerCase().replaceAll(/\W+/gu, "-")}.png`));
 	}
@@ -167,7 +192,6 @@ it("draws a plugin's part on Pi Roam's own pages", { skip: BROWSER_SKIP }, async
 
 it("shows people each other, and lets a viewer only look", { skip: BROWSER_SKIP }, async () => {
 	const { browser, path, home } = await sessionSaying([...HUT_BOOKING, "I’d take B."]);
-	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 5`);
 	const [ana, leo] = await Promise.all([enter("Ana", participant, home), enter("Leo", viewer, home)]);
 	const all = [browser, ana, leo];
 
@@ -175,10 +199,9 @@ it("shows people each other, and lets a viewer only look", { skip: BROWSER_SKIP 
 		all.map(async (each) => {
 			if (each !== browser) {
 				await each.open(`${opened().origin}${path}`);
-				await press(each, "Hut booking");
+				await press(each, "Open");
 			}
 
-			await press(each, "Open large");
 			await each.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
 		}),
 	);
@@ -226,7 +249,8 @@ it("shows people each other, and lets a viewer only look", { skip: BROWSER_SKIP 
 
 it("stands in one column on a phone", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying([...HUT_BOOKING, "I’d take B."]);
-	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 5`);
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await press(browser, "Make small");
 	await browser.size(PHONE);
 	await press(browser, "Hut booking");
 

@@ -10,6 +10,7 @@ import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcr
 import { type ReactNode, useEffect } from "react";
 import { type MockupId, MockupKind } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { Opening } from "./opening.tsx";
 
 const READ = ["name", "screens", "comments", "picks", "me"] as const;
 const PREFIX = "pedroklein.mockups:";
@@ -30,12 +31,20 @@ function InSession({
 	const main = useMainConversation(session);
 	const mockups = useThings(session, { kind: MockupKind });
 
-	return main.kind !== "ready" || main.main !== conversation || mockups.kind !== "ready"
-		? null
-		: mockups.rows
-				.map((row) => idOf(MockupKind, row))
-				.filter((mockup) => mockup !== undefined)
-				.map((mockup) => <OfMockup key={mockup} mockup={mockup} session={session} />);
+	if (main.kind !== "ready" || main.main !== conversation || mockups.kind !== "ready") {
+		return null;
+	}
+
+	const ids = mockups.rows.map((row) => idOf(MockupKind, row)).filter((mockup) => mockup !== undefined);
+
+	return (
+		<>
+			<Opening mockups={ids} session={session} />
+			{ids.map((mockup) => (
+				<OfMockup key={mockup} mockup={mockup} session={session} />
+			))}
+		</>
+	);
 }
 
 function OfMockup({ session, mockup }: { readonly session: SessionId; readonly mockup: MockupId }): ReactNode {

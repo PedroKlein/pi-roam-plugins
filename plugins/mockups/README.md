@@ -18,12 +18,15 @@ notes, and press through them as in the app.
 
 ## Look at a mockup
 
-Ask for one: "show me three ways to choose a hut, then payment". The agent draws the screens and opens them in a tab beside
-the chat.
+Ask for one: "show me three ways to choose a hut, then payment". It opens over the whole window as
+soon as the first screen is there, with the same chat beside it. It never opens over a message you are writing.
 
-![The mockup in a tab beside the chat](images/tab.webp)
+A card in the chat shows the screens small and opens the mockup again. After a later round there is a card with what
+changed.
 
-**Open large** gives it the whole window, with the same chat beside it. Drag to move around, or scroll. Hold ⌘ (Ctrl outside
+![The card in the chat, and the mockup in a tab beside it](images/tab.webp)
+
+**Make small** puts the mockup in a tab beside the chat. In the large view, drag to move around, or scroll. Hold ⌘ (Ctrl outside
 a Mac) and scroll, or pinch, to zoom. Press the percentage to see everything again. A mockup can have several pages, named
 at the top.
 
@@ -79,6 +82,7 @@ A short guide to drawing well, which it reads once when it starts drawing, and t
 | `make` | makes a mockup in the session |
 | `screen` | draws a screen as HTML, or changes parts of one |
 | `start` | says which screens are about to change, so that you see it on them |
+| `show` | leaves a card with what changed since you last wrote |
 | `read`, `source` | lists what is on the mockup, or gives a screen's HTML, also an earlier version |
 | `reply`, `ask` | answers a comment, or asks you something on a part of a screen |
 | `note`, `page`, `remove` | leaves a note, renames or removes a page, removes a screen or a note |

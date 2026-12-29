@@ -7,13 +7,10 @@ import { type Home, homeWith, type Stage, script, stage } from "./stage.ts";
 
 const VIEW = { width: 1440, height: 900, phone: false };
 const LARGE = "[data-large]";
-const DRAWN = "iframe[data-drawn=true]";
+const DRAWN = "[data-canvas] iframe[data-drawn=true]";
 
 const call = (verb: string, args: object): string =>
 	`await tools.pedroklein__mockups__mockup__${verb}(${JSON.stringify(args)});`;
-
-const SHOW = `const [{ thing }] = await tools.pi__things__workspace__things({ kind: "pedroklein__mockups__mockup" });
-await tools.pi__things__workspace__open({ thing });`;
 
 const NOTE = "I left search out. A route has 3 to 6 huts, so people can see them all.";
 const TAKE_B = "I drew three first screens, and the two that follow. I’d take B: people pick huts along a route.";
@@ -23,7 +20,7 @@ const HUT_BOOKING = [
 	script(call("make", { title: "Hut booking" })),
 	...HUTS.map((hut) => script(call("screen", { ...hut, page: "First ideas" }))),
 	script(call("screen", { ...HUTS[0], screen: "winter", option: undefined, page: "Winter version" })),
-	script(call("note", { screen: "map-first", text: NOTE }), SHOW),
+	script(call("note", { screen: "map-first", text: NOTE })),
 	TAKE_B,
 ];
 
@@ -83,7 +80,9 @@ it("a mockup beside the chat, large, with a comment, and changed", async (t) => 
 
 	await open(await session("Choose a hut"));
 	await say("Show me three ways to choose a hut, then payment.", TAKE_B);
-	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 5`);
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await choose("Make small");
+	await browser.wait(`document.querySelectorAll("[data-mockup] ${DRAWN}").length === 5`);
 	await shot("tab");
 	await large(at, 5);
 	await choose("Pick B");
@@ -101,7 +100,7 @@ it("a mockup beside the chat, large, with a comment, and changed", async (t) => 
 		`[...document.querySelectorAll("${LARGE} button")].find((e) => e.innerText === "Play").click()`,
 	);
 
-	await browser.wait(`document.querySelector("[data-player] ${DRAWN}")`);
+	await browser.wait(`document.querySelector("[data-player] iframe[data-drawn=true]")`);
 	await shot("play");
 });
 
@@ -115,12 +114,10 @@ it("three people on one mockup", async (t) => {
 	t.after(async () => Promise.all([ben.close(), lea.close()]));
 
 	await Promise.all([
-		large(at, 5),
+		browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`),
 		...[ben, lea].map(async (each) => {
-			for (const label of ["Hut booking", "Open large"]) {
-				await each.wait(button(label));
-				await each.evaluate(`${button(label)}.click()`);
-			}
+			await each.wait(button("Open"));
+			await each.evaluate(`${button("Open")}.click()`);
 
 			await each.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
 		}),
@@ -152,14 +149,13 @@ it("a plugin's part on Pi Roam's own page", async (t) => {
 				look: "roam",
 				html: ROUTINES,
 			}),
-			SHOW,
 		),
 		said,
 	]);
 
 	await open(await session("Routines plugin"));
 	await say("Mock up a notice for routines that can’t run.", said);
-	await large(at, 1);
+	await at.browser.wait(`document.querySelector("${LARGE} ${DRAWN}")`);
 	await shot("roam");
 });
 
