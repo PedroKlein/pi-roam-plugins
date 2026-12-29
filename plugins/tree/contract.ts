@@ -11,7 +11,6 @@ import {
 	SessionId,
 	type Static,
 	str,
-	unknown,
 } from "@earendil-works/pi-roam/v1";
 import { ConversationKey, Location } from "@earendil-works/pi-roam/v1/harness";
 import type { EntryId } from "@earendil-works/pi-roam/v1/worker";
@@ -49,7 +48,7 @@ export const BranchName = str({ max: 60 });
 
 /** The branches of a session's chat. Its ticks are named like the session's own, so a person has the same here. */
 export const Tree = treePlugin.remote("tree", {
-	version: 1,
+	version: 2,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
@@ -63,21 +62,26 @@ export const Tree = treePlugin.remote("tree", {
 		rename: method(obj({ conversation: ConversationKey, name: BranchName }), nul()),
 		/** Writes what `left` holds beyond `to` into `to`, for its model to read. */
 		summarize: method(obj({ left: ConversationKey, to: ConversationKey }), nul()),
-		/** The entries up to the answer to message `turn`, for `fill` in another session. */
-		copy: method(obj(Spot), obj({ entries: arr(unknown()) })),
 		/**
-		 * Starts this session's chat with the entries of another, which now work in `worktree`; refused once
-		 * it holds a message.
+		 * The entries up to the answer to message `turn` as text, a piece of it from `start` on, for `fill` in another
+		 * session. In pieces because Roam closes the link of a page that sends more than 1 MiB at once.
 		 */
-		fill: method(obj({ entries: arr(unknown()), worktree: opt(str()) }), nul()),
+		copy: method(obj({ ...Spot, start: int({ min: 0 }) }), obj({ text: str(), last: bool() })),
+		/**
+		 * Takes the next piece of another session's `copy`; the last one starts this session's chat with its entries,
+		 * which now work in `worktree`. Refused once the chat holds a message.
+		 */
+		fill: method(obj({ start: int({ min: 0 }), text: str(), last: bool(), worktree: opt(str()) }), nul()),
 		/** Whether the branch works in a git repository. */
 		inRepository: method(obj({ conversation: ConversationKey }), bool()),
 		/** Adds a worktree of the branch's repository at its last commit, on a new git branch called after `name`. */
 		addWorktree: method(obj({ conversation: ConversationKey, name: str({ min: 1, max: 200 }) }), Location),
+		/** Takes back what `addWorktree` made at `folder`, git branch included; refused by git once it holds changes. */
+		removeWorktree: method(obj({ conversation: ConversationKey, folder: str() }), nul()),
 	},
 	ticks: {
 		read: { gives: ["branches", "copy", "inRepository"] },
-		configure: { gives: ["before", "after", "rename", "summarize", "fill", "addWorktree"] },
+		configure: { gives: ["before", "after", "rename", "summarize", "fill", "addWorktree", "removeWorktree"] },
 	},
 });
 

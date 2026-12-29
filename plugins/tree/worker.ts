@@ -13,15 +13,17 @@ import { HarnessPlugins, type OpenHarness, SessionHarness } from "@earendil-work
 import { Tree } from "./contract.ts";
 import { treePlugin } from "./plugin.ts";
 import { followBranches, NamesDoc, saidIn } from "./src/branches.ts";
-import { appendCopies } from "./src/copying.ts";
+import { appendCopies, pieceOf } from "./src/copying.ts";
 import { entriesFrom, entryAfter, entryBefore, isMessage } from "./src/entries.ts";
 import { movedEntry, summaryEntry } from "./src/notes.ts";
 import { SummarizeBranch } from "./src/summary.ts";
-import { addWorktree, inRepository } from "./src/worktree.ts";
+import { addWorktree, inRepository, removeWorktree } from "./src/worktree.ts";
 
 const OWN = { ownership: { kind: "ownerless" } } as const;
 
 export default defineFacet((host) => {
+	let arrived = "";
+
 	contribute(host, treePlugin.id("tasks"), (part) => {
 		part.contribute(HarnessPlugins, [defineExtension({ name: treePlugin.id("agent"), tasks: [SummarizeBranch] })]);
 	});
@@ -86,7 +88,7 @@ export default defineFacet((host) => {
 
 					return null;
 				},
-				copy: async ({ conversation, turn }, ctx) =>
+				copy: async ({ conversation, turn, start }, ctx) =>
 					(await opened(ctx)).durable.commit(async (tx) => {
 						const from = conversationId(conversation);
 						await messageAt(tx, turn);
@@ -101,9 +103,26 @@ export default defineFacet((host) => {
 							entries.push(entry);
 						}
 
-						return { entries };
+						return pieceOf(entries, start);
 					}, ctx),
-				fill: async ({ entries, worktree }, ctx) => {
+				fill: async ({ start, text, last, worktree }, ctx) => {
+					if (start === 0) {
+						arrived = "";
+					}
+
+					if (start !== arrived.length) {
+						throw invalid("args", "tree: a piece of the copied chat is missing");
+					}
+
+					arrived += text;
+
+					if (!last) {
+						return null;
+					}
+
+					// Cast: the pieces of `copy`'s answer, carried here by the page.
+					const entries = JSON.parse(arrived) as EntryRecord[];
+					arrived = "";
 					const { durable } = await opened(ctx);
 					const root = await durable.root(ctx);
 
@@ -114,8 +133,7 @@ export default defineFacet((host) => {
 							}
 						}
 
-						// Cast: `copy`'s answer, carried here by the page.
-						await appendCopies(tx, root.id, entries as EntryRecord[]);
+						await appendCopies(tx, root.id, entries);
 
 						if (worktree !== undefined) {
 							await tx.appendEntry(root.id, movedEntry(worktree, Date.now()));
@@ -143,6 +161,20 @@ export default defineFacet((host) => {
 					}
 
 					return { ...place.location, folder: made.folder as typeof place.location.folder };
+				},
+				removeWorktree: async ({ conversation, folder }, ctx) => {
+					const place = await placeOf(await opened(ctx), conversation, ctx);
+
+					const error =
+						place === undefined
+							? "tree: the branch works in no folder"
+							: await removeWorktree(place.env, place.location.folder, folder, ctx);
+
+					if (error !== undefined) {
+						throw invalid("args", error);
+					}
+
+					return null;
 				},
 			};
 		},

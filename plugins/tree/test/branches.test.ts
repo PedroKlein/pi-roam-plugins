@@ -185,12 +185,12 @@ it("copies a chat up to an answer into an empty session, once", async () => {
 	await h.ask("Two", context);
 	const [root] = await branches(([main]) => main?.turns.length === 2);
 
-	const { entries } = await act(async (tree, ctx) =>
-		tree.copy({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0) }, ctx),
+	const piece = await act(async (tree, ctx) =>
+		tree.copy({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0), start: 0 }, ctx),
 	);
 
 	await assert.rejects(
-		act(async (tree, ctx) => tree.fill({ entries }, ctx)),
+		act(async (tree, ctx) => tree.fill({ start: 0, ...piece }, ctx)),
 		/has a chat already/,
 	);
 
@@ -207,10 +207,56 @@ it("copies a chat up to an answer into an empty session, once", async () => {
 			},
 		]);
 
-		await act(async (tree, ctx) => tree.fill({ entries }, ctx), other);
+		await act(async (tree, ctx) => tree.fill({ start: 0, ...piece }, ctx), other);
 		await other.ask("Three", context);
 		assert.match(read[0] ?? "", /One.*Done\..*Three/);
 		assert.doesNotMatch(read[0] ?? "", /Two/);
+	} finally {
+		await other.close(context);
+	}
+});
+
+it("copies a side branch with one very long message, in pieces", async () => {
+	await h.ask("One", context);
+	await h.ask("Two", context);
+	const [root] = await branches(([main]) => main?.turns.length === 2);
+
+	const { conversation } = await act(async (tree, ctx) =>
+		tree.after({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0) }, ctx),
+	);
+
+	const long = "né 🙂 ".repeat(20_000);
+	await say(conversation, long);
+	const all = await branches((now) => now[1]?.turns[0]?.answeredAt !== undefined);
+	const turn = turnOf(all[1], 0);
+	const other = await testHarness(t, { plugins: [ROOT] }, context);
+
+	try {
+		const read: string[] = [];
+
+		other.respond([
+			(request) => {
+				read.push(JSON.stringify(request));
+
+				return fauxAssistantMessage([fauxText("Done.")]);
+			},
+		]);
+
+		let pieces = 0;
+
+		for (let start = 0, last = false; !last; pieces++) {
+			const piece = await act(async (tree, ctx) => tree.copy({ conversation, turn, start }, ctx));
+			await act(async (tree, ctx) => tree.fill({ start, ...piece }, ctx), other);
+			start += piece.text.length;
+			last = piece.last;
+		}
+
+		assert.ok(pieces > 1);
+		await other.ask("Three", context);
+		const [heard = ""] = read;
+		assert.ok(heard.includes(long.trim()));
+		assert.match(heard, /One/);
+		assert.doesNotMatch(heard, /Two/);
 	} finally {
 		await other.close(context);
 	}
@@ -233,6 +279,17 @@ it("adds a worktree at the last commit, beside the repository and in a bare clon
 
 	assert.equal(again.folder, `${folder}-partition-the-sessoes-table-2`);
 	assert.equal(git(again.folder, "branch", "--show-current"), "partition-the-sessoes-table-2");
+
+	const takeBack = async (worktree: string) =>
+		act(async (tree, ctx) => tree.removeWorktree({ conversation: ROOT_CONVERSATION, folder: worktree }, ctx));
+
+	await takeBack(again.folder);
+	assert.ok(!existsSync(again.folder));
+	assert.equal(git(folder, "branch", "--list", "*-2"), "");
+
+	writeFileSync(join(made.folder, "new.txt"), "new");
+	await assert.rejects(takeBack(made.folder), /contains modified or untracked files/);
+	assert.ok(existsSync(join(made.folder, "new.txt")));
 
 	const clone = join(folder, "..", "clone");
 	git(folder, "clone", "-q", "--bare", folder, join(clone, ".git"));

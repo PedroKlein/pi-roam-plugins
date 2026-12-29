@@ -52,7 +52,8 @@ model request.
 ## Open as a new session
 
 Branches of a session share its folder, so two of them that change files get in each other's way. A session of its own can
-have its own worktree, on a new git branch from the last commit. Changes you haven't committed stay behind.
+have its own worktree, on a new git branch from the last commit. Changes you haven't committed stay behind. If the chat
+can't be copied, the form says why and no session or worktree is left behind. The copy of a private session is private too.
 
 ![Opening a branch as a new session with its own worktree](images/session.webp)
 
