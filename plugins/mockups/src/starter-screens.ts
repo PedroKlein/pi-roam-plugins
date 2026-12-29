@@ -191,7 +191,7 @@ const deploy = (
 	took: string,
 	when: string,
 ): string =>
-	`<tr><td><div class="row gap-3">${icon("git-commit-horizontal")}<span class="strong cut" style="max-width:300px">${what}</span></div></td><td><span class="row">${avatar(by, tone).replace("avatar", 'avatar" style="width:22px;height:22px;font-size:9.5px')}${by}</span></td><td><span class="tag mono">${where}</span></td><td>${status}</td><td class="right mono muted">${took}</td><td class="right muted">${when}</td></tr>`;
+	`<tr><td><div class="row gap-3">${icon("git-commit-horizontal")}<span class="strong cut" style="max-width:300px">${what}</span></div></td><td><span class="row">${avatar(by, tone).replace("avatar", 'avatar" style="width:22px;height:22px;font-size:11px')}${by}</span></td><td><span class="tag mono">${where}</span></td><td>${status}</td><td class="right mono muted">${took}</td><td class="right muted">${when}</td></tr>`;
 
 export const CONSOLE_SCREENS: Screens = [
 	{
@@ -222,7 +222,7 @@ export const CONSOLE_SCREENS: Screens = [
 		]
 			.map(
 				([time, tone, level, text], at) =>
-					`<div class="cut" style="padding:0 24px;${at === 5 ? "background:var(--main-soft)" : ""}"><span class="faint">${String(time)}</span>  <span style="color:var(--${tone === "" ? "ink-3" : String(tone)})">${String(level)}</span>  ${String(text)}</div>`,
+					`<div class="cut" style="padding:0 24px;${at === 5 ? "background:var(--selected)" : ""}"><span class="${at === 5 ? "muted" : "faint"}">${String(time)}</span>  <span style="color:var(--${tone === "" ? "ink-3" : `${String(tone)}-text`})">${String(level)}</span>  ${String(text)}</div>`,
 			)
 			.join(
 				"",

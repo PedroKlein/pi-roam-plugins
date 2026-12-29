@@ -42,16 +42,16 @@ export function dressFor(style: Style, html: string, scheme: Scheme, kit: Kit): 
 	const values = tokens.map(({ name, value }) => `--${name}:${value}`).join(";");
 	const all = `${values}${own}${html}`;
 	const icons = iconsIn(`${own}${html}`, kit);
+	// A screen without a look brings its own fonts: one it only names must not start to show differently.
+	const fonts = look === null ? [] : Object.entries(kit.fonts).filter(([name]) => all.includes(name));
 
 	return {
 		css: [
 			...(own.match(IMPORT) ?? []),
-			...Object.entries(kit.fonts)
-				.filter(([name]) => all.includes(name))
-				.map(
-					([name, file]) =>
-						`@font-face{font-family:"${name}";font-weight:100 900;src:url(data:font/woff2;base64,${file}) format("woff2")}`,
-				),
+			...fonts.map(
+				([name, file]) =>
+					`@font-face{font-family:"${name}";font-weight:100 900;src:url(data:font/woff2;base64,${file}) format("woff2")}`,
+			),
 			`:root{color-scheme:${scheme};${values}}`,
 			BASE,
 			own.replaceAll(IMPORT, ""),

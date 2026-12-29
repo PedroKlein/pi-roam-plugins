@@ -48,6 +48,7 @@ small,.small{font-size:var(--text-s)}
 .nav a[aria-current]{background:var(--selected);color:var(--ink)}
 .nav a[aria-current] [data-icon]{color:var(--main-text)}
 .nav .count{margin-left:auto;color:var(--ink-3);font-size:var(--text-xs);font-variant-numeric:tabular-nums}
+.nav [aria-current] .count{color:var(--ink-2)}
 .side-foot{margin-top:auto}
 .main-col{display:flex;min-width:0;min-height:0;flex-direction:column}
 .top{display:flex;flex:none;align-items:center;gap:var(--s3);height:56px;padding:0 var(--s6);border-bottom:1px solid var(--line);background:var(--surface)}
@@ -216,7 +217,7 @@ input[type=checkbox].switch:checked::after{transform:translateX(7.5px)}
 .phone-foot{flex:none;padding:var(--s3) var(--s4) 34px;border-top:1px solid var(--line);background:var(--surface)}
 .phone-foot .btn{width:100%}
 .tabbar{display:flex;flex:none;padding:8px 6px 30px;border-top:1px solid var(--line);background:var(--surface)}
-.tabbar a{display:flex;flex:1;flex-direction:column;align-items:center;gap:3px;color:var(--ink-3);font-size:10.5px;font-weight:500}
+.tabbar a{display:flex;flex:1;flex-direction:column;align-items:center;gap:3px;color:var(--ink-3);font-size:11px;font-weight:500}
 .tabbar a [data-icon]{width:24px;height:24px}
 .tabbar a[aria-current]{color:var(--main-text)}
 .sheet{position:absolute;right:0;bottom:0;left:0;padding:10px var(--s4) 34px;border-radius:22px 22px 0 0;background:var(--raised);box-shadow:var(--shadow-3)}

@@ -26,7 +26,9 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { type MockupId, MockupKind, SystemKind } from "../contract.ts";
+import { type MockupId, MockupKind, type Style, SystemKind } from "../contract.ts";
+import { dressFor } from "../src/dress.ts";
+import { STARTERS } from "../src/starters.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const PART = { name: "Book button", path: "button:nth-of-type(1)", text: "Book" };
@@ -52,6 +54,15 @@ afterEach(async () => {
 });
 
 describe("looks", () => {
+	it("leaves the fonts of a screen without a look alone", () => {
+		const kit = { icons: {}, aliases: {}, fonts: { Figtree: "AAAA" } };
+		const html = "<style>body{font-family:Figtree,sans-serif}</style>";
+		const none: Style = { from: { kind: "none" }, name: "", look: null, tuned: [] };
+		const work: Style = { ...none, from: { kind: "starter", starter: "work" }, look: STARTERS.work };
+		assert.doesNotMatch(dressFor(none, html, "light", kit).css, /@font-face/u);
+		assert.match(dressFor(work, html, "light", kit).css, /@font-face/u);
+	});
+
 	it("draws with the session's design system, and changes with it", async () => {
 		await run(system("make", { name: "Trail look", from: "phone" }));
 		await make();

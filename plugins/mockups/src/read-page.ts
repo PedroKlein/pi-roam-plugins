@@ -187,6 +187,10 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 				}
 			}
 
+			if (x < 4 && !isOnRoam && style.position !== "absolute") {
+				flaws.add(`"${called}" touches the left edge: put it in the look's layout`);
+			}
+
 			if (size < 11) {
 				flaws.add(`"${called}" is only ${String(size)} px large`);
 			}

@@ -66,7 +66,7 @@ function tokensOf(sizes: Sizes): Token[] {
 		},
 		colour("ink", "Ink", "#17191c", "#eeeff1", "Text and numbers"),
 		colour("ink-2", "Ink, quiet", "#5b6068", "#a5aab3", "Second lines and labels"),
-		colour("ink-3", "Ink, faint", "#7a808a", "#7f858f", "Hints and icons, never what must be read"),
+		colour("ink-3", "Ink, faint", "#676d77", "#8d939d", "Hints, times and icons"),
 		colour("canvas", "Canvas", sizes.canvas ?? "#fbfbfc", "#101214", "Behind everything"),
 		colour("surface", "Surface", "#ffffff", "#17191d", "Panels, fields and bars"),
 		colour("raised", "Raised", "#ffffff", "#212429", "Dialogs and menus"),
