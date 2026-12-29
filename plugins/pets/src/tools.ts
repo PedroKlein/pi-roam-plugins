@@ -68,7 +68,8 @@ make the head big and the eyes 2 to 3 pixels wide and low on the face, and give 
 nobody asked for. Don't draw a character that belongs to somebody: make an original one.
 
 After every show, look at the picture you get back, be critical (is it recognisable, are the eyes on the face, does
-anything float loose?), and improve it, usually once or twice. Then say in one line that it is on the card.`;
+anything float loose?), and improve it, usually once or twice. Keep its
+name meanwhile: the card then turns to the new look, with the earlier ones behind it. Then say in one line that it is on the card.`;
 
 export function hatcheryTools({ here }: SessionObjects): readonly CodeModeTool[] {
 	return [

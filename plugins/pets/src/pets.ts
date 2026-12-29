@@ -32,6 +32,7 @@ import { Pet, problemsOf } from "./pet.ts";
 /** Each is looked at by every page of its person. */
 const PETS_MAX = 8;
 const DRAWN_MAX = 500;
+const LOOKS_MAX = 20;
 
 const KeptV1 = petsPlugin.table("kept", {
 	version: 1,
@@ -49,7 +50,11 @@ const DrawingsV1 = petsPlugin.table("drawings", {
 /** Any pet, which is checked before it is kept: what a pet can have grows without another version. */
 const AnyPet = json(unknown(), { version: 2, migrate: (first) => first });
 const Kept = evolveTable(KeptV1, (table) => table.json("pet", AnyPet));
-const Drawings = evolveTable(DrawingsV1, (table) => table.json("pet", AnyPet));
+const DrawingsV2 = evolveTable(DrawingsV1, (table) => table.json("pet", AnyPet));
+
+const Drawings = evolveTable(DrawingsV2, (table) =>
+	table.add("series", str({ default: "" })).index("by_series", ["series", "id"]),
+);
 
 const PetStore = petsPlugin.local("pets", {
 	version: 1,
@@ -59,10 +64,14 @@ const PetStore = petsPlugin.local("pets", {
 			of: obj({ person: PersonId }),
 			by: obj({ id: str() }),
 		}),
-		drawn: queries(obj({ pet: Pet }), { by: obj({ id: str() }) }),
+		drawn: queries(obj({ id: str(), pet: Pet, series: str() }), {
+			by: obj({ id: str() }),
+			series: obj({ series: str() }),
+		}),
 		keep: method(obj({ person: PersonId, ...OWNED })),
 		letGo: method(obj({ person: PersonId, id: str() })),
-		draw: method(obj({ pet: Pet }), str()),
+		/** `series` is the same for every look of one pet; empty for a pet on its own. */
+		draw: method(obj({ pet: Pet, series: str() }), str()),
 	},
 });
 
@@ -81,8 +90,14 @@ export function servePets(host: FacetHost<PiRoamPrincipal>): void {
 			),
 			drawn: self.queries(
 				drawings,
-				{ map: ({ pet }) => ({ pet: pet as Pet }) },
-				{ by: ({ id }: { id: string }) => query(Drawings).where((row) => eq(row.id, id)) },
+				{ map: ({ pet, ...rest }) => ({ ...rest, pet: pet as Pet }) },
+				{
+					by: ({ id }: { id: string }) => query(Drawings).where((row) => eq(row.id, id)),
+					series: ({ series }: { series: string }) =>
+						query(Drawings)
+							.where((row) => eq(row.series, series))
+							.orderBy((row) => row.id, "desc"),
+				},
 			),
 			keep: async ({ person, id, pet, place }, ctx) => {
 				checked(pet);
@@ -112,12 +127,12 @@ export function servePets(host: FacetHost<PiRoamPrincipal>): void {
 
 					return null;
 				}, ctx),
-			draw: async ({ pet }, ctx) => {
+			draw: async ({ pet, series }, ctx) => {
 				checked(pet);
 
 				return self.tx(async (tx) => {
 					const id = uuidv7();
-					tx.put(drawings, { id, pet });
+					tx.put(drawings, { id, pet, series });
 					const [oldest, ...others] = (await tx.page(drawings, query(Drawings), DRAWN_MAX)).items;
 
 					if (oldest !== undefined && others.length === DRAWN_MAX - 1) {
@@ -156,7 +171,19 @@ export function servePets(host: FacetHost<PiRoamPrincipal>): void {
 			const kept = self.liveQuery(store.kept.by, { id }, { first: 1 });
 			const drawn = self.liveQuery(store.drawn.by, { id }, { first: 1 });
 
-			return { pet: self.derive([kept, drawn], ([a, b]) => a.rows[0]?.pet ?? b.rows[0]?.pet ?? null) };
+			// One from before looks had a series is the only one of its own.
+			const series = self.derive([drawn], ([{ rows }]) => ({
+				series: rows.find((row) => row.series !== "")?.series ?? id,
+			}));
+
+			const others = self.liveQuery(store.drawn.series, series, { first: LOOKS_MAX });
+
+			return {
+				pet: self.derive([kept, drawn], ([a, b]) => a.rows[0]?.pet ?? b.rows[0]?.pet ?? null),
+				looks: self.derive([drawn, others], ([own, { rows }]) =>
+					(rows.length === 0 ? own.rows : rows.toReversed()).map((look) => ({ id: look.id, pet: look.pet })),
+				),
+			};
 		},
 		{ admit: (_params, principal) => constant(principal.kind === "person" ? allow({}) : deny("People look.")) },
 	);
@@ -165,7 +192,14 @@ export function servePets(host: FacetHost<PiRoamPrincipal>): void {
 		implement: ({ self }) => {
 			const store = self.get(PetStore, {});
 
-			return { show: async (drawn, ctx) => store.draw(drawn, ctx) };
+			return {
+				show: async ({ pet }, ctx) => {
+					const by = ctx.principal;
+					const series = by?.kind === "worker" ? `${by.session} ${pet.name.trim().toLowerCase()}` : "";
+
+					return store.draw({ pet, series }, ctx);
+				},
+			};
 		},
 	});
 }

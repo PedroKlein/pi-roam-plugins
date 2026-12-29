@@ -92,6 +92,10 @@ export const messages = petsPlugin.messages({
 		keepInstead: (name: string) => `Keep instead of ${name}`,
 		kept: (name: string) => `${name} is yours`,
 		cantKeep: "Pets aren't ready yet. Try again in a moment.",
+		earlierLook: "Earlier look",
+		laterLook: "Later look",
+		lookOf: (look: number, of: number) =>
+			look === of ? `Look ${String(look)} of ${String(of)}, the newest` : `Look ${String(look)} of ${String(of)}`,
 		flewAway: "This pet is gone. Ask for it again.",
 		hatched: "Drew a pet",
 		hatchingNow: "Drawing a pet",

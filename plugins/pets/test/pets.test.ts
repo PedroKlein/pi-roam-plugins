@@ -174,6 +174,33 @@ describe("pets on the server", () => {
 		assert.match(await ran(`return ${call("show", { pet: { ...KITE, parts: [] } })}`), /parts/);
 	});
 
+	it("have all looks an agent gave them in one session together, the newest last", async () => {
+		const looksOf = async (id: string) =>
+			as(ana, async (ctx) =>
+				(await until((await ctx.get(Look, { id })).looks, () => true, ctx)).map((look) => [
+					look.id,
+					look.pet.about,
+				]),
+			);
+
+		const draw = async (pet: Drawn) =>
+			/id:([\w-]+)/.exec(await ran(`return "id:" + (${call("show", { pet })}).id;`))?.[1] ?? "";
+
+		const first = await draw(KITE);
+		assert.deepEqual(await looksOf(first), [[first, "A kite"]]);
+		const other = await draw({ ...KITE, name: "Dragon" });
+		const second = await draw({ ...KITE, about: "A redder kite" });
+
+		const both = [
+			[first, "A kite"],
+			[second, "A redder kite"],
+		];
+
+		assert.deepEqual(await looksOf(first), both);
+		assert.deepEqual(await looksOf(second), both);
+		assert.deepEqual(await looksOf(other), [[other, "A kite"]]);
+	});
+
 	it("ask the model again when it takes long, and tell it where a message was cut", async () => {
 		h.respond([fauxAssistantMessage([fauxText(`I renamed ${"the button and ".repeat(80)}done.`)])]);
 		await h.ask("Rename it.", context);

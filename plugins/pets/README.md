@@ -109,8 +109,9 @@ On a phone the pet comes out only when it has something for you, wherever you to
 
 In **Pets**, describe any creature or thing: a nervous toaster, a moth in a raincoat. A new session starts in which an
 agent draws it, looks at its own drawing, and shows it to you moving. **Keep** makes it yours. Say in that session what
-should be different, or press **Change it** on a pet you have. It uses your default model, and a good one draws clearly
-better pets.
+should be different, or press **Change it** on a pet you have. Each change turns the card to the new look, and its arrows
+bring back the earlier ones, to keep one of those instead. It uses your default model, and a good one draws clearly better
+pets.
 
 ![A red toaster on a card, in six moods](images/hatch.webp)
 
