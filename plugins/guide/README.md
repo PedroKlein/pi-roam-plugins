@@ -20,8 +20,11 @@ folders beside its own, so leave it in the clone.
 
 ## Use it
 
-Open **Guide** on Pi's start page. The list on the left says for each plugin whether it is on, off, not added or still
-needs something from you. Each has a page: the problem it solves, a picture, what it is good for and what it won't do.
+Press ⌘K (Ctrl+K outside a Mac) and pick **Open Guide**. Or click the Pi logo at the bottom of the sidebar, then the
+**Guide** tile.
+
+The list on the left says for each plugin whether it is on, off, not added or still needs something from you. Each has a
+page: the problem it solves, a picture, what it is good for and what it won't do.
 
 ![Guard’s page](images/guard.webp)
 

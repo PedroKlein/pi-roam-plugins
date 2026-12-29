@@ -6,6 +6,7 @@ const COUNTS = ["none", "one", "two", "three", "four", "five", "six"];
 export const messages = guidePlugin.messages({
 	en: {
 		guide: "Guide",
+		openGuide: "Open Guide",
 		tickSee: "See how far it is",
 		tickReach: "Say how far it is",
 		tickDirect: "Start the demo and setups",

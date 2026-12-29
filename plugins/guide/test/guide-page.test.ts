@@ -101,3 +101,19 @@ it("leaves Pi's own start as it was, with a tile to it", { skip: BROWSER_SKIP },
 	await browser.wait(`[...document.querySelectorAll("a, button")].some((each) => each.innerText.trim() === "Guide")`);
 	assert.equal(await browser.evaluate(`document.querySelector("[data-guide]")`), null);
 });
+
+it("opens from the commands on the coding page", { skip: BROWSER_SKIP }, async () => {
+	const { page: at, browser, wait } = await opened([]);
+	await at.open("/?app=pi.coding.app");
+	await wait("[data-coding-sidebar]");
+
+	await browser.evaluate(
+		`document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", ctrlKey: true, bubbles: true }))`,
+	);
+
+	await wait('[role="dialog"] input');
+	await browser.type('[role="dialog"] input', "open guide");
+	await browser.wait(`document.querySelector('[role="option"]')?.innerText.includes("Open Guide")`);
+	await browser.enter();
+	await wait('[data-guide="first"]');
+});
