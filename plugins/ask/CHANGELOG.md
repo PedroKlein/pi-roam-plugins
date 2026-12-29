@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The text of the questions and answers can be selected and copied.
 - Answers say who gave them, in the conversation and to the agent.
 - Questions can be put to a vote: a majority, or everyone.
 
