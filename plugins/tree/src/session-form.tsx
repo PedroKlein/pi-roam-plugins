@@ -35,18 +35,21 @@ export function SessionForm({ chat: { session, main, held }, node, onClose }: Se
 	const read = held.can.read;
 	const makes = place.kind === "ready" ? place.held.can.make : undefined;
 
+	const cantMake =
+		info !== undefined &&
+		(parent === undefined || place.kind === "unavailable" || (place.kind === "ready" && makes === undefined));
+
 	const running =
 		agent.kind === "ready"
 			? agent.held.data.conversations.rows.find(({ conversation }) => conversation === main)
 			: undefined;
 
 	const make = async (context: Context): Promise<WorkspaceId | undefined> => {
-		if (makes === undefined || running === undefined || read === undefined) {
+		if (place.kind !== "ready" || makes === undefined || running === undefined || read === undefined) {
 			return undefined;
 		}
 
 		const { conversation } = node.branch;
-		const { entries } = await read.copy({ conversation, turn: node.turn.entry }, context);
 
 		const worktree = wantsWorktree
 			? await held.can.configure?.addWorktree({ conversation: main, name }, context)
@@ -54,21 +57,56 @@ export function SessionForm({ chat: { session, main, held }, node, onClose }: Se
 
 		const location = worktree ?? running.location;
 
-		const { workspace } = await makes.makeWorkspace(
-			{
-				kind: SessionWorkspace.name,
-				name,
-				input: { model: running.model, location: location === null ? null : { kind: "folder", location } },
-			},
-			context,
-		);
+		let workspace: WorkspaceId | undefined;
 
-		await host.root(async (ctx) => {
-			const made = withTicks(await ctx.get(Tree, { session: sessionOf(workspace) }), "configure");
-			await made?.fill({ entries, ...(worktree === undefined ? {} : { worktree: worktree.folder }) }, ctx);
-		}, context);
+		try {
+			({ workspace } = await makes.makeWorkspace(
+				{
+					kind: SessionWorkspace.name,
+					name,
+					input: {
+						model: running.model,
+						location: location === null ? null : { kind: "folder", location },
+						...(info?.present === true && info.private ? { shared: false } : {}),
+					},
+				},
+				context,
+			));
 
-		return workspace;
+			const copy = sessionOf(workspace);
+
+			await host.root(async (ctx) => {
+				const made = withTicks(await ctx.get(Tree, { session: copy }), "configure");
+
+				if (made === undefined) {
+					throw new Error(t("notCopied"));
+				}
+
+				for (let start = 0, last = false; !last; ) {
+					const piece = await read.copy({ conversation, turn: node.turn.entry, start }, ctx);
+
+					await made.fill(
+						{ start, ...piece, ...(worktree === undefined ? {} : { worktree: worktree.folder }) },
+						ctx,
+					);
+
+					start += piece.text.length;
+					last = piece.last;
+				}
+			}, context);
+
+			return workspace;
+		} catch (error) {
+			if (workspace !== undefined) {
+				await place.held.can.move?.removeWorkspace({ workspace }, context);
+			}
+
+			if (worktree !== undefined) {
+				await held.can.configure?.removeWorktree({ conversation: main, folder: worktree.folder }, context);
+			}
+
+			throw error;
+		}
 	};
 
 	const open = async () => {
@@ -83,7 +121,7 @@ export function SessionForm({ chat: { session, main, held }, node, onClose }: Se
 	return (
 		<Form
 			disabled={name.trim() === "" || makes === undefined || running === undefined}
-			error={action.error}
+			error={action.error ?? (cantMake ? t("cantMake") : undefined)}
 			onClose={onClose}
 			onSubmit={() => void open()}
 			pending={action.pending}

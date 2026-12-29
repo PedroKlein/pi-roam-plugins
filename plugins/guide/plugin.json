@@ -3,6 +3,6 @@
 	"name": "pedroklein.guide",
 	"version": "0.1.0",
 	"title": "Guide",
-	"description": "Shows what these plugins are for, plays a demo with a scripted agent, adds the ones you miss and helps set them up.",
+	"description": "Shows what these plugins are for, takes you through them in a practice session, adds the ones you miss and helps set them up.",
 	"requires": ["pi.coding", "pi.providers", "pi.sessions", "pi.transcript"]
 }

@@ -3,14 +3,16 @@ import { type AppProps, homePath, useMessages } from "@earendil-works/pi-roam/v1
 import type { ReactNode } from "react";
 import { GuideApp } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { PLUGINS, type PluginId } from "./catalog.ts";
+import { PLUGINS } from "./catalog.ts";
 import { FirstPage } from "./first-page.tsx";
 import styles from "./guide.module.css";
+import { More } from "./more.tsx";
 import { PluginList } from "./plugin-list.tsx";
 import { PluginPage } from "./plugin-page.tsx";
+import type { Shown } from "./route.ts";
 import { type Standings, useStandings } from "./standing.ts";
 
-export function GuideAppView({ route }: AppProps<PluginId | undefined>): ReactNode {
+export function GuideAppView({ route }: AppProps<Shown>): ReactNode {
 	const { t } = useMessages(messages);
 	const standings = useStandings();
 	const shown = route.value;
@@ -30,9 +32,9 @@ export function GuideAppView({ route }: AppProps<PluginId | undefined>): ReactNo
 					<PluginList shown={shown} standings={standings} />
 				</nav>
 				<main className={styles["main"]}>
-					{shown === undefined ? (
-						<FirstPage standings={standings} />
-					) : (
+					{shown === undefined ? <FirstPage standings={standings} /> : null}
+					{shown === "more" ? <More standings={standings} /> : null}
+					{shown === undefined || shown === "more" ? null : (
 						<PluginPage id={shown} key={shown} standings={standings} />
 					)}
 				</main>

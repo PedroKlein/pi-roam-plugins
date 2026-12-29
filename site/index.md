@@ -8,25 +8,26 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Twenty plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
+Twenty-one plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
 
 **New here? [Install](/install#install-a-plugin) [Guide](/guide) first.** It shows what each of the others is for, lets you
-try some in a demo, and adds the ones you want.
+try six of them in a practice session, and adds the ones you want.
 
 ## Start here
 
 <div class="plugins">
-<a href="./guide"><img src="../plugins/guide/images/demo.webp" alt=""><strong>Guide</strong><span>Shows what the others are for, plays a demo and adds the ones you miss.</span></a>
+<a href="./guide"><img src="../plugins/guide/images/demo.webp" alt=""><strong>Guide</strong><span>Shows what the others are for, takes you through them and adds the ones you miss.</span></a>
 </div>
 
 ## Decide and steer
 
 <div class="plugins">
-<a href="./ask"><img src="../plugins/ask/images/form.webp" alt=""><strong>Ask</strong><span>Agents ask with a form and keep working until you answer.</span></a>
+<a href="./ask"><img src="../plugins/ask/images/form.webp" alt=""><strong>Ask</strong><span>Agents ask with a form, with pictures where they help, and keep working until you answer.</span></a>
 <a href="./plan"><img src="../plugins/plan/images/plan.webp" alt=""><strong>Plan</strong><span>A plan the agent keeps, which you can watch, change and take part in.</span></a>
+<a href="./mockups"><img src="../plugins/mockups/images/large.webp" alt=""><strong>Mockups</strong><span>Screens the agent draws before building them, to comment on, pick from and press through together.</span></a>
 <a href="./tree"><img src="../plugins/tree/images/tree.webp" alt=""><strong>Tree</strong><span>Every branch of a chat, to go back to, try again and switch between.</span></a>
 <a href="./annotate"><img src="../plugins/annotate/images/notes.webp" alt=""><strong>Annotate</strong><span>Mark up an agent's answer and send all your notes at once.</span></a>
-<a href="./adhd"><img src="../plugins/adhd/images/side.webp" alt=""><strong>ADHD</strong><span>Ask on the side, write anything down and find it on one Desk, and read where you were.</span></a>
+<a href="./adhd"><img src="../plugins/adhd/images/side.webp" alt=""><strong>ADHD</strong><span>Ask on the side, write anything down and find it on one Desk, and focus on one goal while the rest waits.</span></a>
 </div>
 
 ## Let agents work, safely

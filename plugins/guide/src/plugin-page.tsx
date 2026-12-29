@@ -4,14 +4,14 @@ import { ErrorLine, useLinks, useMe, useMessages } from "@earendil-works/pi-roam
 import type { ReactNode } from "react";
 import { messages } from "../messages.ts";
 import { useAdding } from "./adding.ts";
-import { NEEDS, type PluginId, readmeOf } from "./catalog.ts";
-import { GatewaySetup } from "./gateway-setup.tsx";
+import { hasSetup, NEEDS, type PluginId, readmeOf } from "./catalog.ts";
 import styles from "./guide.module.css";
 import { Needs } from "./needs.tsx";
 import { Picture } from "./picture.tsx";
+import { SetupSteps } from "./setup-steps.tsx";
 import type { Standings } from "./standing.ts";
 import { useDemo } from "./starting.ts";
-import { WebAction } from "./web-action.tsx";
+import { TOUR } from "./stops.ts";
 
 interface Shown {
 	readonly id: PluginId;
@@ -23,19 +23,38 @@ export function PluginPage({ id, standings }: Shown): ReactNode {
 	const me = useMe();
 	const isOwner = me?.kind === "person" && me.owner;
 
+	const about = <About id={id} />;
+
+	if (isOwner && hasSetup(id) && !standings.absent.includes(id)) {
+		return (
+			<article className={styles["detail"]}>
+				<SetupSteps id={id} standings={standings} />
+				<details className={styles["about"]}>
+					<summary>{t("aboutIt", t(`${id}Name`))}</summary>
+					<p className={styles["does"]}>{t(`${id}Does`)}</p>
+					{about}
+				</details>
+			</article>
+		);
+	}
+
 	return (
 		<article className={styles["detail"]}>
 			<h1 className={styles["name"]}>{t(`${id}Name`)}</h1>
 			<p className={styles["problem"]}>{t(`${id}Head`)}</p>
 			<p className={styles["does"]}>{t(`${id}Does`)}</p>
-			{id === "gateway" && standings.of(id) === "notSetUp" ? (
-				<GatewaySetup isOwner={isOwner} standings={standings} />
-			) : (
-				<>
-					<Next id={id} isOwner={isOwner} standings={standings} />
-					{isOwner && NEEDS[id] !== undefined ? <Needs id={id} /> : null}
-				</>
-			)}
+			<Next id={id} isOwner={isOwner} standings={standings} />
+			{isOwner && NEEDS[id] !== undefined ? <Needs id={id} /> : null}
+			{about}
+		</article>
+	);
+}
+
+function About({ id }: Pick<Shown, "id">): ReactNode {
+	const { t } = useMessages(messages);
+
+	return (
+		<>
 			<Picture of={id} />
 			<div className={styles["facts"]}>
 				<section>
@@ -56,7 +75,7 @@ export function PluginPage({ id, standings }: Shown): ReactNode {
 					</p>
 				</section>
 			</div>
-		</article>
+		</>
 	);
 }
 
@@ -83,16 +102,7 @@ function Next({ id, standings, isOwner }: Shown & { readonly isOwner: boolean })
 		);
 	}
 
-	if (id === "web" && standing === "needsKey") {
-		return (
-			<div className={styles["actions"]}>
-				<WebAction hierarchy="primary" standings={standings} />
-				<span className={styles["quiet"]}>{t("webUnset")}</span>
-			</div>
-		);
-	}
-
-	if (id === "ask" || id === "plan" || id === "guard") {
+	if ((TOUR as readonly PluginId[]).includes(id)) {
 		return <TryIt guard={id === "guard" && isOwner ? standings.guard : undefined} pi={standings.pi} />;
 	}
 

@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 - The text of the questions and answers can be selected and copied.
+- An option can have a picture (a file structure, a diagram or a rough sketch of a screen), which opens beside the chat.
+- Explanations open beside the chat too, so the form no longer grows with them.
 - Answers say who gave them, in the conversation and to the agent.
 - Questions can be put to a vote: a majority, or everyone.
 

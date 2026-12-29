@@ -12,18 +12,24 @@ import {
 import { HarnessPlugins, type OpenHarness, SessionHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Tree } from "./contract.ts";
 import { treePlugin } from "./plugin.ts";
-import { followBranches, NamesDoc, saidIn } from "./src/branches.ts";
-import { appendCopies } from "./src/copying.ts";
+import { followBranches, HiddenDoc, NamesDoc, saidIn } from "./src/branches.ts";
+import { appendCopies, pieceOf } from "./src/copying.ts";
 import { entriesFrom, entryAfter, entryBefore, isMessage } from "./src/entries.ts";
+import { find } from "./src/finding.ts";
 import { movedEntry, summaryEntry } from "./src/notes.ts";
-import { SummarizeBranch } from "./src/summary.ts";
-import { addWorktree, inRepository } from "./src/worktree.ts";
+import { measure, partStart } from "./src/parts.ts";
+import { DescribeBranch, describedIn, SummarizeBranch } from "./src/summary.ts";
+import { addWorktree, inRepository, removeWorktree } from "./src/worktree.ts";
 
 const OWN = { ownership: { kind: "ownerless" } } as const;
 
 export default defineFacet((host) => {
+	let arrived = "";
+
 	contribute(host, treePlugin.id("tasks"), (part) => {
-		part.contribute(HarnessPlugins, [defineExtension({ name: treePlugin.id("agent"), tasks: [SummarizeBranch] })]);
+		part.contribute(HarnessPlugins, [
+			defineExtension({ name: treePlugin.id("agent"), tasks: [SummarizeBranch, DescribeBranch] }),
+		]);
 	});
 
 	host.serve(
@@ -81,12 +87,38 @@ export default defineFacet((host) => {
 
 						return null;
 					}, ctx),
+				hide: async ({ conversation, hidden: hides }, ctx) =>
+					(await opened(ctx)).durable.commit(async (tx) => {
+						const { hidden } = await tx.doc(HiddenDoc);
+
+						if (hides) {
+							hidden[conversation] = Date.now();
+						} else {
+							Reflect.deleteProperty(hidden, conversation);
+						}
+
+						return null;
+					}, ctx),
+				find: async ({ words }, ctx) => (await opened(ctx)).durable.commit(async (tx) => find(tx, words), ctx),
+				measure: async ({ conversation, others }, ctx) =>
+					(await opened(ctx)).durable.commit(async (tx) => measure(tx, conversation, others), ctx),
+				describe: async ({ conversation, others }, ctx) => {
+					const { text, model, cost } = await write(
+						(await opened(ctx)).durable,
+						DescribeBranch,
+						conversation,
+						others,
+						ctx,
+					);
+
+					return { ...describedIn(text), model, cost };
+				},
 				summarize: async ({ left, to }, ctx) => {
 					await summarize((await opened(ctx)).durable, left, to, ctx);
 
 					return null;
 				},
-				copy: async ({ conversation, turn }, ctx) =>
+				copy: async ({ conversation, turn, start }, ctx) =>
 					(await opened(ctx)).durable.commit(async (tx) => {
 						const from = conversationId(conversation);
 						await messageAt(tx, turn);
@@ -101,9 +133,26 @@ export default defineFacet((host) => {
 							entries.push(entry);
 						}
 
-						return { entries };
+						return pieceOf(entries, start);
 					}, ctx),
-				fill: async ({ entries, worktree }, ctx) => {
+				fill: async ({ start, text, last, worktree }, ctx) => {
+					if (start === 0) {
+						arrived = "";
+					}
+
+					if (start !== arrived.length) {
+						throw invalid("args", "tree: a piece of the copied chat is missing");
+					}
+
+					arrived += text;
+
+					if (!last) {
+						return null;
+					}
+
+					// Cast: the pieces of `copy`'s answer, carried here by the page.
+					const entries = JSON.parse(arrived) as EntryRecord[];
+					arrived = "";
 					const { durable } = await opened(ctx);
 					const root = await durable.root(ctx);
 
@@ -114,8 +163,7 @@ export default defineFacet((host) => {
 							}
 						}
 
-						// Cast: `copy`'s answer, carried here by the page.
-						await appendCopies(tx, root.id, entries as EntryRecord[]);
+						await appendCopies(tx, root.id, entries);
 
 						if (worktree !== undefined) {
 							await tx.appendEntry(root.id, movedEntry(worktree, Date.now()));
@@ -143,6 +191,20 @@ export default defineFacet((host) => {
 					}
 
 					return { ...place.location, folder: made.folder as typeof place.location.folder };
+				},
+				removeWorktree: async ({ conversation, folder }, ctx) => {
+					const place = await placeOf(await opened(ctx), conversation, ctx);
+
+					const error =
+						place === undefined
+							? "tree: the branch works in no folder"
+							: await removeWorktree(place.env, place.location.folder, folder, ctx);
+
+					if (error !== undefined) {
+						throw invalid("args", error);
+					}
+
+					return null;
 				},
 			};
 		},
@@ -175,43 +237,43 @@ async function summarize(
 	to: ConversationKey,
 	context: Context,
 ): Promise<void> {
-	const from = conversationId(left);
 	const target = await durable.conversation(conversationId(to), context);
 
 	if (target === undefined) {
 		throw invalid("args", `tree: no conversation ${to} here`);
 	}
 
-	const task = await durable.commit(async (tx) => {
-		const shared = new Set<EntryId>();
+	const { text } = await write(durable, SummarizeBranch, left, [to], context);
+	await target.submit({ type: "write", entry: summaryEntry(text, Date.now()) }, context);
+}
 
-		for await (const { id } of entriesFrom(tx, target.id)) {
-			shared.add(id);
+/** Has the model of `conversation` write about its part beyond `others`, as `task` says. */
+async function write(
+	durable: Durable,
+	task: typeof SummarizeBranch,
+	conversation: ConversationKey,
+	others: readonly ConversationKey[],
+	context: Context,
+) {
+	const handle = await durable.commit(async (tx) => {
+		const since = await partStart(tx, conversation, others);
+
+		if (since === undefined) {
+			throw invalid("args", "tree: the branch adds no message to the others");
 		}
 
-		for await (const { id: since } of entriesFrom(tx, from)) {
-			if (!shared.has(since)) {
-				return tx.createTask(
-					SummarizeBranch,
-					{ since },
-					{ ownership: { kind: "conversation" }, conversationId: from, background: true },
-				);
-			}
-		}
-
-		return undefined;
+		return tx.createTask(
+			task,
+			{ since },
+			{ ownership: { kind: "conversation" }, conversationId: conversationId(conversation), background: true },
+		);
 	}, context);
 
-	if (task === undefined) {
-		return;
+	const { outcome } = (await durable.waitForTask(handle, context)).state;
+
+	if (outcome.status !== "completed" || outcome.result.text === "") {
+		throw invalid("args", "tree: the model wrote nothing");
 	}
 
-	const { outcome } = (await durable.waitForTask(task, context)).state;
-	const text = outcome.status === "completed" ? outcome.result.text : "";
-
-	if (text === "") {
-		throw invalid("args", "tree: the model wrote no summary");
-	}
-
-	await target.submit({ type: "write", entry: summaryEntry(text, Date.now()) }, context);
+	return outcome.result;
 }

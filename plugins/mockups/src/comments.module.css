@@ -1,0 +1,102 @@
+.ring {
+	position: absolute;
+	z-index: 2;
+	margin: calc(-4px / var(--k));
+	padding: calc(4px / var(--k));
+	border: calc(2px / var(--k)) solid var(--semantic-color-background-fill-primary);
+	border-radius: calc(7px / var(--k));
+	box-sizing: content-box;
+	pointer-events: none;
+	translate: calc(-2px / var(--k)) calc(-2px / var(--k));
+}
+
+.ring[data-hint] {
+	border-style: dashed;
+}
+
+.pin {
+	position: absolute;
+	z-index: 3;
+	display: flex;
+	box-sizing: border-box;
+	inline-size: 28px;
+	block-size: 28px;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: 2px solid var(--semantic-color-background-canvas);
+	border-radius: 50% 50% 50% 3px;
+	box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+	color: var(--semantic-color-background-canvas);
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1;
+	cursor: pointer;
+	pointer-events: auto;
+	transform: scale(calc(1 / var(--k))) translate(-6px, -18px);
+	transform-origin: 0 0;
+}
+
+.pin:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.pin svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+.aside {
+	position: absolute;
+	z-index: 6;
+	display: flex;
+	box-sizing: border-box;
+	inline-size: 250px;
+	min-inline-size: 0;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 12px 14px;
+	border: 1px solid var(--semantic-color-border-edge);
+	border-radius: 4px;
+	background: var(--semantic-color-background-canvas);
+	box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	font-size: 15px;
+	line-height: 1.4;
+	cursor: auto;
+	pointer-events: auto;
+	transform: scale(calc(1 / var(--k)));
+	transform-origin: 0 0;
+}
+
+.aside small {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.aside p {
+	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.aside strong {
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.said {
+	display: flex;
+	gap: 8px;
+}
+
+.acts {
+	display: flex;
+	gap: 8px;
+}
+
+.acts[data-end] {
+	justify-content: flex-end;
+}

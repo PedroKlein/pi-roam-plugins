@@ -127,6 +127,8 @@ const SHARED = {
 	name: str({ min: 1, max: 40 }),
 	about: str({ max: 200 }),
 	nature: opt(Nature),
+	/** How it talks and behaves, for the model that plays it. */
+	character: opt(str({ max: 500 })),
 	/** What it says now and then. */
 	says: opt(
 		obj({

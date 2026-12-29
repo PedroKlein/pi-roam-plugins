@@ -2,7 +2,7 @@
 import type { Provider } from "@earendil-works/pi-roam/v1";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall, type Message } from "@earendil-works/pi-roam/v1/worker";
 import { CHAPTERS_ENV, type Chapter, SCRIPTED_PROVIDER } from "../contract.ts";
-import { aside, type Heard, nextOf, type Said } from "./story.ts";
+import { aside, BESIDE, type Heard, nextOf, type Said } from "./story.ts";
 
 export function scripted(): Provider {
 	const faux = fauxProvider({ provider: SCRIPTED_PROVIDER });
@@ -14,15 +14,24 @@ export function scripted(): Provider {
 			const chapters = JSON.parse(options?.env?.[CHAPTERS_ENV] ?? "[]") as readonly Chapter[];
 			const heard = context.messages.map(heardOf);
 
-			const inSession = context.messages.some(
-				(message) => message.role === "system" && (message.toolsAdded ?? []).length > 0,
+			const tools = context.messages.flatMap((message) =>
+				message.role === "system" ? (message.toolsAdded ?? []).map(({ name }) => name) : [],
 			);
 
-			faux.setResponses([messageOf(inSession ? nextOf(heard, chapters) : aside(heard.at(-1)?.text ?? ""))]);
+			faux.setResponses([messageOf(sayTo(heard, tools, chapters))]);
 
 			return faux.provider.streamSimple(model, context, options);
 		},
 	};
+}
+
+/** Only a session's main chat runs code. A side chat has tools that read, a plugin's small request has none. */
+function sayTo(heard: readonly Heard[], tools: readonly string[], chapters: readonly Chapter[]): Said {
+	if (tools.includes("codemode")) {
+		return nextOf(heard, chapters);
+	}
+
+	return tools.length > 0 ? BESIDE : aside(heard.at(-1)?.text ?? "");
 }
 
 function messageOf(said: Said) {

@@ -36,7 +36,7 @@ export const HATCHERY_INSTRUCTIONS =
 
 const FORMAT = `A pet is one JSON object. It is drawn pixel by pixel on a small grid and moves by itself.
 
-{ pet: 1, name, about, nature?, says?, size: [width, height], colours: [{ key, hex }], outline?, gait, plain?, parts: [...] }
+{ pet: 1, name, about, nature?, character?, says?, size: [width, height], colours: [{ key, hex }], outline?, gait, plain?, parts: [...] }
 
 - size: 8 to 64 each; around [20, 20] looks best and suits the others. x goes right, y goes down. The pet faces right.
 - colours: each has a key of one character and a hex such as "#f4a259". 5 to 9 colours: base, a darker shade for the
@@ -61,6 +61,7 @@ const FORMAT = `A pet is one JSON object. It is drawn pixel by pixel on a small 
   lines of up to 80 characters. Give it a character of its own: short, dry, funny, never about private things.
 
 - nature: { lively, curious, friendly, sleepy }, each 0 to 10: it decides what the pet does with its day.
+- character: how it talks and behaves, in a sentence or two, for the model that plays it.
 - tricks: leave them out; it learns those from its person. When you change a pet, keep the ones it has.
 
 Be bold: the silhouette alone should say what it is. Exaggerate what is typical (a teapot's spout, an octopus's arms),
@@ -68,7 +69,8 @@ make the head big and the eyes 2 to 3 pixels wide and low on the face, and give 
 nobody asked for. Don't draw a character that belongs to somebody: make an original one.
 
 After every show, look at the picture you get back, be critical (is it recognisable, are the eyes on the face, does
-anything float loose?), and improve it, usually once or twice. Then say in one line that it is on the card.`;
+anything float loose?), and improve it, usually once or twice. Keep its
+name meanwhile: the card then turns to the new look, with the earlier ones behind it. Then say in one line that it is on the card.`;
 
 export function hatcheryTools({ here }: SessionObjects): readonly CodeModeTool[] {
 	return [

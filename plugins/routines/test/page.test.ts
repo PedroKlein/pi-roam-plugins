@@ -326,7 +326,7 @@ it("runs a command with what each run asks for, and puts the result in the Inbox
 	await press("Build it by hand");
 	await fill("Name", "Look up");
 	await press("A command, no model", "[role=dialog]");
-	await fill("Command", 'echo "$repo is fine"');
+	await fill("Command", 'echo "> Looked"; echo "$repo is fine"');
 	await press("Add a blank", "[role=dialog]");
 	await fill("Name", "Look up");
 	await browser.click("[data-routine-blanks] [role=switch]");
@@ -353,6 +353,7 @@ it("runs a command with what each run asks for, and puts the result in the Inbox
 
 	await press("acme/api is fine");
 	await reads("[data-routine-result=done]", "Done. Repository: acme/api.");
+	await reads("[data-routine-result=done] pre", "> Looked\nacme/api is fine");
 	await browser.screenshot(join(SHOTS, "result.png"));
 	await browser.click("[data-routine-seen]");
 	await gone("[data-routine-seen]");

@@ -1,7 +1,7 @@
 # Ask
 
 Agents ask with a form and keep working until you answer. You pick an option, add a note, or hand the choice back. If
-you don't know enough to choose, have it explained in private first.
+you don't know enough to choose, have it explained in private first, or see it drawn.
 
 ![An agent asks three questions in one form and writes the tests meanwhile](images/form.webp)
 
@@ -13,6 +13,8 @@ you don't know enough to choose, have it explained in private first.
 - **You are away from the desk.** The form waits in the Inbox, also on a phone. The agent goes on with what doesn't
   depend on it.
 - **You don't know the subject.** **Explain** tells you what an option means without filling the conversation.
+- **A design to decide on.** How to organise the code, how the parts connect, what a screen shows: each option comes with
+  a picture.
 - **A decision for the team.** The form can be a vote.
 
 ## Install
@@ -38,15 +40,48 @@ free, so you can just write instead.
 
 ![The answers in the conversation, and the agent going on with them](images/answered.webp)
 
+## See what an option looks like
+
+An option can have a picture. **Details** opens it beside the chat, so you still see the question and can go on writing.
+
+![Two ways to organise the code: the files of one of them beside the question](images/files.webp)
+
+There are three kinds, and Ask draws them itself:
+
+- **Files**: folders you can close, a few words on what goes where, and what is new, moved, changed or removed. **Only
+  what changes** hides the rest.
+- **Diagrams**: how the parts connect.
+- **Sketches of a screen**: boxes and words, no colours. For more than that, ask the agent for a mockup of its own.
+
+![A sketch of a screen beside the question](images/wireframe.webp)
+
+**Compare** shows all options at once, next to each other when the tab is wide enough. **Pick this** picks the option in
+the form too, and the details follow the question you are at. Your answer goes out with the form's button, as always.
+
+![Two diagrams to compare](images/compare.webp)
+
+To have an option changed, write it in the line under the picture. It goes to the chat as a message that names the option,
+and the agent asks again with the change. What you had filled in stays with the old form.
+
+In the Inbox and on a phone there is no room beside the chat, so the details open over it.
+
+<img src="./images/files-phone.webp" alt="The files of an option on a phone" width="300">
+
 ## Have it explained
 
-**Explain**, on a question or an option, asks the session's model, with what was said so far as background. It opens
-beside the options (a drawer on a phone) and takes follow-ups, some ready-made.
+**Explain**, on a question or an option, asks the session's model, with what was said so far as background. It opens in
+the same tab as the pictures, so the form stays as it is however long you talk, and takes follow-ups, some ready-made.
+Each option has its own explanation there, and you can pick it on the spot. With pictures, **Picture** and **Explain**
+switch between the two.
 
-![Redis explained beside the options, for your eyes only](images/explain.webp)
+![Redis explained beside the chat, for your eyes only](images/explain.webp)
+
+There are two lines to write in, and they go to different places: the one under an explanation stays private, the one
+under a picture goes to the chat.
 
 It is private: nothing of it enters the conversation. It needs the right to send messages in the session, and its cost
-counts to the session. Opening one again costs nothing until the page reloads.
+counts to the session. Opening one again costs nothing until the page reloads. When you go on to the next question, the
+tab goes along and waits for a press before it explains anything.
 
 ## With several people
 
@@ -91,6 +126,31 @@ await tools.pedroklein__ask__tools__ask({
 	decide: "first", // or "majority", "everyone"
 });
 ```
+
+An option takes a `picture` of one kind:
+
+```js
+{
+	files: [
+		{ path: "shop/checkout/", change: "new", note: "Everything about paying" },
+		{ path: "shop/checkout/prices.ts", change: "moved" }, // or "new", "changed", "removed"
+		{ path: "shop/server.ts" },
+	],
+}
+
+{ diagram: "flowchart LR\n  Browser --> Shop --> Postgres" } // Mermaid
+
+{
+	wireframe: {
+		rows: ["bar bar bar", "side list list"], // as in CSS grid-template-areas
+		parts: { bar: "Team app", side: "Projects\nBilling", list: "Sessions\nSign-in page\n[New session]" },
+		phone: false,
+	},
+}
+```
+
+A picture that can't be drawn (a part that is no rectangle, a file listed twice) is refused, with what is wrong. A mistake
+in Mermaid isn't noticed: the form then shows the source.
 
 And later, as a message:
 

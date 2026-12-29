@@ -1,0 +1,107 @@
+.column {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	gap: calc(18px * var(--u));
+	pointer-events: none;
+}
+
+.note {
+	position: relative;
+	z-index: 1;
+	box-sizing: border-box;
+	inline-size: calc(200px * var(--u));
+	padding: calc(12px * var(--u)) calc(14px * var(--u)) calc(14px * var(--u));
+	background: var(--paper);
+	box-shadow: 0 calc(2px * var(--u)) calc(6px * var(--u)) rgb(0 0 0 / 12%);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	font-size: calc(15px * var(--u));
+	line-height: 1.4;
+	cursor: auto;
+	pointer-events: auto;
+	touch-action: none;
+}
+
+.note[data-take] {
+	cursor: grab;
+}
+
+.note[data-moving] {
+	box-shadow: 0 calc(8px * var(--u)) calc(18px * var(--u)) rgb(0 0 0 / 22%);
+	cursor: grabbing;
+	user-select: none;
+}
+
+.note strong {
+	display: block;
+	margin-block-end: calc(4px * var(--u));
+	font-size: calc(13px * var(--u));
+	font-weight: 700;
+}
+
+.note p {
+	margin: 0;
+}
+
+.note p,
+.words {
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.words,
+.note textarea {
+	display: block;
+	box-sizing: border-box;
+	inline-size: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+}
+
+.words {
+	cursor: inherit;
+}
+
+.note textarea {
+	field-sizing: content;
+	outline: none;
+	resize: none;
+}
+
+.words:focus-visible,
+.remove:focus-visible {
+	outline: calc(2px / var(--k)) solid var(--semantic-color-focus-ring);
+}
+
+.remove {
+	position: absolute;
+	display: grid;
+	inset-block-start: calc(4px / var(--k));
+	inset-inline-end: calc(4px / var(--k));
+	padding: calc(2px / var(--k));
+	place-items: center;
+	border: 0;
+	border-radius: calc(3px * var(--u));
+	background: none;
+	color: inherit;
+	font-size: calc(16px / var(--k));
+	cursor: pointer;
+	opacity: 0;
+}
+
+.note:hover .remove,
+.remove:focus-visible {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.remove {
+		opacity: 1;
+	}
+}

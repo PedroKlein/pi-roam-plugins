@@ -1,10 +1,9 @@
-// The person's pets over whatever page shows: the ones they have, how to get another, and how pets behave.
-import { Button, CopyButton, IconButton, Modal } from "@earendil-works/elanor-react";
+// The person's pets over whatever page shows: the ones here and put away, how to get another, how all of them behave, and
+// the settings of one.
+import { Button, IconButton, Modal } from "@earendil-works/elanor-react";
 import {
 	CloseIcon,
-	DownloadIcon,
 	ErrorLine,
-	PickRow,
 	RowList,
 	SheetFrame,
 	useAction,
@@ -14,37 +13,69 @@ import {
 import { type ModalRouteProps, useOverlayCommandScope } from "@earendil-works/pi-roam/v1/web/kit";
 import { type ReactNode, useRef, useState } from "react";
 import type { Owned } from "../contract.ts";
-import { type MyPets, useMine, usePlaces } from "./around.ts";
+import { type MyPets, useAway, useMine, usePlaces } from "./around.ts";
 import { HatchBox } from "./hatch-box.tsx";
 import { petFrom, petIn, type Read } from "./import.ts";
-import { useMemories } from "./memory.ts";
-import type { Pet } from "./pet.ts";
+import { useKeeping } from "./keeping.ts";
+import { MoveButton } from "./move-button.tsx";
+import { PetSettings } from "./pet-settings.tsx";
 import styles from "./pets-page.module.css";
 import { Preview } from "./preview.tsx";
 import { SETTINGS } from "./settings.tsx";
+import { useSetups } from "./setups.ts";
 import { Sprite } from "./sprite.tsx";
 import { STARTERS } from "./starters.ts";
 import { useWords } from "./words.ts";
-
-const EVERYTHING = "";
 
 export function PetsPage({ close }: ModalRouteProps): ReactNode {
 	const t = useWords();
 	const narrow = useNarrowViewport();
 	const { ref } = useOverlayCommandScope();
+	const mine = useMine();
+	const away = useAway();
+	const [openId, setOpen] = useState<string>();
+	const open = [...(mine?.pets ?? []), ...away].find(({ id }) => id !== "" && id === openId);
+
+	const back =
+		open === undefined ? undefined : (
+			<Button
+				density="compact"
+				hierarchy="tertiary"
+				onClick={() => {
+					setOpen(undefined);
+				}}
+			>
+				‹ {t("allPets")}
+			</Button>
+		);
+
+	const content = (title: ReactNode) =>
+		mine === undefined || open === undefined ? (
+			<All away={away} close={close} mine={mine} onOpen={setOpen} />
+		) : (
+			<PetSettings
+				close={close}
+				isHere={mine.pets.includes(open)}
+				key={open.id}
+				mine={mine}
+				owned={open}
+				title={title}
+			/>
+		);
 
 	if (narrow) {
 		return (
-			<SheetFrame onClose={close} title={t("pets")}>
-				<All close={close} />
+			<SheetFrame onClose={close} title={open?.pet.name ?? t("pets")}>
+				{back}
+				{content(null)}
 			</SheetFrame>
 		);
 	}
 
 	return (
 		<Modal.Root
-			onOpenChange={(open) => {
-				if (!open) {
+			onOpenChange={(isOpen) => {
+				if (!isOpen) {
 					close();
 				}
 			}}
@@ -55,12 +86,12 @@ export function PetsPage({ close }: ModalRouteProps): ReactNode {
 				<Modal.Viewport>
 					<Modal.Popup className={styles["popup"]} ref={ref}>
 						<header className={styles["head"]}>
-							<Modal.Title>{t("pets")}</Modal.Title>
+							{back ?? <Modal.Title>{t("pets")}</Modal.Title>}
 							<Modal.Close render={<IconButton aria-label={t("close")} hierarchy="tertiary" />}>
 								<CloseIcon />
 							</Modal.Close>
 						</header>
-						<All close={close} />
+						{content(<Modal.Title>{open?.pet.name}</Modal.Title>)}
 					</Modal.Popup>
 				</Modal.Viewport>
 			</Modal.Portal>
@@ -68,21 +99,38 @@ export function PetsPage({ close }: ModalRouteProps): ReactNode {
 	);
 }
 
-function All({ close }: { readonly close: () => void }): ReactNode {
+function All(props: {
+	readonly mine: MyPets | undefined;
+	readonly away: readonly Owned[];
+	readonly onOpen: (id: string) => void;
+	readonly close: () => void;
+}): ReactNode {
+	const { mine, away, onOpen, close } = props;
 	const t = useWords();
-	const mine = useMine();
 	const text = useMessageText();
 
 	return (
 		<div className={styles["page"]} data-pets-page="">
 			<section>
 				<h2>{t("yours")}</h2>
+				{mine?.pets.length === 0 ? <small>{t("nobodyHere")}</small> : null}
 				<ul className={styles["owned"]}>
 					{mine?.pets.map((owned) => (
-						<Mine close={close} key={owned.id} mine={mine} owned={owned} />
+						<Row isHere key={owned.id} mine={mine} onOpen={onOpen} owned={owned} />
 					))}
 				</ul>
 			</section>
+			{mine === undefined || away.length === 0 ? null : (
+				<section data-pets-away="">
+					<h2>{t("putAway")}</h2>
+					<small>{t("awayHint")}</small>
+					<ul className={styles["owned"]}>
+						{away.map((owned) => (
+							<Row isHere={false} key={owned.id} mine={mine} onOpen={onOpen} owned={owned} />
+						))}
+					</ul>
+				</section>
+			)}
 			<section>
 				<h2>{t("another")}</h2>
 				<HatchBox close={close} />
@@ -91,8 +139,8 @@ function All({ close }: { readonly close: () => void }): ReactNode {
 			<section>
 				<h2>{t("behaviour")}</h2>
 				<RowList>
-					{SETTINGS.map(({ preference, title, description, component: Row }) => (
-						<Row
+					{SETTINGS.map(({ preference, title, description, component: Setting }) => (
+						<Setting
 							description={description === undefined ? undefined : text(description)}
 							key={preference.name}
 							label={text(title)}
@@ -104,117 +152,59 @@ function All({ close }: { readonly close: () => void }): ReactNode {
 	);
 }
 
-interface MineProps {
+function Row(props: {
 	readonly mine: MyPets;
 	readonly owned: Owned;
-	readonly close: () => void;
-}
-
-function Mine({ mine, owned, close }: MineProps): ReactNode {
-	const t = useWords();
-	const places = usePlaces();
-	const acting = useAction();
-	const { forgetAll } = useMemories();
-	const [isChanging, setChanging] = useState(false);
+	readonly isHere: boolean;
+	readonly onOpen: (id: string) => void;
+}): ReactNode {
+	const { mine, owned, isHere, onOpen } = props;
 	const { id, pet, place } = owned;
+	const t = useWords();
+	const opening = useAction();
+	const keep = useKeeping(mine.send);
+	const places = usePlaces();
+	const { model } = useSetups().of(id);
+	const everything = t(mine.pets.length === 1 ? "everything" : "everythingElse");
+	const what = places.find((each) => each.place === place)?.name ?? everything;
 	const isCompany = place === null && mine.pets.find((each) => each.place === null)?.id !== id;
 
 	return (
 		<li data-owned={pet.name}>
 			<div className={styles["about"]}>
 				<span className={styles["looks"]}>
-					<Sprite label={pet.name} mood="calm" pet={pet} scale={3} />
+					<Sprite label={pet.name} mood={isHere ? "calm" : "sleep"} pet={pet} scale={3} />
 				</span>
 				<span className={styles["grow"]}>
 					<b>{pet.name}</b>
 					<small>{pet.about}</small>
+					{isHere ? (
+						<small>{isCompany ? t("company") : t("looksAfter", what, model?.model ?? t("sessionsModel"))}</small>
+					) : null}
 				</span>
-				<CopyButton aria-label={t("copy", pet.name)} copiedLabel={t("copied")} value={() => JSON.stringify(pet)} />
-				<IconButton
-					aria-label={t("download", pet.name)}
+				<Button
+					aria-label={t("settingsOf", pet.name)}
+					density="compact"
 					hierarchy="tertiary"
 					onClick={() => {
-						download(pet);
+						if (id !== "") {
+							onOpen(id);
+
+							return;
+						}
+
+						void opening.run(async (ctx) => {
+							onOpen(await keep(owned, ctx));
+						});
 					}}
+					pending={opening.pending}
 				>
-					<DownloadIcon />
-				</IconButton>
+					{t("settings")}
+				</Button>
+				<MoveButton isHere={isHere} owned={owned} send={mine.send} />
 			</div>
-			{mine.isNew ? null : (
-				<>
-					<RowList>
-						<PickRow
-							description={isCompany ? t("company") : undefined}
-							label={t("lookingAfter")}
-							onPick={(picked) => {
-								const next = places.find((each) => each.place === picked)?.place ?? null;
-								void acting.run(async (context) => mine.send.keep({ id, pet, place: next }, context));
-							}}
-							options={[
-								{ value: EVERYTHING, label: t(mine.pets.length === 1 ? "everything" : "everythingElse") },
-								...places.map((each) => ({ value: each.place, label: each.name })),
-							]}
-							value={place ?? EVERYTHING}
-						/>
-					</RowList>
-					<Memory of={owned} />
-					<div className={styles["acts"]}>
-						{"sheet" in pet ? null : (
-							<Button
-								density="compact"
-								hierarchy="tertiary"
-								onClick={() => {
-									setChanging(!isChanging);
-								}}
-							>
-								{t("changeIt")}
-							</Button>
-						)}
-						<Button
-							density="compact"
-							hierarchy="tertiary"
-							onClick={() => {
-								forgetAll(id);
-								void acting.run(async (context) => mine.send.letGo({ id }, context));
-							}}
-							pending={acting.pending}
-						>
-							{t("letGo")}
-						</Button>
-					</div>
-					{isChanging ? <HatchBox close={close} pet={pet} /> : null}
-				</>
-			)}
-			<ErrorLine text={acting.error} />
+			<ErrorLine text={opening.error} />
 		</li>
-	);
-}
-
-function Memory({ of: { id, pet } }: { readonly of: Owned }): ReactNode {
-	const t = useWords();
-	const { notesOf, forget } = useMemories();
-	const notes = notesOf(id);
-
-	return notes.length === 0 ? null : (
-		<details className={styles["memory"]} data-pet-memory="">
-			<summary>{t("remembers", pet.name, notes.length)}</summary>
-			<ul>
-				{notes.map(({ text, at }, place) => (
-					<li key={`${String(at)} ${text}`}>
-						<span className={styles["grow"]}>{text}</span>
-						<IconButton
-							aria-label={t("forgetThis", text)}
-							hierarchy="tertiary"
-							onClick={() => {
-								forget(id, (one) => one === place);
-							}}
-						>
-							<CloseIcon />
-						</IconButton>
-					</li>
-				))}
-			</ul>
-		</details>
 	);
 }
 
@@ -280,13 +270,4 @@ function Ready(): ReactNode {
 			{pet === undefined ? null : <Preview key={JSON.stringify(pet)} pet={pet} />}
 		</>
 	);
-}
-
-function download(pet: Pet): void {
-	const url = URL.createObjectURL(new Blob([JSON.stringify(pet, undefined, "\t")], { type: "application/json" }));
-	const link = document.createElement("a");
-	link.href = url;
-	link.download = `${pet.name.toLowerCase().replaceAll(/[^\p{L}\p{N}]+/gu, "-")}.pet.json`;
-	link.click();
-	URL.revokeObjectURL(url);
 }

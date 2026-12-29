@@ -1,22 +1,33 @@
 // agent-browser as the server runs it for the people at a session's pane: on This device, through their login shell
 // (their PATH).
 import { execFile } from "node:child_process";
-import { type Answer, answerOf, dialogArgs } from "./agent-browser.ts";
+import { type Answer, answerOf, closedIfHung, dialogArgs } from "./agent-browser.ts";
 import { type BrowserState, browserState, changeBrowser } from "./browsers.ts";
 
 const NOT_FOUND = 127;
+// Longer than agent-browser's own 30 seconds, so a browser that hung is told by its answer and closed.
+const TIMEOUT_MS = 45_000;
 
 /** agent-browser isn't on the device. */
 export class NotInstalled extends Error {}
 
-/** Runs `agent-browser <args>` in browser `browser`; its answer's data. */
+/**
+ * Runs `agent-browser <args>` in browser `browser`; its answer's data. A window stays open when its page hangs: the
+ * person at it may be picking a certificate.
+ */
 export async function localBrowser(browser: string, args: readonly string[]): Promise<Answer> {
+	const run = async (command: readonly string[]) => runOnce(browser, command);
+
+	return browserState(browser).window ? run(args) : closedIfHung(run, args);
+}
+
+async function runOnce(browser: string, args: readonly string[]): Promise<Answer> {
 	const { promise, resolve, reject } = Promise.withResolvers<Answer>();
 
 	execFile(
 		process.env["SHELL"] ?? "/bin/zsh",
 		["-lc", 'exec agent-browser "$@"', "agent-browser", "--session", browser, "--json", ...args],
-		{ timeout: 30_000 },
+		{ timeout: TIMEOUT_MS },
 		(error, stdout, stderr) => {
 			if (error?.code === NOT_FOUND) {
 				reject(new NotInstalled("agent-browser isn't installed"));
@@ -42,7 +53,7 @@ export async function isRunning(browser: string): Promise<boolean> {
 
 /** Reads the active tab's title again: the stream's tabs keep the one from before the page loaded. */
 export async function readTitle(browser: string): Promise<void> {
-	const { title } = await localBrowser(browser, ["get", "title"]);
+	const title = (await look(browser, ["get", "title"]))?.["title"];
 
 	if (typeof title === "string" && title !== "") {
 		const { tabs } = browserState(browser);
@@ -52,7 +63,24 @@ export async function readTitle(browser: string): Promise<void> {
 
 /** Reads again whether browser `browser`'s page waits on a dialog. */
 export async function readDialog(browser: string): Promise<void> {
-	changeBrowser(browser, { dialog: dialogOf(await localBrowser(browser, ["dialog", "status"])) });
+	const answer = await look(browser, ["dialog", "status"]);
+
+	if (answer !== undefined) {
+		changeBrowser(browser, { dialog: dialogOf(answer) });
+	}
+}
+
+/** Asks browser `browser` something. One that closed meanwhile is started by the asking: closes it, with no answer. */
+async function look(browser: string, args: readonly string[]): Promise<Answer | undefined> {
+	const answer = await localBrowser(browser, args);
+
+	if (answer["launched"] !== true) {
+		return answer;
+	}
+
+	await localBrowser(browser, ["close"]);
+
+	return undefined;
 }
 
 /** Answers the dialog browser `browser`'s page waits on. */

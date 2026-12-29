@@ -28,7 +28,7 @@ import {
 	testHarness,
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
-import { fauxAssistantMessage, fauxText } from "@earendil-works/pi-roam/v1/worker";
+import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { type Branch, Tree } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -180,17 +180,88 @@ it("brings a summary of what is left into the new branch, for its model", async 
 	assert.deepEqual(saidIn(now[1]), ["Go on without it"]);
 });
 
+it("finds words in messages and answers, also in a branch the chat left", async () => {
+	answer = (request) => (request.includes("Try Redis") ? "Redis can expire keys\nby itself." : "Done.");
+	await h.ask("Index the expiry column (a.b)", context);
+	const [root] = await branches(([main]) => main?.turns.length === 1);
+
+	const { conversation } = await act(async (tree, ctx) =>
+		tree.before({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0) }, ctx),
+	);
+
+	await say(conversation, "Try Redis");
+	const [, side] = await branches((now) => now[1]?.turns[0]?.answeredAt !== undefined);
+	const find = async (words: string) => act(async (tree, ctx) => tree.find({ words }, ctx));
+
+	assert.deepEqual(await find("EXPIR"), [
+		{ turn: turnOf(root, 0), message: { before: "Index the ", match: "expir", after: "y column (a.b)" } },
+		{ turn: turnOf(side, 0), answer: { before: "Redis can ", match: "expir", after: "e keys by itself." } },
+	]);
+
+	assert.equal((await find("(a.b)")).length, 1);
+	assert.deepEqual(await find("a+b"), []);
+	assert.deepEqual(await find("person="), [], "not what Roam tells the model");
+});
+
+it("hides a branch until it is brought back", async () => {
+	await h.ask("One", context);
+
+	const at = async (hidden: boolean) =>
+		act(async (tree, ctx) => tree.hide({ conversation: ROOT_CONVERSATION, hidden }, ctx));
+
+	await at(true);
+	await branches(([main]) => main?.hiddenAt !== undefined && main.turns.length === 1);
+	await at(false);
+	await branches(([main]) => main?.hiddenAt === undefined);
+});
+
+it("describes and measures a branch without what it shares with the others", async () => {
+	await h.ask("Shared", context);
+	await h.ask("Use Postgres", context);
+	const [root] = await branches(([main]) => main?.turns.length === 2);
+
+	const { conversation } = await act(async (tree, ctx) =>
+		tree.after({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0) }, ctx),
+	);
+
+	const part = { conversation, others: [ROOT_CONVERSATION] };
+
+	await assert.rejects(
+		act(async (tree, ctx) => tree.describe(part, ctx)),
+		/adds no message/,
+	);
+
+	assert.deepEqual(await act(async (tree, ctx) => tree.measure(part, ctx)), { cost: 0, files: [] });
+
+	h.respond([
+		fauxAssistantMessage([fauxToolCall("write", { path: "compose.yml", content: "" })], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("Done.")]),
+		(request) => {
+			requests.push(JSON.stringify(request));
+
+			return fauxAssistantMessage([fauxText("## Did\n- Added `Redis`\n## Result\n- No cleanup\n## Open")]);
+		},
+	]);
+
+	await say(conversation, "Try Redis");
+	const { did, result, open } = await act(async (tree, ctx) => tree.describe(part, ctx));
+	assert.deepEqual({ did, result, open }, { did: ["Added Redis"], result: ["No cleanup"], open: [] });
+	assert.match(requests.at(-1) ?? "", /Try Redis/);
+	assert.doesNotMatch(requests.at(-1) ?? "", /Shared|Use Postgres/);
+	assert.deepEqual((await act(async (tree, ctx) => tree.measure(part, ctx))).files, ["compose.yml"]);
+});
+
 it("copies a chat up to an answer into an empty session, once", async () => {
 	await h.ask("One", context);
 	await h.ask("Two", context);
 	const [root] = await branches(([main]) => main?.turns.length === 2);
 
-	const { entries } = await act(async (tree, ctx) =>
-		tree.copy({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0) }, ctx),
+	const piece = await act(async (tree, ctx) =>
+		tree.copy({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0), start: 0 }, ctx),
 	);
 
 	await assert.rejects(
-		act(async (tree, ctx) => tree.fill({ entries }, ctx)),
+		act(async (tree, ctx) => tree.fill({ start: 0, ...piece }, ctx)),
 		/has a chat already/,
 	);
 
@@ -207,10 +278,56 @@ it("copies a chat up to an answer into an empty session, once", async () => {
 			},
 		]);
 
-		await act(async (tree, ctx) => tree.fill({ entries }, ctx), other);
+		await act(async (tree, ctx) => tree.fill({ start: 0, ...piece }, ctx), other);
 		await other.ask("Three", context);
 		assert.match(read[0] ?? "", /One.*Done\..*Three/);
 		assert.doesNotMatch(read[0] ?? "", /Two/);
+	} finally {
+		await other.close(context);
+	}
+});
+
+it("copies a side branch with one very long message, in pieces", async () => {
+	await h.ask("One", context);
+	await h.ask("Two", context);
+	const [root] = await branches(([main]) => main?.turns.length === 2);
+
+	const { conversation } = await act(async (tree, ctx) =>
+		tree.after({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0) }, ctx),
+	);
+
+	const long = "né 🙂 ".repeat(20_000);
+	await say(conversation, long);
+	const all = await branches((now) => now[1]?.turns[0]?.answeredAt !== undefined);
+	const turn = turnOf(all[1], 0);
+	const other = await testHarness(t, { plugins: [ROOT] }, context);
+
+	try {
+		const read: string[] = [];
+
+		other.respond([
+			(request) => {
+				read.push(JSON.stringify(request));
+
+				return fauxAssistantMessage([fauxText("Done.")]);
+			},
+		]);
+
+		let pieces = 0;
+
+		for (let start = 0, last = false; !last; pieces++) {
+			const piece = await act(async (tree, ctx) => tree.copy({ conversation, turn, start }, ctx));
+			await act(async (tree, ctx) => tree.fill({ start, ...piece }, ctx), other);
+			start += piece.text.length;
+			last = piece.last;
+		}
+
+		assert.ok(pieces > 1);
+		await other.ask("Three", context);
+		const [heard = ""] = read;
+		assert.ok(heard.includes(long.trim()));
+		assert.match(heard, /One/);
+		assert.doesNotMatch(heard, /Two/);
 	} finally {
 		await other.close(context);
 	}
@@ -233,6 +350,17 @@ it("adds a worktree at the last commit, beside the repository and in a bare clon
 
 	assert.equal(again.folder, `${folder}-partition-the-sessoes-table-2`);
 	assert.equal(git(again.folder, "branch", "--show-current"), "partition-the-sessoes-table-2");
+
+	const takeBack = async (worktree: string) =>
+		act(async (tree, ctx) => tree.removeWorktree({ conversation: ROOT_CONVERSATION, folder: worktree }, ctx));
+
+	await takeBack(again.folder);
+	assert.ok(!existsSync(again.folder));
+	assert.equal(git(folder, "branch", "--list", "*-2"), "");
+
+	writeFileSync(join(made.folder, "new.txt"), "new");
+	await assert.rejects(takeBack(made.folder), /contains modified or untracked files/);
+	assert.ok(existsSync(join(made.folder, "new.txt")));
 
 	const clone = join(folder, "..", "clone");
 	git(folder, "clone", "-q", "--bare", folder, join(clone, ".git"));

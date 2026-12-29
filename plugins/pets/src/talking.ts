@@ -2,7 +2,7 @@
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { useEffect, useRef, useState } from "react";
 import type { Banter, Owned } from "../contract.ts";
-import { useBanter } from "./brain-here.ts";
+import { type Someone, useBanter } from "./brain-here.ts";
 import type { Pet } from "./pet.ts";
 import { petOnPage } from "./room.ts";
 import { anyOf } from "./routine.ts";
@@ -34,7 +34,8 @@ export interface Part {
 
 export interface Meet {
 	readonly pair: readonly [Owned, Owned];
-	readonly memoryOf: (id: string) => readonly string[];
+	/** The two, as a model gets to know them. */
+	readonly cast: readonly [Someone, Someone];
 	/** They said all this to each other. */
 	readonly onTalked: (talk: string) => void;
 	readonly about: string | undefined;
@@ -70,7 +71,7 @@ export function useTalking(): {
 		};
 	}, [talk]);
 
-	const meet = async ({ pair, about, scene, isTold, thinksIn, memoryOf, onTalked }: Meet) => {
+	const meet = async ({ pair, about, scene, isTold, thinksIn, cast, onTalked }: Meet) => {
 		// Both had the idea at once.
 		if (!isTold && talk !== undefined) {
 			return;
@@ -90,10 +91,7 @@ export function useTalking(): {
 
 			written = await Promise.race([
 				banter(thinksIn, {
-					pets: [
-						{ pet: one.pet, memory: memoryOf(one.id) },
-						{ pet: other.pet, memory: memoryOf(other.id) },
-					],
+					pets: cast,
 					scene,
 					...(about === undefined ? {} : { about }),
 				}),

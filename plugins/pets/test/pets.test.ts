@@ -11,7 +11,9 @@ import {
 	Workspace,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import type { ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import {
+	ids,
 	owner as machineOwner,
 	type PagePerson,
 	person,
@@ -22,8 +24,8 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { Brain, Look, Meeting, Mine, type Visitor } from "../contract.ts";
+import { type FauxResponseStep, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { Brain, type Heard, Look, Meeting, Mine, type Visitor } from "../contract.ts";
 import { framesOf } from "../src/frames.ts";
 import { type Drawn, MOODS, problemsOf } from "../src/pet.ts";
 import { FIRST, STARTERS } from "../src/starters.ts";
@@ -127,10 +129,11 @@ describe("pets on the server", () => {
 		return h.results().at(-1)?.text ?? "";
 	};
 
-	const hear = async (text: string) => {
+	const hear = async (text: string, more: Partial<Heard> = {}) => {
 		const heard = {
 			text,
-			pet: { name: "Kite", about: "A kite", lines: [], memory: ['"I like green tea" (today)'] },
+			pet: { name: "Kite", about: "A kite", lines: [], memory: ['"I like green tea" (today)'], ...more.pet },
+			...(more.model === undefined ? {} : { model: more.model }),
 			drawing: JSON.stringify(KITE),
 			tricks: ["sit"],
 			others: ["Moss"],
@@ -161,6 +164,68 @@ describe("pets on the server", () => {
 		assert.deepEqual(await petsOf(ana), ["pip"]);
 	});
 
+	it("go away and come back as they were, up to eight at a time", async () => {
+		const move = async (who: PagePerson, id: string, isAway: boolean) =>
+			as(who, async (ctx) => (await ctx.get(Mine, {})).putAway({ id, isAway }, ctx));
+
+		const awayOf = async (who: PagePerson) =>
+			as(who, async (ctx) => until((await ctx.get(Mine, {})).away, () => true, ctx));
+
+		await keep(ana, "kite");
+		await move(ben, "kite", true);
+		assert.deepEqual(await petsOf(ana), ["kite"]);
+
+		await move(ana, "kite", true);
+		await keep(ana, "kite", { ...KITE, name: "Dragon" });
+		assert.deepEqual(await petsOf(ana), []);
+		assert.deepEqual(await awayOf(ana), [{ id: "kite", pet: { ...KITE, name: "Dragon" }, place: null }]);
+
+		for (const id of ["1", "2", "3", "4", "5", "6", "7", "8"]) {
+			await keep(ana, id);
+		}
+
+		await assert.rejects(move(ana, "kite", false), /at most 8 pets around/);
+		await move(ana, "1", true);
+		await move(ana, "kite", false);
+		assert.equal((await petsOf(ana))[0], "kite");
+
+		assert.deepEqual(
+			(await awayOf(ana)).map(({ id }) => id),
+			["1"],
+		);
+	});
+
+	it("think with the model chosen for them, where a session is offered it", async () => {
+		const asked: string[] = [];
+		let provider = "";
+		let told = "";
+
+		const answer: FauxResponseStep = (transcript, options, _state, model) => {
+			asked.push(`${model.id} ${options?.reasoning ?? "off"}`);
+			({ provider } = model);
+			told = JSON.stringify(transcript);
+
+			return fauxAssistantMessage([fauxText('{"say":"Sim.","acts":[]}')]);
+		};
+
+		const heardBy = async (by: string, model: string, thinking: "off" | "low") => {
+			h.respond([answer]);
+			await hear("What now?", { model: { provider: by as ProviderId, model: ids.model(model), thinking } });
+		};
+
+		h.respond([answer]);
+		await hear("What now?");
+		await heardBy(provider, "faux-thinking", "off");
+		await heardBy(provider, "faux-thinking", "low");
+		await heardBy("elsewhere", "faux-thinking", "low");
+		assert.deepEqual(asked, ["faux-1 off", "faux-thinking off", "faux-thinking low", "faux-1 off"]);
+
+		h.respond([answer]);
+		const pet = { name: "Kite", about: "A kite", lines: [], character: "Grumpy before noon.", language: "French" };
+		await hear("What now?", { pet });
+		assert.match(told, /Grumpy before noon\..*French/);
+	});
+
 	it("are drawn by an agent, who sees what it drew", async () => {
 		const guide = await ran(`const guide = ${call("guide", {})}; return guide.format + guide.examples;`);
 		assert.match(guide, /"Prickle"/);
@@ -172,6 +237,33 @@ describe("pets on the server", () => {
 
 		assert.match(await ran(`return ${call("show", { pet: { ...KITE, outline: "z" } })}`), /no colour is named "z"/);
 		assert.match(await ran(`return ${call("show", { pet: { ...KITE, parts: [] } })}`), /parts/);
+	});
+
+	it("have all looks an agent gave them in one session together, the newest last", async () => {
+		const looksOf = async (id: string) =>
+			as(ana, async (ctx) =>
+				(await until((await ctx.get(Look, { id })).looks, () => true, ctx)).map((look) => [
+					look.id,
+					look.pet.about,
+				]),
+			);
+
+		const draw = async (pet: Drawn) =>
+			/id:([\w-]+)/.exec(await ran(`return "id:" + (${call("show", { pet })}).id;`))?.[1] ?? "";
+
+		const first = await draw(KITE);
+		assert.deepEqual(await looksOf(first), [[first, "A kite"]]);
+		const other = await draw({ ...KITE, name: "Dragon" });
+		const second = await draw({ ...KITE, about: "A redder kite" });
+
+		const both = [
+			[first, "A kite"],
+			[second, "A redder kite"],
+		];
+
+		assert.deepEqual(await looksOf(first), both);
+		assert.deepEqual(await looksOf(second), both);
+		assert.deepEqual(await looksOf(other), [[other, "A kite"]]);
 	});
 
 	it("ask the model again when it takes long, and tell it where a message was cut", async () => {

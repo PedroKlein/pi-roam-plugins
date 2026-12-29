@@ -1,44 +1,29 @@
-// The first page: the demo, what waits to be set up, and every plugin that is missing with why it exists.
+// The first page: the tour, how the plugins with needs of their own stand, and every plugin that is missing with why it exists.
 import { Button, ButtonLink } from "@earendil-works/elanor-react";
 import { ErrorLine, homePath, useMe, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
-import { CHAPTERS, GuideApp } from "../contract.ts";
+import { GuideApp } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { useAdding } from "./adding.ts";
-import { GROUPS, NEEDS, type PluginId } from "./catalog.ts";
+import { GROUPS, NEEDS, type PluginId, SETUPS } from "./catalog.ts";
 import styles from "./guide.module.css";
-import { PlayIcon } from "./icons.tsx";
 import { Picture } from "./picture.tsx";
+import { SetupList } from "./setup-steps.tsx";
 import type { Standings } from "./standing.ts";
 import { useDemo } from "./starting.ts";
-import { WebAction } from "./web-action.tsx";
+import { TOUR } from "./stops.ts";
 
 export function FirstPage({ standings }: { readonly standings: Standings }): ReactNode {
 	const { t } = useMessages(messages);
-	const { absent, unset } = standings;
+	const me = useMe();
+	const isOwner = me?.kind === "person" && me.owner;
+	const { absent } = standings;
+	const setups = SETUPS.filter((id) => !absent.includes(id));
 
 	return (
 		<div className={styles["first"]}>
 			<Demo standings={standings} />
-			{unset.length === 0 ? null : (
-				<section className={styles["rest"]}>
-					<h2>{t("finishSetup")}</h2>
-					<ul className={styles["bare"]}>
-						{unset.includes("gateway") ? (
-							<Row id="gateway" text={t("gatewayUnset")}>
-								<ButtonLink hierarchy="secondary" href={homePath(["gateway"], GuideApp)}>
-									{t("setUp")}
-								</ButtonLink>
-							</Row>
-						) : null}
-						{unset.includes("web") ? (
-							<Row id="web" text={t("webUnset")}>
-								<WebAction hierarchy="secondary" standings={standings} />
-							</Row>
-						) : null}
-					</ul>
-				</section>
-			)}
+			{isOwner && setups.length > 0 ? <SetupList ids={setups} standings={standings} /> : null}
 			<section className={styles["rest"]}>
 				<h2>{t("notAddedYet")}</h2>
 				{absent.length === 0 ? <p>{t("allAdded")}</p> : null}
@@ -64,49 +49,30 @@ export function FirstPage({ standings }: { readonly standings: Standings }): Rea
 function Demo({ standings }: { readonly standings: Standings }): ReactNode {
 	const { t } = useMessages(messages);
 	const demo = useDemo();
-	const chapters = CHAPTERS.filter((id) => standings.of(id) === "on");
-	const isPlayable = chapters.length > 0;
+	const stops = TOUR.filter((id) => standings.of(id) === "on");
+	const isPlayable = stops.length > 0;
 
 	return (
 		<section>
 			<p className={[styles["quiet"], styles["onPhone"]].join(" ")}>{t("guide")}</p>
 			<h1>{t("demoTitle")}</h1>
-			{isPlayable ? (
-				<>
-					<p className={[styles["lead"], styles["onWide"]].join(" ")}>{t("demoText")}</p>
-					<p className={[styles["lead"], styles["onPhone"]].join(" ")}>{t("demoTextShort")}</p>
-				</>
-			) : (
-				<p className={styles["lead"]}>{t("noDemo")}</p>
-			)}
+			<p className={styles["lead"]}>{isPlayable ? t("demoText") : t("noDemo")}</p>
 			<div className={styles["demo"]}>
 				<button
-					aria-label={t("playDemo")}
+					aria-label={t("startTour")}
 					className={styles["poster"]}
 					disabled={!isPlayable || demo.pending}
 					onClick={() => void demo.start()}
 					type="button"
 				>
-					<div className={styles["onWide"]}>
-						<Picture of="demo" />
-					</div>
-					<div className={styles["onPhone"]}>
-						<Picture of="guard" />
-					</div>
-					{isPlayable ? (
-						<span className={styles["play"]}>
-							<span className={styles["playMark"]}>
-								<PlayIcon />
-							</span>
-						</span>
-					) : null}
+					<Picture of={isDark() ? "demoDark" : "demo"} />
 				</button>
 				<div className={styles["chapters"]}>
 					<ol>
-						{(isPlayable ? chapters : CHAPTERS).map((id) => (
+						{(isPlayable ? stops : TOUR).map((id) => (
 							<li key={id}>
-								<strong>{t(`${id}Chapter`)}</strong>
-								<span>{t(`${id}ChapterText`)}</span>
+								<strong>{t(`${id}Name`)}</strong>
+								<span>{t(`${id}Stop`)}</span>
 							</li>
 						))}
 					</ol>
@@ -117,7 +83,7 @@ function Demo({ standings }: { readonly standings: Standings }): ReactNode {
 							onClick={() => void demo.start()}
 							pending={demo.pending}
 						>
-							{t("playDemo")}
+							{t("startTour")}
 						</Button>
 					) : null}
 				</div>
@@ -125,6 +91,12 @@ function Demo({ standings }: { readonly standings: Standings }): ReactNode {
 			<ErrorLine text={demo.error} />
 		</section>
 	);
+}
+
+function isDark(): boolean {
+	const { colorScheme } = getComputedStyle(document.documentElement);
+
+	return colorScheme === "dark" || (colorScheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
 }
 
 function Row(props: { readonly id: PluginId; readonly text: string; readonly children: ReactNode }): ReactNode {
@@ -173,8 +145,11 @@ function Missing({ id, isOff }: { readonly id: PluginId; readonly isOff: boolean
 		);
 	};
 
+	const needs = (NEEDS[id] ?? []).map((need) => t(`${need}Need`));
+	const why = needs.length === 0 ? t(`${id}Why`) : t("whyAndNeeds", t(`${id}Why`), needs);
+
 	return (
-		<Row id={id} text={error ?? t(`${id}Why`)}>
+		<Row id={id} text={error ?? why}>
 			{action()}
 		</Row>
 	);

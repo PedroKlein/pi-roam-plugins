@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { afterEach, it } from "node:test";
 import {
 	disableDevice,
+	docker,
 	endWorld,
 	git,
+	IMAGE,
 	newWorld,
 	runs,
 	say,
@@ -16,6 +18,7 @@ import {
 	talkWith,
 	type World,
 	withBox,
+	withEditor,
 } from "./world.ts";
 
 let w: World | undefined;
@@ -49,6 +52,22 @@ for (const [name, change, why] of [
 	});
 }
 
+it("starts afresh over what a start that was cut off left running", { skip }, async () => {
+	w = await newWorld([runs("true"), "It failed.", runs("cat /opt/up"), "It worked."], {
+		start: "test -e /root/mended; echo up > /opt/up",
+	});
+
+	const session = await startAt(w, w.code);
+	await say(w, session, "Hi");
+	await talkWith(w, session, "It failed.");
+	const [home = ""] = docker("volume", "ls", "--quiet", "--filter", `name=${session}-home`).split("\n");
+	const name = home.replace(/-home$/u, "");
+	docker("run", "--detach", "--name", name, "--volume", `${home}:/root`, "--entrypoint", "sleep", IMAGE, "infinity");
+	docker("exec", name, "touch", "/root/mended");
+	await say(w, session, "Again");
+	assert.match(await talkWith(w, session, "It worked."), /tool-result: up/u);
+});
+
 for (const anyone of [false, true]) {
 	it(`${anyone ? "lets" : "doesn't let"} people without This device bring work back`, { skip }, async () => {
 		w = await newWorld([runs("echo x > x.txt"), "Done."], { anyone });
@@ -66,6 +85,32 @@ for (const anyone of [false, true]) {
 		}
 	});
 }
+
+it("copies a folder only for people who may use This device, unless its settings say so", { skip }, async () => {
+	w = await newWorld([runs("cat src/basket.ts"), "Done."]);
+	const ben = await withEditor(w);
+	const before = await startAt(ben, w.code, "Before");
+	await say(ben, before, "Hi");
+	assert.match(await talkWith(ben, before, "Done."), /total = 1/u);
+	await disableDevice(w);
+	const after = await startAt(ben, w.code, "After");
+	await say(ben, after, "Hi");
+	const talk = await talkWith(ben, after, "Done.");
+	assert.match(talk, /people without access to This device/u);
+	assert.doesNotMatch(talk, /total = 1/u);
+	const own = await startAt(w, w.code, "Own");
+	await say(w, own, "Hi");
+	assert.match(await talkWith(w, own, "Done."), /total = 1/u);
+});
+
+it("copies a folder for everyone when its settings say so", { skip }, async () => {
+	w = await newWorld([runs("cat src/basket.ts"), "Done."], { anyone: true });
+	const ben = await withEditor(w);
+	await disableDevice(w);
+	const session = await startAt(ben, w.code);
+	await say(ben, session, "Hi");
+	assert.match(await talkWith(ben, session, "Done."), /total = 1/u);
+});
 
 it("copies no folder when its settings say so", { skip }, async () => {
 	w = await newWorld([], { copies: false });

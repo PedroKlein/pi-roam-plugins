@@ -19,6 +19,8 @@ import { type ReactNode, type RefCallback, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { messages } from "../messages.ts";
 import { adhdPlugin } from "../plugin.ts";
+import { GoalAbove } from "./focus-side.tsx";
+import { Meanwhile } from "./meanwhile.tsx";
 import { Count, NoteMenu, Sticky, useSendNote } from "./note-acts.tsx";
 import styles from "./notes.module.css";
 import { type NotesHere, useNotesHere } from "./notes-here.ts";
@@ -118,9 +120,16 @@ function InMain(where: { readonly session: SessionId; readonly conversation: Con
 	return (
 		<>
 			<span hidden ref={ref} />
+			{chat === undefined ? null : <GoalAbove />}
 			{chat === undefined || top === undefined
 				? null
-				: createPortal(told === undefined ? <Strip {...chat} /> : <Missed {...chat} told={told} />, top)}
+				: createPortal(
+						<>
+							{told === undefined ? <Strip {...chat} /> : <Missed {...chat} told={told} />}
+							<Meanwhile isRunning={run?.run.kind === "busy"} session={where.session} />
+						</>,
+						top,
+					)}
 		</>
 	);
 }

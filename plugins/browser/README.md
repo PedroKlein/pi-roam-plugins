@@ -40,6 +40,12 @@ address and its buttons work, while the agents' browser calls wait; **Hand back*
 on. If your page goes away, control is given back 10 seconds later. While someone else has control, **Ask for control**
 asks them: they give it to you or keep it, and **Take over now** takes it without waiting for their answer.
 
+**Open in a window** (beside the address, while you have control) starts the browser again as a window on the machine
+it runs on, at the same page and with the same cookies and storage; its other tabs are left behind. Use it for what a
+picture of the page can't do: a passkey or Touch ID, a certificate to pick, pasting from your password manager. The
+window stays until the browser closes, or 8 hours after its last use from Pi. The pane keeps showing it, except while the
+window is minimized: then the picture stops until you bring it back.
+
 When no browser runs you can open a page without taking control. A dialog that blocks the page shows over it, to answer without
 taking control (it needs Use too).
 
@@ -55,6 +61,24 @@ all of them say they can't. The request also shows in the Inbox and survives a r
 ![The agent asks you to sign in](images/needs-you.webp)
 
 ![You have control; your note goes back with the browser](images/control.webp)
+
+## Your sign-ins, copied
+
+An agent that needs to be signed in to a site can ask to copy your sign-ins for it from the browser you use
+(`signins`). Only This device's owner is asked, as it is their browser: a card in the chat names the sites, and nothing
+is read until they say **Yes**. Then the plugin adds the cookies your browser would send to those sites to the agent's
+browser, also those of the domains above them (`example.com` for `vault.example.com`). It has to list all your cookies to
+find them, and drops the others at once.
+The agent learns how many were copied, never what they are.
+
+Your browser has to let itself be reached: turn on remote debugging at `edge://inspect/#remote-debugging` in Edge or
+`chrome://inspect/#remote-debugging` in Chrome (any browser built on Chromium works). It then asks you again each time
+the plugin connects. While the switch is on, any program on the machine can ask your browser for that, so turn it off
+when you don't need it. A browser started with `--remote-debugging-port` on another port than 9222 is reached by
+setting `PI_BROWSER_DEBUG_PORT` for Pi.
+
+The copied cookies stay in the agent's browser like its own: gone when it closes, unless **Sign out when the browser
+closes** is off. Some sites tie a sign-in to the browser it was made in and won't take a copy: sign in by hand then.
 
 ## When a page Web can't read needs you
 
@@ -98,6 +122,15 @@ with the cookies and local storage of the last one that closed. Before you do:
 Turn it on again and nothing more is saved; what was kept is deleted when the next browser starts there. Only people have
 this switch, not the agents' tools.
 
+**Agents’ browser app**, in Global's Settings under This Pi (owners only), is the browser the agents' browsers run:
+agent-browser's own Chrome for Testing, or a Chromium browser installed on This device (Microsoft Edge, Google Chrome,
+Brave, Chromium, Vivaldi). It stays headless either way. Choose a browser your company manages when sites need its
+policies: one that picks a client certificate by itself opens such a site, where Chrome for Testing waits on a question
+no one can see. A browser that runs keeps its app until it closes; the next one starts in the new app.
+
+A page that doesn't answer within 30 seconds closes its browser, so the agent's next call starts a new one rather than
+wait behind it. While you use a browser opened in a window it stays open, as the page may wait for you there.
+
 **Show the live page to Viewers** is on. Turn it off and people who may only watch the session no longer get the picture;
 an open pane stops within 5 seconds. They still see the list of steps. What the agent puts in the conversation, its
 screenshots too, stays visible to everyone there. Only people have this switch.
@@ -121,7 +154,8 @@ screenshots too, stays visible to everyone there. Only people have this switch.
 | `tab` | List tabs, open a new one, switch to one, close one; the other tools and the pane follow the active tab. |
 | `dialog` | Reads or answers the dialog that blocks a page (`confirm`, `prompt`). |
 | `handoff` | Asks a person to do something in the browser (sign in, confirm), without waiting for them. |
-| `close` | Closes the agent's browser. It also closes itself after an hour without use. |
+| `signins` | Asks the device's owner to copy their sign-ins for some sites from the browser they use, without waiting for them. |
+| `close` | Closes the agent's browser. It also closes itself after an hour without use, a window after 8. |
 
 The main agent's browser is agent-browser's session `pi-<session id>`, so you can look at it yourself:
 `agent-browser --session pi-<session id> screenshot`. A subagent's is `pi-<session id>-<its conversation's number>`. Each
@@ -134,5 +168,6 @@ sign-ins of another.
 they wait while a person has control); `test/pane-page.test.ts` has such an agent open a page and a tab in a real
 session and checks that the watching page's Browser pane opens by itself, live, and is skipped when it isn't installed.
 `test/driving.test.ts` drives a page by hand, `test/controls.test.ts` uses the browser's own controls,
-`test/hand-off.test.ts` hands it to a person and back, and `test/subagents.test.ts` has a subagent browse beside the
+`test/hand-off.test.ts` hands it to a person and back, `test/sign-ins.test.ts` copies sign-ins from a stand-in for your
+browser only after its owner's yes, and `test/subagents.test.ts` has a subagent browse beside the
 main agent. Try the pane in a lab Pi (`scripts/lab.sh`).

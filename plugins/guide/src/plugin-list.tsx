@@ -3,8 +3,9 @@ import { CheckIcon, homePath, useMessages } from "@earendil-works/pi-roam/v1/web
 import type { ReactNode } from "react";
 import { GuideApp } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { GROUPS, type PluginId } from "./catalog.ts";
+import { GROUPS } from "./catalog.ts";
 import styles from "./guide.module.css";
+import type { Shown } from "./route.ts";
 import type { Standing, Standings } from "./standing.ts";
 
 const SAID = {
@@ -12,9 +13,12 @@ const SAID = {
 	missing: "notAdded",
 	needsKey: "needsKey",
 	notSetUp: "notSetUp",
+	needsDocker: "needsDocker",
+	needsMac: "needsMac",
+	needsProgram: "needsProgram",
 } as const satisfies Record<Exclude<Standing, "on">, string>;
 
-export function PluginList(props: { readonly shown: PluginId | undefined; readonly standings: Standings }): ReactNode {
+export function PluginList(props: { readonly shown: Shown; readonly standings: Standings }): ReactNode {
 	const { shown, standings } = props;
 	const { t } = useMessages(messages);
 

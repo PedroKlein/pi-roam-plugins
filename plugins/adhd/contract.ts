@@ -1,9 +1,11 @@
 // What the facets share: a session's side chats and everything a person kept, as that person sees them, what the
-// session's model does for them, and the entry that tells a side chat what happened in the main chat.
+// session's model does for them, their focus with the sessions it parks, and the entry that tells a side chat what
+// happened in the main chat.
 import {
 	arr,
 	bool,
 	EpochMs,
+	int,
 	method,
 	nul,
 	obj,
@@ -18,7 +20,7 @@ import {
 	whileFollowed,
 } from "@earendil-works/pi-roam/v1";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { SendPart, WhenBusy } from "@earendil-works/pi-roam/v1/sessions";
+import { SendPart, SessionWorkspace, WhenBusy } from "@earendil-works/pi-roam/v1/sessions";
 import { adhdPlugin } from "./plugin.ts";
 
 /** What a side chat starts with: what was said in the main chat, or nothing. */
@@ -142,6 +144,98 @@ export const Desk = adhdPlugin.remote("desk", {
 	},
 });
 
+const Time = int({ min: 0 });
+
+const Focus = obj({
+	/** The todo on the Desk that says what the person wants done. */
+	todo: str({ min: 1, max: 100 }),
+	/** The sessions it needs. */
+	sessions: arr(SessionId, { max: 20 }),
+	since: Time,
+	/** When its time is up; `null` until the person stops. */
+	until: union([Time, nul()]),
+});
+
+/** What a person focuses on, and with which sessions. */
+export type Focus = Static<typeof Focus>;
+
+/** The person's focus, `null` without one. Away and Pets read it too, from a copy of this declaration. */
+export const Focusing = adhdPlugin.preference<Focus | null>("focusing", {
+	version: 1,
+	schema: union([Focus, nul()]),
+	default: null,
+});
+
+const Pomodoro = obj({
+	/** The `since` of the focus it paces. Beside another focus it only keeps the minutes the person last chose. */
+	focusedAt: Time,
+	/** Minutes of a round, and of the break after it. */
+	work: int({ min: 1, max: 180 }),
+	rest: int({ min: 1, max: 60 }),
+	/** The round that goes on, or in a break the one before it. */
+	round: int({ min: 1, max: 4 }),
+	isBreak: bool(),
+	since: Time,
+	/** When the round or the break is over. */
+	until: Time,
+});
+
+/** The rounds and breaks of a focus. */
+export type Pomodoro = Static<typeof Pomodoro>;
+
+/** What paces the person's focus, `null` before the first time. Away reads it too, from a copy of this declaration. */
+export const Pacing = adhdPlugin.preference<Pomodoro | null>("pomodoro", {
+	version: 1,
+	schema: union([Pomodoro, nul()]),
+	default: null,
+});
+
+/** Every session, the last touched first: which ones a focus parks, and what they do meanwhile. */
+export const Sessions = adhdPlugin.selection("sessions", {
+	kinds: [SessionWorkspace],
+	depth: "everything",
+	sort: [{ by: "touchedAt", dir: "desc" }],
+});
+
+const Standing = obj({ wanted: str({ max: 1000 }), stands: str({ max: 1000 }) });
+
+/** What the person wanted from a session, and where it stands. */
+export type Standing = Static<typeof Standing>;
+
+const Parked = obj({
+	session: SessionId,
+	name: str(),
+	parkedAt: EpochMs,
+	/** `null` until a model wrote it. */
+	standing: union([Standing, nul()]),
+	/** The last answer or question of the session that `standing` knows of. */
+	upTo: EpochMs,
+	/** The person's own words, empty without any. */
+	words: str({ max: 1000 }),
+});
+
+/** A session put aside for a focus, with the note that brings the person back into it. */
+export type Parked = Static<typeof Parked>;
+
+/** The caller's parked sessions, the one parked first at the start. */
+export const Parking = adhdPlugin.remote("parking", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({ person: PersonId }),
+	state: { parked: whileFollowed(arr(Parked)) },
+	methods: {
+		/** Parks sessions; one that is parked already keeps its note. */
+		park: method(obj({ sessions: arr(obj({ session: SessionId, name: str() }), { max: 20 }) }), nul()),
+		/** Writes down where a parked session stands. */
+		tell: method(obj({ session: SessionId, standing: Standing, upTo: EpochMs }), nul()),
+		/** Replaces the person's own words. */
+		say: method(obj({ session: SessionId, words: str({ max: 1000 }) }), nul()),
+		/** Takes sessions back: their notes are gone. */
+		take: method(obj({ sessions: arr(SessionId, { max: 100 }) }), nul()),
+	},
+});
+
 const Sorted = obj({ drawer: Drawer, day: union([Day, nul()]) });
 
 /** Where something belongs. */
@@ -163,8 +257,10 @@ export const Helper = adhdPlugin.remote("helper", {
 		sort: method(obj({ text: str({ min: 1, max: 10_000 }), today: Day }), Sorted),
 		/** Tells what the main chat did after `left`; `null` when there is nothing to tell. */
 		recap: method(obj({ left: EpochMs }), union([Recap, nul()])),
+		/** Tells where the main chat stands; `null` when there is nothing to tell. */
+		stand: method(obj({}), union([Standing, nul()])),
 	},
-	ticks: { send: { gives: ["sort", "recap"] } },
+	ticks: { send: { gives: ["sort", "recap", "stand"] } },
 });
 
 /** Tells a side chat what happened in the main chat, up to `at`. */

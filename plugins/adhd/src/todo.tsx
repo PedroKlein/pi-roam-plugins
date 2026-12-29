@@ -222,7 +222,8 @@ function Steps({ desk, kept: { id, steps } }: TodoProps): ReactNode {
 	);
 }
 
-function lookOf(step: Step, current: Step | undefined): string {
+/** How a step is drawn: done, the one to do now, or neither. */
+export function lookOf(step: Step, current: Step | undefined): string {
 	if (step.done) {
 		return "done";
 	}

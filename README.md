@@ -4,7 +4,7 @@ Plugins for [Pi Roam](https://pi.dev), by Pedro Klein. Each folder in `plugins/`
 for, how to use it, and pictures of it.
 
 **New here? [Install](#install-a-plugin) [Guide](plugins/guide/README.md) first.** It shows what each of the others is for,
-lets you try some in a demo, and adds the ones you want.
+lets you try six of them in a practice session, and adds the ones you want.
 
 ![An agent asks with a form and keeps working](plugins/ask/images/form.webp)
 
@@ -12,17 +12,18 @@ lets you try some in a demo, and adds the ones you want.
 
 | Plugin | What it does |
 | --- | --- |
-| [Guide](plugins/guide/README.md) | Shows what the other plugins are for, plays a demo you take part in, adds the ones you miss and sets up Gateway with you. |
+| [Guide](plugins/guide/README.md) | Shows what the other plugins are for, takes you through six of them in a practice session, adds the ones you miss and helps set them up. |
 
 **Decide and steer**
 
 | Plugin | What it does |
 | --- | --- |
-| [Ask](plugins/ask/README.md) | Agents ask with a form and keep working until you answer. Have any option explained in private first. |
+| [Ask](plugins/ask/README.md) | Agents ask with a form and keep working until you answer. Have any option explained in private first, or see it as a diagram, file structure or sketch. |
 | [Plan](plugins/plan/README.md) | Agents keep a plan you can watch and change. Your steps arrive in the Inbox. |
+| [Mockups](plugins/mockups/README.md) | Agents draw screens before building them. Comment on any part, pick between options and press through them, alone or with others. |
 | [Tree](plugins/tree/README.md) | Go back to any message and send it differently. Keep every way in one tree and switch between them. |
 | [Annotate](plugins/annotate/README.md) | Mark up an agent's answer like a document and send all your notes in one message. |
-| [ADHD](plugins/adhd/README.md) | Ask on the side while the agent works, write anything down and find it on one Desk, and read where you were when you come back. |
+| [ADHD](plugins/adhd/README.md) | Ask on the side while the agent works, write anything down and find it on one Desk, focus on one goal, also in pomodoro rounds, while the other sessions wait, and read where you were when you come back. |
 
 **Let agents work, safely**
 

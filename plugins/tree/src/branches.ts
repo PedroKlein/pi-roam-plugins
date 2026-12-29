@@ -27,6 +27,14 @@ export const NamesDoc = defineDoc<{ names: Record<ConversationKey, string> }>({
 	checkpointWhen: () => true,
 });
 
+export const HiddenDoc = defineDoc<{ hidden: Record<ConversationKey, number> }>({
+	kind: treePlugin.id("hidden"),
+	version: 1,
+	scope: "session",
+	initial: () => ({ hidden: {} }),
+	checkpointWhen: () => true,
+});
+
 interface Seen {
 	readonly record: ConversationRecord;
 	readonly turns: Turn[];
@@ -41,12 +49,14 @@ export async function followBranches(
 ): Promise<Observation<Branch[]>> {
 	const seen = new Map<ConversationId, Seen>();
 	let names: Readonly<Record<ConversationKey, string>> | undefined;
+	let hidden: Readonly<Record<ConversationKey, number>> | undefined;
 	let attached = false;
 
 	const now = (): Branch[] =>
 		[...seen.values()].map(({ record: { id, parent }, turns, working = false }) => {
 			const conversation = conversationKey(id);
 			const name = names?.[conversation];
+			const hiddenAt = hidden?.[conversation];
 
 			return {
 				conversation,
@@ -54,6 +64,7 @@ export async function followBranches(
 					? {}
 					: { from: { conversation: conversationKey(parent.conversationId), at: parent.at } }),
 				...(name === undefined ? {} : { name }),
+				...(hiddenAt === undefined ? {} : { hiddenAt }),
 				working,
 				turns: [...turns],
 			};
@@ -71,6 +82,16 @@ export async function followBranches(
 							change.record.kind === NamesDoc.definition.kind
 						) {
 							names = (change.value as { names: Record<ConversationKey, string> }).names;
+
+							return true;
+						}
+
+						if (
+							change.type === "document" &&
+							change.kind === "change" &&
+							change.record.kind === HiddenDoc.definition.kind
+						) {
+							hidden = (change.value as { hidden: Record<ConversationKey, number> }).hidden;
 
 							return true;
 						}
@@ -95,6 +116,7 @@ export async function followBranches(
 	}, context);
 
 	names ??= (await durable.snapshot(NamesDoc, context))?.names;
+	hidden ??= (await durable.snapshot(HiddenDoc, context))?.hidden;
 
 	for (const [id, each] of seen) {
 		each.working ??= (await durable.snapshot(LiveDoc, id, context))?.run !== undefined;

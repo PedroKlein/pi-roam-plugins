@@ -22,6 +22,8 @@ import { sandboxesPlugin } from "../plugin.ts";
 import { inWords } from "./box.ts";
 import { imageFor } from "./docker.ts";
 import { emptyEnv } from "./empty-env.ts";
+import type { RunnerHub } from "./hub.ts";
+import { RunnerNames } from "./runners.ts";
 import { checkThisDevice, thisDevice } from "./this-device.ts";
 
 /** A folder that isn't on This device. A session that starts below it starts empty. */
@@ -39,7 +41,12 @@ const LISTING = [
 	"exists",
 ] as const satisfies readonly (keyof ExecutionEnv)[];
 
-const MakingValue = sandboxesPlugin.thingValue(Sandbox, "making", { version: 1, schema: Making, empty: FIRST_MAKING });
+const MakingValue = sandboxesPlugin.thingValue(Sandbox, "making", {
+	version: 2,
+	schema: Making,
+	empty: FIRST_MAKING,
+	migrate: (old) => ({ ...FIRST_MAKING, ...(old as Omit<Making, "runner">) }),
+});
 
 const MakingOf = sandboxesPlugin.local("making-of", {
 	version: 1,
@@ -49,7 +56,7 @@ const MakingOf = sandboxesPlugin.local("making-of", {
 
 export const isNowhere = (folder: string): boolean => folder === NOWHERE || folder.startsWith(`${NOWHERE}/`);
 
-export function serveSandbox(host: FacetHost<PiRoamPrincipal>): void {
+export function serveSandbox(host: FacetHost<PiRoamPrincipal>, hub: RunnerHub): void {
 	thingServer(host, Sandbox, {
 		values: [MakingValue],
 		making: async ({ thing, workspace, input, by }, ctx) => {
@@ -65,6 +72,7 @@ export function serveSandbox(host: FacetHost<PiRoamPrincipal>): void {
 			return {
 				status: machineStatus(self, thing),
 				making: () => making.value,
+				runners: () => self.derive([self.get(RunnerNames, {}).list], ([list]) => list),
 				setMaking: async (next, ctx) => {
 					const now = making.value.value;
 
@@ -77,7 +85,7 @@ export function serveSandbox(host: FacetHost<PiRoamPrincipal>): void {
 					return reconnectMachine(thing, ctx).then(() => null);
 				},
 				prepare: async (tried) => {
-					await imageFor(tried).catch(inWords);
+					await imageFor(hub.engineOf(tried.runner), tried).catch(inWords);
 
 					return null;
 				},

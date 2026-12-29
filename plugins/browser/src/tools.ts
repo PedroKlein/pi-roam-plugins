@@ -29,11 +29,12 @@ import {
 	type BrowserOwner,
 	browserName,
 	dialogArgs,
-	type SignIns,
-	signInArgs,
+	type Launch,
+	launchArgs,
 	startBrowser,
 	tabsOf,
 } from "./agent-browser.ts";
+import { type AskedSites, Copying, raiseCopy } from "./copying.ts";
 import { ConsoleLine, consoleOf, errorsOf, NetworkRequest, requestsOf } from "./inspecting.ts";
 import type { SizeName } from "./sizes.ts";
 import { type Asked, raise, Waiting } from "./waiting.ts";
@@ -73,9 +74,9 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 	const run = async (api: ToolApi, args: readonly string[], context: Context) => {
 		const where = machine(api.env);
 		const owner = ownerOf(api);
-		const { signIns } = await untilNoDriver(owner, context);
+		const { launch } = await untilNoDriver(owner, context);
 
-		return agentBrowser(where, browserName(owner), [...signInArgs(signIns), ...args], context);
+		return agentBrowser(where, browserName(owner), [...launchArgs(launch), ...args], context);
 	};
 
 	const did = async (step: Static<typeof StepInput>, api: ToolApi, context: Context) =>
@@ -105,12 +106,12 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			execute: async ({ url }, api, context) => {
 				const env = machine(api.env);
 				const owner = ownerOf(api);
-				const { size, signIns } = await untilNoDriver(owner, context);
+				const { size, launch } = await untilNoDriver(owner, context);
 
 				const started = await startBrowser(
 					async (args) => agentBrowser(env, browserName(owner), args, context),
 					size,
-					signIns,
+					launch,
 				);
 
 				const data = await run(api, ["open", "--", url], context);
@@ -410,6 +411,39 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			},
 		}),
 		defineTool({
+			name: name("signins"),
+			description:
+				"Asks the device's owner to copy their sign-ins for `sites` (host names, as `vault.example.com`; with the sign-in " +
+				"service's own host when it has one) from the browser they use into yours, so you browse those sites signed " +
+				"in as them. Shows them a card and returns a receipt at once; when they answer, a message says how many " +
+				"cookies were copied: end your turn, or go on with work that doesn't need them. You never see the cookies. " +
+				"Their browser must have remote debugging on, and asks them again itself. No longer need it? " +
+				"pi__things__workspace__withdraw({ request }).",
+			parameters: obj({ sites: arr(str({ min: 1, max: 253, pattern: "^[A-Za-z0-9.-]+$" }), { min: 1, max: 10 }) }),
+			structuredOutputSchema: SessionRequestReceipt,
+			execute: async ({ sites }, api, context) => {
+				const { conversationId, callId } = api;
+
+				const asked: AskedSites = {
+					input: { sites, conversation: conversationKey(conversationId) },
+					session: source.session,
+					callId,
+				};
+
+				const taskId = await api.commit(
+					async (tx) =>
+						tx.createTask(Copying, asked, {
+							ownership: { kind: "conversation" },
+							conversationId,
+							background: true,
+						}),
+					context,
+				);
+
+				return answered(await raiseCopy(asked, { taskId, conversationId }, context));
+			},
+		}),
+		defineTool({
 			name: name("close"),
 			description: "Closes the session's browser. Answers `{}`.",
 			parameters: obj({}),
@@ -424,9 +458,14 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 	];
 }
 
-/** Waits while a person drives the browser by hand; the size its window has, or starts with, and its sign-ins. */
-async function untilNoDriver(owner: BrowserOwner, context: Context): Promise<{ size: SizeName; signIns: SignIns }> {
-	return chord(async (ctx) => (await ctx.get(BrowserView, { ...owner })).free({}, ctx), context);
+/** Waits while a person drives the browser by hand; the size its window has, or starts with, and how it starts. */
+async function untilNoDriver(owner: BrowserOwner, context: Context): Promise<{ size: SizeName; launch: Launch }> {
+	const { size, signIns, app } = await chord(
+		async (ctx) => (await ctx.get(BrowserView, { ...owner })).free({}, ctx),
+		context,
+	);
+
+	return { size, launch: { signIns, app } };
 }
 
 /** Tells the people at the browser's pane what was done. */

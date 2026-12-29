@@ -3,6 +3,7 @@ import { Button } from "@earendil-works/elanor-react";
 import { BACKGROUND_CONTEXT, idOf, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	CheckIcon,
+	CloseIcon,
 	ErrorLine,
 	type Held,
 	plugin,
@@ -21,18 +22,21 @@ import {
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ChangesPaneToken } from "@earendil-works/pi-roam/v1/web/vcs";
 import { type ReactNode, useEffect, useState } from "react";
-import { Box, type Change, type Now, type Seen } from "../contract.ts";
+import { Box, type Change, type Now, type PartNow, type Seen } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { sandboxesPlugin } from "../plugin.ts";
 import { BoxIcon } from "./box-icon.tsx";
+import { whenText } from "./runners-page.tsx";
 import styles from "./sandboxes.module.css";
 
 export const BoxPane = plugin(sandboxesPlugin.name).sidePart<undefined>("box");
 
-const NOW = ["now"] as const;
+const NOW = ["now", "parts"] as const;
 const ACTIVITY = ["activity"] as const;
 const BOXES = { kind: Box } as const;
 const LETTERS = { added: "A", changed: "M", deleted: "D" } as const satisfies Record<Change["how"], string>;
+/** What its button says beside the name, when it isn't simply there. */
+const SHORT = { making: "gettingReady", failed: "notStarted", away: "awayShort" } as const;
 
 type BoxHeld = Held<typeof Box.contract, typeof NOW>;
 
@@ -71,8 +75,8 @@ function InSession({ session }: { readonly session: SessionId }): ReactNode {
 			}}
 		>
 			{now.name}
-			{now.state === "making" || now.state === "failed" ? (
-				<span className={styles["quiet"]}> {t(now.state === "making" ? "gettingReady" : "notStarted")}</span>
+			{now.state in SHORT ? (
+				<span className={styles["quiet"]}> {t(SHORT[now.state as keyof typeof SHORT])}</span>
 			) : null}
 		</Button>
 	);
@@ -94,13 +98,17 @@ export function BoxTab({ session }: SidePartProps<undefined>): ReactNode {
 				<BoxIcon />
 				<div>
 					<h2>{now.source === "" ? t("emptySandbox") : t("inSandbox", folderName(now.source))}</h2>
-					<p className={styles["quiet"]}>{t(now.state)}</p>
+					<p className={styles["quiet"]}>
+						{now.state === "away" ? t("waitingFor", now.making.runner) : t(now.state)}
+					</p>
 					<ErrorLine text={now.problem === "" ? undefined : now.problem} />
 				</div>
 			</header>
-			{now.source === "" || now.state === "making" || now.state === "failed" ? null : (
+			{now.state === "away" ? <Away now={now} /> : null}
+			{now.source === "" || ["making", "failed", "away"].includes(now.state) ? null : (
 				<Work box={box} session={session} />
 			)}
+			{box.data.parts.length === 0 ? null : <Parts parts={box.data.parts} />}
 			<Machine now={now} />
 		</div>
 	);
@@ -230,6 +238,50 @@ function Files({ seen }: { readonly seen: Seen }): ReactNode {
 	);
 }
 
+/** What other plugins put in. */
+function Parts({ parts }: { readonly parts: readonly PartNow[] }): ReactNode {
+	const { t } = useMessages(messages);
+
+	const stateOf = ({ problem, workedAt }: PartNow): string => {
+		if (problem === "") {
+			return t("partWorks");
+		}
+
+		return workedAt === 0
+			? t("partNeverWorked")
+			: t("partFails", new Date(workedAt).toLocaleTimeString([], { timeStyle: "short" }));
+	};
+
+	return (
+		<section>
+			<h3>{t("fromPlugins")}</h3>
+			<ul className={styles["parts"]}>
+				{parts.map((part) => (
+					<li data-failing={part.problem !== ""} data-part={part.name} key={part.name}>
+						{part.problem === "" ? <CheckIcon /> : <CloseIcon />}
+						<div>
+							{part.name} <span className={styles["quiet"]}>{stateOf(part)}</span>
+							<ErrorLine text={part.problem === "" ? undefined : part.problem} />
+						</div>
+					</li>
+				))}
+			</ul>
+			<p className={styles["quiet"]}>{t("partsHint")}</p>
+		</section>
+	);
+}
+
+function Away({ now: { making, seenAt, backBy } }: { readonly now: Now }): ReactNode {
+	const { t } = useMessages(messages);
+
+	return (
+		<div className={styles["away"]} data-away="">
+			<strong>{t("isAway", making.runner)}</strong>
+			<p>{t("awayText", whenText(seenAt), whenText(backBy))}</p>
+		</div>
+	);
+}
+
 function Machine({ now: { making } }: { readonly now: Now }): ReactNode {
 	const { t } = useMessages(messages);
 
@@ -240,7 +292,7 @@ function Machine({ now: { making } }: { readonly now: Now }): ReactNode {
 				<dt>{t("image")}</dt>
 				<dd>{making.setup === "" ? making.image : t("imageSetUp", making.image)}</dd>
 				<dt>{t("runsOn")}</dt>
-				<dd>{t("runsOnDocker")}</dd>
+				<dd>{making.runner === "" ? t("runsOnDocker") : making.runner}</dd>
 				<dt>{t("limits")}</dt>
 				<dd>{t("limitsValue", making.cpus, making.memoryGb)}</dd>
 				<dt>{t("stopsLabel")}</dt>

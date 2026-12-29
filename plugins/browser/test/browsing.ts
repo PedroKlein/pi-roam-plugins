@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -151,11 +151,12 @@ export async function browsing(
 			})()`);
 		},
 		[Symbol.asyncDispose]: async () => {
+			await page.close(context);
+
 			if (INSTALLED) {
 				spawnSync("agent-browser", ["--session", name, "close"], { stdio: "ignore" });
 			}
 
-			await page.close(context);
 			await rm(folder, { recursive: true, force: true });
 		},
 	};
@@ -167,11 +168,20 @@ export interface Site extends AsyncDisposable {
 
 /** Serves `pages`, HTML by path. */
 export async function site(pages: Readonly<Record<string, string>>): Promise<Site> {
-	const server = createServer((request, response) => {
+	return serving((request, response) => {
 		const html = pages[request.url ?? ""];
 		response.writeHead(html === undefined ? 404 : 200, { "content-type": "text/html; charset=utf-8" });
 		response.end(html);
 	});
+}
+
+/** A site that never answers. */
+export async function hangingSite(): Promise<Site> {
+	return serving(() => undefined);
+}
+
+async function serving(answer: RequestListener): Promise<Site> {
+	const server = createServer(answer);
 
 	await new Promise<void>((resolve) => {
 		server.listen(0, "127.0.0.1", resolve);
@@ -190,9 +200,9 @@ export async function site(pages: Readonly<Record<string, string>>): Promise<Sit
 	};
 }
 
-/** Waits, up to 5 seconds, until `holds`. */
-export async function until(holds: () => boolean | Promise<boolean>): Promise<void> {
-	for (let tries = 0; tries < 50; tries += 1) {
+/** Waits, up to `seconds`, until `holds`. */
+export async function until(holds: () => boolean | Promise<boolean>, seconds = 5): Promise<void> {
+	for (let tries = 0; tries < seconds * 10; tries += 1) {
 		if (await holds()) {
 			return;
 		}

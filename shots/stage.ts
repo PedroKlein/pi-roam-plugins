@@ -72,7 +72,12 @@ export async function stage(
 	// Roam's test places plugin has the same folder name as Places.
 	const places = plugin === "places" || more.includes(pluginFolder("places")) ? [] : [TEST_PLACES];
 	const plugins = [pluginFolder(plugin), ...more, ...places, TEST_MODEL_PROVIDER];
-	const page = await openPage({ plugins, as: owner, viewport }, context);
+
+	const page = await openPage(
+		{ plugins, as: async (...on) => ({ ...(await owner(...on)), name: "Ana" }), viewport },
+		context,
+	);
+
 	t.after(async () => page.close(context));
 	const { browser, server } = page;
 

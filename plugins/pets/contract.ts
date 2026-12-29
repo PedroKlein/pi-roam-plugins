@@ -21,6 +21,7 @@ import {
 	WorkspaceId,
 	whileFollowed,
 } from "@earendil-works/pi-roam/v1";
+import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { messages } from "./messages.ts";
 import { petsPlugin } from "./plugin.ts";
@@ -43,25 +44,37 @@ export type Owned = Static<typeof Owned>;
 
 /** The person's own pets, the oldest first. */
 export const Mine = petsPlugin.remote("mine", {
-	version: 1,
+	version: 2,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ person: PersonId }),
-	state: { pets: whileFollowed(arr(Owned)) },
+	state: {
+		pets: whileFollowed(arr(Owned)),
+		/** Those that were put away. */
+		away: whileFollowed(arr(Owned)),
+		/** They never kept one, or let go of all. */
+		isNew: whileFollowed(bool()),
+	},
 	methods: {
-		/** Adds a pet, or changes the one with this id. */
+		/** Adds a pet, or changes the one with this id, which stays where it is. */
 		keep: method(Owned),
+		/** Puts a pet away, with everything it is and knows, or brings it back. */
+		putAway: method(obj({ id: PetId, isAway: bool() })),
 		letGo: method(obj({ id: PetId })),
 	},
 });
 
 /** How the pet with this id looks: somebody's, or one an agent drew. */
 export const Look = petsPlugin.remote("look", {
-	version: 1,
+	version: 2,
 	params: { id: PetId },
 	hostAddress: () => Server(),
 	admission: obj({}),
-	state: { pet: whileFollowed(union([Pet, nul()])) },
+	state: {
+		pet: whileFollowed(union([Pet, nul()])),
+		/** This drawing and the others of the same pet in its session, the newest last; none for a pet somebody kept. */
+		looks: whileFollowed(arr(obj({ id: PetId, pet: Pet }))),
+	},
 });
 
 export const Visitor = obj({ person: PersonId, name: str(), pet: str() });
@@ -176,6 +189,9 @@ const Self = obj({
 	name: str({ max: 40 }),
 	about: str({ max: 200 }),
 	nature: opt(Nature),
+	character: opt(str({ max: 500 })),
+	/** The only language it speaks; the person's without. */
+	language: opt(str({ max: 40 })),
 	/** What it remembers. */
 	memory: opt(arr(str({ max: 1000 }), { max: 25 })),
 	/** How it talks. */
@@ -187,7 +203,11 @@ const Said = obj({ who: oneOf("person", "pet"), text: str({ max: 500 }) });
 /** One line of what a person and a pet said to each other. */
 export type Said = Static<typeof Said>;
 
+/** The model that plays a pet; the session's own where it is left out or not offered. */
+const PLAYED_BY = { model: opt(ModelChoice) };
+
 const Heard = obj({
+	...PLAYED_BY,
 	text: str({ min: 1, max: 500 }),
 	pet: Self,
 	tricks: arr(str({ max: 30 }), { max: 40 }),
@@ -201,7 +221,7 @@ const Heard = obj({
 
 export type Heard = Static<typeof Heard>;
 
-const Mused = obj({ pet: Self, scene: str({ max: 2000 }) });
+const Mused = obj({ ...PLAYED_BY, pet: Self, scene: str({ max: 2000 }) });
 
 export type Mused = Static<typeof Mused>;
 
@@ -212,13 +232,18 @@ export type Banter = Static<typeof Banter>;
 
 export const Banters = arr(Banter, { max: 6 });
 
-const Met = obj({ pets: arr(Self, { min: 2, max: 2 }), scene: str({ max: 2000 }), about: opt(str({ max: 200 })) });
+const Met = obj({
+	...PLAYED_BY,
+	pets: arr(Self, { min: 2, max: 2 }),
+	scene: str({ max: 2000 }),
+	about: opt(str({ max: 200 })),
+});
 
 export type Met = Static<typeof Met>;
 
 /** A session's model, thinking for a person's pet. */
 export const Brain = petsPlugin.remote("brain", {
-	version: 7,
+	version: 8,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
@@ -256,11 +281,11 @@ export const Free = petsPlugin.preference<FreeTime>("free", {
 /** Whether pets say things about the work, for which they ask the session's model now and then. */
 export const Thinks = petsPlugin.preference<boolean>("thinks", { version: 1, schema: bool(), default: true });
 
-export const Size = petsPlugin.preference<"small" | "normal" | "large">("size", {
-	version: 1,
-	schema: oneOf("small", "normal", "large"),
-	default: "normal",
-});
+const HowBig = oneOf("small", "normal", "large");
+
+export type HowBig = Static<typeof HowBig>;
+
+export const Size = petsPlugin.preference<HowBig>("size", { version: 1, schema: HowBig, default: "normal" });
 
 /** Whether pets meet the ones of other people in the same session. */
 export const Meets = petsPlugin.preference<boolean>("meets", { version: 1, schema: bool(), default: true });
@@ -303,6 +328,55 @@ export const Memories = petsPlugin.preference<Memory[]>("memories", {
 	default: [],
 });
 
+const Talks = oneOf("silent", "sometimes", "often");
+
+/** How much a pet says by itself. */
+export type Talks = Static<typeof Talks>;
+
+const MINUTE = int({ min: 0, max: 1439 });
+
+const Quiet = obj({
+	/** Minutes after midnight, past midnight when `to` is the smaller one; only both together count. */
+	from: opt(MINUTE),
+	to: opt(MINUTE),
+	/** All of Saturday and Sunday too. */
+	weekends: bool(),
+});
+
+/** When a pet sleeps every day. */
+export type Quiet = Static<typeof Quiet>;
+
+const Language = oneOf("pt", "en", "es", "de", "fr");
+
+export type Language = Static<typeof Language>;
+
+const Setup = obj({
+	pet: str({ max: 100 }),
+	/** Plays it: chats, remarks, talks with other pets. */
+	model: opt(ModelChoice),
+	/** Draws it, when it is to change. */
+	artist: opt(ModelChoice),
+	language: opt(Language),
+	talks: opt(Talks),
+	questions: opt(Way),
+	finished: opt(Way),
+	failed: opt(Way),
+	free: opt(FreeTime),
+	size: opt(HowBig),
+	quiet: opt(Quiet),
+	/** Somebody woke it in its quiet hours, until these end. */
+	awakeUntil: opt(int({ min: 0 })),
+});
+
+/** What a person set for one pet; what is left out follows the settings for all pets. */
+export type Setup = Static<typeof Setup>;
+
+export const Setups = petsPlugin.preference<Setup[]>("setups", {
+	version: 1,
+	schema: arr(Setup, { max: 20 }),
+	default: [],
+});
+
 /** Until when pets sleep and bring nothing. */
 export const AsleepUntil = petsPlugin.preference<number>("asleep-until", {
 	version: 1,
@@ -320,5 +394,6 @@ export const PREFERENCES = [
 	Meets,
 	Posts,
 	Memories,
+	Setups,
 	AsleepUntil,
 ] as const;

@@ -31,8 +31,20 @@ const QUESTION: JsonObject = {
 	type: "single",
 	context: "Sign-in needs a place to keep who is logged in.",
 	options: [
-		{ label: "Postgres", description: "One more table in the database you already run.", recommended: true },
-		{ label: "Redis", description: "Fastest, and one more service to run." },
+		{
+			label: "Postgres",
+			description: "One more table in the database you already run.",
+			recommended: true,
+			picture: { diagram: "flowchart TD\n  B[Browser] --> S[Shop]\n  S -->|orders, sessions| P[(Postgres)]" },
+		},
+		{
+			label: "Redis",
+			description: "Fastest, and one more service to run.",
+			picture: {
+				diagram:
+					"flowchart TD\n  B[Browser] --> S[Shop]\n  S -->|orders| P[(Postgres)]\n  S -->|sessions| R[(Redis)]",
+			},
+		},
 	],
 };
 
@@ -103,10 +115,18 @@ const SETTLED = /^(?:Answers to your questions|.* left this to you: |Nobody answ
 
 /** What Ask's Explain and other plugins' small requests get, which come without the conversation's own messages. */
 export function aside(asked: string): string {
+	if (asked.includes("The option: Redis")) {
+		return "Redis keeps the sessions in memory, so each page opens a little faster. But it is a second service to run, and when it restarts, everyone may have to sign in again.\n\nThis explanation is part of the practice session. With a real model, you can ask on.";
+	}
+
 	return asked.includes("The question: ")
-		? "Each visitor who signs in gets a session, and the shop has to look it up on every page. Postgres keeps it beside your other data. Redis answers faster, but is one more thing to run.\n\nThis explanation is part of the demo. With a real model, you can ask on."
-		: "Demo";
+		? "Each visitor who signs in gets a session, and the shop has to look it up on every page. Postgres keeps it beside your other data. Redis answers faster, but is one more thing to run.\n\nThis explanation is part of the practice session. With a real model, you can ask on."
+		: "Practice";
 }
+
+/** What a side chat gets. */
+export const BESIDE =
+	"This stays between us: the agent in the main chat doesn't see it. I'm scripted, so I can't say more here. With a real model, I read your files and know what the agent is doing.";
 
 /** The next answer in a conversation that went as `heard`. */
 export function nextOf(heard: readonly Heard[], chapters: readonly Chapter[]): Said {
@@ -132,14 +152,12 @@ export function nextOf(heard: readonly Heard[], chapters: readonly Chapter[]): S
 	}
 
 	if (heard.at(-1)?.role === "user") {
-		return "That was the whole demo. In a session of your own, a real agent answers.";
+		return "Got it. I'm a scripted agent, so nothing changes here. In a session of your own, a real one does it.";
 	}
 
-	if (!chapters.includes("guard")) {
-		return "That was the whole demo.";
-	}
+	return `The sign-in page is in.${chapters.includes("guard") ? ` ${denied ? "The old login stays, because you said no." : "The old login is gone."}` : ""}
 
-	return denied
-		? "The page is in, and the old login stays because you said no. That was the whole demo."
-		: "The page is in and the old login is gone. That was the whole demo.";
+- A session lasts 30 days, then people sign in again.
+- Old sessions are cleared once a night.
+- Wrong passwords wait a second longer each time.`;
 }

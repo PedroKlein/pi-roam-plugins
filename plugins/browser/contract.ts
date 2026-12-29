@@ -43,6 +43,7 @@ export const TOOL_SWITCHES = [
 	"upload",
 	"logs",
 	"requests",
+	"signins",
 	"close",
 ] as const;
 
@@ -50,8 +51,8 @@ export const TOOL_SWITCHES = [
 export const SWITCHES = [...TOOL_SWITCHES, "signout", "viewers"] as const;
 
 /** The agents' tools (`pedroklein__browser__tools__<switch>`) `signout` and `viewers`, switchable per place. */
-// Versions 2 and 3 have more switches: a page or worker still on an older one waits until it reloads.
-export const ToolsKind = browserPlugin.thing("tools", { ...toolSwitches(SWITCHES, "Browser"), version: 3 });
+// Versions 2, 3 and 4 have more switches: a page or worker still on an older one waits until it reloads.
+export const ToolsKind = browserPlugin.thing("tools", { ...toolSwitches(SWITCHES, "Browser"), version: 4 });
 
 /** The person driving a session's browser by hand, as the reader sees it: their name, and whether it is them. */
 export const Driver = obj({ name: str(), you: bool() });
@@ -84,9 +85,13 @@ export const Step = obj({ ...STEP, id: int(), at: num() });
 /** The browser that closed: when, whether an agent closed it, and the page it showed last. */
 export const ClosedBrowser = obj({ at: num(), byAgent: bool(), title: str(), url: str() });
 
-/** What a person does with the browser itself, besides using its page. */
+/**
+ * What a person does with the browser itself, besides using its page. `window` starts it again as a window on the
+ * machine it runs on, at the same page and with the same sign-ins, for what a picture of it can't do (passkeys, a
+ * certificate to pick, a password manager).
+ */
 export const Act = obj({
-	action: oneOf("open", "back", "forward", "reload", "newTab", "switchTab", "closeTab"),
+	action: oneOf("open", "back", "forward", "reload", "newTab", "switchTab", "closeTab", "window"),
 	url: opt(str({ min: 1, max: 8000 })),
 	tab: opt(str({ min: 1, max: 100 })),
 });
@@ -132,6 +137,32 @@ export const HandOff = browserPlugin.request("hand-off", {
 	describe: ({ reason }) => reason,
 });
 
+/** A site whose sign-ins may be copied: a host name, as `vault.example.com`. */
+const Site = str({ min: 1, max: 253, pattern: "^[A-Za-z0-9.-]+$" });
+
+const SignInsInput = obj({ sites: arr(Site, { min: 1, max: 10 }), conversation: ConversationKey });
+
+/** The sites an agent asks to copy the sign-ins of, and for which conversation's browser. */
+export type SignInsInput = Static<typeof SignInsInput>;
+
+/**
+ * May the agent's browser have your sign-ins for these sites, copied from the browser you use? Only This device's owner
+ * is asked: the copy reads their browser.
+ */
+export const CopySignIns = browserPlugin.request("copy-sign-ins", {
+	version: 1,
+	input: SignInsInput,
+	answer: obj({ allow: bool() }),
+	answeredBy: { atLeast: editor },
+	raisedBy: "agents",
+	workerRaise: true,
+	// The plugin's task copies on a yes and tells the agent itself.
+	notice: false,
+	title: messages.message("copySignIns"),
+	describe: ({ sites }) => `Copy your sign-ins for ${sites.join(", ")} from your browser into the agent's browser?`,
+	waiting: "Waiting for a person to allow copying sign-ins",
+});
+
 export const HandedBack = obj({ status: oneOf("resolved", "declined", "expired"), note: str() });
 
 /** How a hand-off ended, as its entry in the conversation draws it. */
@@ -147,13 +178,15 @@ export const HandedBackEntry = browserPlugin.entry<HandedBack>("handed-back");
  * a Viewer it is hidden from. A person with Use
  * on This device takes control and hands it back, asks the one who has it (`askControl`), who gives it or not (`answerAsker`), moves the browser while they drive it (`act`; anyone may open a page
  * when none runs), sizes its window and answers its dialogs. The agents wait until no one drives it (`free`, which
- * tells the window's size and the sign-ins to start with too), tell what they did (`did`) and which `HandOff` is open (`asks`).
+ * tells the window's size and the sign-ins to start with too), tell what they did (`did`) and which `HandOff` is open (`asks`),
+ * and copy the sign-ins the device's `owner` allowed in `request` (`copySignIns`, the agents' task only).
  */
 // Version 2 added `fit`, version 3 `dialog`; version 4 has the tabs, the steps and a size of the window's own, not `fit`; version
 // 5 `asked`; version 6 more kinds of steps; version 7 has a browser per conversation, and `free` tells the sign-ins; version 8 has `askers`, and
-// `watch` may answer no address.
+// `watch` may answer no address; version 9's `free` tells the browser app too; version 10 `act`s `window`; version 11
+// has `copySignIns`; version 12 tells the `owner`, and copies for a `request` they allowed.
 export const BrowserView = browserPlugin.remote("view", {
-	version: 8,
+	version: 12,
 	params: { session: SessionId, conversation: ConversationKey },
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -176,9 +209,21 @@ export const BrowserView = browserPlugin.remote("view", {
 		act: method(Act, nul()),
 		resize: method(obj({ size: oneOf(...SIZE_NAMES) }), nul()),
 		answerDialog: method(obj({ accept: bool(), text: opt(str({ max: 10_000 })) }), nul()),
-		free: method(obj({}), obj({ size: oneOf(...SIZE_NAMES), signIns: obj({ name: str(), keep: bool() }) })),
+		free: method(
+			obj({}),
+			obj({
+				size: oneOf(...SIZE_NAMES),
+				signIns: obj({ name: str(), keep: bool() }),
+				app: union([str(), nul()]),
+			}),
+		),
 		did: method(StepInput, nul()),
 		asks: method(obj({ request: union([nul(), Asked]) }), nul()),
+		owner: method(obj({}), obj({ person: PersonId })),
+		copySignIns: method(
+			obj({ request: Asked, sites: arr(Site, { min: 1, max: 10 }) }),
+			obj({ copied: int(), from: str() }),
+		),
 	},
 });
 
@@ -193,6 +238,22 @@ export const PageOpener = browserPlugin.remote("page-opener", {
 	admission: obj({}),
 	state: {},
 	methods: { open: method(obj({ url: str({ min: 1, max: 8000 }) }), nul()) },
+});
+
+/** A browser app installed on This device: its name, and the program agent-browser starts. */
+export const InstalledApp = obj({ name: str(), path: str() });
+
+/**
+ * The browser app the agents' browsers run, for the owners: `null` for agent-browser's own Chrome for Testing, else the
+ * `path` of one of the `installed` apps. A browser that runs keeps its app until it closes.
+ */
+export const BrowserApp = browserPlugin.remote("app", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: { chosen: union([str(), nul()]), installed: arr(InstalledApp) },
+	methods: { choose: method(obj({ path: union([str({ min: 1, max: 1000 }), nul()]) }), nul()) },
 });
 
 /** The view socket's path: below it, the session and the conversation. */
