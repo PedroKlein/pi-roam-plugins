@@ -57,11 +57,15 @@ export const Mine = petsPlugin.remote("mine", {
 
 /** How the pet with this id looks: somebody's, or one an agent drew. */
 export const Look = petsPlugin.remote("look", {
-	version: 1,
+	version: 2,
 	params: { id: PetId },
 	hostAddress: () => Server(),
 	admission: obj({}),
-	state: { pet: whileFollowed(union([Pet, nul()])) },
+	state: {
+		pet: whileFollowed(union([Pet, nul()])),
+		/** This drawing and the others of the same pet in its session, the newest last; none for a pet somebody kept. */
+		looks: whileFollowed(arr(obj({ id: PetId, pet: Pet }))),
+	},
 });
 
 export const Visitor = obj({ person: PersonId, name: str(), pet: str() });

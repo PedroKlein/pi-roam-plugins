@@ -829,6 +829,25 @@ it("hatches a pet from a description", { skip: BROWSER_SKIP }, async () => {
 	assert.deepEqual(browser.errors, []);
 });
 
+it("shows one card for a pet that an agent draws again, with its earlier looks", { skip: BROWSER_SKIP }, async () => {
+	const show = (about: string) =>
+		callAnswer("codemode", {
+			code: `await tools.pedroklein__pets__hatchery__show(${JSON.stringify({ pet: { ...FIRST, name: "Rusty", about } })});`,
+		});
+
+	const { browser } = await at(DESKTOP, [show("One."), show("Two."), show("Three."), "Rusty is on the card."]);
+	await say(here.session, "Draw me a rusty cat.");
+	const reads = `document.querySelector("[data-pet-preview]")?.innerText`;
+	await browser.wait(`${reads}?.includes("Three.") && ${reads}.includes("Look 3 of 3")`);
+	await browser.wait(`document.querySelectorAll("[data-pet-preview]").length === 1`);
+	await browser.screenshot(join(SHOTS, "pets-looks.png"));
+	await browser.click('[aria-label="Earlier look"]');
+	await browser.wait(`${reads}.includes("Two.") && ${reads}.includes("Look 2 of 3")`);
+	await browser.click("[data-pet-keep]");
+	await mine((pets) => pets.length === 1 && pets[0]?.about === "Two.");
+	assert.deepEqual(browser.errors, []);
+});
+
 it("puts a changed pet in the place of the old one, beside others", { skip: BROWSER_SKIP }, async () => {
 	const changed = { ...FIRST, about: "Changed." };
 	const code = `const shown = await tools.pedroklein__pets__hatchery__show(${JSON.stringify({ pet: changed })}); image(shown.image);`;

@@ -99,6 +99,21 @@
 	gap: 8px 12px;
 }
 
+.looksOf {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	padding-top: 8px;
+	border-top: 1px solid var(--semantic-color-border-secondary);
+}
+
+.looksOf output {
+	min-inline-size: 11rem;
+	text-align: center;
+	font: var(--semantic-typography-ui-secondary);
+}
+
 .memory summary {
 	cursor: pointer;
 	color: var(--semantic-color-text-secondary);

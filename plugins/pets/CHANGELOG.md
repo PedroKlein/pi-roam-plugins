@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.8.1]
+
+- While an agent draws a pet, there is one card, with the newest look. Arrows on it show the earlier ones, to keep one of
+  those instead.
+
 ## [0.8.0]
 
 - "Open the Postgres session": a pet takes you to a session or a place, and back.
