@@ -141,13 +141,14 @@ describe("comments", () => {
 	it("reach the agent with the next message, and stay until it answers", async () => {
 		await make();
 		await run(screen("map", { option: "B" }));
-		await as(owner, async (ref, ctx) => ref.comment({ id: "c1", ...on("map"), text: "Say what it costs" }, ctx));
+		const ana = await participantNamed("Ana");
+		await as(ana, async (ref, ctx) => ref.comment({ id: "c1", ...on("map"), text: "Say what it costs" }, ctx));
 		const [comment] = (await now(owner)).comments;
 		assert.equal(comment?.heard, false);
 
 		assert.match(
 			(await promptAfter()) ?? "",
-			/- comment c1 on the part "Book button" of map \(B\)\. Root: Say what it costs/,
+			/- comment c1 on the part "Book button" of map \(B\)\. Ana: Say what it costs/,
 		);
 
 		assert.equal((await now(owner)).comments[0]?.heard, true);
@@ -155,8 +156,8 @@ describe("comments", () => {
 		await run(call("reply", { comment: "c1", text: "Done." }));
 		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1/);
 
-		await as(owner, async (ref, ctx) => ref.reply({ comment: "c1", text: "With the euro sign" }, ctx));
-		assert.match((await promptAfter()) ?? "", /Root: Say what it costs \/ you: Done\. \/ Root: With the euro sign/);
+		await as(ana, async (ref, ctx) => ref.reply({ comment: "c1", text: "With the euro sign" }, ctx));
+		assert.match((await promptAfter()) ?? "", /Ana: Say what it costs \/ you: Done\. \/ Ana: With the euro sign/);
 	});
 
 	it("written while the agent works wait for the next message", async () => {
@@ -207,27 +208,29 @@ describe("several people", () => {
 		await make();
 		await run(screen("list", { section: THREE_WAYS, option: "A" }));
 		await run(screen("map", { section: THREE_WAYS, option: "B" }));
-		const ana = await person(t, { name: "Ana", in: [h.workspace], role: participant }, context);
+		const ana = await participantNamed("Ana");
+		const ben = await participantNamed("Ben");
 
 		const choose = async (who: PagePerson, id: string) =>
 			as(who, async (ref, ctx) => ref.pick({ page: "p", section: THREE_WAYS, screen: id }, ctx));
 
-		await choose(owner, "list");
-		await Promise.all([choose(owner, "map"), choose(ana, "map")]);
+		await choose(ben, "list");
+		await Promise.all([choose(ben, "map"), choose(ana, "map")]);
 		assert.equal((await now(ana)).picks.length, 2);
-		assert.match((await promptAfter()) ?? "", /picked in "Three ways": map \(B\), by (Root, Ana|Ana, Root)/);
+		assert.match((await promptAfter()) ?? "", /picked in "Three ways": map \(B\), by (Ben, Ana|Ana, Ben)/);
 	});
 
 	it("change two notes at once without losing either", async () => {
 		await make();
 		await run(screen("map"));
-		const ana = await person(t, { name: "Ana", in: [h.workspace], role: participant }, context);
+		const ana = await participantNamed("Ana");
+		const ben = await participantNamed("Ben");
 		const note = { page: "p", section: "s", text: "Here" };
-		await as(owner, async (ref, ctx) => ref.note({ id: "n1", ...note }, ctx));
+		await as(ben, async (ref, ctx) => ref.note({ id: "n1", ...note }, ctx));
 		await as(ana, async (ref, ctx) => ref.note({ id: "n2", ...note }, ctx));
 
 		await Promise.all([
-			as(owner, async (ref, ctx) => ref.note({ id: "n2", spot: { x: 5, y: 6 } }, ctx)),
+			as(ben, async (ref, ctx) => ref.note({ id: "n2", spot: { x: 5, y: 6 } }, ctx)),
 			as(ana, async (ref, ctx) => ref.note({ id: "n2", text: "There" }, ctx)),
 		]);
 
@@ -236,7 +239,7 @@ describe("several people", () => {
 		assert.deepEqual(
 			notes.map(({ text, spot, by }) => [text, spot, by.name]),
 			[
-				["Here", undefined, "Root"],
+				["Here", undefined, "Ben"],
 				["There", { x: 5, y: 6 }, "Ana"],
 			],
 		);
@@ -245,7 +248,7 @@ describe("several people", () => {
 	it("may look as viewers, take part as participants, and draw as editors", async () => {
 		await make();
 		const vic = await person(t, { name: "Vic", in: [h.workspace], role: viewer }, context);
-		const ana = await person(t, { name: "Ana", in: [h.workspace], role: participant }, context);
+		const ana = await participantNamed("Ana");
 		assert.deepEqual([await gives(vic), await gives(ana), await gives(owner)], ["read", "join", "edit"]);
 	});
 });
@@ -264,6 +267,10 @@ function screen(id: string, more: Asked = {}): string {
 	const title = id.replace(/^./u, (first) => first.toUpperCase());
 
 	return `await tools.pedroklein__mockups__mockup__screen(${JSON.stringify({ screen: id, title, html: "<p>One</p>", ...more })});`;
+}
+
+async function participantNamed(name: string): Promise<PagePerson> {
+	return person(t, { name, in: [h.workspace], role: participant }, context);
 }
 
 async function make(): Promise<void> {
