@@ -42,7 +42,7 @@ export interface FrameHandle {
 }
 
 interface FrameProps {
-	readonly held: HeldMockup;
+	readonly held: Held<(typeof MockupKind)["contract"], readonly ["name"]>;
 	readonly screen: Screen;
 	readonly version: number;
 	readonly stage: Stage;

@@ -7,6 +7,7 @@ import {
 	plugin,
 	type RouteShape,
 	useHeld,
+	useLinks,
 	useMessages,
 	useNarrowViewport,
 	useThing,
@@ -17,6 +18,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { type MockupId, MockupKind, type Page, ViewerRemote } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { mockupsPlugin } from "../plugin.ts";
+import { openBeside } from "./beside.ts";
 import { createCamera } from "./camera.ts";
 import { Canvas, type Tool } from "./canvas.tsx";
 import { Chat } from "./chat.tsx";
@@ -86,6 +88,7 @@ function Whole({
 }): ReactNode {
 	const { t } = useMessages(messages);
 	const isNarrow = useNarrowViewport();
+	const links = useLinks();
 	const place = useWorkspace(workspace, INFO);
 	const people = usePeople(held);
 	const tab = useHere({ workspace, mockup }, held);
@@ -134,7 +137,17 @@ function Whole({
 					) : null}
 					<WhoIsHere onFollow={setFollowing} people={people} />
 					{hasChat ? (
-						<button className={styles["small"]} onClick={close} type="button">
+						<button
+							className={styles["small"]}
+							onClick={() => {
+								close();
+
+								if (!openBeside(workspace, mockup)) {
+									links.open({ kind: "thing", workspace, thing: mockup });
+								}
+							}}
+							type="button"
+						>
 							{t("makeSmall")}
 						</button>
 					) : (

@@ -117,7 +117,8 @@ export function frameScript(): void {
 
 		void document.fonts.ready.then(() => {
 			isDrawn = true;
-			requestAnimationFrame(tellFaults);
+			// Not an animation frame: a frame out of sight gets none.
+			setTimeout(tellFaults);
 		});
 	};
 

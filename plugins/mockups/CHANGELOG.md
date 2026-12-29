@@ -8,3 +8,4 @@
 - Play presses through the screens as in the app.
 - Several people see each other's cursors, picks and comments live, and can follow each other.
 - Parts of Pi Roam plugins are drawn with Pi Roam's own parts, on its own pages.
+- A mockup opens large by itself with its first screen, and leaves a card with its screens in the chat. **Make small** puts it beside the chat.
