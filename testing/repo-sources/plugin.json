@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.repo-sources",
+	"version": "0.0.1",
+	"title": "Repo sources",
+	"description": "Offers repos to Places, for the tests."
+}

@@ -24,9 +24,9 @@ export const messages = sandboxesPlugin.messages({
 		alsoHint: "Files git ignores, one a line. The agent can read them.",
 		copies: "Start on a copy of a folder of This device",
 		returns: "Bring the work back as a branch each time it stops",
-		anyone: "Everyone who works in a session may bring its work back, also without access to This device",
+		anyone: "People without access to This device may copy its folders and bring work back too",
 		copiesHint:
-			"Whoever may use this sandbox can then copy any Git repository there. Without it, every session starts empty.",
+			"People then copy any Git repository there, if they may use This device. Without it, every session starts empty.",
 		cpus: "CPUs",
 		memory: "GB memory",
 		stops: "minutes without work, then it stops",

@@ -94,14 +94,13 @@ export function providerRoutes(provider: Provider, { flow, setup, signedIn }: De
 					await forget(way, identity, ctx);
 				}
 
-				if (groups === undefined) {
-					return refusal({ title: messages("refusedTitle"), problem: messages("noGroups", name, title) });
-				}
-
 				if (allowed.length === 0) {
 					return refusal({
 						title: messages("refusedTitle"),
-						problem: messages("refused", name, title, new URL(request.origin).host),
+						problem:
+							groups === undefined
+								? messages("noGroups", name, title)
+								: messages("refused", name, title, new URL(request.origin).host),
 						groups: provider.groups.map((group) => group.name),
 					});
 				}

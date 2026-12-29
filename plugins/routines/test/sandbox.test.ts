@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type KindName, ThingsList, until } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, type KindName, ThingsList, until, Workspace } from "@earendil-works/pi-roam/v1";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import type { Draft } from "../contract.ts";
-import { draftIn, endWorld, later, must, newWorld, runEnds, save, type World } from "./world.ts";
+import { as, draftIn, endWorld, later, must, newWorld, runEnds, save, type World } from "./world.ts";
 
 const SANDBOXES = fileURLToPath(new URL("../../sandboxes/", import.meta.url));
 const realPath = process.env["PATH"];
@@ -62,11 +62,14 @@ async function sandboxed(): Promise<[World, Location]> {
 	return [world, { machine: machine as Location["machine"], folder: world.folder }];
 }
 
-it("makes no worktree for a run there", async () => {
+it("makes no worktree for a run there, and names its session after the routine", async () => {
 	const [world, at] = await sandboxed();
 	execFileSync("git", ["init", "-q"], { cwd: world.folder });
 	const run = await runEnds(world, await save(world, "once", draftIn(world, { at, apart: true })));
 	assert.deepEqual([run.state, run.copy, run.branch], ["done", null, ""]);
+	const workspace = must(run.session);
+	const name = await as(world, world.owner, async (ctx) => (await ctx.get(Workspace, { workspace })).info.value.name);
+	assert.match(name, /^Release check, /);
 });
 
 it("refuses there what isn't one agent's work", async () => {

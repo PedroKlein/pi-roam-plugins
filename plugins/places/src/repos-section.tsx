@@ -245,11 +245,12 @@ function RepoDetail({ held, repo }: { readonly held: ReposHeld; readonly repo: s
 	const pages = held.data.links.filter((link) => link.repo === repo);
 	const reference: Reference | undefined = references.find((r) => r.repo === repo);
 	const listed = repos.includes(repo);
+	const removable = (listed && held.can.find !== undefined) || (reference !== undefined && edit !== undefined);
 
 	const remove = async (): Promise<void> => {
 		await action.run(async (ctx) => {
 			if (listed) {
-				await edit?.remove({ repo }, ctx);
+				await held.can.find?.remove({ repo }, ctx);
 			}
 
 			if (reference !== undefined) {
@@ -283,7 +284,7 @@ function RepoDetail({ held, repo }: { readonly held: ReposHeld; readonly repo: s
 					))}
 				</ul>
 			)}
-			{edit !== undefined && (listed || reference !== undefined) && (
+			{removable && (
 				<Button
 					className={styles["flush"]}
 					density="compact"

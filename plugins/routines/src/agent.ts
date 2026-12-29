@@ -12,6 +12,7 @@ import {
 	type SessionId,
 	type Static,
 	str,
+	Workspace,
 } from "@earendil-works/pi-roam/v1";
 import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
@@ -19,6 +20,7 @@ import { Agent } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
 import { followSession, messageOf, NEW_TALK, openSession, stopSession, tellSession } from "./agent-run.ts";
 import { filled } from "./blanks.ts";
+import { inSandbox } from "./machine.ts";
 import type { ServerCtx } from "./people.ts";
 
 const OVER_KEPT = 10;
@@ -95,7 +97,10 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 						let now = madeFor(run);
 
 						if (now === undefined) {
-							const session = await openSession({ workspace, person, model, at }, ctx);
+							const routine = (await ctx.get(Workspace, { workspace })).info.value.name;
+							// The branch a sandbox brings back is called as its session.
+							const name = (await inSandbox({ workspace, at }, ctx)) ? routine : "";
+							const session = await openSession({ workspace, person, model, at, name }, ctx);
 							const next: Made = { ...NEW_TALK, run, session, over: false };
 							await made.update((all) => withMade(all, next), ctx);
 							now = next;

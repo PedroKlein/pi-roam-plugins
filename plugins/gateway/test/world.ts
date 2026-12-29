@@ -25,7 +25,8 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
-import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { FileVaultKind } from "@earendil-works/pi-roam/v1/secrets";
+import { makeThing, makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ids,
@@ -141,6 +142,12 @@ export async function world(t: TestContext, opened?: TestServer): Promise<World>
 	if (opened === undefined) {
 		t.after(async () => server.close(context));
 	}
+
+	// Roam makes its vault after the start, and refuses to save a sign-in before that.
+	await server.host.root(async (ctx) => {
+		const vault = await ctx.get(OneThing, { kind: FileVaultKind.name });
+		await until(vault.thing, (id) => id !== "", within("the vault", ctx));
+	}, context);
 
 	const owner = await machineOwner(server, context);
 	const by = { kind: "person", person: owner.person } as const;

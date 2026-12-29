@@ -1,0 +1,207 @@
+// The scripted agent on the server, and what starts Guide's sessions in a person's place.
+import {
+	type Ctx,
+	constant,
+	type FacetHost,
+	invalid,
+	type PersonId,
+	type PiRoamPrincipal,
+	type SessionId,
+	sessionOf,
+} from "@earendil-works/pi-roam/v1";
+import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { DEFAULT_PROMPT_CACHE, type ModelsRefreshedAt, PromptCache } from "@earendil-works/pi-roam/v1/providers";
+import {
+	makeThing,
+	makeWorkspace,
+	OneThing,
+	ServerRuntime,
+	Things,
+	thingServer,
+	workspaceServer,
+} from "@earendil-works/pi-roam/v1/server";
+import { ModelRows, modelInfo, modelRows, setPromptCache } from "@earendil-works/pi-roam/v1/server/providers";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	CHAPTERS,
+	CHAPTERS_ENV,
+	type Chapter,
+	Home,
+	Run,
+	SCRIPTED,
+	SCRIPTED_PROVIDER,
+	Stage,
+	Step,
+	Tour,
+} from "../contract.ts";
+import { guidePlugin } from "../plugin.ts";
+import { nameOf } from "./catalog.ts";
+import { makePractice, removePractice } from "./device.ts";
+import { Store } from "./store.ts";
+
+type ServerCtx = Ctx<PiRoamPrincipal>;
+
+const NAMES = { demo: "Demo", gateway: "Set up Gateway" } as const;
+
+const PromptCacheValue = guidePlugin.thingValue(Stage, "prompt-cache", {
+	version: 1,
+	schema: PromptCache,
+	empty: DEFAULT_PROMPT_CACHE,
+});
+
+const TourValue = guidePlugin.thingValue(Run, "tour", {
+	version: 1,
+	schema: Tour,
+	empty: { kind: "demo", chapters: [] },
+});
+
+const StepValue = guidePlugin.thingValue(Run, "step", { version: 1, schema: Step, empty: "begin" });
+
+const Models = guidePlugin.local("models", { version: 1, params: {}, members: { rows: ModelRows } });
+
+/** Serves people's places, the scripted agent in each, and what marks a session as Guide's. */
+export function serveStage(host: FacetHost<PiRoamPrincipal>): void {
+	host.serve(Models, (_params, object) => ({ rows: modelRows(object, constant([modelInfo(SCRIPTED)])) }));
+
+	workspaceServer(host, Home, {
+		making: async ({ workspace, by }, ctx) => {
+			if (by.kind === "person") {
+				await (await ctx.get(Store, {})).putHome({ person: by.person, workspace }, ctx);
+			}
+
+			return { private: true, things: [{ kind: Stage, name: "Guide", input: {}, fixed: true }] };
+		},
+	});
+
+	serveRuns(host);
+
+	thingServer(host, Stage, {
+		values: [PromptCacheValue],
+		implement: ({ thing, workspace, caller, self }) => {
+			const runtime = self.registry(ServerRuntime);
+			const promptCache = PromptCacheValue.at(self, thing);
+
+			const person = (): PersonId => {
+				if (caller.kind !== "person") {
+					throw invalid("args", "guide: a person starts it");
+				}
+
+				return caller.person;
+			};
+
+			const make = async (tour: Tour, model: ModelChoice, folder: string, ctx: ServerCtx): Promise<SessionId> => {
+				const things = await ctx.get(Things, {});
+				const by = { kind: "person", person: person() } as const;
+				const machine = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value as MachineId;
+
+				const location =
+					folder === "" ? {} : { location: { kind: "folder", location: { machine, folder } } as const };
+
+				const { workspace: made } = await makeWorkspace(
+					things,
+					SessionWorkspace,
+					{ workspace, name: NAMES[tour.kind], input: { model, shared: false, ...location }, by },
+					ctx,
+				);
+
+				await makeThing(things, Run, { workspace: made, name: "Guide", input: { tour, folder }, by }, ctx);
+
+				return sessionOf(made);
+			};
+
+			return {
+				info: constant({
+					providerType: SCRIPTED_PROVIDER,
+					providerName: "Guide",
+					method: "api_key" as const,
+					status: "signedIn" as const,
+					catalog: { kind: "listed" as const },
+				}),
+				models: self.list("models", self.get(Models, {}).rows).value,
+				authorize: async () =>
+					Promise.resolve({
+						auth: { apiKey: "none" },
+						env: { [CHAPTERS_ENV]: JSON.stringify(chaptersOn(runtime.value)) },
+					}),
+				signInAgain: async () => Promise.reject(invalid("args", "guide: nothing to sign in to")),
+				modelsRefreshedAt: constant<ModelsRefreshedAt>({ kind: "none" }),
+				refreshModels: async () => Promise.reject(invalid("args", "guide: nothing to refresh")),
+				promptCache: promptCache.value,
+				setPromptCache: async (change, ctx) => setPromptCache(promptCache, change, ctx),
+				demo: async (_args, given) =>
+					runtime.value.host.root(async (ctx) => {
+						const chapters = chaptersOn(runtime.value);
+
+						if (chapters.length === 0) {
+							throw invalid("args", "guide: the demo needs Ask, Plan or Guard");
+						}
+
+						const folder = await makePractice();
+
+						try {
+							const model: ModelChoice = { provider: thing, model: SCRIPTED.id, thinking: "off" };
+
+							return await make({ kind: "demo", chapters }, model, folder, ctx);
+						} catch (error) {
+							await removePractice(folder);
+							throw error;
+						}
+					}, given),
+				setUp: async ({ gateway, model }, given) =>
+					runtime.value.host.root(async (ctx) => make({ kind: "gateway", thing: gateway }, model, "", ctx), given),
+			};
+		},
+	});
+}
+
+function serveRuns(host: FacetHost<PiRoamPrincipal>): void {
+	thingServer(host, Run, {
+		values: [TourValue, StepValue],
+		making: async ({ thing, input: { tour, folder } }, ctx) => {
+			await TourValue.start(thing, tour, ctx);
+			await (await ctx.get(Store, {})).putFolder({ run: thing, folder }, ctx);
+		},
+		deleted: async (thing, ctx) => {
+			const store = await ctx.get(Store, {});
+			const folder = await store.folderOf({ run: thing }, ctx);
+
+			if (folder !== null && folder !== "") {
+				await removePractice(folder);
+			}
+
+			await store.dropFolder({ run: thing }, ctx);
+		},
+		implement: ({ thing, self }) => {
+			const step = StepValue.at(self, thing);
+
+			return {
+				tour: () => TourValue.at(self, thing).value,
+				step: () => step.value,
+				reach: async ({ step: next }, ctx) => {
+					await step.update(() => next, ctx);
+
+					return null;
+				},
+			};
+		},
+	});
+}
+
+/** The chapters whose plugin is on. */
+function chaptersOn(runtime: ServerRuntime): Chapter[] {
+	const on = new Set(
+		runtime.plugins
+			.rows()
+			.all.flatMap(({ manifest, verdict, switch: current }) =>
+				manifest !== null &&
+				verdict.kind === "chosen" &&
+				current !== null &&
+				(current.kind === "required" || current.on)
+					? [manifest.name as string]
+					: [],
+			),
+	);
+
+	return CHAPTERS.filter((chapter) => on.has(nameOf(chapter)));
+}
