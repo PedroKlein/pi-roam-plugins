@@ -1,17 +1,17 @@
 # Guide
 
-Shows what these plugins are for, plays a demo you take part in, adds the ones you don't have, and sets up the ones that
+Shows what these plugins are for, takes you through them in a practice session, adds the ones you don't have, and sets up the ones that
 need it.
 
-![Guide’s page: the demo first, then what to set up and what isn’t added yet](images/first.webp)
+![Guide’s page: the tour first, then what to set up and what isn’t added yet](images/first.webp)
 
 ## When it helps
 
 - **You just cloned this repository.** Nineteen folders say little. Guide says what each plugin is for and adds it with
   one button.
-- **You want to see it before you read about it.** The demo is a real session where Ask, Plan and Guard do their work,
-  and you answer.
-- **A plugin needs setting up.** Guide says which ones, and an agent can set up [Gateway](../gateway/README.md) with you.
+- **You want to see it before you read about it.** The tour is a real session where six of them do their work,
+  and it marks what you would miss.
+- **A plugin needs setting up.** Guide says which ones and what is missing, and an agent can set up [Gateway](../gateway/README.md) with you.
 
 ## Install
 
@@ -31,17 +31,40 @@ page: the problem it solves, a picture, what it is good for and what it won't do
 A plugin you don't have also shows what it needs, looked up on the machine Pi runs on, such as Docker for Sandboxes.
 **Add** installs it from its folder. Pi lets only owners add plugins; everybody else reads “Ask an owner to add it”.
 
-### Play the demo
+### Take the tour
 
-**Play the demo** starts a session with a scripted agent that adds a sign-in page to a shop. It asks where login sessions
-should live, keeps a plan, and then wants to delete a folder, which Guard holds until you allow or deny it. The pane
-beside the chat says what is going on and when it is your turn.
+**Start the tour** opens a practice session with a scripted agent that adds a sign-in page to a shop. A card above the
+message box says what to try, and a ring marks where. It goes to what is easy to miss:
 
-![The demo: Guard holds a delete, and Guide says what to do](images/demo.webp)
+| Plugin   | What it shows                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------- |
+| Ask      | Have one option or the whole question explained, add a note to your choice, or let the agent decide.       |
+| Plan     | Open a step and leave a note there. The agent reads it before its next step.                               |
+| Guard    | Allow something for a while, or say no and what to do instead.                                             |
+| Annotate | Select words of an answer to correct them, or pinpoint a whole block.                                      |
+| ADHD     | Ask on the side without disturbing the agent, keep a message for later, and find it all again on the Desk. |
+| Tree     | Go back to a message and send it differently. Both ways stay.                                              |
+
+![The tour: a ring around the button that explains one option](images/explain.webp)
+
+Do what the card says, or press **Next** to only look. The names on the card jump to a plugin. **End the tour** and
+**Finish** delete the session and its folder.
+
+![Guard holds a delete, and the tour marks Deny](images/demo.webp)
 
 The agent's lines are fixed, so it uses no model and costs nothing. The question, the plan and the held command are the
-real plugins'. The demo works in a new folder under the machine's temporary files, and **Delete the demo** removes the
-session and that folder. It shows those of Ask, Plan and Guard that are on.
+real plugins'. The session works in a new folder under the machine's temporary files. The tour shows those of the six
+plugins that are on.
+
+### Set up the plugins that need it
+
+**Set up**, on Guide's first page, lists your plugins that need something before they work, and stays there once they
+do. It looks for what is missing on the machine Pi runs on: Docker for Sandboxes, a key for Web, the `themes` command
+for Themes. Only owners see this.
+
+Each has a page with its steps in order. **Check again** looks once more after you installed something.
+
+![The steps for Sandboxes, waiting for Docker](images/sandboxes.webp)
 
 ### Set up Gateway with an agent
 
@@ -56,16 +79,18 @@ gateway does, asks which provider should answer first, and gives your models nam
   end, takes that right back.
 - It is told never to ask for a key.
 
-Or press **Set it up myself** for the gateway's own page.
+Or press **Set it up myself** for the gateway's own page. Once it is set up, the page shows your names and who answers
+them, and both buttons change them.
 
 ## How it works
 
-Your demos and setups are in a private place of your own called Guide, in the sidebar. It is made with your first one.
+Your practice sessions and setups are in a private place of your own called Guide, in the sidebar. It is made with your first one.
 
 ## Limits
 
 - It knows the plugins of this repository, at the version you cloned. After a pull, press Apply on the Plugins page.
-- Playing the demo takes Editor in Pi, because it makes that place.
+- Taking the tour takes Editor in Pi, because it makes that place.
 - Only Gateway has a setup with an agent. For the others Guide says what is missing.
 - An agent you stop halfway stays Admin of the gateway until you delete its session.
-- The demo's agent can't answer questions of yours. It says so and waits.
+- The tour's agent can't answer questions of yours. It says so, also in Ask's explanations and in side chats.
+- The rings follow the other plugins' controls. A step whose control isn't on the screen shows its words alone.

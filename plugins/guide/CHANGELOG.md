@@ -5,5 +5,7 @@
 - A page that says for each plugin of this repository what it is for, whether it is on, and what it still needs, with a
   button that adds it.
 - **Open Guide** in ⌘K opens it from anywhere in Pi.
-- A demo to play: a real session with a scripted agent, where Ask, Plan and Guard do their work and you answer.
+- A tour: a practice session with a scripted agent, where a ring marks what is easy to miss in Ask, Plan, Guard, Annotate,
+  ADHD and Tree. It replaces the first demo, which only had Ask, Plan and Guard.
+- **Set up** on the first page lists the plugins that need something, also once they have it, each with its steps.
 - An agent can explain Gateway and set one up with you, with the right to change only that one.

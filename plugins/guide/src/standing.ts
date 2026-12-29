@@ -5,12 +5,15 @@ import { useAction, useHeld, useHost, useThings, useWorkspace } from "@earendil-
 import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { useEffect, useState } from "react";
 import { Shelf } from "../contract.ts";
-import { GATEWAY, GUARD, PLUGINS, type PluginId, WEB } from "./catalog.ts";
+import { GATEWAY, GUARD, NEEDS, type Need, PLUGINS, type PluginId, SANDBOX, WEB } from "./catalog.ts";
+import { type Checks, useChecks } from "./checks.ts";
 
 const PLUGINS_READ = ["plugins"] as const;
 const INFO = ["info"] as const;
 
-export type Standing = "on" | "off" | "missing" | "needsKey" | "notSetUp";
+export type Standing = "on" | "off" | "missing" | "needsKey" | "notSetUp" | "needsDocker" | "needsMac" | "needsProgram";
+
+const LACKS: Readonly<Partial<Record<Need, Standing>>> = { docker: "needsDocker", mac: "needsMac" };
 
 export interface Standings {
 	/** Pi itself, by its id. */
@@ -19,13 +22,18 @@ export interface Standings {
 	readonly added: number;
 	readonly unset: readonly PluginId[];
 	readonly absent: readonly PluginId[];
-	/** The first thing of Gateway, Web and Guard for the whole Pi. */
+	/** What was looked up on this device. Nothing for somebody who isn't an owner. */
+	readonly checks: Checks;
+	/** The first thing of each for the whole Pi. */
 	readonly gateway: ThingId | undefined;
 	readonly web: ThingId | undefined;
 	readonly guard: ThingId | undefined;
+	readonly sandbox: ThingId | undefined;
 	/** The model providers a person is signed in to, the gateway left out. */
 	readonly providers: readonly ProviderRows[];
 }
+
+const isUnset = (standing: Standing): boolean => !["on", "off", "missing"].includes(standing);
 
 /** `undefined` while it loads. */
 export function useStandings(): Standings | undefined {
@@ -33,25 +41,29 @@ export function useStandings(): Standings | undefined {
 	const gateway = useFirst(GATEWAY);
 	const web = useFirst(WEB);
 	const guard = useFirst(GUARD);
+	const sandbox = useFirst(SANDBOX);
 	const whole = useWorkspace(PI_WORKSPACE, INFO);
 	const pi = whole.kind === "ready" ? whole.held.data.info.workspace : undefined;
 	const offered = useSessionModels(pi, "new");
 
 	const cannotSearch = useCannotSearch(web);
+	const held = shelf.kind === "ready" ? shelf.held.data.plugins : [];
+	const checks = useChecks(held.flatMap(({ id, state }) => (state === "on" && NEEDS[id] !== undefined ? [id] : [])));
 
 	if (
 		pi === undefined ||
 		shelf.kind !== "ready" ||
 		gateway === "loading" ||
 		web === "loading" ||
-		guard === "loading"
+		guard === "loading" ||
+		sandbox === "loading"
 	) {
 		return undefined;
 	}
 
 	const rows = offered.kind === "ready" ? offered.rows.filter(({ models }) => models.length > 0) : [];
 	const runs = (rows as readonly { readonly provider: string }[]).some(({ provider }) => provider === gateway);
-	const states = new Map(shelf.held.data.plugins.map(({ id, state }) => [id, state]));
+	const states = new Map(held.map(({ id, state }) => [id, state]));
 
 	const of = (id: PluginId): Standing => {
 		const state = states.get(id) ?? "missing";
@@ -64,6 +76,12 @@ export function useStandings(): Standings | undefined {
 			return "notSetUp";
 		}
 
+		const lack = checks.of(id)?.find(({ here }) => !here);
+
+		if (lack !== undefined) {
+			return LACKS[lack.need] ?? "needsProgram";
+		}
+
 		return id === "web" && cannotSearch ? "needsKey" : "on";
 	};
 
@@ -72,12 +90,14 @@ export function useStandings(): Standings | undefined {
 	return {
 		pi,
 		of,
+		checks,
 		added: stands.filter(([, standing]) => standing !== "missing" && standing !== "off").length,
-		unset: stands.flatMap(([id, standing]) => (standing === "needsKey" || standing === "notSetUp" ? [id] : [])),
+		unset: stands.flatMap(([id, standing]) => (isUnset(standing) ? [id] : [])),
 		absent: stands.flatMap(([id, standing]) => (standing === "missing" || standing === "off" ? [id] : [])),
 		gateway,
 		web,
 		guard,
+		sandbox,
 		providers: rows.filter(({ provider }) => (provider as string) !== gateway),
 	};
 }

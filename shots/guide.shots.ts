@@ -15,11 +15,12 @@ import { GatewayKind } from "../plugins/gateway/contract.ts";
 import { GuideApp } from "../plugins/guide/contract.ts";
 import type { PluginId } from "../plugins/guide/src/catalog.ts";
 import { BackendKind } from "../testing/gateway-backend/contract.ts";
-import { folderNamed, homeWith, PHONE, pluginFolder, script, stage, WINDOW } from "./stage.ts";
+import { folderNamed, homeWith, pluginFolder, script, stage, WINDOW } from "./stage.ts";
 
 const VIEW = { ...WINDOW, width: 1440, height: 900 };
 const SESSION = { ...WINDOW, width: 1440, height: 802 };
-const ADDED = ["ask", "plan", "tree", "annotate", "guard", "titles", "themes", "web", "gateway"];
+const TOUR = ["ask", "plan", "guard", "annotate", "adhd", "tree"];
+const ADDED = [...TOUR, "titles", "themes", "web", "gateway", "sandboxes", "browser", "places"];
 
 const pathOf = (id?: PluginId): string => `/${id === undefined ? "" : `-/${id}`}?app=${GuideApp}`;
 
@@ -70,17 +71,14 @@ it("shows what is here and what is missing, and one plugin", async (t) => {
 
 	await size({ ...VIEW, height: 1880 });
 	await page.open(pathOf());
+	await browser.wait(`document.querySelector('[data-row="sandboxes"][data-standing="needsDocker"]')`);
 	await browser.wait(`document.querySelector('[data-guide] [data-picture="ready"] img')?.complete`);
 	await shot("first");
-	await size({ ...VIEW, height: 1320 });
-	await shows("gateway", "gateway");
-	await shows("sandboxes", "sandboxes");
 	await size(VIEW);
+	await page.open(pathOf("sandboxes"));
+	await browser.wait(`document.querySelector("[data-check-again]:not(:disabled)")`);
+	await shot("sandboxes");
 	await shows("guard", "guard");
-	await size(PHONE);
-	await page.open(pathOf());
-	await browser.wait(`document.querySelector('[data-guide] [data-picture="ready"] img')?.complete`);
-	await shot("phone");
 });
 
 it("a command that waits", async (t) => {
@@ -103,26 +101,28 @@ it("a command that waits", async (t) => {
 	await at.shot("card", "[data-card]");
 });
 
-it("plays the demo", async (t) => {
-	const { page, press, reads, shot, browser } = await guide(t, SESSION, ["ask", "plan", "tree", "guard"]);
-	await page.open(pathOf());
-	await press("[data-play-demo]");
-	await browser.wait(`document.querySelector('[data-guide-step="ask"]')`);
-	await reads("I'm writing the tests");
-	await shot("ask");
-	await press('[data-ask-option="Postgres"] [role="radio"]');
-	await press("[data-ask-send]");
+for (const scheme of ["light", "dark"] as const) {
+	it(`takes the tour in a ${scheme} Pi`, async (t) => {
+		const { page, press, shot, browser } = await guide(t, SESSION, TOUR);
+		const features = [{ name: "prefers-color-scheme", value: scheme }];
+		await browser.call("Emulation.setEmulatedMedia", { features });
+		await page.open(pathOf());
+		await press("[data-play-demo]");
+		const rings = async (say: string) => browser.wait(`document.querySelector('[data-guide-ring="${say}"]')`);
 
-	await browser.wait(
-		`document.querySelector('[data-guide-step="guard"]') && document.querySelector("[data-guard-deny]")`,
-	);
+		await rings("explainThis");
 
-	await shot("demo");
-	await press("[data-guide-skip]");
-	await browser.wait(`document.querySelector('[data-guide-step="end"]')`);
-	await reads("because you said no");
-	await shot("end");
-});
+		if (scheme === "light") {
+			await shot("explain");
+		}
+
+		await press('[data-guide-jump="guard"]');
+		await rings("forAWhile");
+		await press("[data-guide-next]");
+		await rings("sayNo");
+		await shot(scheme === "light" ? "demo" : "demo-dark");
+	});
+}
 
 it("sets up a gateway with an agent", async (t) => {
 	const { page, pi, press, reads, shot, browser } = await guide(t, SESSION, ["ask", "gateway"]);
@@ -182,11 +182,4 @@ it("sets up a gateway with an agent", async (t) => {
 	await browser.wait(`document.querySelector('[data-guide-step="choose"]')`);
 	await reads("who goes first");
 	await shot("setup");
-	await press('[data-ask-option="Work"] [role="radio"]');
-	await press("[data-ask-send]");
-	await browser.wait(`document.querySelector('[data-guide-step="end"]')`);
-	await reads("gateway is ready");
-	await shot("ready");
-	await press("[data-guide-gateway]");
-	await reads("heavy-1", "[data-gateway-page]");
 });

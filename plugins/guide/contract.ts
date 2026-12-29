@@ -29,7 +29,7 @@ const Standing = obj({ id: PluginId, state: oneOf("on", "off", "missing") });
 
 /** Which of the plugins run on this Pi. For everyone signed in. */
 export const Shelf = guidePlugin.remote("shelf", {
-	version: 1,
+	version: 2,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -46,9 +46,11 @@ export const Shelf = guidePlugin.remote("shelf", {
 
 export const Checked = obj({ need: Need, here: bool() });
 
+export const GatewayName = obj({ alias: str(), providers: arr(str()) });
+
 /** What Guide looks up on this device. For owners. */
 export const Bench = guidePlugin.remote("bench", {
-	version: 1,
+	version: 2,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -57,6 +59,8 @@ export const Bench = guidePlugin.remote("bench", {
 		/** The plugin's folder beside Guide's, to install it from; `null` where there is none. */
 		folder: method(obj({ id: PluginId }), union([str(), nul()])),
 		check: method(obj({ id: PluginId }), arr(Checked)),
+		/** The names the gateway `thing` gives, each with the providers that answer for it, in their order. */
+		names: method(obj({ thing: ThingId }), arr(GatewayName)),
 	},
 });
 

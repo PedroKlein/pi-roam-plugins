@@ -36,13 +36,14 @@ import {
 	Tour,
 } from "../contract.ts";
 import { guidePlugin } from "../plugin.ts";
-import { nameOf } from "./catalog.ts";
+import { nameOf, type PluginId } from "./catalog.ts";
 import { makePractice, removePractice } from "./device.ts";
+import { TOUR } from "./stops.ts";
 import { Store } from "./store.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
-const NAMES = { demo: "Demo", gateway: "Set up Gateway" } as const;
+const NAMES = { demo: "Practice", gateway: "Set up Gateway" } as const;
 
 const PromptCacheValue = guidePlugin.thingValue(Stage, "prompt-cache", {
 	version: 1,
@@ -131,11 +132,11 @@ export function serveStage(host: FacetHost<PiRoamPrincipal>): void {
 				setPromptCache: async (change, ctx) => setPromptCache(promptCache, change, ctx),
 				demo: async (_args, given) =>
 					runtime.value.host.root(async (ctx) => {
-						const chapters = chaptersOn(runtime.value);
-
-						if (chapters.length === 0) {
-							throw invalid("args", "guide: the demo needs Ask, Plan or Guard");
+						if (!TOUR.some((id) => isOn(runtime.value, id))) {
+							throw invalid("args", "guide: the tour needs one of the plugins it shows");
 						}
+
+						const chapters = chaptersOn(runtime.value);
 
 						const folder = await makePractice();
 
@@ -189,19 +190,15 @@ function serveRuns(host: FacetHost<PiRoamPrincipal>): void {
 }
 
 /** The chapters whose plugin is on. */
-function chaptersOn(runtime: ServerRuntime): Chapter[] {
-	const on = new Set(
-		runtime.plugins
-			.rows()
-			.all.flatMap(({ manifest, verdict, switch: current }) =>
-				manifest !== null &&
+const chaptersOn = (runtime: ServerRuntime): Chapter[] => CHAPTERS.filter((chapter) => isOn(runtime, chapter));
+
+const isOn = (runtime: ServerRuntime, id: PluginId): boolean =>
+	runtime.plugins
+		.rows()
+		.all.some(
+			({ manifest, verdict, switch: current }) =>
+				manifest?.name === nameOf(id) &&
 				verdict.kind === "chosen" &&
 				current !== null &&
-				(current.kind === "required" || current.on)
-					? [manifest.name as string]
-					: [],
-			),
-	);
-
-	return CHAPTERS.filter((chapter) => on.has(nameOf(chapter)));
-}
+				(current.kind === "required" || current.on),
+		);
