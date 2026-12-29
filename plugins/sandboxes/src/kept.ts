@@ -26,6 +26,7 @@ import { FIRST_MAKING, Making, PartNow, Seen } from "../contract.ts";
 import { sandboxesPlugin } from "../plugin.ts";
 import { bringBack, bringIn, keepSafe, look, type Source, sourceOf } from "./code.ts";
 import * as docker from "./docker.ts";
+import type { RunnerHub } from "./hub.ts";
 import { updatingParts } from "./parts.ts";
 import { turnsOfSessions } from "./turns.ts";
 
@@ -55,7 +56,12 @@ export type Kept = Static<typeof Kept>;
 
 const KeptBoxes = sandboxesPlugin.document("boxes", {
 	schema: Kept,
-	version: 1,
+	version: 2,
+	migrate: (old) => {
+		const first = old as Kept;
+
+		return { ...first, making: { ...FIRST_MAKING, ...first.making } };
+	},
 	keyed: true,
 	persist: true,
 	initial: () => ({
@@ -89,6 +95,8 @@ export const Boxes = sandboxesPlugin.local("boxes", {
 		kept: keyed(Kept),
 		/** The sessions whose boxes run. */
 		running: arr(str()),
+		/** The boxes there are, by runner. */
+		counts: arr(obj({ runner: str(), sandboxes: int() })),
 		/** What other plugins add to the boxes that run. */
 		parts: arr(obj({ session: str(), all: arr(PartNow) })),
 		/**
@@ -110,7 +118,7 @@ export const Boxes = sandboxesPlugin.local("boxes", {
 });
 
 /** Serves them. */
-export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
+export function serveBoxes(host: FacetHost<PiRoamPrincipal>, hub: RunnerHub): void {
 	host.serve(Boxes, (_params, self) => {
 		const kept = self.document(KeptBoxes);
 		const sessions = self.document(KeptSessions);
@@ -141,7 +149,10 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 			},
 		});
 
-		const nameOf = async (session: string, ctx: Ctx<PiRoamPrincipal>): Promise<docker.Name> => ({
+		const counts = self.writable<{ runner: string; sandboxes: number }[]>([]);
+
+		const nameOf = async (session: string, box: Kept, ctx: Ctx<PiRoamPrincipal>): Promise<docker.Name> => ({
+			engine: hub.engineOf(box.making.runner),
 			pi: await things.pi({}, ctx),
 			session,
 		});
@@ -162,7 +173,7 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 				throw new Error("This session has no sandbox");
 			}
 
-			return { box, name: await nameOf(session, ctx) };
+			return { box, name: await nameOf(session, box, ctx) };
 		};
 
 		const started = async (
@@ -262,9 +273,14 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 
 		const tendOne = async (session: string, at: number, ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
 			const box = await kept.get(session, ctx);
-			const name = await nameOf(session, ctx);
 
-			if (box !== undefined && box.removedAt > 0) {
+			if (box === undefined) {
+				return;
+			}
+
+			const name = await nameOf(session, box, ctx);
+
+			if (box.removedAt > 0) {
 				if (at - box.removedAt >= KEPT_MS) {
 					await docker.removeFiles(name);
 					await kept.retire(session, ctx);
@@ -280,7 +296,7 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 				return;
 			}
 
-			if (box === undefined || !running.value.includes(session)) {
+			if (!running.value.includes(session)) {
 				return;
 			}
 
@@ -292,19 +308,47 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 		};
 
 		const tend = async (at: number, ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
-			if (sessions.value.all.length === 0) {
+			const byRunner = await sessionsByRunner(ctx);
+			const pi = await things.pi({}, ctx);
+
+			await Promise.all([...byRunner].map(async ([runner, all]) => tendThose(all, runner, pi, at, ctx)));
+		};
+
+		const sessionsByRunner = async (ctx: Ctx<PiRoamPrincipal>): Promise<ReadonlyMap<string, readonly string[]>> => {
+			const boxes = await Promise.all(
+				sessions.value.all.map(async (session) => ({
+					session,
+					runner: (await kept.get(session, ctx))?.making.runner ?? "",
+				})),
+			);
+
+			const grouped = Map.groupBy(boxes, ({ runner }) => runner);
+			counts.set([...grouped].map(([runner, all]) => ({ runner, sandboxes: all.length })));
+
+			return new Map([...grouped].map(([runner, all]) => [runner, all.map(({ session }) => session)]));
+		};
+
+		const tendThose = async (
+			all: readonly string[],
+			runner: string,
+			pi: string,
+			at: number,
+			ctx: Ctx<PiRoamPrincipal>,
+		): Promise<void> => {
+			// What a runner runs goes on while it is away.
+			if (runner !== "" && !hub.isConnected(runner)) {
 				return;
 			}
 
 			// Without Docker nothing runs, and nothing can be tended.
-			const now = await docker.running(await things.pi({}, ctx)).catch(() => undefined);
-			running.set([...(now ?? [])]);
+			const now = await docker.running(hub.engineOf(runner), pi).catch(() => undefined);
+			running.set([...running.value.filter((session) => !all.includes(session)), ...(now ?? [])]);
 
 			if (now === undefined) {
 				return;
 			}
 
-			for (const session of sessions.value.all.filter((one) => !turns.isBusy(one))) {
+			for (const session of all.filter((one) => !turns.isBusy(one))) {
 				await inTurn(session, async () => tendOne(session, at, ctx)).catch((error: unknown) => {
 					reportError(`${sandboxesPlugin.name}: tending the sandbox of session ${session} failed`, error, ctx);
 				});
@@ -326,7 +370,7 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 		const updateAll = async (ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
 			await Promise.all(
 				running.value
-					.filter((session) => !parts.isBusy(session))
+					.filter((session) => !parts.isBusy(session) && !starting.has(session))
 					.map(async (session) =>
 						updateParts(session, ctx).catch((error: unknown) => {
 							reportError(
@@ -363,6 +407,7 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 		return {
 			kept,
 			running: self.derive([running], ([all]) => all),
+			counts: self.derive([counts], ([all]) => all),
 			parts: self.derive([partsNow], ([all]) => all),
 			updateParts: async ({ session }, ctx) => {
 				await updateParts(session, ctx);
@@ -379,6 +424,7 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 					const from = source === "" ? undefined : await sourceOf(source);
 					const tree = from?.tree ?? (source === "" ? docker.WORK : `${docker.WORK}/${basename(source)}`);
 					await keep(session, { name: sandbox, making, source, tree }, ctx);
+					await sessionsByRunner(ctx);
 
 					return from === undefined || from.below === "" ? tree : `${tree}/${from.below}`;
 				}),
