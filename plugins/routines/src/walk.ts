@@ -1,5 +1,6 @@
 // A run through several steps as data: where it goes after each, and what a step is told of the ones before it.
 import type { Mark, Step } from "../contract.ts";
+import { blockOf } from "./block.ts";
 
 /** How often a step sends back when it doesn't say. */
 export const TIMES = 3;
@@ -26,7 +27,8 @@ export type Next =
 /** Where a run goes once the step at `at` ended like `end`; `went` holds all so far, that one included. */
 export function nextOf(steps: readonly Step[], went: readonly Went[], at: number, end: StepEnd): Next {
 	const step = steps[at];
-	const { note, report } = end;
+	const { note } = end;
+	const report = step?.kind === "command" ? blockOf(end.report) : end.report;
 
 	if (step === undefined || end.state === "failed" || end.state === "stopped") {
 		return { ends: end.state === "stopped" ? "stopped" : "failed", note: named(step, note), report };
@@ -68,10 +70,14 @@ function results(went: readonly Went[]): readonly Went[] {
 const textOf = ({ note, report }: Went): string => (report === "" ? note : report);
 
 /** What the step before said, for a command and for a person: what was approved, and not that it was. */
-export function lastResult(went: readonly Went[]): { readonly from: string; readonly text: string } {
+export function lastResult(
+	went: readonly Went[],
+): Pick<Went, "kind"> & { readonly from: string; readonly text: string } {
 	const last = results(went).findLast(({ kind, state }) => kind !== "approval" || state === "back");
 
-	return last === undefined ? { from: "", text: "" } : { from: last.name, text: textOf(last) };
+	return last === undefined
+		? { kind: "agent", from: "", text: "" }
+		: { kind: last.kind, from: last.name, text: textOf(last) };
 }
 
 /** What an agent is told about the steps before its own, and about sending the work back. */
