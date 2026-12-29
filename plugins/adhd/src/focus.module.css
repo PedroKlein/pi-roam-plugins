@@ -618,11 +618,13 @@ li[data-step="done"] .dot::before {
 	overflow-wrap: anywhere;
 }
 
-.toPark li {
+.toPark li,
+.then li {
 	position: relative;
 }
 
-.toPark .drop {
+.toPark .drop,
+.then .drop {
 	position: absolute;
 	inset: 10px 8px auto auto;
 	color: var(--pale-ink);

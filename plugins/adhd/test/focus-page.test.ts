@@ -99,6 +99,66 @@ it("keeps the goal and the notes when it is stopped", { skip: BROWSER_SKIP }, as
 	assert.deepEqual(server.errors, []);
 });
 
+it("removes one note or all of them, and leaves the sessions", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await at(DESKTOP);
+	const names = ["Backup job", "Feed order", "Old invoices", "Search box"];
+
+	for (const name of names) {
+		await sessionCalled(name);
+		await sleep(5);
+	}
+
+	await begin(GOAL);
+	await browser.click("[data-begin-start]");
+	await browser.click("[data-focus-stack]");
+	await reads("[data-focus-page=parked]", "4 sessions parked");
+	await press("Remove note", "[data-parked-note]");
+	await reads("[data-focus-page=parked]", "3 sessions parked");
+	await press("Back to focus", "[data-focus-page=parked]");
+	await press("Stop", "[data-focus-goal]");
+
+	await reads("[data-focus-page=pick-up]", "3 sessions wait");
+	await browser.click('[data-focus-page=pick-up] aside [aria-label^="Remove the note of"]');
+	await reads("[data-focus-page=pick-up]", "2 sessions wait");
+	await press("Remove note", "[data-pick-up]");
+	await reads("[data-focus-page=pick-up]", "1 session waits");
+	await browser.screenshot(join(SHOTS, "focus-remove.png"));
+	await press("Remove note", "[data-pick-up]");
+	await press("Close", "[data-focus-page=pick-up]");
+	await browser.wait(`document.querySelector("[data-still-parked]") === null`);
+
+	for (const name of names) {
+		await browser.wait(
+			`document.querySelector("[data-coding-sidebar]").textContent.includes(${JSON.stringify(name)})`,
+		);
+	}
+
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("removes all notes at once, skipped ones too", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await at(DESKTOP);
+
+	for (const name of ["Backup job", "Feed order", "Old invoices"]) {
+		await sessionCalled(name);
+	}
+
+	await begin(GOAL);
+	await browser.click("[data-begin-start]");
+	await press("Stop", "[data-focus-goal]");
+	await reads("[data-focus-page=pick-up]", "3 sessions wait");
+	await browser.wait(`document.activeElement?.textContent === "Not now"`);
+	await press("Skip", "[data-pick-up]");
+	await reads("[data-focus-page=pick-up]", "2 sessions wait");
+	await browser.screenshot(join(SHOTS, "focus-remove-all.png"));
+	await press("Remove all 3", "[data-focus-page=pick-up]");
+	await press("Close", "[data-focus-page=pick-up]");
+	await browser.wait(`document.querySelector("[data-still-parked]") === null`);
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
 it("says so in another session, and takes it in", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server, goTo } = await at(DESKTOP);
 	const backups = await sessionCalled("Backup job");

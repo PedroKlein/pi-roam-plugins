@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.1]
+
+- Remove the note of a parked session, or all of them at once, while you pick up or look at them.
+
 ## [0.2.0]
 
 - Focus on one goal: it takes the place of the sidebar, with small steps and a time if you want one.

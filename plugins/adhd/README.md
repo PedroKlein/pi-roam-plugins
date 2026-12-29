@@ -90,6 +90,7 @@ you do now and go on with that one.
 
 **It is done** finishes the goal on the Desk and brings the parked sessions back one at a time, the ones that ask first.
 **Not now** keeps them: a line in the sidebar says how many are parked, and each shows its note when you open it.
+**Skip** leaves a note for later. **Remove note** and **Remove all** throw notes away, and the sessions stay as they are.
 
 ![Pick up where you were: the note of one session beside its question](images/focus-pick-up.webp)
 
