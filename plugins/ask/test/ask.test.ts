@@ -207,6 +207,7 @@ it("tells the agent what is wrong with an option's picture", async () => {
 		[wireframe(["a b"], { a: "" }), /"b" is in rows but not in parts/],
 		[wireframe(["a ."], { a: "", b: "" }), /"b" is in parts but not in rows/],
 		[{ files: [{ path: "src/a.ts" }, { path: "src/a.ts" }] }, /"src\/a.ts" is listed twice/],
+		[{ diagram: "```mermaid\nflowchart LR\n  A --> B\n```" }, /without a code fence/],
 		[{ files: [{ path: "src" }, { path: "src/a.ts" }] }, /"src\/a.ts" lies in something listed as a file/],
 	] as const;
 

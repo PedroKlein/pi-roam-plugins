@@ -78,7 +78,8 @@ const FOLDERS = {
 			},
 		},
 		{ label: "By layer", picture: { files: [{ path: "shop/logic/prices.ts", change: "moved" }] } },
-		{ label: "As it is" },
+		{ label: "As it is", picture: { files: [{ path: "shop/prices.ts" }] } },
+		{ label: "Later" },
 	],
 };
 
@@ -99,6 +100,9 @@ const SCREEN = {
 		{ label: "Flow", picture: { diagram: "flowchart LR\n  A[Browser] --> B[Server]" } },
 	],
 };
+
+/** What a form may gain when the tab beside it takes some of its width: words wrap and an option's note opens. */
+const NARROWER = 150;
 
 let page: OpenedPage | undefined;
 let folder: FolderPath | undefined;
@@ -132,8 +136,11 @@ it("answers several questions, explained in private first", { skip: BROWSER_SKIP
 	await press(browser, '[data-ask-option="Postgres"] [role="radio"]');
 	await write(browser, '[data-ask-option-note="Postgres"]', "Same database as users");
 
+	const formHeight = `document.querySelector("[data-ask-form]").getBoundingClientRect().height`;
+	const before = await browser.evaluate<number>(formHeight);
 	await press(browser, '[data-ask-explain="Redis"]');
 	await explained(browser, 1);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-ask-form] [data-ask-explanation]")`), null);
 	await press(browser, '[data-ask-suggestion="When would I regret it?"]');
 	await explained(browser, 2);
 	await browser.screenshot(join(SHOTS, "ask-explain.png"));
@@ -144,12 +151,19 @@ it("answers several questions, explained in private first", { skip: BROWSER_SKIP
 	await explained(browser, 2);
 	await browser.screenshot(join(SHOTS, "ask-explain-question.png"));
 
-	await press(browser, "[data-ask-explain-close]");
-	await browser.wait(`!document.querySelector("[data-ask-explained]")`);
-	await press(browser, '[data-ask-explain="Redis"]');
+	await press(browser, '[data-ask-explain-tab="Redis"]');
 	await explained(browser, 2);
+	await press(browser, '[data-ask-pick="Redis"]');
+	await browser.wait(`document.querySelector('[data-ask-form] [data-ask-option="Redis"][data-picked="true"]')`);
+	await press(browser, '[data-ask-option="Postgres"] [role="radio"]');
+	await write(browser, '[data-ask-option-note="Postgres"]', "Same database as users");
+	assert.ok((await browser.evaluate<number>(formHeight)) <= before + NARROWER);
 
 	await press(browser, "[data-ask-next]");
+	await browser.wait(`document.querySelector("[data-ask-explain-now]")`);
+	await explained(browser, 0);
+	await press(browser, "[data-ask-explain-now]");
+	await explained(browser, 1);
 	await press(browser, '[data-ask-option="Lint and types"] [role="checkbox"]');
 	await press(browser, '[data-ask-option="Browser tests"] [role="checkbox"]');
 	await write(browser, "[data-ask-custom]", "A smoke test after deploy");
@@ -177,7 +191,12 @@ it("answers several questions, explained in private first", { skip: BROWSER_SKIP
 
 	await browser.wait(`!document.querySelector("[data-ask-form]")`);
 	await browser.wait(`document.body.innerText.includes("Thanks, going on.")`);
-	assert.equal(await browser.evaluate<boolean>(`document.body.innerText.includes("regret")`), false);
+
+	assert.equal(
+		await browser.evaluate(`document.querySelector("[data-transcript-scroller]").innerText.includes("regret")`),
+		false,
+	);
+
 	await browser.screenshot(join(SHOTS, "ask-answered.png"));
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
@@ -219,7 +238,7 @@ it("leads back to questions that scrolled out of sight", { skip: BROWSER_SKIP },
 	assert.deepEqual(server.errors, []);
 });
 
-it("explains in a drawer on a phone", { skip: BROWSER_SKIP }, async () => {
+it("explains over the form on a phone", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await sessionAsking({ questions: [STORE, CHECKS] });
 	await browser.size(PHONE);
 	await browser.colorScheme("dark");
@@ -229,7 +248,7 @@ it("explains in a drawer on a phone", { skip: BROWSER_SKIP }, async () => {
 	await browser.wait(`document.querySelector('[role="dialog"] [data-ask-explained]')`);
 	await explained(browser, 1);
 	await browser.screenshot(join(SHOTS, "ask-phone-explain.png"));
-	await press(browser, "[data-ask-explain-close]");
+	await browser.evaluate(`history.back()`);
 	await browser.wait(`!document.querySelector("[data-ask-explained]")`);
 	await browser.wait(`document.querySelector('[data-ask-option="Redis"] [aria-checked="true"]')`);
 	assert.deepEqual(browser.errors, []);
@@ -244,17 +263,23 @@ it("shows the pictures of options beside the chat, in step with the form", { ski
 		`document.querySelector('[data-ask-form] [data-ask-option="${label}"][data-picked="true"]')`;
 
 	await browser.wait(`document.querySelector("[data-ask-form]")`);
-	assert.equal(await browser.evaluate(`document.querySelector('[data-ask-details="As it is"]')`), null);
+	assert.equal(await browser.evaluate(`document.querySelector('[data-ask-details="Later"]')`), null);
 
 	await press(browser, '[data-ask-details="By feature"]');
 	await browser.wait(`${shown}?.includes("Everything about paying") && ${shown}.includes("server.ts")`);
 	assert.equal(await browser.evaluate(`document.querySelector('[role="dialog"] [data-ask-pictures]')`), null);
 	await press(browser, "[data-ask-only-changes]");
 	await browser.wait(`${shown}.includes("prices.ts") && !${shown}.includes("server.ts")`);
+	await press(browser, '[data-ask-show="2"]');
+	await browser.wait(`document.querySelector('[data-ask-pictures="As it is"]') && ${shown}.includes("prices.ts")`);
+	await press(browser, '[data-ask-show="0"]');
 	await press(browser, '[data-ask-pick="By feature"]');
 	await browser.wait(picked("By feature"));
 	await press(browser, '[data-ask-option="By layer"] [role="radio"]');
 	await browser.wait(`document.querySelector('[data-ask-pictures="By layer"]')`);
+	await press(browser, "[data-ask-show-explain]");
+	await browser.wait(`document.querySelector('[data-ask-explained="By layer"]')`);
+	await explained(browser, 1);
 
 	await press(browser, "[data-ask-next]");
 	await browser.wait(`document.querySelector('[data-ask-pictures="Sessions"] [data-ask-picture="wireframe"]')`);
@@ -273,8 +298,18 @@ it("shows the pictures of options beside the chat, in step with the form", { ski
 });
 
 it("sends a line about an option to the chat", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await sessionAsking({ questions: [FOLDERS] });
+	const files = Array.from({ length: 80 }, (_, index) => ({ path: `shop/page-${String(index)}.ts` }));
+	const options = [{ label: "By layer", picture: { files } }];
+	const { browser, server } = await sessionAsking({ questions: [{ ...FOLDERS, options }] });
 	await press(browser, '[data-ask-details="By layer"]');
+
+	const isInSight = `(() => {
+		const { top, bottom } = document.querySelector("[data-ask-line]").getBoundingClientRect();
+		return top > 0 && bottom < innerHeight;
+	})()`;
+
+	await browser.wait(`document.querySelector("[data-ask-pictures]")?.innerText.includes("page-79.ts")`);
+	assert.equal(await browser.evaluate(isInSight), true);
 	await write(browser, "[data-ask-line]", "Keep the tests apart");
 	await press(browser, "[data-ask-line-send]");
 

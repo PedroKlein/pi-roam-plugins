@@ -188,7 +188,7 @@ async function asking(at: Stage, args: object, who?: string): Promise<void> {
 }
 
 it("a form, its private explanation and the answers", async (t) => {
-	const at = await stage(t, "ask", { viewport: { ...WINDOW, height: 940 } });
+	const at = await stage(t, "ask", { viewport: { ...WINDOW, width: 1440, height: 940 } });
 	const { shot, press, type, reads } = at;
 	await asking(at, { questions: [STORE, CHECKS, NAME], meanwhile: "I write the tests" });
 	await shot("form");
@@ -197,7 +197,7 @@ it("a form, its private explanation and the answers", async (t) => {
 	await press('[data-ask-explain="Redis"]');
 	await reads("hardly notice the speed", "[data-ask-explanation]");
 	await shot("explain");
-	await press("[data-ask-explain-close]");
+	await press('button[aria-label="Close Details"]');
 	await press("[data-ask-next]");
 	await press('[data-ask-option="Lint and types"] [role="checkbox"]');
 	await press('[data-ask-option="Browser tests"] [role="checkbox"]');

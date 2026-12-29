@@ -40,11 +40,13 @@ interface FilesProps extends Omit<Props, "picture"> {
 function FilesView({ files, onlyChanges, onOnlyChanges }: FilesProps): ReactNode {
 	const { t } = useMessages(messages);
 
+	const changes = files.some(({ change }) => change !== undefined);
+
 	const tree = useMemo(() => {
 		const whole = treeOf(files);
 
-		return onlyChanges ? changedOf(whole) : whole;
-	}, [files, onlyChanges]);
+		return onlyChanges && changes ? changedOf(whole) : whole;
+	}, [files, onlyChanges, changes]);
 
 	const counts = CHANGES.flatMap((change) => {
 		const count = files.filter((file) => file.change === change).length;
@@ -54,7 +56,7 @@ function FilesView({ files, onlyChanges, onOnlyChanges }: FilesProps): ReactNode
 
 	return (
 		<div className={styles["files"]} data-ask-picture="files">
-			{counts.length === 0 ? null : (
+			{!changes ? null : (
 				<div className={styles["filesHead"]}>
 					<span className={styles["quiet"]}>{counts.join(", ")}</span>
 					<Button

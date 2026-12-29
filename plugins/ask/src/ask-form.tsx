@@ -105,7 +105,6 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 			{question === undefined ? null : (
 				<QuestionFields
 					answer={answer.answers[step] ?? { picked: [] }}
-					conversation={conversation}
 					details={details}
 					disabled={pending}
 					index={step}
@@ -121,8 +120,6 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 						change({ answers: answer.answers.with(step, next) });
 					}}
 					question={question}
-					request={request}
-					session={session}
 					titled={several}
 				/>
 			)}

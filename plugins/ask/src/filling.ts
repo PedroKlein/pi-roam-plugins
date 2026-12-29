@@ -11,6 +11,8 @@ interface Filling {
 	readonly again?: boolean;
 	/** What the details beside the chat show of the form, while they are open. */
 	readonly beside?: Spot | undefined;
+	/** What the person last asked to have explained: only a press may spend a model request. */
+	readonly explain?: Pick<Spot, "question" | "option">;
 }
 
 const NOTHING: Filling = {};

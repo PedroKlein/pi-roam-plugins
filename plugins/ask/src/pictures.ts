@@ -28,7 +28,11 @@ export function pictureProblem(picture: Picture): string | undefined {
 		return filesProblem(picture.files);
 	}
 
-	return "wireframe" in picture ? wireframeProblem(picture.wireframe) : undefined;
+	if ("wireframe" in picture) {
+		return wireframeProblem(picture.wireframe);
+	}
+
+	return /^\s*(?:```|~~~)/m.test(picture.diagram) ? "give the Mermaid source without a code fence" : undefined;
 }
 
 /** The files as a tree, in the order they are listed. */

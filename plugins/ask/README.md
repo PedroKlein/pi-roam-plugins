@@ -69,13 +69,19 @@ In the Inbox and on a phone there is no room beside the chat, so the details ope
 
 ## Have it explained
 
-**Explain**, on a question or an option, asks the session's model, with what was said so far as background. It opens
-beside the options (a drawer on a phone) and takes follow-ups, some ready-made.
+**Explain**, on a question or an option, asks the session's model, with what was said so far as background. It opens in
+the same tab as the pictures, so the form stays as it is however long you talk, and takes follow-ups, some ready-made.
+Each option has its own explanation there, and you can pick it on the spot. With pictures, **Picture** and **Explain**
+switch between the two.
 
-![Redis explained beside the options, for your eyes only](images/explain.webp)
+![Redis explained beside the chat, for your eyes only](images/explain.webp)
+
+There are two lines to write in, and they go to different places: the one under an explanation stays private, the one
+under a picture goes to the chat.
 
 It is private: nothing of it enters the conversation. It needs the right to send messages in the session, and its cost
-counts to the session. Opening one again costs nothing until the page reloads.
+counts to the session. Opening one again costs nothing until the page reloads. When you go on to the next question, the
+tab goes along and waits for a press before it explains anything.
 
 ## With several people
 

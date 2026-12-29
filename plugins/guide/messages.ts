@@ -155,8 +155,7 @@ export const messages = guidePlugin.messages({
 		adhdStop: "Ask on the side, keep a thought for later",
 		treeStop: "Go back and take another way",
 		explainTitle: "Not sure what a choice means? Ask before you answer.",
-		explainText:
-			"ⓘ explains one option, Explain the whole question. It stays between you and the form, not in the chat.",
+		explainText: "ⓘ explains one option, Explain the whole question. It opens beside the chat, and only you see it.",
 		askOn: "Ask on",
 		explainThis: "Explain Redis",
 		lookTitle: "See what a choice looks like.",

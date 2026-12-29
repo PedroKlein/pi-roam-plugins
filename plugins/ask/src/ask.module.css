@@ -94,21 +94,9 @@
 	white-space: nowrap;
 }
 
-.question {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-start;
-	gap: 16px 24px;
-}
-
-.fields {
-	flex: 999 1 20rem;
-	min-width: 0;
-}
-
 .questionHead,
 .optionHead,
-.explainHead {
+.problem {
 	display: flex;
 	align-items: flex-start;
 	justify-content: space-between;
@@ -165,26 +153,25 @@
 	padding: 0 12px 12px 40px;
 }
 
-.explain {
-	flex: 1 1 18rem;
-	box-sizing: border-box;
-	min-width: 0;
-	padding: 16px;
-	border-radius: var(--semantic-dimension-radius-medium);
-	background: var(--semantic-color-background-fill-secondary);
-}
-
-.explainTitle {
-	font-weight: var(--semantic-font-weight-ui-emphasis);
-	overflow-wrap: anywhere;
-}
-
 .asked {
 	align-self: flex-end;
 	padding: 4px 10px;
 	border-radius: var(--semantic-dimension-radius-medium);
-	background: var(--semantic-color-background-canvas);
+	background: var(--semantic-color-background-fill-secondary);
 	overflow-wrap: anywhere;
+}
+
+.turns {
+	max-inline-size: 42rem;
+}
+
+.turn {
+	scroll-margin-block-start: 16px;
+}
+
+.show,
+.explainNow {
+	align-self: flex-start;
 }
 
 .suggestions {
@@ -288,15 +275,16 @@
 }
 
 .pane {
-	box-sizing: border-box;
-	block-size: 100%;
-	overflow: auto;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
 	padding: 20px 20px 0;
 	container-type: inline-size;
 }
 
 .details {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
 	gap: 16px;
 	min-block-size: 100%;
@@ -314,6 +302,14 @@
 	flex-wrap: wrap;
 	row-gap: 0;
 	border: 0;
+}
+
+.tabs [role="tab"] {
+	display: block;
+	max-inline-size: 14rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .tabs [aria-selected="true"] {

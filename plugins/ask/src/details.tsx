@@ -1,6 +1,6 @@
-// The details of a question's options: the picture of one, or of all to compare, with who voted for it, a way to pick
-// it and a line to the chat about it.
-import { Button, IconButton, Input, Tabs } from "@earendil-works/elanor-react";
+// The details of a question: the picture of an option, or of all to compare, with who voted for it and a line to the chat
+// about it; or an explanation in private. An option can be picked there.
+import { Button, IconButton, Input, SegmentedControl, Tabs } from "@earendil-works/elanor-react";
 import { type SessionId, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -19,6 +19,7 @@ import { messages } from "../messages.ts";
 import { emptyAnswer, withPicked } from "./answers.ts";
 import styles from "./ask.module.css";
 import { movers, type Spot } from "./details-spot.ts";
+import { Explanation } from "./explanation.tsx";
 import { fill, useFilling } from "./filling.ts";
 import { PictureView } from "./picture-view.tsx";
 import { useVoters } from "./voters.ts";
@@ -34,15 +35,15 @@ interface Pictured extends Option {
 /** The details as a tab beside the chat. */
 export function DetailsTab({ session, route }: SidePartProps<Spot>): ReactNode {
 	const { value: spot, replace } = route;
-	const { request, question, option } = spot;
+	const { request, show, question, option } = spot;
 
 	useEffect(() => {
-		fill(request, { beside: { request, question, option } });
+		fill(request, { beside: { request, show, question, option } });
 
 		return () => {
 			fill(request, { beside: undefined });
 		};
-	}, [request, question, option]);
+	}, [request, show, question, option]);
 
 	useEffect(() => {
 		movers.set(request, replace);
@@ -62,7 +63,7 @@ export function DetailsTab({ session, route }: SidePartProps<Spot>): ReactNode {
 interface Props {
 	readonly spot: Spot;
 	readonly onSpot: (spot: Spot) => void;
-	/** Where a line about an option can go; none for a reader who can't see the conversation. */
+	/** Where a line about an option can go, and what explains; none for a reader who can't see the conversation. */
 	readonly session: SessionId | undefined;
 	/** Whether the question's words stand here: a sheet has them as its title. */
 	readonly titled?: boolean;
@@ -84,13 +85,16 @@ export function Details({ spot, onSpot, session, titled = false }: Props): React
 	);
 
 	const [first] = pictured;
+	const explains = session !== undefined && (spot.show === "explain" || first === undefined);
 
-	if (input === undefined || question === undefined || first === undefined) {
+	if (input === undefined || question === undefined || (first === undefined && !explains)) {
 		return unavailable || shown !== undefined ? <p className={styles["quiet"]}>{t("detailsGone")}</p> : null;
 	}
 
+	const { options = [] } = question;
 	const all = spot.option === "all";
 	const one = pictured.find(({ index }) => index === spot.option) ?? first;
+	const asked = spot.option === "all" ? undefined : options[spot.option];
 	const answer = filling.answer ?? mine ?? emptyAnswer(input);
 	const own = answer.answers[spot.question] ?? { picked: [] };
 	const canPick = canAnswer && (shown?.youAnswered !== true || filling.again === true);
@@ -121,19 +125,88 @@ export function Details({ spot, onSpot, session, titled = false }: Props): React
 		) : null;
 	};
 
-	return (
-		<div className={styles["details"]} data-ask-pictures={all ? "all" : one.label}>
+	const explain = (option: Spot["option"]) => {
+		fill(spot.request, { explain: { question: spot.question, option } });
+		onSpot({ ...spot, show: "explain", option });
+	};
+
+	const head = (
+		<>
 			{titled ? <h2 className={styles["detailsTitle"]}>{question.prompt}</h2> : null}
+			{session === undefined || first === undefined ? null : (
+				<SegmentedControl.Root<Spot["show"]>
+					aria-label={t("details")}
+					className={styles["show"]}
+					density="compact"
+					onValueChange={([show]) => {
+						if (show === "explain") {
+							explain(spot.option);
+						} else if (show === "picture") {
+							onSpot({ ...spot, show });
+						}
+					}}
+					value={[explains ? "explain" : "picture"]}
+				>
+					<SegmentedControl.Item value="picture">{t("picture")}</SegmentedControl.Item>
+					<SegmentedControl.Item data-ask-show-explain="" value="explain">
+						{t("explain")}
+					</SegmentedControl.Item>
+				</SegmentedControl.Root>
+			)}
+		</>
+	);
+
+	if (explains) {
+		return (
+			<div className={styles["details"]} data-ask-explained={asked?.label ?? ""}>
+				{head}
+				{options.length === 0 ? null : (
+					<Tabs.Root onValueChange={explain} value={asked === undefined ? "all" : spot.option}>
+						<Tabs.List aria-label={t("options")} className={styles["tabs"]}>
+							<Tabs.Tab data-ask-explain-tab="" value="all">
+								{t("wholeQuestion")}
+							</Tabs.Tab>
+							{options.map(({ label }, index) => (
+								<Tabs.Tab data-ask-explain-tab={label} key={label} title={label} value={index}>
+									{label}
+								</Tabs.Tab>
+							))}
+						</Tabs.List>
+					</Tabs.Root>
+				)}
+				<Explanation
+					about={{
+						conversation: input.conversation,
+						question,
+						...(asked === undefined ? {} : { option: asked.label }),
+					}}
+					isAsked={filling.explain?.question === spot.question && filling.explain.option === spot.option}
+					key={`${String(spot.question)} ${String(spot.option)}`}
+					onAsk={() => {
+						explain(spot.option);
+					}}
+					request={spot.request}
+					session={session}
+				>
+					{asked === undefined ? null : pickButton(asked)}
+				</Explanation>
+			</div>
+		);
+	}
+
+	return (
+		<div className={styles["details"]} data-ask-pictures={all ? "all" : one?.label}>
+			{head}
 			{pictured.length > 1 ? (
 				<Tabs.Root
 					onValueChange={(option: Spot["option"]) => {
 						onSpot({ ...spot, option });
 					}}
-					value={all ? "all" : one.index}
+					value={all ? "all" : one?.index}
 				>
 					<Tabs.List aria-label={t("options")} className={styles["tabs"]}>
 						{pictured.map(({ index, label }) => (
-							<Tabs.Tab data-ask-show={index} key={label} value={index}>
+							<Tabs.Tab data-ask-show={index} key={label} title={label} value={index}>
 								{label}
 							</Tabs.Tab>
 						))}
@@ -144,7 +217,7 @@ export function Details({ spot, onSpot, session, titled = false }: Props): React
 				</Tabs.Root>
 			) : null}
 			<div className={styles["columns"]} data-all={all}>
-				{(all ? pictured : [one]).map((option) => {
+				{(all || one === undefined ? pictured : [one]).map((option) => {
 					const by = picks.find((each) => each.answer === option.label)?.by ?? [];
 
 					return (
@@ -168,7 +241,7 @@ export function Details({ spot, onSpot, session, titled = false }: Props): React
 				{session === undefined || shown?.outcome !== null ? null : (
 					<AskLine
 						about={(words) =>
-							all
+							all || one === undefined
 								? t("aboutQuestion", question.prompt, words)
 								: t("aboutOption", one.label, question.prompt, words)
 						}
@@ -176,7 +249,7 @@ export function Details({ spot, onSpot, session, titled = false }: Props): React
 						session={session}
 					/>
 				)}
-				{all ? null : pickButton(one)}
+				{all || one === undefined ? null : pickButton(one)}
 			</div>
 		</div>
 	);
