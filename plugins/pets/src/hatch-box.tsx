@@ -1,6 +1,7 @@
 // The box that says what a pet should be like: it starts a session whose agent draws it.
 import { Button, TextArea } from "@earendil-works/elanor-react";
 import { PI_WORKSPACE, sessionOf, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
+import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { ErrorLine, useAction, useHost, useLinks, useWorkspace } from "@earendil-works/pi-roam/v1/web";
@@ -59,7 +60,7 @@ export function HatchBox(props: {
 
 		if (made.kind === "done") {
 			close();
-			links.open({ kind: "workspace", workspace: made.value });
+			links.open({ kind: "workspace", workspace: made.value }, { kind: "app", app: CodingApp });
 		}
 	};
 

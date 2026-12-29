@@ -990,6 +990,16 @@ it("hatches a pet from a description", { skip: BROWSER_SKIP }, async () => {
 	assert.deepEqual(browser.errors, []);
 });
 
+it("goes to the session that draws, also from the page Pi starts with", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await here.open("/?app=pi.home.app&modal=pedroklein.pets.pets");
+	await browser.type("[data-pet-describe]", "a kite who fears trees");
+	await browser.click("[data-pet-hatch]");
+	await browser.wait(`document.querySelector("[data-composer-field]")`);
+	await browser.wait(`document.body.innerText.includes("Draw me a pet: a kite who fears trees")`);
+	assert.deepEqual(browser.errors, []);
+});
+
 it("shows one card for a pet that an agent draws again, with its earlier looks", { skip: BROWSER_SKIP }, async () => {
 	const show = (about: string) =>
 		callAnswer("codemode", {

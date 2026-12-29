@@ -138,7 +138,8 @@ looked after. It keeps its look, memory, tricks and settings until you press **B
 - **Models**: one to talk and play with, for example a small and cheap one, and one for the agent that changes its look.
   The first gets what you tell your pet and the end of the chat on your screen, so choose one you would show that to. In
   a session that isn't offered it, the pet uses the session's own.
-- **Language**: the one you write in, or always the same. The lines in its own file stay as they are.
+- **Language**: always the same one, or up to the pet, which mostly speaks yours or the one its own lines are in. Those
+  lines, and short replies such as "On it.", stay as they are.
 - **What it does**: the place it looks after, whether it brings questions, finished and failed runs, what it does when
   nothing waits, how much it talks, its size and where it lives. Each follows the settings for all pets until you choose
   something else.
