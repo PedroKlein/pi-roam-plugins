@@ -3,6 +3,9 @@
 Plugins for [Pi Roam](https://pi.dev), by Pedro Klein. Each folder in `plugins/` is one plugin with a readme: what it is
 for, how to use it, and pictures of it.
 
+**New here? [Install](#install-a-plugin) [Guide](plugins/guide/README.md) first.** It shows what each of the others is for,
+lets you try some in a demo, and adds the ones you want.
+
 ![An agent asks with a form and keeps working](plugins/ask/images/form.webp)
 
 **Start here**
@@ -58,7 +61,7 @@ They are tested on Pi Roam 1.12.0. Each works without the others.
 2. In Pi: Plugins → Add plugin → the plugin's folder (`…/pi-roam-plugins/plugins/<name>`), or
    `pi-roam plugin install <folder>`.
 
-Not sure which ones you want? Add [Guide](plugins/guide/README.md) first: it shows the others and adds them for you.
+Start with `plugins/guide`: [Guide](plugins/guide/README.md) then adds the others with a button each.
 
 A plugin runs with Pi's own rights on that machine, so read what you install. To update, pull the repository and press
 Apply on the Plugins page.
