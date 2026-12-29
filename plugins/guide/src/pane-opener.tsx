@@ -18,7 +18,8 @@ export function PaneOpener({ where: { session } }: ComposerButtonProps): ReactNo
 
 function InSession({ session }: { readonly session: SessionId }): null {
 	const side = useSessionSide();
-	const isSetup = useRun(session)?.tour.kind === "gateway";
+	const kind = useRun(session)?.tour.kind;
+	const isSetup = kind !== undefined && kind !== "demo";
 	const [opened, setOpened] = usePageSlot(Opened, session);
 
 	useEffect(() => {

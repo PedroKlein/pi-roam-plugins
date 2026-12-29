@@ -9,6 +9,7 @@ import { type PluginId, readmeOf, type SetupId } from "./catalog.ts";
 import { GatewayNames } from "./gateway-names.tsx";
 import { GatewaySetup } from "./gateway-setup.tsx";
 import styles from "./guide.module.css";
+import { PlacesSetup } from "./places-setup.tsx";
 import type { Standings } from "./standing.ts";
 import { WebAction } from "./web-action.tsx";
 
@@ -52,6 +53,7 @@ export function SetupSteps({ id, standings }: Shown): ReactNode {
 			</ol>
 			<ErrorLine text={checks.error} />
 			{id === "gateway" ? <GatewaySetup standings={standings} /> : null}
+			{id === "places" ? <PlacesSetup standings={standings} /> : null}
 		</section>
 	);
 }

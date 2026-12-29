@@ -21,7 +21,7 @@ import { firstOffered } from "@earendil-works/pi-roam/v1/web/providers";
 import { useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
 import { Home, Shelf, Stage } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { GATEWAY } from "./catalog.ts";
+import { GATEWAY, PROFILE } from "./catalog.ts";
 import type { Standings } from "./standing.ts";
 
 export interface Starting {
@@ -42,12 +42,18 @@ export function useDemo(): Starting {
 }
 
 /** The model a new session here would run on. */
-export function useSetupModel(providers: Standings["providers"]): ModelChoice | undefined {
+export function useSetupModel(providers: Standings["providers"]): {
+	readonly model: ModelChoice | undefined;
+	/** The provider's name. */
+	readonly runsOn: string | undefined;
+} {
 	const nearest = useNearestDefaults(PI_WORKSPACE);
 	const usual = nearest.kind === "ready" ? nearest.defaults?.model : undefined;
 	const isHere = providers.some(({ provider }) => provider === usual?.provider);
 
-	return (isHere ? usual : firstOffered(providers)) ?? undefined;
+	const model = (isHere ? usual : firstOffered(providers)) ?? undefined;
+
+	return { model, runsOn: providers.find(({ provider }) => provider === model?.provider)?.name };
 }
 
 /** Sets up `gateway`, or a new one, with an agent on `model` that may change it and nothing else. */
@@ -68,9 +74,37 @@ export function useGatewaySetup(gateway: ThingId | undefined, model: ModelChoice
 		}
 
 		const thing = gateway ?? (await make.makeThing({ kind: GATEWAY, name: t("models"), input: {} }, ctx)).thing;
-		const session = await (await stageIn(await homeOf(t("guide"), ctx), ctx)).setUp({ gateway: thing, model }, ctx);
+		const stage = await stageIn(await homeOf(t("guide"), ctx), ctx);
+		const session = await stage.setUp({ setup: { kind: "gateway", thing }, model }, ctx);
 		await share.setRole({ party: { kind: "agent", session }, role: "admin", thing }, ctx);
 		await send(session, t("setupFirst"), ctx);
+
+		return session;
+	});
+}
+
+/** Makes a profile and sets up places in it with an agent on `model` that may change nothing outside it. */
+export function usePlacesSetup(model: ModelChoice | undefined): Starting {
+	const { t } = useMessages(messages);
+
+	return useStarting(async (ctx) => {
+		const make = withTicks(await ctx.get(Workspace, { workspace: PI_WORKSPACE }), "make");
+
+		if (model === undefined || make === undefined) {
+			throw new Error(t(model === undefined ? "providerMissing" : "ownerSetsUp"));
+		}
+
+		const { workspace: place } = await make.makeWorkspace({ kind: PROFILE, name: t("projects"), input: {} }, ctx);
+		const share = withTicks(await ctx.get(Workspace, { workspace: place }), "share");
+
+		if (share === undefined) {
+			throw new Error(t("ownerSetsUp"));
+		}
+
+		const stage = await stageIn(await homeOf(t("guide"), ctx), ctx);
+		const session = await stage.setUp({ setup: { kind: "places", place }, model }, ctx);
+		await share.setRole({ party: { kind: "agent", session }, role: "editor" }, ctx);
+		await send(session, t("placesFirst"), ctx);
 
 		return session;
 	});

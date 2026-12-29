@@ -104,6 +104,8 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 };
 
 /** The things of other plugins that Guide sets up or opens. */
+export const PROFILE = "pedroklein.places.profile" as KindName;
+export const WORKSTREAM = "pedroklein.places.workstream" as KindName;
 export const GATEWAY = "pedroklein.gateway.gateway" as KindName;
 export const WEB = "pedroklein.web.web" as KindName;
 export const GUARD = "pedroklein.guard.guard" as KindName;
