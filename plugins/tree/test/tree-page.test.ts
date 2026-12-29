@@ -106,12 +106,59 @@ it("finds a message of a branch the chat left, and folds that branch away", { sk
 	await reads(browser, "[data-tree]", "3 messages, 2 branches");
 	await browser.type("[data-tree] input", "with post");
 	assert.deepEqual(await rows(browser, 1), ["Go with Postgres"]);
+	await browser.evaluate(`document.querySelector("[data-tree] input").select()`);
+	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", windowsVirtualKeyCode: 8 });
+	await browser.type("[data-tree] input", "first ans");
+	await reads(browser, "[data-tree-found]", "Pi: First answer.");
+	assert.deepEqual(await rows(browser, 1), ["Postgres or Redis?"]);
+	await press(browser, "Messages");
+	assert.deepEqual(await rows(browser, 0), []);
 
 	await browser.evaluate(`document.querySelector("[data-tree] input").select()`);
 	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", windowsVirtualKeyCode: 8 });
 	assert.deepEqual(await rows(browser, 3), ["Postgres or Redis?", "Go with Postgres", "Try Redis"]);
 	await press(browser, "Fold others");
 	assert.deepEqual(await rows(browser, 2), ["Postgres or Redis?", "Try Redis"]);
+});
+
+it("compares a branch with where the chat stands, and goes there", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await chat();
+	await browser.wait(`document.querySelectorAll("[data-tree-branch]").length === 2`);
+	await browser.click("[data-tree-branch]");
+	await browser.wait(`document.querySelector("[data-tree-new]")`);
+	await say(browser, "Try Redis", "Second answer.");
+	await openTree(browser);
+	await pick(browser, "Go with Postgres", "compare");
+	await reads(browser, "[data-tree-compare]", "They part after Postgres or Redis?");
+	await reads(browser, '[data-tree-column][data-here="true"]', "Try Redis You are here message 1");
+	const other = '[data-tree-column][data-here="false"]';
+	await reads(browser, other, "Go with Postgres message 1");
+	await reads(browser, other, "What it did First answer.");
+	await reads(browser, other, "Written by faux-1");
+	await press(browser, "Go on from this one");
+	await browser.wait(`!document.querySelector("[data-tree-compare]")`);
+	await reads(browser, '[data-here="true"]', "Go with Postgres");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("hides a branch, and brings it back", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await chat();
+	await browser.wait(`document.querySelectorAll("[data-tree-branch]").length === 2`);
+	await browser.click("[data-tree-branch]");
+	await browser.wait(`document.querySelector("[data-tree-new]")`);
+	await say(browser, "Try Redis", "Second answer.");
+	await openTree(browser);
+	await pick(browser, "Go with Postgres", "hide");
+	assert.deepEqual(await rows(browser, 2), ["Postgres or Redis?", "Try Redis"]);
+	await reads(browser, "[data-tree-hidden]", "1 hidden branch");
+	await browser.wait(`!document.querySelector("[data-tree-ways]")`);
+	await press(browser, "Show");
+	await reads(browser, "[data-tree-hidden]", "Go with Postgres 1 message, hidden");
+	await press(browser, "Bring back");
+	assert.equal((await rows(browser, 3)).length, 3);
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
 });
 
 it("opens a chat longer than a page may send at once as a new session", { skip: BROWSER_SKIP }, async () => {

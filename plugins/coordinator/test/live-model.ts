@@ -6,6 +6,8 @@ import type { AddressInfo } from "node:net";
 /** An answer of `script` or a text, or one made from everything the session holds. */
 export type Answer = string | ((held: string) => string);
 
+const USAGE = { prompt_tokens: 9000, completion_tokens: 900, total_tokens: 9900 };
+
 export interface LiveModel {
 	/** The model that gives the answers of `queue`. */
 	at(queue: string): { readonly baseUrl: string };
@@ -14,14 +16,14 @@ export interface LiveModel {
 	close(): void;
 }
 
-export async function liveModel(): Promise<LiveModel> {
+/** `aside` answers what Pi Roam and plugins ask by themselves, without tools: a name for the session, if left out. */
+export async function liveModel(aside: (held: string) => string = () => "A name"): Promise<LiveModel> {
 	const queues = new Map<string, Answer[]>();
 
 	const server = createServer((request, response) => {
 		void bodyOf(request).then((held) => {
 			const answers = queues.get(request.url?.split("/")[1] ?? "");
-			// Pi Roam also has the model name sessions, without tools.
-			const answer = held.includes('"tools"') ? (answers?.shift() ?? "Nothing more.") : "A name";
+			const answer = held.includes('"tools"') ? (answers?.shift() ?? "Nothing more.") : aside(held);
 			response.writeHead(200, { "content-type": "text/event-stream" });
 			response.end(streamed(typeof answer === "string" ? answer : answer(held)));
 		});
@@ -54,13 +56,13 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
 }
 
 function streamed(answer: string): string {
-	const args = /codemode (\{[\s\S]*)$/.exec(answer)?.[1];
+	const [, name, args] = /(codemode|write) (\{[\s\S]*)$/.exec(answer) ?? [];
 
 	const call = {
 		index: 0,
 		id: crypto.randomUUID(),
 		type: "function",
-		function: { name: "codemode", arguments: args },
+		function: { name, arguments: args },
 	};
 
 	const delta = args === undefined ? { content: answer } : { tool_calls: [call] };
@@ -71,7 +73,7 @@ function streamed(answer: string): string {
 		{ index: 0, delta: {}, finish_reason: reason },
 	];
 
-	const lines = chunks.map((choice) => ({ id: "1", object: "chat.completion.chunk", choices: [choice] }));
+	const lines = chunks.map((choice) => ({ id: "1", object: "chat.completion.chunk", choices: [choice], usage: USAGE }));
 
 	return [...lines.map((line) => JSON.stringify(line)), "[DONE]"].map((line) => `data: ${line}\n\n`).join("");
 }

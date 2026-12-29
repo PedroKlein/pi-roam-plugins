@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "pedroklein.tree",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"title": "Tree",
 	"description": "Every branch of a session's chat in one tree: go back to any message, send it differently, keep both ways and switch between them, or carry one on in a session of its own.",
 	"requires": ["pi.sessions", "pi.transcript"]

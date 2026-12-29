@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0]
+
+- Search finds answers too, shows the words around what it found, and can keep to messages, answers or this branch.
+- **Compare with where I am** puts two or three branches side by side: what each did, what came of it, what is still
+  open, its messages, its cost and the files it wrote. It costs one model request per branch.
+- **Hide this branch** takes a branch out of the tree and keeps its chat. The list under the tree brings it back.
+
 ## [0.1.1]
 
 - **Open as a new session** works for long chats. Above about 1 MB it said "the link closed" and left an empty session

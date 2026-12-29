@@ -47,7 +47,7 @@ function definitionOf(id: ModelId, baseUrl: string) {
 		baseUrl,
 		reasoning: false,
 		input: ["text" as const],
-		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		cost: { input: 3, output: 15, cacheRead: 0, cacheWrite: 0 },
 		contextWindow: 128_000,
 		maxTokens: 16_384,
 	};

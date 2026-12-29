@@ -38,6 +38,14 @@ export interface Tree {
 	readonly branches: number;
 	/** Whether the chat stands on a branch that has no message of its own yet, though the session has some. */
 	readonly isNew: boolean;
+	/** The branches someone hid, by the first message each takes out of the tree; the newest first. */
+	readonly hidden: readonly Hidden[];
+}
+
+export interface Hidden {
+	readonly node: Node;
+	readonly messages: number;
+	readonly at: number;
 }
 
 /** The tree of `branches`, which come before those that leave them, for a chat that stands on `main`. */
@@ -75,9 +83,9 @@ export function treeOf(branches: readonly Branch[], main: ConversationKey): Tree
 		}
 	}
 
-	const messages = branches.reduce((count, { turns }) => count + turns.length, 0);
+	const sent = branches.reduce((count, { turns }) => count + turns.length, 0);
 	const current = known.get(main);
-	const isNew = current?.turns.length === 0 && messages > 0;
+	const isNew = current?.turns.length === 0 && sent > 0;
 	const tip = isNew ? add(current, undefined, lastBefore(current.from)) : own.get(main)?.at(-1);
 	const path: Node[] = [];
 
@@ -86,6 +94,34 @@ export function treeOf(branches: readonly Branch[], main: ConversationKey): Tree
 	}
 
 	const onPath = new Set(path);
+	const hidden: Hidden[] = [];
+	const left = new Set<Branch>();
+	let messages = 0;
+
+	const keep = (nodes: Node[]): void => {
+		const shown = nodes.filter((node) => {
+			const at = onPath.has(node) ? undefined : node.branch.hiddenAt;
+
+			if (at !== undefined) {
+				hidden.push({ node, messages: countFrom(node), at });
+			}
+
+			return at === undefined;
+		});
+
+		nodes.splice(0, nodes.length, ...shown);
+
+		for (const node of shown) {
+			if (node.turn !== undefined) {
+				messages++;
+				left.add(node.branch);
+			}
+
+			keep(node.after);
+		}
+	};
+
+	keep(starts);
 	const first = starts.toSorted((a, b) => Number(onPath.has(b)) - Number(onPath.has(a)));
 
 	return {
@@ -99,9 +135,14 @@ export function treeOf(branches: readonly Branch[], main: ConversationKey): Tree
 		),
 		path,
 		messages,
-		branches: branches.filter(({ turns }) => turns.length > 0).length,
+		branches: left.size,
 		isNew,
+		hidden: hidden.toSorted((a, b) => b.at - a.at),
 	};
+}
+
+function countFrom({ turn, after }: Node): number {
+	return after.reduce((count, next) => count + countFrom(next), turn === undefined ? 0 : 1);
 }
 
 /** The rows of the lane that starts at `start`, those of the branches that leave it among them. */
