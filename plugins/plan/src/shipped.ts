@@ -6,7 +6,7 @@ const FINDINGS =
 	"If you have the tool `pedroklein__findings__review__report`, a person chooses from what you give it, and sees nothing " +
 	"else: call it before you answer, with all that was found, what you would leave too, or with an empty list. Each " +
 	"finding needs `id`, `title`, `breaks` and `fixes` (`[{ title, lines }]`, at least one, also for one to leave), and " +
-	"may have `who`, `where`, `proof` and `leave`, the reason to leave it. When the call fails, correct it and call again.";
+	"may have `who`, `file`, `line`, `proof` and `leave`, the reason to leave it; all are plain text but `line`. When the call fails, correct it and call again.";
 
 export const SHIPPED: readonly { readonly id: string; readonly template: Template }[] = [
 	{
