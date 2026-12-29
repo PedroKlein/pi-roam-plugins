@@ -78,6 +78,7 @@ export function templateTools({ here }: SessionObjects): readonly CodeModeTool[]
 			replay: "safe",
 			parameters: obj({
 				template: described(str({ min: 1, max: 200 }), "The template's title."),
+				name: described(str({ min: 1, max: 60 }), 'What it is for, in a few words, such as "Pull request 104".'),
 				about: described(
 					str({ min: 1, max: 2000 }),
 					"What to do it for, such as the change or the folder, with all that the subagents need to know. They " +
@@ -92,10 +93,10 @@ export function templateTools({ here }: SessionObjects): readonly CodeModeTool[]
 				next: str(),
 			}),
 			subject: subjectOf,
-			execute: async ({ template: wanted, about }, api, context) => {
+			execute: async ({ template: wanted, name, about }, api, context) => {
 				const made =
 					(await api.memo<Made>("made", context)) ??
-					(await api.memo<Made>("made", await make(here, wanted, about, api, context), context));
+					(await api.memo<Made>("made", await make(here, wanted, name, api, context), context));
 
 				const { plan, template } = made;
 				const { came, failed } = await runFirst(made, about, api, context);
@@ -116,7 +117,7 @@ export function templateTools({ here }: SessionObjects): readonly CodeModeTool[]
 							? `Tell the people what failed. To try again, give each \`failed\` one its task once more with ${RUN}.`
 							: "Tell the people what came out, in the chat. When the next step is a person's, end your turn: their " +
 								"answer comes as a message. Mark their step done with it if it is still open, then do the other steps " +
-								"yourself, each as its detail says, and keep the plan true.",
+								"yourself, each as its detail says, and mark each done when it is, the last one too.",
 				});
 			},
 		}),
@@ -137,7 +138,7 @@ async function all(ctx: Ctx<PiRoamPrincipal>): Promise<Template[]> {
 async function make(
 	here: SessionObjects["here"],
 	wanted: string,
-	about: string,
+	name: string,
 	api: ToolExecutionApi,
 	context: Context,
 ): Promise<Made> {
@@ -153,9 +154,8 @@ async function make(
 		}
 
 		const input = { steps: template.steps.map(({ agents: _agents, ...step }) => step) };
-		const [first = ""] = about.split("\n");
-		const name = `${template.title}: ${first}`.slice(0, NAME_MAX);
-		const plan = await makeAsAgents(here, undefined, PlanKind, { name, input }, ctx);
+		const title = `${template.title}: ${name}`.slice(0, NAME_MAX);
+		const plan = await makeAsAgents(here, undefined, PlanKind, { name: title, input }, ctx);
 		const ref = await getThingWith(PlanKind, plan, "edit", ctx);
 
 		return { made: { plan, template }, steps: [...ref.steps.value] };

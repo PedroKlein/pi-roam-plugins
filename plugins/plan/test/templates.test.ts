@@ -133,7 +133,7 @@ describe("following a template", () => {
 
 	it("names the templates there are when asked for another", async () => {
 		const said = await ask(
-			`try { await ${PLAN}follow({ template: "Bake", about: "Bread" }); } catch (error) { return error.message; }`,
+			`try { await ${PLAN}follow({ template: "Bake", name: "Bread", about: "Bread" }); } catch (error) { return error.message; }`,
 			() => says("No"),
 		);
 
@@ -204,7 +204,7 @@ interface Answer {
 type Subagent = (brief: string, turn: number) => Reply;
 
 async function followed(template: string, about: string, subagent: Subagent): Promise<Answer> {
-	const args = JSON.stringify({ template, about });
+	const args = JSON.stringify({ template, name: about, about });
 	const said = await ask(`return "<<" + JSON.stringify(await ${PLAN}follow(${args})) + ">>";`, subagent);
 	const json = /<<(.*)>>/s.exec(said)?.[1];
 	assert.ok(json !== undefined, said);

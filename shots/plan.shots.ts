@@ -310,7 +310,7 @@ if (!has(() => tools.pedroklein__plan__plan__follow)) {
 	if (said.some(({ status }) => status === "fulfilled")) await tools.bash({ command: "sleep 12" });
 	return;
 }
-${call("follow", { template: "Review a big change", about: "Pull request 104" })}`;
+${call("follow", { template: "Review a big change", name: "Pull request 104", about: "Pull request 104" })}`;
 
 it("a big review that follows a template", async (t) => {
 	const at = await stage(t, "plan", { viewport: TALL });
