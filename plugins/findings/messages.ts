@@ -144,7 +144,7 @@ export const messages = findingsPlugin.messages({
 		commandPrText: "Review pull request #",
 		commandBig: "Several reviewers follow a plan",
 		commandBigText:
-			"Review what changed on this branch as a plan, with three subagents: does it work, is it safe, can it be less. They all report to one review. Wait for my choice, fix it, then look once more and stop.",
+			"Follow the plan template “Review a big change” for what changed on this branch. Without that template, use three subagents: does it work, is it safe, can it be less. They all report to one review. Wait for my choice, fix it, then look once more and stop.",
 		commandSecond: "Check the fixes once, then stop",
 		commandSecondText: "Look at the fixes once more. Report only what is new.",
 		commandSimplify: "Find code that can go",
