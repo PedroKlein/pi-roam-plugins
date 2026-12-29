@@ -37,16 +37,18 @@ A plugin you don't have also shows what it needs, looked up on the machine Pi ru
 **Start the tour** opens a practice session with a scripted agent that adds a sign-in page to a shop. A card above the
 message box says what to try, and a ring marks where. It goes to what is easy to miss:
 
-| Plugin   | What it shows                                                                                              |
-| -------- | ---------------------------------------------------------------------------------------------------------- |
-| Ask      | Have one option or the whole question explained, add a note to your choice, or let the agent decide.       |
-| Plan     | Open a step and leave a note there. The agent reads it before its next step.                               |
-| Guard    | Allow something for a while, or say no and what to do instead.                                             |
-| Annotate | Select words of an answer to correct them, or pinpoint a whole block.                                      |
-| ADHD     | Ask on the side without disturbing the agent, keep a message for later, and find it all again on the Desk. |
-| Tree     | Go back to a message and send it differently. Both ways stay.                                              |
+| Plugin   | What it shows                                                                                               |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
+| Ask      | Have an option explained, see it drawn beside the chat, add a note to your choice, or let the agent decide. |
+| Plan     | Open a step and leave a note there. The agent reads it before its next step.                                |
+| Guard    | Allow something for a while, or say no and what to do instead.                                              |
+| Annotate | Select words of an answer to correct them, or pinpoint a whole block.                                       |
+| ADHD     | Ask on the side without disturbing the agent, keep a message for later, and find it all again on the Desk.  |
+| Tree     | Go back to a message and send it differently. Both ways stay.                                               |
 
 ![The tour: a ring around the button that explains one option](images/explain.webp)
+
+![The tour at the drawings of both options, beside the question](images/compare.webp)
 
 Do what the card says, or press **Next** to only look. The names on the card jump to a plugin. **End the tour** and
 **Finish** delete the session and its folder.

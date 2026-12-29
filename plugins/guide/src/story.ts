@@ -31,8 +31,20 @@ const QUESTION: JsonObject = {
 	type: "single",
 	context: "Sign-in needs a place to keep who is logged in.",
 	options: [
-		{ label: "Postgres", description: "One more table in the database you already run.", recommended: true },
-		{ label: "Redis", description: "Fastest, and one more service to run." },
+		{
+			label: "Postgres",
+			description: "One more table in the database you already run.",
+			recommended: true,
+			picture: { diagram: "flowchart TD\n  B[Browser] --> S[Shop]\n  S -->|orders, sessions| P[(Postgres)]" },
+		},
+		{
+			label: "Redis",
+			description: "Fastest, and one more service to run.",
+			picture: {
+				diagram:
+					"flowchart TD\n  B[Browser] --> S[Shop]\n  S -->|orders| P[(Postgres)]\n  S -->|sessions| R[(Redis)]",
+			},
+		},
 	],
 };
 

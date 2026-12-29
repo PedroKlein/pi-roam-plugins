@@ -18,7 +18,7 @@ lets you try six of them in a practice session, and adds the ones you want.
 
 | Plugin | What it does |
 | --- | --- |
-| [Ask](plugins/ask/README.md) | Agents ask with a form and keep working until you answer. Have any option explained in private first. |
+| [Ask](plugins/ask/README.md) | Agents ask with a form and keep working until you answer. Have any option explained in private first, or see it as a diagram, file structure or sketch. |
 | [Plan](plugins/plan/README.md) | Agents keep a plan you can watch and change. Your steps arrive in the Inbox. |
 | [Tree](plugins/tree/README.md) | Go back to any message and send it differently. Keep every way in one tree and switch between them. |
 | [Annotate](plugins/annotate/README.md) | Mark up an agent's answer like a document and send all your notes in one message. |

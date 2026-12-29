@@ -1,7 +1,7 @@
 # Ask
 
 Agents ask with a form and keep working until you answer. You pick an option, add a note, or hand the choice back. If
-you don't know enough to choose, have it explained in private first.
+you don't know enough to choose, have it explained in private first, or see it drawn.
 
 ![An agent asks three questions in one form and writes the tests meanwhile](images/form.webp)
 

@@ -23,6 +23,15 @@ export const STOPS = [
 		],
 	},
 	{
+		id: "look",
+		plugin: "ask",
+		points: [
+			{ at: '[data-ask-pictures="all"] [data-ask-pick]', say: "pickThere", side: "left" },
+			{ at: '[data-ask-show="all"]', say: "compareBoth", side: "below" },
+			{ at: '[data-ask-details="Redis"]', say: "openDetails", side: "below" },
+		],
+	},
+	{
 		id: "choose",
 		plugin: "ask",
 		points: [
