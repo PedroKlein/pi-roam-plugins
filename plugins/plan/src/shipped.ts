@@ -4,8 +4,9 @@ import type { Template } from "../contract.ts";
 
 const FINDINGS =
 	"If you have the tool `pedroklein__findings__review__report`, a person chooses from what you give it, and sees nothing " +
-	"else: call it before you answer, with all you found, what you would leave too (with `leave`), or with an empty list. " +
-	"Every agent of this plan reports to the same review, your session's newest.";
+	"else: call it before you answer, with all that was found, what you would leave too, or with an empty list. Each " +
+	"finding needs `id`, `title`, `breaks` and `fixes` (`[{ title, lines }]`, at least one, also for one to leave), and " +
+	"may have `who`, `where`, `proof` and `leave`, the reason to leave it. When the call fails, correct it and call again.";
 
 export const SHIPPED: readonly { readonly id: string; readonly template: Template }[] = [
 	{
@@ -30,7 +31,8 @@ export const SHIPPED: readonly { readonly id: string; readonly template: Templat
 					detail:
 						"Say who really hits each thing you find; that an input is possible isn't enough. What nobody hits, or " +
 						"costs more to fix than it harms, is one to leave: name it as that, with the reason. Say how many lines a " +
-						`fix adds, in the smallest form that works. It is fine to find nothing. Change no code. ${FINDINGS} Don't start a review of your own.`,
+						"fix adds, in the smallest form that works. It is fine to find nothing. Change no code. Answer your " +
+						"findings in text only, also when you have a tool to report them: the next step joins them and reports.",
 					after: ["read"],
 					agents: {
 						parts: [
@@ -51,8 +53,8 @@ export const SHIPPED: readonly { readonly id: string; readonly template: Templat
 					title: "See each finding happen",
 					detail:
 						"Try to see each finding happen: write a test that fails, or give steps that show it. Leave no test or " +
-						"other change behind. Join findings that are the same. What you can't show, mark as one to leave and say " +
-						`so. ${FINDINGS} Report a finding again under its id, with its proof, and those that only stand in the answers before.`,
+						"other change behind. First join findings that are the same. What you can't show is one to leave. So is code " +
+						`that could go but harms nobody. ${FINDINGS} Report each joined finding once.`,
 					after: ["look"],
 					agents: {},
 				},
@@ -75,9 +77,8 @@ export const SHIPPED: readonly { readonly id: string; readonly template: Templat
 					id: "second",
 					title: "Second look, once",
 					detail:
-						"Look at the fixes only, for what they broke. Tell the person what is new, and don't fix it. If you have " +
-						"the tool `pedroklein__findings__review__report`, call it with `again: true`, also when nothing is new. " +
-						"Then mark this step done and stop, whatever you found.",
+						"Look at the fixes only, for what they broke. Tell the person what is new, and don't fix it. " +
+						`${FINDINGS} Give this call \`again: true\`. Then mark this step done and stop, whatever you found.`,
 					after: ["fix"],
 				},
 			],

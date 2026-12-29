@@ -76,7 +76,7 @@ rest itself, as in any plan.
 
 ![A review that follows a template: three subagents look from a side each](images/follow.webp)
 
-With the Findings plugin, the reviewers put what they found on one list, and you choose there.
+With the Findings plugin, what they found stands on one list, and you choose there.
 
 **Save as template** on a finished plan keeps its steps for the next time, under the plan's name. Everyone in this Pi can
 use it, and so can their agents. Only you can remove it. Notes, results, names of people and skipped steps stay behind.
