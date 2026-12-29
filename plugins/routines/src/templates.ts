@@ -78,10 +78,10 @@ export const SHIPPED: readonly Template[] = [
 				kind: "agent",
 				name: "Plan",
 				prompt:
-					"What started this run names an issue of {{repo}}; when it doesn't, take the newest open one with the label " +
-					"`build`. Read it with `gh issue view --repo {{repo}}`, and the code it is about. Write a " +
-					"short plan: what changes, in which files, and how a test shows that it works. Give the plan as your report. " +
-					"Change nothing.",
+					"Take the issue of {{repo}} that `<what-started-this>` names below. Without such a part a person started this by " +
+					"hand: take the one of `gh issue list --repo {{repo}} --label build --limit 1`. Read it with `gh issue view " +
+					"--repo {{repo}}`, and the code it is about. Write a short plan: what changes, in which files, and how a test " +
+					"shows that it works. Give the plan as your report. Change nothing.",
 			},
 			{ kind: "approval", name: "Is the plan right?", back: "Plan" },
 			{
