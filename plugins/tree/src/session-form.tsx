@@ -57,7 +57,11 @@ export function SessionForm({ chat: { session, main, held }, node, onClose }: Se
 			{
 				kind: SessionWorkspace.name,
 				name,
-				input: { model: running.model, location: location === null ? null : { kind: "folder", location } },
+				input: {
+					model: running.model,
+					location: location === null ? null : { kind: "folder", location },
+					...(info?.present === true && info.private ? { shared: false } : {}),
+				},
 			},
 			context,
 		);

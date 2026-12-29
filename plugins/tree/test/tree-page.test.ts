@@ -5,7 +5,15 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { afterEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, sessionOf, uuidv7, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	BACKGROUND_CONTEXT as context,
+	sessionOf,
+	until,
+	uuidv7,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -123,6 +131,33 @@ it("opens a chat longer than a page may send at once as a new session", { skip: 
 	assert.deepEqual(server.errors, []);
 });
 
+it("keeps the copy of a private session private", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await chat();
+	const boss = await server.client(await owner(server, context), context);
+	const source = await shownWorkspace(browser);
+
+	await boss.root(async (ctx) => {
+		await withTicks(await ctx.get(Workspace, { workspace: source }), "share")?.setPrivate({ private: true }, ctx);
+	}, context);
+
+	await openTree(browser);
+	await pick(browser, "Go with Postgres", "session");
+	await press(browser, "Open session");
+	await browser.wait(`!location.pathname.includes(${JSON.stringify(source)})`);
+	const copy = await shownWorkspace(browser);
+
+	const info = await boss.root(async (ctx) => {
+		const held = withTicks(await ctx.get(Workspace, { workspace: copy }), "present");
+		assert.ok(held !== undefined);
+
+		return until(held.info, (now) => now.name === "Go with Postgres", ctx);
+	}, context);
+
+	assert.equal(info.present && info.private, true);
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
 it("shows the tree to someone who may only read, with nothing to press", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await chat("Ada");
 	await openTree(browser);
@@ -204,6 +239,9 @@ async function say(browser: Browser, text: string, answer: string): Promise<void
 	await reads(browser, "body", text);
 	await reads(browser, "body", answer);
 }
+
+const shownWorkspace = async (browser: Browser): Promise<WorkspaceId> =>
+	(await browser.evaluate<string>("location.pathname")).split("/").at(-1) as WorkspaceId;
 
 async function openTree(browser: Browser): Promise<void> {
 	await browser.click('button[aria-label="Add a view"]');
