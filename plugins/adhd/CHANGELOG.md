@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0]
+
+- Focus on one goal: it takes the place of the sidebar, with small steps and a time if you want one.
+- The other sessions are parked with a note each, of what you wanted there and where it stands. Afterwards you pick them
+  up one at a time.
+- While Pi works, a line offers something to do for the same goal, or a rest with a sound at the end.
+
 ## [0.1.0]
 
 - Ask about a session in a tab beside it while its agent works, from ⌘J, ⌘K, selected text or the + menu.

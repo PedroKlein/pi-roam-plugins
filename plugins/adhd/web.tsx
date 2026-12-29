@@ -1,6 +1,6 @@
 // The plugin on the page: the side chat's tab, its line in the main chat's message box, its commands, the row under its
 // answers, the notes above the message box and in their tab, the Desk,
-// and quick capture.
+// Focus and quick capture.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { ChatBubbleIcon, Components, componentOf, KeepIcon } from "@earendil-works/pi-roam/v1/web";
 import {
@@ -17,6 +17,7 @@ import { AnswerFoot } from "./src/answer-foot.tsx";
 import { quickCapture } from "./src/capture.tsx";
 import { SideCommands, sideCommands } from "./src/commands.tsx";
 import { deskOverPage } from "./src/desk-row.tsx";
+import { focusOverPage } from "./src/focus.tsx";
 import { LaterButton, LaterStrip } from "./src/later.tsx";
 import { NewsLine } from "./src/news.tsx";
 import { NotesTab } from "./src/notes-pane.tsx";
@@ -49,6 +50,7 @@ export default defineFacet((_host, self) => {
 	entryRenderer(self, News, NewsLine);
 	sideCommands(self);
 	deskOverPage(self);
+	focusOverPage(self);
 	quickCapture(self);
 	self.contribute(Translations, messages.translations);
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.1]
+
+- Pets stay away during a focus in ADHD, and come back after it.
+
 ## [0.9.0]
 
 - Put a pet away and bring it back. It keeps its look, memory, tricks and settings, and does nothing meanwhile.

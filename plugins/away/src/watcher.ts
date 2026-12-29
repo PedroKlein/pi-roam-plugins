@@ -41,6 +41,7 @@ import {
 	Sessions,
 } from "../contract.ts";
 import { Keeper } from "./awake.ts";
+import { Focusing, focusEnds } from "./focusing.ts";
 import type { Alert, Helper } from "./helper.ts";
 import { type QuickAnswer, quickAnswers } from "./quick-answers.ts";
 import { type Ended, isMuted, Runs, workingIn } from "./runs.ts";
@@ -116,7 +117,7 @@ class Watcher {
 		}, CHECK_MS);
 
 		try {
-			await Promise.all(PREFERENCES.map(async (preference) => this.#followSetting(preference)));
+			await Promise.all([...PREFERENCES, Focusing].map(async (preference) => this.#followSetting(preference)));
 			await this.#followLooking();
 			await this.#followSessions();
 			await this.#followRequests();
@@ -287,7 +288,12 @@ class Watcher {
 		const least = runs === "long" ? LONG_RUN_MS : 0;
 
 		const unseen = ended.filter(
-			(run) => runs !== "none" && run.ms >= least && !isMuted(this.#rowOf(run.session)) && !this.#hasSeen(run),
+			(run) =>
+				runs !== "none" &&
+				run.ms >= least &&
+				!isMuted(this.#rowOf(run.session)) &&
+				!this.#isLeftOut(run.session) &&
+				!this.#hasSeen(run),
 		);
 
 		if (this.#setting(AskAlerts)) {
@@ -308,7 +314,19 @@ class Watcher {
 	}
 
 	#isQuiet({ workspace }: RequestRow): boolean {
-		return this.#looking.includes(INBOX) || this.#looking.includes(workspace) || isMuted(this.#rowOf(workspace));
+		return (
+			this.#looking.includes(INBOX) ||
+			this.#looking.includes(workspace) ||
+			this.#isLeftOut(workspace) ||
+			isMuted(this.#rowOf(workspace))
+		);
+	}
+
+	/** Whether the owner focuses on other sessions: ADHD tells of this one once they are back. */
+	#isLeftOut(session: WorkspaceId): boolean {
+		const focus = this.#setting(Focusing);
+
+		return focusEnds(focus) > Date.now() && focus?.sessions.some((each) => each === session) !== true;
 	}
 
 	/**

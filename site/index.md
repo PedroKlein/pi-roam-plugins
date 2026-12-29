@@ -27,7 +27,7 @@ try six of them in a practice session, and adds the ones you want.
 <a href="./mockups"><img src="../plugins/mockups/images/large.webp" alt=""><strong>Mockups</strong><span>Screens the agent draws before building them, to comment on, pick from and press through together.</span></a>
 <a href="./tree"><img src="../plugins/tree/images/tree.webp" alt=""><strong>Tree</strong><span>Every branch of a chat, to go back to, try again and switch between.</span></a>
 <a href="./annotate"><img src="../plugins/annotate/images/notes.webp" alt=""><strong>Annotate</strong><span>Mark up an agent's answer and send all your notes at once.</span></a>
-<a href="./adhd"><img src="../plugins/adhd/images/side.webp" alt=""><strong>ADHD</strong><span>Ask on the side, write anything down and find it on one Desk, and read where you were.</span></a>
+<a href="./adhd"><img src="../plugins/adhd/images/side.webp" alt=""><strong>ADHD</strong><span>Ask on the side, write anything down and find it on one Desk, and focus on one goal while the rest waits.</span></a>
 </div>
 
 ## Let agents work, safely

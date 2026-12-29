@@ -308,7 +308,7 @@ export const messages = guidePlugin.messages({
 			"Write it down with one shortcut, or ask about it in a side chat. The agent sees none of it until you send it.",
 		adhdGood1: "A question for you, not a new task for the agent",
 		adhdGood2: "Your next message, written too early",
-		adhdGood3: "Reading where you were when you come back",
+		adhdGood3: "Finishing one thing while the other sessions wait, each with a note of where you were",
 		adhdLimit: "The shortcut works inside Pi Roam only. The side chat and “Where was I?” cost small model requests.",
 		adhdAlt: "A side chat beside the session, while the agent goes on",
 		guardName: "Guard",
