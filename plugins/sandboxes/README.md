@@ -65,7 +65,7 @@ Open **Sandbox** in Pi's settings. You can add more sandboxes, in any place, for
 | Start | A script that runs each time a sandbox starts, in the folder of the code, for what has to be running. |
 | Also copy | Files git ignores that the code needs, such as `.env.test`. The agent can read them. |
 | Limits | CPUs and memory of each session, and after how many quiet minutes it stops. |
-| Code | Whether sessions may start on a copy of a folder of This device, whether their work comes back by itself each time they stop, and who may bring it back. |
+| Code | Whether sessions may start on a copy of a folder of This device, whether their work comes back by itself each time they stop, and whether people without access to This device may do both. |
 
 **Try it** prepares the image and shows what went wrong, before you save. A change is for new sessions: those you have keep
 what they started with.
@@ -97,8 +97,8 @@ A default can be changed for a single session. To rule that out, choose the sand
 place, then **Disable here** on This device. Other choices are refused, and a session whose sandbox can't start can't
 run anything. Editors of the place can enable This device again.
 
-Bringing work back needs access to This device. For such a place, switch on **Everyone who works in a session may bring
-its work back** in the sandbox's settings.
+Copying a folder and bringing work back need access to This device. For such a place, switch on **People without access
+to This device may copy its folders and bring work back too** in the sandbox's settings, or leave copying off.
 
 ## Routines in a sandbox
 
@@ -125,10 +125,11 @@ git branch rescued refs/sandbox/kept/<session>
 
 ## With several people
 
-- Whoever may use a sandbox can copy any Git repository of This device into it. To allow someone a sandbox but not your
-  repositories, make one with **Code** switched off. Each session then starts empty.
-- Making a sandbox that copies needs access to This device. So does bringing work back, unless the sandbox's settings
-  allow it to everyone who works in the session.
+- Only people who may use This device can start on a copy of its folders, or bring work back, unless the sandbox's
+  settings allow it to everyone. Making a sandbox that copies needs that access too.
+- Everyone who may use a sandbox that copies can see the names of the folders and files of This device while they pick
+  one. To hide those too, make a sandbox with **Code** switched off. Each session then starts empty.
+- A session that an agent or a plugin starts counts as started by you, the owner of Pi.
 - Everyone who can read the session sees what the sandbox has.
 
 ## What other plugins put in

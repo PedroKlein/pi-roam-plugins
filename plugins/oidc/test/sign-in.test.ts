@@ -44,10 +44,13 @@ it("reads groups at userinfo when the ID token has none", async (t) => {
 	assert.equal((await roam.signIn("staff", "eve")).status, 403);
 });
 
-it("says so when a provider sends no groups", async (t) => {
+it("names the groups that may enter when a provider sends none, as some do for people in no group", async (t) => {
 	const { staff, roam } = await one(t);
 	staff.accounts.set("ana", { name: "Ana Souza" });
-	assert.match((await roam.signIn("staff", "ana")).problem ?? "", /didn't say which groups/);
+	const refused = await roam.signIn("staff", "ana");
+	assert.equal(refused.status, 403);
+	assert.match(refused.problem ?? "", /named no group/);
+	assert.deepEqual(refused.groups, ["Platform"]);
 });
 
 it("keeps people of two providers apart", async (t) => {

@@ -10,7 +10,9 @@ import {
 	PersonId,
 	Server,
 	str,
+	ThingId,
 	union,
+	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { messages } from "./messages.ts";
 import { oidcPlugin } from "./plugin.ts";
@@ -73,6 +75,22 @@ export const OidcMode = oidcPlugin.remote("mode", {
 	hostAddress: () => Server(),
 	admission: obj({}),
 	state: { active: bool() },
+});
+
+/** What the agents at a place may do on This device, for whoever is there. */
+export const AgentsDevice = oidcPlugin.remote("agents-device", {
+	version: 1,
+	params: { workspace: WorkspaceId },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: {
+		/** This device, to tell whether a session works there. */
+		device: ThingId,
+		/** Whether agents lose it once others may write to them. */
+		atRisk: bool(),
+		/** Whether the agents of this session have lost it. */
+		lost: bool(),
+	},
 });
 
 /** Where a browser keeps, for its tab, the page that a sign-in leads back to. */

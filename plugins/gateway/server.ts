@@ -2,11 +2,13 @@
 // request's next route, authorized by the provider itself as the session's agents.
 import {
 	arr,
+	type Ctx,
 	constant,
 	defineFacet,
 	invalid,
 	type JsonValue,
 	type KindName,
+	type PiRoamPrincipal,
 	PluginError,
 } from "@earendil-works/pi-roam/v1";
 import {
@@ -36,6 +38,7 @@ import {
 	withProvider,
 	withProviderFields,
 } from "./src/setup.ts";
+import { checkThisDevice } from "./src/this-device.ts";
 
 /** How long a provider that is failing for now rests, unless its answer says. */
 const TRANSIENT_REST_MS = 60_000;
@@ -57,7 +60,7 @@ export default defineFacet((host, self) => {
 	thingServer(host, GatewayKind, {
 		policy: { restrict: {} },
 		values: [SetupValue, RestingValue, PromptCacheValue, FileValue],
-		implement: ({ thing, workspace, self: object }) => {
+		implement: ({ thing, workspace, caller, self: object }) => {
 			const setup = SetupValue.at(object, thing);
 			const resting = RestingValue.at(object, thing);
 			const promptCache = PromptCacheValue.at(object, thing);
@@ -68,7 +71,14 @@ export default defineFacet((host, self) => {
 			const runtime = object.registry(ServerRuntime);
 			const file = FileValue.at(object, thing);
 			const fileNow = object.derive([file.value], ([{ path, missing, problem }]) => ({ path, missing, problem }));
-			const held = { gateway: thing, setup, file, host: () => runtime.value.host };
+
+			const held = {
+				gateway: thing,
+				setup,
+				file,
+				host: () => runtime.value.host,
+				checkDevice: async (ctx: Ctx<PiRoamPrincipal>) => checkThisDevice(workspace, caller, ctx),
+			};
 
 			const untilOf = (provider: ProviderId, failure: Failure, now: number) => {
 				if (failure.kind === "limit") {

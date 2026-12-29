@@ -8,8 +8,16 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Nineteen plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
-[Install a plugin](/install#install-a-plugin)
+Twenty plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
+
+**New here? [Install](/install#install-a-plugin) [Guide](/guide) first.** It shows what each of the others is for, lets you
+try some in a demo, and adds the ones you want.
+
+## Start here
+
+<div class="plugins">
+<a href="./guide"><img src="../plugins/guide/images/demo.webp" alt=""><strong>Guide</strong><span>Shows what the others are for, plays a demo and adds the ones you miss.</span></a>
+</div>
 
 ## Decide and steer
 

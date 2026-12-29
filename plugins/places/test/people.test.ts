@@ -46,7 +46,7 @@ beforeEach(async () => {
 
 afterEach(async () => t.close(context));
 
-it("lets Participants change the repo list, and only Editors search this machine and clone", async () => {
+it("lets Participants change connections, and only Editors change the repos, search this machine and clone", async () => {
 	const may = async (who: Person): Promise<{ edit: boolean; find: boolean }> =>
 		as(who, async (ctx) => {
 			const held = await ctx.get(ReposKind.contract, { workspace, thing: repos });

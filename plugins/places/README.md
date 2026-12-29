@@ -89,12 +89,12 @@ long chat that hands the work to other sessions.
   **Edit** opens it to type in: several people can at once, each edit kept as it is made, and an agent's rewrite keeps
   what others changed since it read the text.
 - **Repos**: identities (`host/owner/repo`), resolved by the [`repos` CLI](https://github.com/PedroKlein/tools). The
-  page's **Add** searches local repos and, with `repos search --remote`, your and your orgs' repos on every account `gh`
-  is signed in to, and takes a pasted URL; a repo that isn't local is cloned with `repos resolve --clone`. A new
+  page's **Add** searches local repos, those [other plugins offer](#offer-repos-from-your-plugin) and, with
+  `repos search --remote`, your and your orgs' repos on every account `gh` is signed in to, and takes a pasted URL. A
+  repo from GitHub or a URL is cloned with `repos resolve --clone`; one that another plugin offers is only listed. A new
   workstream's sessions start in its first local repo's default-branch worktree, or in
-  [the repo the message names](#start-in-the-right-repo). **Add** needs Editor, as it reaches this machine and your
-  GitHub accounts; Participants can remove repos and change connections. Agents can do both, so a Participant can still
-  ask one.
+  [the repo the message names](#start-in-the-right-repo). Adding and removing need Editor; Participants can change
+  connections. Agents change repos only where they may use This device: in a sandbox they can't, and ask you to.
 - **References**: repos the workstream reads but doesn't change (an API, a library, docs), each with a reason; listed
   with their local folders, cloned when an agent adds one. A profile's `place.json` references reach every session
   below it. For code that a repo depends on, whoever works on it, use the [Repos](../repos/README.md) plugin.
@@ -170,18 +170,44 @@ One switchable set, under *Agent tools* in a place's Settings (`pedroklein__plac
 | `search` | Searches every workstream (name, path, repos, memory), also those the session isn't in. Read only |
 | `read` | Reads one workstream whole |
 | `remember` | Rewrites the session's workstream memory |
-| `track` / `untrack` | Adds (cloning if needed) or removes a repo of the session's workstream |
+| `track` / `untrack` | Adds (cloning if needed) or removes a repo of the session's workstream. Needs This device |
 | `reference` / `unreference` | Adds (cloning if needed, with a reason) or removes a reference of the session's workstream: a repo, a page, or another workstream |
 | `connect` / `disconnect` | Adds or removes a connection between repos of the session's workstream |
 | `import` / `export` | Makes or updates places from a folder of `place.json` files; writes a place as one |
 
 Agents can also make places: `pedroklein__places__profile__make`, `pedroklein__places__workstream__make`.
 
+## Offer repos from your plugin
+
+A plugin that knows of repos, such as those of your team's GitHub app, can offer them in **Add**. Its group carries its
+name, and its error when it can't answer within 10 seconds.
+
+![Add a repo: one on this device, and two that another plugin offers](images/add-repo.webp)
+
+An Editor who can't use This device can add these too, as nothing is cloned. Your `find` gets who is searching in
+`ctx.principal`: return only what they may know of.
+
+As with every plugin, copy the contract instead of importing this one: `RepoSources`, a registry, and
+`WorkstreamRepos`, a server-only `local`, both in [contract.server.ts](https://github.com/PedroKlein/pi-roam-plugins/blob/main/plugins/places/contract.server.ts).
+[testing/repo-sources](https://github.com/PedroKlein/pi-roam-plugins/blob/main/testing/repo-sources/server.ts) is a small example.
+
+```ts
+contribute(host, myPlugin.id("repos"), (self) => {
+	self.contribute(RepoSources, {
+		name: "Northwind GitHub",
+		find: async (query, ctx) => [{ identity: "github.com/northwind/payments-api", description: "Charges" }],
+	});
+});
+```
+
+`WorkstreamRepos` answers which repos a session's workstream has (`of`), and those of every workstream (`all`), for a
+plugin that gives a session access to its repos. It checks nobody's role: keep it to your server code.
+
 ## Limits
 
 - `repos` (which uses `gh` for GitHub) and the config folder are read on the Pi's own machine (This device). Choosing a
-  config folder, importing, exporting and searching GitHub need Use on it. People and agents without it can still name
-  repos: these are listed, but not cloned. With a sandbox that lists This device's folders, people can start sessions in the
+  config folder, importing, exporting and searching GitHub need Use on it. Editors without it can still add a repo by its
+  URL or from another plugin: it is listed, but not cloned. With a sandbox that lists This device's folders, people can start sessions in the
   workstream's repos that are already there.
 - The index answers only places the caller may see, with their current names. A session's agents are present only in
   their session, so for them it answers every place outside a Private one, and the places their session sits in.

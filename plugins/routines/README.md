@@ -108,7 +108,7 @@ The routine's page shows how far a run is, and each step opens its session. A ru
 you change the routine meanwhile. Limits on time and cost are for the whole run, so give one with many steps more of both.
 
 The template **Build an issue** has all of this: put the label `build` on an issue, say yes to the plan, and find the tested
-and reviewed work on a branch. It never pushes.
+and reviewed work on a branch. It never pushes. **Run now** takes the newest open issue with that label.
 
 ## Hear what came out
 

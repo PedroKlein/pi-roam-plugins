@@ -175,7 +175,9 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 			const { making, source, filled } = box;
 
 			if (source !== "" && !making.copies) {
-				throw new Error(`${box.name} doesn't start from folders of This device`);
+				throw new Error(
+					`${box.name} can't copy a folder of This device here: its settings don't let it, or not for people without access to This device`,
+				);
 			}
 
 			const from = filled ? undefined : await checkout(box);
