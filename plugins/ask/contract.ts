@@ -37,7 +37,12 @@ const ListedFile = obj({
 		"Its path from the top of what you show, with / between folders. A folder's own line ends with /; folders on the " +
 			"way to a file need none.",
 	),
-	change: opt(described(oneOf("new", "moved", "changed", "removed"), "Leave out for what stays as it is.")),
+	change: opt(
+		described(
+			oneOf("new", "moved", "changed", "removed"),
+			"Leave out for what stays as it is. Say in the note where a moved file was.",
+		),
+	),
 	note: opt(described(str({ max: 120 }), "A few words on it: what goes in the folder, where a file came from.")),
 });
 

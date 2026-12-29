@@ -379,6 +379,9 @@
 }
 
 .files .file {
+	flex-wrap: wrap;
+	row-gap: 0;
+	block-size: auto;
 	cursor: default;
 }
 
@@ -400,17 +403,23 @@
 }
 
 .fileNote {
-	flex: 1 10 0;
-	min-width: 0;
-	overflow: hidden;
+	flex: 0 0 100%;
+	order: 1;
+	box-sizing: border-box;
+	padding-inline-start: calc(
+		var(--file-tree-indent) +
+		2 *
+		(var(--semantic-dimension-size-x-small) + var(--semantic-dimension-space-control-gap-large))
+	);
+	overflow-wrap: anywhere;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	white-space: normal;
 }
 
 .fileChange {
 	flex: none;
+	margin-inline-start: auto;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 }

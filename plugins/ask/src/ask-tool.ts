@@ -28,8 +28,9 @@ export const askTool: CodeModeTool = defineTool({
 		"turn. Never act on a guess of an answer that is still open. Ask questions that belong together in one call, and " +
 		"unrelated ones in calls of their own, so each can be answered when the person is ready. People can always write " +
 		'an answer of their own, so add no "Other" option. Put long analysis in your message before the call, not in the ' +
-		"form. A choice about how files are organised, how parts connect or what a screen shows gets a picture on each " +
-		"option. When someone wants an option changed, withdraw the form and ask again with the change. No longer need an " +
+		"form, and don't list the options again after it: that pushes the form out of sight. Give each option a picture " +
+		"when the choice is about how code is organised (files), where data lives or how parts connect (diagram), or what " +
+		"a screen shows (wireframe). When someone wants an option changed, withdraw the form and ask again with the change. No longer need an " +
 		"answer? pi__things__workspace__withdraw({ request }).",
 	parameters: obj({
 		questions: described(arr(Question, { min: 1, max: 10 }), "The form's questions, the most important first."),

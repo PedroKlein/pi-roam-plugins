@@ -86,9 +86,7 @@ function FileRow({ node: { name, change, note, children } }: { readonly node: Fi
 		<FileTree.Item className={styles["file"]} data-change={change} data-folder={children !== undefined}>
 			<FileTree.ItemIcon />
 			<FileTree.ItemLabel>{name}</FileTree.ItemLabel>
-			<span className={styles["fileNote"]} title={note}>
-				{note}
-			</span>
+			{note === undefined ? null : <span className={styles["fileNote"]}>{note}</span>}
 			{change === undefined ? null : (
 				<span className={styles["fileChange"]} data-change={change}>
 					{t(change)}
