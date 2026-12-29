@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Other plugins can offer repos in **Add**, each in a group with the plugin's name, and learn on the server which repos a
+  session's workstream has ([how](README.md#offer-repos-from-your-plugin)). An Editor without This device can add these.
+- Adding and removing repos need Editor, also by calling the server directly; a Participant could do both there. Agents
+  without This device can't change the list any more. The Repos kind goes to version 5.
 - **Starts in** also offers the workstream's repos that are only on GitHub, cloned when the session starts, and finds
   others to add.
 - With the [Sandboxes](../sandboxes/README.md) plugin, **Runs on** below a workstream's message box says whether the

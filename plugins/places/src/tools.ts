@@ -106,8 +106,8 @@ function track(): CodeModeTool {
 		name: agentTool(ToolsKind.name, "track"),
 		description:
 			"Adds `repo` (a URL or host/owner/repo) to your workstream's repos, cloning it with `repos clone` if it " +
-			"isn't on this machine. Answers `{ path }`, its folder: empty, and nothing cloned, when your session may not " +
-			"use Pi's machine.",
+			"isn't on this machine. Answers `{ path }`, its folder. Refused when your session may not use Pi's machine: " +
+			"then an Editor of the workstream has to add it.",
 		parameters: obj({ repo: described(str({ min: 3, max: 500 }), "A repo URL or host/owner/repo.") }),
 		structuredOutputSchema: obj({ path: str() }),
 		execute: async ({ repo }, _api, context) =>
@@ -123,12 +123,14 @@ function track(): CodeModeTool {
 function untrack(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "untrack"),
-		description: "Removes `repo` (host/owner/repo) from your workstream's repos; its folder stays. Answers `{}`.",
+		description:
+			"Removes `repo` (host/owner/repo) from your workstream's repos; its folder stays. Refused when your session may " +
+			"not use Pi's machine: then an Editor of the workstream has to. Answers `{}`.",
 		parameters: obj({ repo: RepoIdentity }),
 		structuredOutputSchema: obj({}),
 		execute: async ({ repo }, _api, context) => {
 			await chord(
-				async (ctx) => (await getThingWith(ReposKind, need(held.repos), "edit", ctx)).remove({ repo }, ctx),
+				async (ctx) => (await getThingWith(ReposKind, need(held.repos), "find", ctx)).remove({ repo }, ctx),
 				context,
 			);
 

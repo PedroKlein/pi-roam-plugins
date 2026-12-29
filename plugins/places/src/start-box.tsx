@@ -174,14 +174,13 @@ function RepoStart({
 		}
 	};
 
-	const pickAdded = async (path: string): Promise<void> => {
+	const pickAdded = async (repo: string): Promise<void> => {
 		const result = await overlap(async (ctx) => find.local({ query: "" }, ctx));
 		sheet.close();
 
 		if (result.kind === "done") {
 			setLocal(result.value);
-			const added = result.value.find((each) => each.path === path);
-			setPick(added === undefined ? undefined : { repo: added.identity });
+			setPick({ repo });
 		}
 	};
 
@@ -279,7 +278,7 @@ function RepoStart({
 						<AddRepoSheet
 							find={find}
 							held={held}
-							onAdded={(path) => void pickAdded(path)}
+							onAdded={(repo) => void pickAdded(repo)}
 							onClose={() => {
 								sheet.close();
 							}}

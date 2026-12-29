@@ -27,6 +27,7 @@ import { placedLocation } from "@earendil-works/pi-roam/v1/server/environments";
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { type SessionDefaults, SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
+import { RepoSources } from "./contract.server.ts";
 import {
 	ConfigKind,
 	IndexKind,
@@ -47,6 +48,7 @@ import { identityOf } from "./src/identity.ts";
 import { joinsAt, joinsOf, type PlaceNode } from "./src/joins.ts";
 import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
 import { MemoryTexts } from "./src/memory-text.ts";
+import { offeredRepos, serveOffered } from "./src/offered.ts";
 import { fingerprintOf, instructionsItem, parsePlaceFile, type WantedLink } from "./src/place-file.ts";
 import { livePlace, server } from "./src/roam.ts";
 import { isSandbox, reposInSandboxes } from "./src/sandbox.ts";
@@ -70,6 +72,7 @@ const ToolSwitches = placesPlugin.thingValue(ToolsKind, "switches", {
 
 export default defineFacet((host) => {
 	serveStore(host);
+	serveOffered(host);
 	serveToolSwitches(host, ToolsKind, TOOL_SWITCHES, ToolSwitches);
 
 	workspaceServer(host, Profile, {
@@ -249,6 +252,7 @@ export default defineFacet((host) => {
 			});
 		},
 		implement: ({ thing, workspace, caller, self }) => {
+			const sources = self.registry(RepoSources);
 			const store = self.get(PlacesStore, {});
 			const row = self.liveQuery(store.repoLists.one, { thing }, { first: 1 });
 			const repos = self.derive([row], ([{ rows }]) => rows[0]?.repos ?? []);
@@ -287,6 +291,13 @@ export default defineFacet((host) => {
 
 			const withRepo = (repo: string) => (all: readonly string[]) =>
 				all.includes(repo) ? [...all] : [...all, repo];
+
+			/** Refuses agents that may not use This device: anyone who writes to them could change the list through them. */
+			const checkMayChange = async (ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
+				if (caller.kind === "agent" && !(await mayUseThisDevice(workspace, caller, ctx))) {
+					throw invalid("args", "Only an Editor changes this workstream's repos. Ask one to do it on its page.");
+				}
+			};
 
 			/** Clones `repo` for someone who may use This device; for others, whose agents work elsewhere, `""`. */
 			const cloned = async (repo: string, ctx: Ctx<PiRoamPrincipal>): Promise<string> =>
@@ -338,8 +349,16 @@ export default defineFacet((host) => {
 				disconnect: async (link, ctx) =>
 					setLinks({ connections: connections.value.filter((c) => !sameLink(c, link)) }, ctx),
 				setLinks: async (wanted, ctx) => setLinks(wanted, ctx),
-				add: async ({ repo }, ctx) => change(withRepo(repo), ctx),
-				remove: async ({ repo }, ctx) => change((all) => all.filter((r) => r !== repo), ctx),
+				add: async ({ repo }, ctx) => {
+					await checkMayChange(ctx);
+
+					return change(withRepo(repo), ctx);
+				},
+				remove: async ({ repo }, ctx) => {
+					await checkMayChange(ctx);
+
+					return change((all) => all.filter((r) => r !== repo), ctx);
+				},
 				local: async ({ query }, ctx) => {
 					if (!(await mayUseThisDevice(workspace, caller, ctx))) {
 						return caller.kind === "person" ? reposInSandboxes(workspace, repos.value, caller, ctx) : [];
@@ -357,7 +376,12 @@ export default defineFacet((host) => {
 
 					return remoteRepos(query);
 				},
+				offered: async ({ query }, ctx) => ({
+					device: await mayUseThisDevice(workspace, caller, ctx),
+					sources: query.length < 2 ? [] : await offeredRepos(sources.value, query, ctx),
+				}),
 				clone: async ({ repo: given }, ctx) => {
+					await checkMayChange(ctx);
 					const repo = identityOf(given);
 
 					if (repo === undefined) {
