@@ -39,7 +39,8 @@ const LINK = {
 	title: "A moved link goes unnoticed",
 	who: "You, when Stow links the file again",
 	breaks: "Changes to the file do nothing until Pi restarts",
-	where: { file: "settings.ts", line: 2 },
+	file: "settings.ts",
+	line: 2,
 	fixes: [
 		{ title: "Look at the file once a second", lines: 20 },
 		{ title: "Watch every folder on the way", lines: 140 },
@@ -49,8 +50,8 @@ const LINK = {
 const FOLDER = {
 	id: "folder-gone",
 	title: "The folder disappears while Pi runs",
-	breaks: "The file can't be read",
-	where: { file: "settings.ts" },
+	breaks: "The file can't be read, as agents say at length. ".repeat(12),
+	file: "settings.ts",
 	fixes: [{ title: "Watch the parent folder", lines: 120 }],
 	leave: "Nobody deletes their dotfiles folder",
 };
@@ -111,17 +112,17 @@ describe("a review", () => {
 	it("lets only people choose, and the agent fix only what they chose", async () => {
 		await run(start());
 		await run(report([LINK, FOLDER]));
-		assert.match(await refused(call("fixed", { finding: "moved-link", lines: 12 })), /Nobody chose to fix/);
+		assert.match(await refused(call("fixed", { id: "moved-link", lines: 12 })), /Nobody chose to fix/);
 
 		assert.deepEqual(idsOf(await decide(async (can, ctx) => can.settle({}, ctx))), ["moved-link"]);
-		assert.match(await refused(call("fixed", { finding: "folder-gone", lines: 12 })), /Nobody chose to fix/);
+		assert.match(await refused(call("fixed", { id: "folder-gone", lines: 12 })), /Nobody chose to fix/);
 
 		assert.match(
 			await promptAfter(),
 			/- moved-link: A moved link goes unnoticed \(settings\.ts:2\)\. Fix: Look at the file once a second, about 20 lines\./,
 		);
 
-		assert.equal((await run(call("fixed", { finding: "moved-link", lines: 64 })))["said"], 20);
+		assert.equal((await run(call("fixed", { id: "moved-link", lines: 64 })))["said"], 20);
 		assert.doesNotMatch(await promptAfter(), /moved-link/);
 		assert.equal((await seen()).memory.fixed, 1);
 	});
@@ -163,7 +164,7 @@ describe("a review", () => {
 		await run(report([LINK]));
 		assert.match(await refused(report([FOLDER], { again: true })), /People still choose/);
 		await decide(async (can, ctx) => can.settle({}, ctx));
-		await run(call("fixed", { finding: "moved-link", lines: 64 }));
+		await run(call("fixed", { id: "moved-link", lines: 64 }));
 		await run(report([{ ...FOLDER, from: "moved-link" }], { again: true }));
 
 		const { review } = await seen();

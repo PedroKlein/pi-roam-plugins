@@ -22,7 +22,8 @@ import { findingsPlugin } from "./plugin.ts";
 export const FINDINGS_MAX = 100;
 
 export const Title = str({ min: 1, max: 120 });
-const Line = str({ min: 1, max: 300 });
+const Line = str({ min: 1, max: 1000 });
+const Short = str({ min: 1, max: 300 });
 const Lines = int({ min: -100_000, max: 100_000 });
 
 export const RepoName = str({ min: 1, max: 300 });
@@ -31,11 +32,9 @@ export const FindingId = str({ min: 1, max: 60, pattern: "^[a-z0-9]+(-[a-z0-9]+)
 
 const Risk = oneOf("security", "data", "undo");
 
-const Where = obj({ file: str({ min: 1, max: 1000 }), line: opt(int({ min: 1 })) });
-
 const Fix = obj({
-	title: described(Title, "What the fix does, in at most 120 characters."),
-	about: opt(described(Line, "What speaks for it or against it, in at most 300 characters.")),
+	title: described(Short, "What the fix does, in a few words."),
+	about: opt(described(Line, "What speaks for it or against it, in one line.")),
 	lines: described(
 		Lines,
 		"Your estimate of the source lines it adds over all files, less those it removes, tests left out. May be below 0.",
@@ -45,24 +44,23 @@ const Fix = obj({
 /** A way to fix a finding. */
 export type Fix = Static<typeof Fix>;
 
-const Proof = obj({
-	kind: described(oneOf("test", "steps"), "`test`: a test that fails now. `steps`: what to do to see it."),
-	text: described(str({ min: 1, max: 4000 }), "The steps, and what came out against what should have."),
-});
-
 const SAID = {
 	id: described(FindingId, "Your short name for it, in kebab case. Use the same one for what was left before."),
-	title: described(Title, "What is wrong, in at most 120 characters."),
+	title: described(Short, "What is wrong, in a few plain words."),
 	who: opt(
 		described(
 			Line,
-			"Who hits it, and when, in at most 300 characters. Check in the code who can reach it. Omit it when nobody can.",
+			"Who hits it, and when, in one line. Check in the code who can reach it. Omit it when nobody can.",
 		),
 	),
-	breaks: described(Line, "What breaks for them, in at most 300 characters. To remove code: why it can go."),
-	where: opt(described(Where, "The file, from the repo's root.")),
+	breaks: described(Line, "What breaks for them, in one line. To remove code: why it can go."),
+	file: opt(described(str({ min: 1, max: 1000 }), "The file, from the repo's root, without the line.")),
+	line: opt(int({ min: 1 })),
 	proof: opt(
-		described(Proof, "How you saw it happen. Omit it when you only read the code: it then shows as a guess."),
+		described(
+			str({ min: 1, max: 4000 }),
+			"The failing test or the steps, and what came out. Omit it when you only read the code: it then shows as a guess.",
+		),
 	),
 	fixes: described(
 		arr(Fix, { min: 1, max: 3 }),
@@ -72,7 +70,7 @@ const SAID = {
 	leave: opt(
 		described(
 			Line,
-			"Why you would leave it, in at most 300 characters. Give it when nobody hits it or the fix costs more than the problem.",
+			"Why you would leave it, in one line. Give it when nobody hits it or the fix costs more than the problem.",
 		),
 	),
 	from: opt(described(FindingId, "On a second look: the finding whose fix caused this one.")),
@@ -121,7 +119,7 @@ export type Review = Static<typeof Review>;
 
 export const Left = obj({
 	id: FindingId,
-	title: Title,
+	title: Short,
 	why: str(),
 	/** A person wrote `why`. */
 	said: bool(),

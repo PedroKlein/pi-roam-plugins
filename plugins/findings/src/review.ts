@@ -101,14 +101,14 @@ export function fixed(review: Review, id: string, outcome: NonNullable<Finding["
 	return replaced(review, { ...finding, outcome });
 }
 
-export function leftOf({ id, title, where, blob, breaks, leave, choice }: Finding, at: Left["at"]): Left {
+export function leftOf({ id, title, file, blob, breaks, leave, choice }: Finding, at: Left["at"]): Left {
 	return {
 		id,
 		title,
 		why: choice?.why ?? leave ?? breaks,
 		said: choice?.why !== undefined,
 		at,
-		...(where === undefined ? {} : { file: where.file }),
+		...(file === undefined ? {} : { file }),
 		...(blob === undefined ? {} : { blob }),
 		changed: false,
 	};

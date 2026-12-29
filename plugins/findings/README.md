@@ -103,8 +103,9 @@ await tools.pedroklein__findings__review__report({
 			title: "Pressing Pay twice charges twice",
 			who: "Anyone on a slow phone",
 			breaks: "The card is charged once for each press",
-			where: { file: "src/checkout.ts", line: 88 },
-			proof: { kind: "test", text: "expected 1 charge, got 2" },
+			file: "src/checkout.ts",
+			line: 88,
+			proof: "expected 1 charge, got 2",
 			fixes: [{ title: "Turn the button off while it pays", lines: 15 }],
 		},
 		{

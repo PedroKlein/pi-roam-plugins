@@ -41,9 +41,9 @@ export function findingsSection(reviews: readonly Held[], { here, agent }: Sessi
 	};
 }
 
-function textOf({ id, title, where, fixes, choice }: Finding): string {
+function textOf({ id, title, file, line, fixes, choice }: Finding): string {
 	const fix = fixes[choice?.fix ?? 0];
-	const at = where === undefined ? "" : ` (${where.file}${where.line === undefined ? "" : `:${String(where.line)}`})`;
+	const at = file === undefined ? "" : ` (${file}${line === undefined ? "" : `:${String(line)}`})`;
 
 	return `- ${id}: ${title}${at}. Fix: ${fix?.title ?? ""}, about ${String(fix?.lines ?? 0)} lines.`;
 }

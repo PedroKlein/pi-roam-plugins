@@ -13,8 +13,9 @@ const FOUND: readonly NewFinding[] = [
 		title: "Pressing Pay twice charges twice",
 		who: "Anyone on a slow phone",
 		breaks: "The card is charged once for each press",
-		where: { file: "src/checkout.ts", line: 88 },
-		proof: { kind: "test", text: "checkout › charges once when Pay is pressed twice\nexpected 1 charge, got 2" },
+		file: "src/checkout.ts",
+		line: 88,
+		proof: "checkout › charges once when Pay is pressed twice\nexpected 1 charge, got 2",
 		fixes: [
 			{ title: "Turn the button off while it pays", lines: 15 },
 			{ title: "Also refuse a second charge on the server", about: "Needs a key for each order", lines: 70 },
@@ -25,8 +26,9 @@ const FOUND: readonly NewFinding[] = [
 		title: "An old tab pays for an empty cart",
 		who: "Shoppers who keep the shop open in two tabs",
 		breaks: "They pay for shipping and get nothing",
-		where: { file: "src/cart.ts", line: 3 },
-		proof: { kind: "test", text: "cart › refuses to pay when it is empty\nexpected a refusal, got order 1042" },
+		file: "src/cart.ts",
+		line: 3,
+		proof: "cart › refuses to pay when it is empty\nexpected a refusal, got order 1042",
 		fixes: [
 			{ title: "Read the cart again before paying", about: "One request more for each order", lines: 20 },
 			{ title: "Keep all tabs in step", about: "Catches it at once, with a channel between the tabs", lines: 140 },
@@ -37,7 +39,8 @@ const FOUND: readonly NewFinding[] = [
 		title: "The README names the old start command",
 		who: "Anyone who sets the shop up",
 		breaks: "The first command they copy fails",
-		where: { file: "README.md", line: 12 },
+		file: "README.md",
+		line: 12,
 		fixes: [{ title: "Name the new one", lines: 1 }],
 	},
 	left("clock", "A sale ends an hour late when the clocks change", "It happens on two nights a year", 60),
@@ -73,13 +76,13 @@ const REVIEW = script(
 );
 
 const FIXES = script(
-	call("fixed", { finding: "twice", lines: 17 }),
+	call("fixed", { id: "twice", lines: 17 }),
 	call("fixed", {
-		finding: "empty-cart",
+		id: "empty-cart",
 		lines: 64,
 		note: "Paying from the app goes another way, so it needed the check too",
 	}),
-	call("fixed", { finding: "readme", lines: 1 }),
+	call("fixed", { id: "readme", lines: 1 }),
 );
 
 const SECOND = script(call("report", { findings: AGAIN, again: true }));

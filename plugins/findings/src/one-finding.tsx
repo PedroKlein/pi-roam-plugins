@@ -17,7 +17,7 @@ interface OneProps extends PaneProps {
 export function OneFinding({ held, acts, finding, openOne }: OneProps): ReactNode {
 	const t = useWords();
 	const { review, memory } = held.data;
-	const { id, title, who, breaks, where, proof, settled, outcome, fixes } = finding;
+	const { id, title, who, breaks, file, line, proof, settled, outcome, fixes } = finding;
 	const decide = settled === undefined ? held.can.decide : undefined;
 	const isCut = review.mode === "cut";
 	const choice = choiceOf(finding, memory.rules);
@@ -47,20 +47,19 @@ export function OneFinding({ held, acts, finding, openOne }: OneProps): ReactNod
 				<dl className={styles["facts"]}>
 					{isCut ? null : <Fact name={t("whoHits")}>{who ?? t("nobody")}</Fact>}
 					<Fact name={t(isCut ? "why" : "breaks")}>{breaks}</Fact>
-					{where === undefined ? null : (
-						<Fact name={t("where")}>{<Place file={where.file} line={where.line} />}</Fact>
+					{file === undefined ? null : (
+						<Fact name={t("where")}>
+							<Place file={file} line={line} />
+						</Fact>
 					)}
 					{outcome?.note === undefined ? null : <Fact name={t("fixed")}>{outcome.note}</Fact>}
 				</dl>
 				{isCut && proof === undefined ? null : (
-					<Section
-						end={proof === undefined ? null : <Quiet>{t(proof.kind === "test" ? "byTest" : "bySteps")}</Quiet>}
-						title={t(proof === undefined ? "notSeen" : "seen")}
-					>
+					<Section title={t(proof === undefined ? "notSeen" : "seen")}>
 						{proof === undefined ? (
 							<Quiet>{t("onlyRead")}</Quiet>
 						) : (
-							<pre className={styles["proof"]}>{proof.text}</pre>
+							<pre className={styles["proof"]}>{proof}</pre>
 						)}
 					</Section>
 				)}

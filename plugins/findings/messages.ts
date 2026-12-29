@@ -59,8 +59,6 @@ export const messages = findingsPlugin.messages({
 		where: "Where",
 		place: (file: string, line: number | undefined) => (line === undefined ? file : `${file}, line ${String(line)}`),
 		seen: "Seen happening",
-		byTest: "A test that fails today",
-		bySteps: "Steps you can follow",
 		notSeen: "Not seen happening",
 		onlyRead: "I only read the code, so this is a guess.",
 		wouldLeave: (why: string) => `The agent would leave it: ${why}`,

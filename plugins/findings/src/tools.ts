@@ -167,14 +167,14 @@ export function findingsTools({ here }: SessionObjects, harness: Harness): reado
 				"Says that a fix a person chose is in, with the source lines it added over all files, less those removed, tests left " +
 				"out, from `git diff --numstat`. Call it again when the fix changes.",
 			parameters: obj({
-				finding: FindingId,
+				id: described(FindingId, "The finding's id."),
 				lines: described(int({ min: -100_000, max: 100_000 }), "Below 0 when it took code away."),
-				note: opt(described(str({ min: 1, max: 300 }), "Why it took more than said, in at most 300 characters.")),
+				note: opt(described(str({ min: 1, max: 1000 }), "Why it took more than said, in one line.")),
 				review: Which,
 			}),
 			structuredOutputSchema: obj({ told: Told, said: int() }),
 			subject: subjectOf,
-			execute: async ({ finding, lines, note, review }, _api, context) =>
+			execute: async ({ id: finding, lines, note, review }, _api, context) =>
 				answered(
 					await chord(async (ctx) => {
 						const id = await named(review, ctx);
@@ -230,7 +230,7 @@ async function blobsAt(
 	findings: readonly NewFinding[],
 	context: Context,
 ): Promise<{ id: string; blob: string }[]> {
-	const files = findings.flatMap(({ id, where }) => (where === undefined ? [] : [{ id, file: where.file }]));
+	const files = findings.flatMap(({ id, file }) => (file === undefined ? [] : [{ id, file }]));
 
 	if (files.length === 0) {
 		return [];
