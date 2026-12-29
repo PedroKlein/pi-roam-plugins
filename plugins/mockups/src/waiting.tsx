@@ -113,6 +113,8 @@ function put(
 
 		if (isChip && segment.id === id) {
 			at = { start: offset, end: offset + 1 };
+		} else if (!isChip && at?.end === offset && segment.startsWith(" ")) {
+			at = { start: at.start, end: offset + 1 };
 		}
 
 		offset += isChip ? 1 : segment.length;
@@ -121,7 +123,7 @@ function put(
 	if (label !== "") {
 		const { name: type } = thingMentionType(MockupKind);
 		const chip: MentionChip = { kind: "mention", id, label, type, subject: { workspace: session, thing: mockup } };
-		actions.insert(chip, { at: at ?? { start: 0, end: 0 } });
+		actions.insert([chip, " "], { at: at ?? { start: 0, end: 0 } });
 	} else if (at !== undefined) {
 		actions.insert([], { at });
 	}
