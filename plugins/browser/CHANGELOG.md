@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Open in a window** in the pane, for whoever has control: the browser starts again as a window on the machine it runs
+  on, at the same page and with the same sign-ins, for passkeys, certificates to pick and password managers.
 - **Agents’ browser app** in This Pi's settings (owners): agent-browser's Chrome for Testing, or a Chromium browser
   installed on This device, such as Microsoft Edge. A managed browser brings the device's policies, so a site that asks
   for a client certificate opens instead of hanging.

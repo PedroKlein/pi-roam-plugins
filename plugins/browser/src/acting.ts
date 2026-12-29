@@ -1,7 +1,10 @@
 // What a person does with a session's browser itself: its address, its history, its tabs and its window's size.
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Static } from "@earendil-works/pi-roam/v1";
 import type { Act } from "../contract.ts";
-import { type Launch, startBrowser } from "./agent-browser.ts";
+import { asText, type Launch, launchArgs, startBrowser } from "./agent-browser.ts";
 import { browserState, changeBrowser } from "./browsers.ts";
 import { isRunning, localBrowser } from "./local-browser.ts";
 import { type SizeName, sizeArgs } from "./sizes.ts";
@@ -38,6 +41,43 @@ export async function actIn(browser: string, act: Static<typeof Act>, launch: La
 			}
 
 			break;
+		case "window":
+			await toWindow(browser, launch);
+			break;
+	}
+}
+
+/**
+ * Starts browser `browser` again as a window, at its page and with its cookies and storage: agent-browser can't show a
+ * running browser. Its other tabs are left behind. The window stays until the browser closes.
+ */
+async function toWindow(browser: string, launch: Launch): Promise<void> {
+	const run = async (args: readonly string[]) => localBrowser(browser, args);
+	const running = await isRunning(browser);
+	const url = running ? asText((await run(["get", "url"]))["url"]) : "";
+	// Only this process's user may read it: it holds the sign-ins.
+	const folder = running ? await mkdtemp(join(tmpdir(), "pi-browser-")) : undefined;
+	const state = folder === undefined ? undefined : join(folder, "state.json");
+
+	try {
+		if (state !== undefined) {
+			await run(["state", "save", state]);
+			await run(["close"]);
+		}
+
+		await run([...launchArgs(launch), "--headed", ...sizeArgs(browserState(browser).size)]);
+
+		if (state !== undefined) {
+			await run(["state", "load", state]);
+		}
+
+		if (url !== "" && url !== "about:blank") {
+			await run(["open", "--", url]);
+		}
+	} finally {
+		if (folder !== undefined) {
+			await rm(folder, { recursive: true, force: true });
+		}
 	}
 }
 

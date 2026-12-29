@@ -40,6 +40,12 @@ address and its buttons work, while the agents' browser calls wait; **Hand back*
 on. If your page goes away, control is given back 10 seconds later. While someone else has control, **Ask for control**
 asks them: they give it to you or keep it, and **Take over now** takes it without waiting for their answer.
 
+**Open in a window** (beside the address, while you have control) starts the browser again as a window on the machine
+it runs on, at the same page and with the same cookies and storage; its other tabs are left behind. Use it for what a
+picture of the page can't do: a passkey or Touch ID, a certificate to pick, pasting from your password manager. The
+window stays until the browser closes, and the pane keeps showing it, except while the window is minimized: then the
+picture stops until you bring it back.
+
 When no browser runs you can open a page without taking control. A dialog that blocks the page shows over it, to answer without
 taking control (it needs Use too).
 

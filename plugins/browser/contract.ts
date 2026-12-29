@@ -84,9 +84,13 @@ export const Step = obj({ ...STEP, id: int(), at: num() });
 /** The browser that closed: when, whether an agent closed it, and the page it showed last. */
 export const ClosedBrowser = obj({ at: num(), byAgent: bool(), title: str(), url: str() });
 
-/** What a person does with the browser itself, besides using its page. */
+/**
+ * What a person does with the browser itself, besides using its page. `window` starts it again as a window on the
+ * machine it runs on, at the same page and with the same sign-ins, for what a picture of it can't do (passkeys, a
+ * certificate to pick, a password manager).
+ */
 export const Act = obj({
-	action: oneOf("open", "back", "forward", "reload", "newTab", "switchTab", "closeTab"),
+	action: oneOf("open", "back", "forward", "reload", "newTab", "switchTab", "closeTab", "window"),
 	url: opt(str({ min: 1, max: 8000 })),
 	tab: opt(str({ min: 1, max: 100 })),
 });
@@ -151,9 +155,9 @@ export const HandedBackEntry = browserPlugin.entry<HandedBack>("handed-back");
  */
 // Version 2 added `fit`, version 3 `dialog`; version 4 has the tabs, the steps and a size of the window's own, not `fit`; version
 // 5 `asked`; version 6 more kinds of steps; version 7 has a browser per conversation, and `free` tells the sign-ins; version 8 has `askers`, and
-// `watch` may answer no address; version 9's `free` tells the browser app too.
+// `watch` may answer no address; version 9's `free` tells the browser app too; version 10 `act`s `window`.
 export const BrowserView = browserPlugin.remote("view", {
-	version: 9,
+	version: 10,
 	params: { session: SessionId, conversation: ConversationKey },
 	hostAddress: () => Server(),
 	admission: obj({}),

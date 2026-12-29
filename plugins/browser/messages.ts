@@ -104,6 +104,9 @@ export const messages = browserPlugin.messages({
 		phoneHint: "Drag to scroll, pinch to zoom, tap to click.",
 		keyEscape: "Esc",
 		paste: "Paste",
+		openWindow: "Open in a window",
+		openWindowHint:
+			"Opens this browser as a window on the machine it runs on, at this page and signed in the same, for passkeys, certificates and password managers.",
 		browserApp: "Agents’ browser app",
 		ownChrome: "Chrome for Testing",
 		cannotPaste: "This browser doesn’t let the page read your clipboard: paste with the keyboard instead.",
