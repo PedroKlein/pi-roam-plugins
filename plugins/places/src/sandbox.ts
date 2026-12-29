@@ -23,6 +23,32 @@ export async function isSandbox(
 	return answer?.kind === SANDBOX;
 }
 
+/** The sandboxes at `workspace`, those from above too, without the hidden ones. */
+export async function sandboxesAt(
+	workspace: WorkspaceId,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<{ readonly machine: MachineId; readonly name: string }[]> {
+	const { list } = await ctx.get(ThingsList, { workspace, kind: SANDBOX, from: "" });
+	const listed = await list.watch(ctx);
+	const rows = listed.value.rows.filter(({ hidden }) => !hidden);
+	await listed.stop();
+
+	return rows.map(({ thing, name }) => ({ machine: thing as MachineId, name }));
+}
+
+/** Whether `machine` lists `folder`, as the caller of `ctx` reaches it. */
+export async function placedAt(
+	workspace: WorkspaceId,
+	machine: MachineId,
+	folder: string,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<boolean> {
+	return placedLocation(workspace, { machine, folder }, ctx).then(
+		() => true,
+		() => false,
+	);
+}
+
 /** Those of `repos` that `person` can start a session in through a sandbox, though they may not use This device. */
 export async function reposInSandboxes(
 	workspace: WorkspaceId,
@@ -31,10 +57,7 @@ export async function reposInSandboxes(
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<LocalRepo[]> {
 	const things = await ctx.get(Things, {});
-	const { list } = await ctx.get(ThingsList, { workspace, kind: SANDBOX, from: "" });
-	const listed = await list.watch(ctx);
-	const machines = listed.value.rows.map(({ thing }) => thing as MachineId);
-	await listed.stop();
+	const machines = (await sandboxesAt(workspace, ctx)).map(({ machine }) => machine);
 
 	const answers = await Promise.all(
 		machines.map(async (machine) => machineAnswer(things, workspace, machine, person, ctx)),
@@ -48,15 +71,11 @@ export async function reposInSandboxes(
 
 	const local = (await localRepos()).filter(({ identity }) => repos.includes(identity));
 
-	const has = async (machine: MachineId, folder: string): Promise<boolean> =>
-		placedLocation(workspace, { machine, folder }, ctx).then(
-			() => true,
-			() => false,
-		);
-
 	const found = await Promise.all(
 		local.map(async ({ path }) =>
-			Promise.all(usable.map(async (machine) => has(machine, path))).then((all) => all.includes(true)),
+			Promise.all(usable.map(async (machine) => placedAt(workspace, machine, path, ctx))).then((all) =>
+				all.includes(true),
+			),
 		),
 	);
 
