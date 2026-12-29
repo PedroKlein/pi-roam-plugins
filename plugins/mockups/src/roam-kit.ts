@@ -4,7 +4,7 @@ import { ROAM_PAGES } from "./roam-pages.generated.ts";
 import { ROAM_PARTS } from "./roam-parts.generated.ts";
 
 export interface RoamKit {
-	readonly pages: Readonly<Record<"session" | "list" | "phone", string>>;
+	readonly pages: Readonly<Record<"session" | "list" | "phone" | "phoneChat", string>>;
 	/** The attributes each part has, by its tag. */
 	readonly attributes: Readonly<Record<string, string[]>>;
 }

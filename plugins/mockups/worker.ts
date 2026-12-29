@@ -2,10 +2,11 @@
 import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
 import { SessionHarness, thingHarness, thingTools } from "@earendil-works/pi-roam/v1/worker/harness";
 import { thingMention } from "@earendil-works/pi-roam/v1/worker/mentions";
-import { MockupKind } from "./contract.ts";
+import { MockupKind, SystemKind } from "./contract.ts";
 import { mockupsPlugin } from "./plugin.ts";
-import { MOCKUP_DESCRIPTION, MOCKUP_INSTRUCTIONS } from "./src/guide.ts";
+import { MOCKUP_DESCRIPTION, MOCKUP_INSTRUCTIONS, SYSTEM_DESCRIPTION, SYSTEM_INSTRUCTIONS } from "./src/guide.ts";
 import { mockupSection, runsOf } from "./src/section.ts";
+import { systemTools } from "./src/system-tools.ts";
 import { mockupTools } from "./src/tools.ts";
 
 export default defineFacet((host) => {
@@ -18,11 +19,18 @@ export default defineFacet((host) => {
 		}));
 
 		thingMention(self, MockupKind);
+		thingMention(self, SystemKind);
 
 		thingTools(self, MockupKind, {
 			description: MOCKUP_DESCRIPTION,
 			instructions: MOCKUP_INSTRUCTIONS,
 			tools: (objects) => mockupTools(objects, runOf),
+		});
+
+		thingTools(self, SystemKind, {
+			description: SYSTEM_DESCRIPTION,
+			instructions: SYSTEM_INSTRUCTIONS,
+			tools: systemTools,
 		});
 	});
 });

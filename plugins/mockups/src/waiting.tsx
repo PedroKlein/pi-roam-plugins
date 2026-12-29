@@ -7,9 +7,10 @@ import { useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web
 import type { MentionChip } from "@earendil-works/pi-roam/v1/web/mentions";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactNode, useEffect } from "react";
+import { Fragment, type ReactNode, useEffect } from "react";
 import { type MockupId, MockupKind } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { Handing } from "./handing.tsx";
 import { Opening } from "./opening.tsx";
 
 const READ = ["name", "screens", "comments", "picks", "me"] as const;
@@ -41,7 +42,10 @@ function InSession({
 		<>
 			<Opening mockups={ids} session={session} />
 			{ids.map((mockup) => (
-				<OfMockup key={mockup} mockup={mockup} session={session} />
+				<Fragment key={mockup}>
+					<OfMockup mockup={mockup} session={session} />
+					<Handing mockup={mockup} session={session} />
+				</Fragment>
 			))}
 		</>
 	);

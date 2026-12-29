@@ -1,6 +1,7 @@
 // What a screen's frame gets to draw: a plain screen as it was written, one of Pi Roam's on the page it is shown on.
 import type { Static } from "@earendil-works/pi-roam/v1";
-import type { Look, Screen } from "../contract.ts";
+import { KIT, type Look, type Screen, type Style } from "../contract.ts";
+import { dressFor, type Kit, schemeOf } from "./dress.ts";
 import { drawnOnRoam } from "./roam-draw.tsx";
 
 /** The pages of Pi Roam's own a plugin's part is shown on. */
@@ -27,10 +28,47 @@ export function sizeOn({ look, width, height }: Screen, stage: Stage): { readonl
 	return stage === "phone" ? PHONE : DESKTOP;
 }
 
-export async function drawnFrom(html: string, look: Static<typeof Look>, stage: Stage, title: string): Promise<Drawn> {
-	if (look === "plain") {
-		return { html, head: "", scheme: "light", faults: [] };
+const NO_STYLE: Style = { from: { kind: "none" }, name: "", look: null, tuned: [] };
+
+let kit: Promise<Kit> | undefined;
+
+async function loadKit(): Promise<Kit> {
+	kit ??= fetch(KIT).then(async (answer) => {
+		if (!answer.ok) {
+			throw new Error(`The icons and fonts didn't load (${String(answer.status)}).`);
+		}
+
+		return (await answer.json()) as Kit;
+	});
+
+	kit.catch(() => {
+		kit = undefined;
+	});
+
+	return kit;
+}
+
+/** Draws a screen that looks as `style` says, or one of Pi Roam's on the page `stage`. */
+export async function drawnFrom(
+	html: string,
+	look: Static<typeof Look>,
+	{
+		stage,
+		title,
+		style = NO_STYLE,
+		isOther = false,
+	}: {
+		readonly stage: Stage;
+		readonly title: string;
+		readonly style?: Style;
+		readonly isOther?: boolean;
+	},
+): Promise<Drawn> {
+	if (look === "roam") {
+		return drawnOnRoam(html, stage, title);
 	}
 
-	return drawnOnRoam(html, stage, title);
+	const { css, scheme, faults } = dressFor(style, html, schemeOf(style, isOther), await loadKit());
+
+	return { html, head: css, scheme, faults };
 }

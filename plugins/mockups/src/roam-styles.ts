@@ -65,7 +65,7 @@ function isLoaded(style: CSSStyleDeclaration): boolean {
 	);
 }
 
-async function dataOf(from: Response): Promise<string> {
+export async function dataOf(from: Response): Promise<string> {
 	const file = await from.blob();
 
 	return new Promise((done, failed) => {

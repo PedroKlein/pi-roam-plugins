@@ -18,6 +18,16 @@
 	border-block-end: 1px solid var(--semantic-color-border-secondary);
 }
 
+.stage {
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+}
+
+.stage[hidden] {
+	display: none;
+}
+
 .space {
 	flex: 1;
 }

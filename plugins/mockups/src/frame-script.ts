@@ -1,7 +1,13 @@
 // What runs in a screen's frame. The server puts this function's own text into the frame's page, so it uses nothing from
 // outside itself.
 import type { Part } from "../contract.ts";
-import type { Box, FromFrame, ToFrame } from "./frame-talk.ts";
+import type { Box, FromFrame, ToFrame, Values } from "./frame-talk.ts";
+
+declare global {
+	interface Window {
+		drawCharts?: () => void;
+	}
+}
 
 /** The frame's script: draws the screen it gets, finds its parts, and tells of presses that lead on. */
 export function frameScript(): void {
@@ -9,6 +15,7 @@ export function frameScript(): void {
 	const whole = "button, a, input, select, textarea, label, h1, h2, h3, h4, h5, h6, p, li, img, svg, td, th";
 	const faults = new Set<string>();
 	let isDrawn = false;
+	let given: Values = {};
 
 	// A plugin's own part on Pi Roam's page, or the whole screen.
 	const own = (): Element => document.querySelector("#mockup-slot") ?? document.body;
@@ -74,14 +81,59 @@ export function frameScript(): void {
 
 	const tellFaults = (): void => {
 		const { scrollWidth, scrollHeight } = document.documentElement;
-		const over = [scrollHeight - window.innerHeight, scrollWidth - window.innerWidth] as const;
+		const isLong = document.body.hasAttribute("data-scroll");
+		const over = [isLong ? 0 : scrollHeight - window.innerHeight, scrollWidth - window.innerWidth] as const;
 
 		const sizes = [
 			...(over[0] > 1 ? [`its content is ${String(over[0])} px taller than the screen`] : []),
 			...(over[1] > 1 ? [`its content is ${String(over[1])} px wider than the screen`] : []),
 		];
 
-		say({ kind: "drawn", faults: [...sizes, ...faults].slice(0, 20) });
+		say({
+			kind: "drawn",
+			faults: [...sizes, ...faults].slice(0, 20),
+			height: Math.ceil(document.body.getBoundingClientRect().height),
+		});
+	};
+
+	const typed = (): Values => {
+		const values: Record<string, string> = { ...given };
+
+		for (const field of document.querySelectorAll<HTMLInputElement>("[name]:is(input, select, textarea)")) {
+			if (field.type === "checkbox") {
+				values[field.name] = field.checked ? "yes" : "";
+			} else if (field.type !== "radio" || field.checked) {
+				values[field.name] = field.value;
+			}
+		}
+
+		return values;
+	};
+
+	const fill = (): void => {
+		for (const field of document.querySelectorAll<HTMLInputElement>("[name]:is(input, select, textarea)")) {
+			const value = given[field.name];
+
+			if (value === undefined) {
+				continue;
+			}
+
+			if (field.type === "checkbox") {
+				field.checked = value !== "";
+			} else if (field.type === "radio") {
+				field.checked = field.value === value;
+			} else {
+				field.value = value;
+			}
+		}
+
+		for (const element of document.querySelectorAll<HTMLElement>("[data-value]")) {
+			const value = given[element.dataset["value"] ?? ""];
+
+			if (value !== undefined && value !== "") {
+				element.textContent = value;
+			}
+		}
 	};
 
 	const draw = (html: string, head: string, scheme: string): void => {
@@ -89,7 +141,12 @@ export function frameScript(): void {
 		document.documentElement.dataset["colorScheme"] = scheme;
 		document.documentElement.style.colorScheme = scheme;
 		const style = document.createElement("style");
-		style.textContent = `html,body{margin:0}body{min-height:100vh;box-sizing:border-box}${head}`;
+		style.textContent = head;
+
+		document.head.querySelectorAll("style, link").forEach((old) => {
+			old.remove();
+		});
+
 		document.head.append(style, ...drawn.head.childNodes);
 
 		document.documentElement.className = drawn.documentElement.className;
@@ -99,6 +156,9 @@ export function frameScript(): void {
 		}
 
 		document.body.replaceChildren(...drawn.body.childNodes);
+
+		fill();
+		window.drawCharts?.();
 
 		for (const old of document.querySelectorAll("head script ~ script, body script")) {
 			const script = document.createElement("script");
@@ -146,6 +206,7 @@ export function frameScript(): void {
 		}
 
 		if (data.kind === "draw") {
+			given = data.values;
 			draw(data.html, data.head, data.scheme);
 		} else if (data.kind === "at") {
 			const at = partAt(data.x, data.y);
@@ -185,7 +246,7 @@ export function frameScript(): void {
 		}
 
 		if (to !== null && to !== undefined) {
-			say({ kind: "go", to });
+			say({ kind: "go", to, values: typed() });
 		}
 	});
 
