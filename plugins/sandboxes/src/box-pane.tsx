@@ -3,6 +3,7 @@ import { Button } from "@earendil-works/elanor-react";
 import { BACKGROUND_CONTEXT, idOf, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	CheckIcon,
+	CloseIcon,
 	ErrorLine,
 	type Held,
 	plugin,
@@ -21,7 +22,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ChangesPaneToken } from "@earendil-works/pi-roam/v1/web/vcs";
 import { type ReactNode, useEffect, useState } from "react";
-import { Box, type Change, type Now, type Seen } from "../contract.ts";
+import { Box, type Change, type Now, type PartNow, type Seen } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { sandboxesPlugin } from "../plugin.ts";
 import { BoxIcon } from "./box-icon.tsx";
@@ -29,7 +30,7 @@ import styles from "./sandboxes.module.css";
 
 export const BoxPane = plugin(sandboxesPlugin.name).sidePart<undefined>("box");
 
-const NOW = ["now"] as const;
+const NOW = ["now", "parts"] as const;
 const ACTIVITY = ["activity"] as const;
 const BOXES = { kind: Box } as const;
 const LETTERS = { added: "A", changed: "M", deleted: "D" } as const satisfies Record<Change["how"], string>;
@@ -101,6 +102,7 @@ export function BoxTab({ session }: SidePartProps<undefined>): ReactNode {
 			{now.source === "" || now.state === "making" || now.state === "failed" ? null : (
 				<Work box={box} session={session} />
 			)}
+			{box.data.parts.length === 0 ? null : <Parts parts={box.data.parts} />}
 			<Machine now={now} />
 		</div>
 	);
@@ -227,6 +229,39 @@ function Files({ seen }: { readonly seen: Seen }): ReactNode {
 			))}
 			{seen.more === 0 ? null : <li className={styles["quiet"]}>{t("more", seen.more)}</li>}
 		</ul>
+	);
+}
+
+/** What other plugins put in. */
+function Parts({ parts }: { readonly parts: readonly PartNow[] }): ReactNode {
+	const { t } = useMessages(messages);
+
+	const stateOf = ({ problem, workedAt }: PartNow): string => {
+		if (problem === "") {
+			return t("partWorks");
+		}
+
+		return workedAt === 0
+			? t("partNeverWorked")
+			: t("partFails", new Date(workedAt).toLocaleTimeString([], { timeStyle: "short" }));
+	};
+
+	return (
+		<section>
+			<h3>{t("fromPlugins")}</h3>
+			<ul className={styles["parts"]}>
+				{parts.map((part) => (
+					<li data-failing={part.problem !== ""} data-part={part.name} key={part.name}>
+						{part.problem === "" ? <CheckIcon /> : <CloseIcon />}
+						<div>
+							{part.name} <span className={styles["quiet"]}>{stateOf(part)}</span>
+							<ErrorLine text={part.problem === "" ? undefined : part.problem} />
+						</div>
+					</li>
+				))}
+			</ul>
+			<p className={styles["quiet"]}>{t("partsHint")}</p>
+		</section>
 	);
 }
 

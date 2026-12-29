@@ -141,7 +141,7 @@ function setupWords(said: string): string {
 }
 
 /** Runs a new container on the session's files, which are empty the first time. */
-export async function start(name: Name, making: Making): Promise<void> {
+export async function start(name: Name, making: Making, variables: Readonly<Record<string, string>>): Promise<void> {
 	const image = await imageFor(making);
 	const container = nameOf(name);
 	await stop(name);
@@ -159,6 +159,7 @@ export async function start(name: Name, making: Making): Promise<void> {
 		...["--pids-limit", String(PIDS_MAX), "--cpus", String(making.cpus)],
 		...["--memory", `${String(Math.round(making.memoryGb * 1024))}m`],
 		...mountsOf(name),
+		...Object.entries(variables).flatMap(([key, value]) => ["--env", `${key}=${value}`]),
 		...["--workdir", WORK, "--entrypoint", "sleep", image, "infinity"],
 	]);
 }
@@ -223,6 +224,19 @@ export async function insideOf(name: Name): Promise<readonly string[]> {
 /** The one that runs it on the box's files alone, without a network, so that people see them while it is stopped. */
 export async function besideOf(name: Name, making: Making): Promise<readonly string[]> {
 	return [...(await shellEnv()), "docker", ...besideArgs(name, PI_ENV), await imageFor(making)];
+}
+
+/** Runs a shell script in `folder` of a running box. */
+export async function shellIn(
+	name: Name,
+	folder: string,
+	text: string,
+	args: readonly string[],
+	options?: RunOptions,
+): Promise<string> {
+	const command = ["exec", "--interactive", "--user", "0", "--workdir", folder, nameOf(name), "/bin/sh"];
+
+	return docker([...command, "-ec", text, "sh", ...args], options);
 }
 
 /** Runs a shell script on the box's files, also while it is stopped. */

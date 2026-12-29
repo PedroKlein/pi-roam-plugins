@@ -18,6 +18,7 @@ import type { Making } from "../contract.ts";
 import {
 	endWorld,
 	git,
+	later,
 	skip as noDocker,
 	PLUGINS,
 	runs,
@@ -98,6 +99,40 @@ it("is set up in its settings, and tried before it is saved", { skip }, async ()
 	await browser.click("[data-save]");
 	await browser.wait('document.querySelector("[data-save]").disabled');
 	await shot("settings-saved");
+	noErrors();
+});
+
+it("shows what other plugins put in, and which of them fails", { skip }, async () => {
+	let isDown = false;
+
+	globalThis.containerParts = [
+		{ name: "GitHub", variables: {}, update: async () => Promise.resolve() },
+		{
+			name: "Package registry",
+			variables: {},
+			update: async () =>
+				isDown ? Promise.reject(new Error("registry.example.org didn't answer in 30 seconds")) : Promise.resolve(),
+		},
+	];
+
+	await opened([runs("true"), "Done."]);
+	globalThis.containerParts = undefined;
+	const { browser } = page;
+	const session = await startAt(w, w.code);
+	await say(w, session, "Hi");
+	await talkWith(w, session, "Done.");
+	const at = session as string as WorkspaceId;
+	await page.open(targetPath([w.pi, w.place, at], { kind: "workspace", workspace: at }));
+	await browser.wait('document.querySelector("[data-open-sandbox]") !== null');
+	await browser.click("[data-open-sandbox]");
+	const said = (name: string): string => `document.querySelector('[data-part="${name}"]')?.innerText`;
+	await browser.wait(`${said("Package registry")}?.includes("ready")`);
+	isDown = true;
+	await later(w, 0);
+	await browser.wait(`${said("Package registry")}.includes("registry.example.org didn't answer in 30 seconds")`);
+	assert.match(String(await browser.evaluate(said("Package registry"))), /last worked .*trying again each minute/u);
+	assert.match(String(await browser.evaluate(said("GitHub"))), /ready/u);
+	await shot("parts");
 	noErrors();
 });
 

@@ -2,6 +2,7 @@
 import { basename } from "node:path";
 import {
 	arr,
+	BACKGROUND_CONTEXT,
 	bool,
 	type Ctx,
 	type FacetHost,
@@ -19,11 +20,14 @@ import {
 	Workspace,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { Things } from "@earendil-works/pi-roam/v1/server";
-import { FIRST_MAKING, Making, Seen } from "../contract.ts";
+import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
+import { ContainerParts } from "../contract.server.ts";
+import { FIRST_MAKING, Making, PartNow, Seen } from "../contract.ts";
 import { sandboxesPlugin } from "../plugin.ts";
 import { bringBack, bringIn, keepSafe, look, type Source, sourceOf } from "./code.ts";
 import * as docker from "./docker.ts";
+import { updatingParts } from "./parts.ts";
+import { turnsOfSessions } from "./turns.ts";
 
 const MINUTE = 60_000;
 /** How long the files of a removed session stay. */
@@ -85,6 +89,8 @@ export const Boxes = sandboxesPlugin.local("boxes", {
 		kept: keyed(Kept),
 		/** The sessions whose boxes run. */
 		running: arr(str()),
+		/** What other plugins add to the boxes that run. */
+		parts: arr(obj({ session: str(), all: arr(PartNow) })),
 		/**
 		 * Keeps what a session's box is made from, and answers the folder to work in. Nothing is made yet: that can take
 		 * minutes and fail, and only a session that runs already can say so. Can come again for the same one.
@@ -92,6 +98,8 @@ export const Boxes = sandboxesPlugin.local("boxes", {
 		make: method(obj({ session: SessionId, name: str(), making: Making, source: str() }), str()),
 		/** Starts it unless it runs; the first time it makes the container and copies the code. Whether this was that time. */
 		ready: method(At, bool()),
+		/** Calls every part for a box that runs, now. */
+		updateParts: method(At),
 		look: method(At, Seen),
 		bringBack: method(At, str()),
 		/** Its container goes now, its files in a week. */
@@ -109,7 +117,29 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 		const things = self.get(Things, {});
 		const running = self.writable<string[]>([]);
 		const usedAt = new Map<string, number>();
-		const turns = new Map<string, Promise<unknown>>();
+		const turns = turnsOfSessions();
+		const inTurn = turns.take;
+		/** Those whose new container isn't ready yet. */
+		const starting = new Set<string>();
+		const partsNow = self.writable<{ session: string; all: PartNow[] }[]>([]);
+		const runtime = self.registry(ServerRuntime);
+		const added = self.registry(ContainerParts);
+
+		const parts = updatingParts({
+			parts: () => added.value,
+			asServer: async (step, context) => runtime.value.host.root(step, context),
+			show: (session, all) => {
+				const before = partsNow.value.find((one) => one.session === session)?.all ?? [];
+
+				if (JSON.stringify(before) !== JSON.stringify(all)) {
+					const others = partsNow.value.filter((one) => one.session !== session);
+					partsNow.set(all.length === 0 ? others : [...others, { session, all: [...all] }]);
+				}
+			},
+			report: (what, error) => {
+				reportError(what, error, BACKGROUND_CONTEXT);
+			},
+		});
 
 		const nameOf = async (session: string, ctx: Ctx<PiRoamPrincipal>): Promise<docker.Name> => ({
 			pi: await things.pi({}, ctx),
@@ -122,21 +152,6 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 		const setRunning = (session: string, runs: boolean): void => {
 			if (running.value.includes(session) !== runs) {
 				running.set(runs ? [...running.value, session] : running.value.filter((other) => other !== session));
-			}
-		};
-
-		/** Runs `step` once every earlier step for `session` settled. */
-		const inTurn = async <T>(session: string, step: () => Promise<T>): Promise<T> => {
-			const before = turns.get(session) ?? Promise.resolve();
-			const turn = before.catch(() => undefined).then(step);
-			turns.set(session, turn);
-
-			try {
-				return await turn;
-			} finally {
-				if (turns.get(session) === turn) {
-					turns.delete(session);
-				}
 			}
 		};
 
@@ -167,21 +182,26 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 
 			const from = filled ? undefined : await checkout(box);
 
-			const isNew = !(await docker.isRunning(name));
+			// One that runs without its files is left from a start that Pi's own end cut off.
+			if (!filled || !(await docker.isRunning(name))) {
+				starting.add(session);
 
-			if (isNew) {
-				await docker.start(name, making);
-			}
+				try {
+					await docker.start(name, making, parts.variables());
 
-			if (from !== undefined) {
-				await bringIn(name, making, from);
-			}
+					if (from !== undefined) {
+						await bringIn(name, making, from);
+					}
 
-			if (isNew) {
-				await docker.begin(name, making, box.tree).catch(async (error: unknown) => {
-					await docker.stop(name);
+					await parts.first(session, async (...script) => docker.shellIn(name, box.tree, ...script));
+					await docker.begin(name, making, box.tree);
+				} catch (error) {
+					await docker.stop(name).catch(() => undefined);
+					parts.forget(session);
 					throw error;
-				});
+				} finally {
+					starting.delete(session);
+				}
 			}
 
 			if (!filled || box.problem !== "") {
@@ -237,6 +257,7 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 
 			await docker.stop(name);
 			setRunning(session, false);
+			parts.forget(session);
 		};
 
 		const tendOne = async (session: string, at: number, ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
@@ -283,11 +304,39 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 				return;
 			}
 
-			for (const session of sessions.value.all.filter((one) => !turns.has(one))) {
+			for (const session of sessions.value.all.filter((one) => !turns.isBusy(one))) {
 				await inTurn(session, async () => tendOne(session, at, ctx)).catch((error: unknown) => {
 					reportError(`${sandboxesPlugin.name}: tending the sandbox of session ${session} failed`, error, ctx);
 				});
 			}
+		};
+
+		const updateParts = async (session: string, ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
+			const isRunning = (): boolean => running.value.includes(session) && !starting.has(session);
+
+			if (added.value.length === 0 || !isRunning()) {
+				return;
+			}
+
+			const { box, name } = await boxOf(session, ctx);
+			await parts.again(session, isRunning, async (...script) => docker.shellIn(name, box.tree, ...script));
+		};
+
+		/** Apart from the tending, which a slow plugin mustn't hold up. */
+		const updateAll = async (ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
+			await Promise.all(
+				running.value
+					.filter((session) => !parts.isBusy(session))
+					.map(async (session) =>
+						updateParts(session, ctx).catch((error: unknown) => {
+							reportError(
+								`${sandboxesPlugin.name}: updating the sandbox of session ${session} failed`,
+								error,
+								ctx,
+							);
+						}),
+					),
+			);
 		};
 
 		self.onLive(async (ctx) => {
@@ -297,6 +346,8 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 				await tend(Date.now(), ctx).catch((error: unknown) => {
 					reportError(`${sandboxesPlugin.name}: tending the sandboxes failed`, error, ctx);
 				});
+
+				void updateAll(ctx);
 
 				let timer: NodeJS.Timeout | undefined;
 
@@ -312,6 +363,12 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 		return {
 			kept,
 			running: self.derive([running], ([all]) => all),
+			parts: self.derive([partsNow], ([all]) => all),
+			updateParts: async ({ session }, ctx) => {
+				await updateParts(session, ctx);
+
+				return null;
+			},
 			make: async ({ session, name: sandbox, making, source }, ctx) =>
 				inTurn(session, async () => {
 					await sessions.change(
@@ -367,6 +424,7 @@ export function serveBoxes(host: FacetHost<PiRoamPrincipal>): void {
 			},
 			tend: async ({ at }, ctx) => {
 				await tend(at, ctx);
+				await updateAll(ctx);
 
 				return null;
 			},

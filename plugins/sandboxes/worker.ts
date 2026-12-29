@@ -21,8 +21,9 @@ and delete what you need.
   tab. They can't see it before that, so whenever you changed something, commit it and end your answer by telling them to
   press "Bring back".
 - Commit only your own changes. What was changed or untracked before you began is unfinished work of theirs.
-- You can't push or open pull requests: the copy has no remote, whatever the original has, and no keys or sign-ins of
-  theirs are here. They can push the branch once it is brought back.
+- You can't push or open pull requests from that copy: it has no remote, whatever the original has, and no keys or
+  sign-ins of theirs are here. They can push the branch once it is brought back. If \`git remote -v\` does show one,
+  another plugin set the repository up: then push your work there, as "Bring back" doesn't cover it.
 - After a while without work the container is replaced. Only /work and /root are kept: running programs and packages
   installed elsewhere are gone. If something is needed every time, suggest adding it to the sandbox's setup script.`;
 
