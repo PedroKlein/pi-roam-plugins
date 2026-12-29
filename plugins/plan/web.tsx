@@ -13,6 +13,7 @@ import { PlanLine } from "./src/plan-line.tsx";
 import { PlanPane } from "./src/plan-pane.tsx";
 import { ReviewForm } from "./src/review-form.tsx";
 import { StepForm } from "./src/step-form.tsx";
+import { templatesOverPage } from "./src/templates-ways.tsx";
 
 export default defineFacet((_host, self) => {
 	thingPage(self, PlanKind, {
@@ -23,6 +24,7 @@ export default defineFacet((_host, self) => {
 
 	composerPart(self, { slot: "below", part: planPlugin.id("line"), component: PlanLine });
 	planToolCards(self);
+	templatesOverPage(self);
 	entryRenderer(self, AnsweredEntry, AnsweredLine);
 	requestForm(self, YourStep, StepForm, { icon: YoursIcon, keepDraft: true });
 	requestForm(self, Review, ReviewForm, { icon: YoursIcon, keepDraft: true });

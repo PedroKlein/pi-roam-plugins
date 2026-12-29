@@ -269,7 +269,7 @@ export const messages = guidePlugin.messages({
 			"Plan keeps the steps to the goal in one line under the message box. You can change a step, leave a note on it, or do one yourself.",
 		planGood1: "Long work, where one look should be enough",
 		planGood2: "A step that only you can do, such as making a key",
-		planGood3: "Work that several sessions share",
+		planGood3: "Work that repeats, such as a big review, from a template",
 		planLimit:
 			"It follows one plan per session, the newest. An agent reads your notes between its steps, not in the middle of one.",
 		planAlt: "A plan beside the chat, with done steps, one going on and one for you",

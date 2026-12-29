@@ -33,9 +33,10 @@ import {
 import { CHANGES, NewStep, Note, PlanId, PlanKind, type Step, StepId, StepStatus, Steps } from "../contract.ts";
 import { followUp } from "./asking.ts";
 import { found } from "./edits.ts";
+import { templateTools } from "./follow.ts";
 import { answerers } from "./people.ts";
-import { freeSteps, isFinished, partsOf } from "./steps.ts";
 import { type ScriptHost, scriptTools } from "./scripts.ts";
+import { freeSteps, isFinished, partsOf } from "./steps.ts";
 import { subjectOf, Told, tellChange } from "./told.ts";
 
 const Which = opt(described(PlanId, "The plan's id. Omit for your session's own, its newest."));
@@ -59,7 +60,8 @@ export const PLAN_INSTRUCTIONS =
 	"wait for it. A subagent marks its own step: give it the " +
 	"plan's id and the step's. For work larger than one session, make the plan in a place above with `workspace`: each " +
 	"step is then taken by a session, which keeps its own plan for it. The plan is finished once every step is done or " +
-	"skipped.";
+	`skipped. For work a template covers, or when asked for one, start it with ${BY_NAME("follow")} instead of a plan of ` +
+	`your own; ${BY_NAME("templates")} lists them.`;
 
 export function planTools(objects: SessionObjects, harness: ScriptHost["harness"]): readonly CodeModeTool[] {
 	const { here, agent } = objects;
@@ -69,6 +71,7 @@ export function planTools(objects: SessionObjects, harness: ScriptHost["harness"
 
 	return [
 		...scriptTools({ ...objects, planOf: named, harness }),
+		...templateTools(objects),
 		defineTool({
 			name: "make",
 			description:
