@@ -178,6 +178,8 @@ describe("drawing", () => {
 			/there is no icon "calender-x"/u,
 		);
 
+		assert.match(await wrong(screen("odd", { height: 500, html: undefined })), /there is no icon "calender-x"/u);
+
 		await run(call("parts", {}));
 
 		assert.match(
@@ -217,6 +219,7 @@ describe("drawing", () => {
 
 		assert.match(await run(call("read", {})), /by Pi: A guess\./);
 		assert.match(await run(call("parts", {})), /ui-notice \(/);
+		assert.match(await run(call("parts", {})), /Icons: .*Archive, .*Warning$/);
 		assert.match(await run(call("parts", { parts: ["ui-button"] })), /hierarchy: .*primary/);
 		assert.match(await refused(call("parts", { parts: ["ui-lamp"] })), /No such parts: ui-lamp/);
 	});

@@ -167,7 +167,12 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 		const style = getComputedStyle(element);
 		const { x, y, width, height } = element.getBoundingClientRect();
 
-		if (width === 0 || height === 0 || style.visibility === "hidden" || style.opacity === "0") {
+		// Words for screen readers only are a box of a pixel or less.
+		if (width <= 1 && height <= 1) {
+			continue;
+		}
+
+		if (width === 0 || style.visibility === "hidden" || style.opacity === "0") {
 			continue;
 		}
 
@@ -177,6 +182,14 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 				.map((node) => node.textContent ?? "")
 				.join(" "),
 		);
+
+		if (height === 0) {
+			if (own !== "" && style.overflowY !== "visible") {
+				flaws.add(`"${own.slice(0, 40)}" has no room at all: give it height`);
+			}
+
+			continue;
+		}
 
 		const role = element.getAttribute("role") ?? roles[element.tagName] ?? "";
 		const name = element.dataset["name"] ?? "";

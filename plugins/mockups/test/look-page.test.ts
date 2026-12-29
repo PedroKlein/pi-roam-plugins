@@ -142,7 +142,7 @@ it("lets Pi look at a screen and compare what was built", { skip: EYES_SKIP }, a
 			tool("mockup__look", {}),
 			tool("mockup__screen", { screen: "pay", ...pay }),
 			`const seen = ${tool("mockup__see", { screen: "pay" })}`,
-			`const small = ${tool("mockup__screen", { screen: "small", title: "Small", width: 390, height: 300, html: '<p style="color:#bbb">Faint</p><b style="display:block;width:40px">45 min</b><div style="height:22px;padding:6px;overflow:hidden"><div class="cut">Milo, a puppy</div><div class="cut">09:00, vaccine</div></div><i data-icon="nothing-like-it"></i>' })}`,
+			`const small = ${tool("mockup__screen", { screen: "small", title: "Small", width: 390, height: 300, html: '<p style="color:#bbb">Faint</p><b style="display:block;width:40px">45 min</b><div style="height:22px;padding:6px;overflow:hidden"><div class="cut">Milo, a puppy</div><div class="cut">09:00, vaccine</div></div><p style="height:0;margin:0;overflow:hidden">Squeezed</p><i data-icon="nothing-like-it"></i>' })}`,
 			`const wrong = ${tool("mockup__see", { screen: "small" })}`,
 			'await tools.pedroklein__mockups__mockup__note({ screen: "small", text: wrong.wrong.join(", ") })',
 			`const checked = ${tool("mockup__check", { screen: "pay", url })}`,
@@ -154,6 +154,7 @@ it("lets Pi look at a screen and compare what was built", { skip: EYES_SKIP }, a
 	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
 	await reads(browser, LARGE, '"45 min" breaks into 2 lines');
 	await reads(browser, LARGE, '"09:00, vaccine" is cut off at the bottom');
+	await reads(browser, LARGE, '"Squeezed" has no room at all');
 	await press(browser, "Built");
 	await reads(browser, "[data-built]", "parts differ");
 	await browser.wait(`document.querySelector("[data-built] img")?.complete`);
@@ -184,7 +185,7 @@ it("draws a plugin's parts in the other places of a session", { skip: BROWSER_SK
 				screen: "asks",
 				title: "Asks",
 				look: "roam",
-				html: `<style>i{${GUIDE_VALUES.map((name) => `x:var(${name})`).join(";")}}b{color:var(--semantic-colour)}</style><div data-spot="dialog"><ui-page-header.root><ui-page-header.title>Deploy now?</ui-page-header.title></ui-page-header.root><ui-chip><ui-chip.label>Ready</ui-chip.label></ui-chip><ui-button hierarchy="primary">Deploy</ui-button></div><div data-spot="roof">No</div>`,
+				html: `<style>i{${GUIDE_VALUES.map((name) => `x:var(${name})`).join(";")}}b{color:var(--semantic-colour)}</style><div data-spot="dialog"><ui-page-header.root><ui-page-header.title>Deploy now?</ui-page-header.title></ui-page-header.root><ui-chip><ui-chip.label>Ready</ui-chip.label></ui-chip><ui-meter.root value="40" max="100"><ui-meter.label>Half</ui-meter.label><ui-meter.track><ui-meter.indicator></ui-meter.indicator></ui-meter.track></ui-meter.root><ui-button hierarchy="primary">Deploy</ui-button></div><div data-spot="roof">No</div>`,
 			}),
 			`const wide = ${tool("mockup__screen", { screen: "wide", title: "Wide", look: "roam", html: `<table><tr>${"<td>deployment-of-a-service</td>".repeat(4)}</tr></table>` })}`,
 			'await tools.pedroklein__mockups__mockup__note({ screen: "wide", text: wide.wrong.join("; ") })',
@@ -203,6 +204,11 @@ it("draws a plugin's parts in the other places of a session", { skip: BROWSER_SK
 		browser,
 		LARGE,
 		'there is no spot "roof": there is chat, message-box, sidebar, dialog; there is no variable "--semantic-colour"',
+	);
+
+	assert.equal(
+		await browser.evaluate(`document.querySelector("${LARGE}").textContent.includes("cut off on the right")`),
+		false,
 	);
 
 	await browser.screenshot(join(SHOTS, "look-spots.png"));

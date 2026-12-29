@@ -63,7 +63,8 @@ const TASTE = [
 		"in life: a long name, a late one, an empty field. Never lorem ipsum, never “Item 1”.",
 	"Pick the density from the work: tools used all day are tight, with 13 to 14 px text and 36 px controls; a phone and " +
 		"a public page have room. On a tablet people press with fingers from further away: set `--text:16px` and " +
-		"`--control:48px`, and use the width for a list with its details beside it, not for a stretched phone.",
+		"`--control:48px`, and use the width for a list with its details beside it, not for a stretched phone. What hangs on a wall is " +
+		"read from two metres or more: nothing below 18 px, and what matters most at 28 px or more.",
 	"Draw for the screen the thing is used on. Something people do at a desk or a counter, or watch on a wall, is not a " +
 		"phone screen: draw a phone only when they asked for one or it is used on the go.",
 	"Let one thing lead on each screen: one main button, one largest text, one place of strong colour. The rest is " +

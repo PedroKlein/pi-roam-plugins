@@ -211,6 +211,7 @@ input[type=checkbox].switch:checked::after{transform:translateX(7.5px)}
 .legend{display:flex;gap:var(--s4);color:var(--ink-2);font-size:var(--text-s)}
 .legend>*{display:flex;align-items:center;gap:6px}
 .legend>*::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c,var(--chart-1))}
+.legend>:has(>:empty:not([data-icon]))::before{display:none}
 .legend>:nth-child(2){--c:var(--chart-2)}.legend>:nth-child(3){--c:var(--chart-3)}.legend>:nth-child(4){--c:var(--chart-4)}
 
 .phone{position:relative;display:flex;flex-direction:column;height:100vh;overflow:hidden}

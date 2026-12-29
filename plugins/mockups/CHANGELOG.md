@@ -14,4 +14,4 @@
 - The agent looks at its screens itself, and checks a built page against its mockup. The **Built** tab shows what differs.
 - Parts of Pi Roam plugins are also drawn as a card in the chat, below the message box, in the sidebar and as a dialog.
 - Play carries what people type to the next screens, and long screens scroll.
-- The agent reads how to draw before its first screen, and every drawing answers what is wrong with it: cut off, too wide, hard to read, or an icon, part or CSS variable that doesn't exist.
+- The agent reads how to draw before its first screen, and every drawing answers what is wrong with it: cut off, squeezed to nothing, too wide, hard to read, or an icon, part or CSS variable that doesn't exist.

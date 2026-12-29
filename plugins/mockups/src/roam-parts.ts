@@ -1,6 +1,6 @@
 // Pi Roam's parts as the agent looks them up: all of them in short, or a few with their attributes.
 import { invalid } from "@earendil-works/pi-roam/v1";
-import { ROAM_PARTS } from "./roam-parts.generated.ts";
+import { ROAM_ICONS, ROAM_PARTS } from "./roam-parts.generated.ts";
 
 const familyOf = (tag: string): string => tag.split(".")[0] ?? tag;
 
@@ -9,7 +9,10 @@ export function partsText(asked: readonly string[] | undefined): string {
 	const tags = Object.keys(ROAM_PARTS);
 
 	if (asked === undefined || asked.length === 0) {
-		return [...Map.groupBy(tags, familyOf)].map(([family, pieces]) => familyText(family, pieces)).join("\n");
+		return [
+			...[...Map.groupBy(tags, familyOf)].map(([family, pieces]) => familyText(family, pieces)),
+			`Icons: ${ROAM_ICONS.join(", ")}`,
+		].join("\n");
 	}
 
 	const wanted = asked.map((name) => name.replace(/^<|>$/gu, "").replace(/^(?!ui-)/u, "ui-"));

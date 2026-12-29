@@ -269,10 +269,11 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 					context,
 				);
 
-				const wrong =
-					drawing.html === undefined && drawing.edits === undefined
-						? []
-						: await wrongWith(screen, done.mockup, api, context);
+				const wrong = [drawing.html, drawing.edits, drawing.width, drawing.height, drawing.look].every(
+					(each) => each === undefined,
+				)
+					? []
+					: await wrongWith(screen, done.mockup, api, context);
 
 				return answered({ ...done, wrong });
 			},

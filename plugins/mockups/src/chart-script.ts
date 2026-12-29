@@ -24,12 +24,13 @@ export function drawCharts(): void {
 		const w = Math.max(40, width || W);
 		const h = Math.max(20, height || 200);
 		const isSpark = chart === "spark";
-		const pad = isSpark ? { l: 1, r: 1, t: 3, b: 3 } : { l: 44, r: 8, t: 10, b: 26 };
 		const count = Math.max(...rows.map(({ length }) => length));
 		const most = Math.max(...rows.flat(), 0);
 		const least = isSpark ? Math.min(...rows.flat()) : 0;
 		const step = stepFor(most);
 		const top = isSpark ? most : Math.ceil(most / step) * step || 1;
+		const longest = Math.max(...[top, top - step].map((value) => `${short(value)}${unit}`.length));
+		const pad = isSpark ? { l: 1, r: 1, t: 3, b: 3 } : { l: Math.max(44, longest * 7 + 14), r: 8, t: 10, b: 26 };
 		const y = (value: number): number => pad.t + (1 - (value - least) / (top - least || 1)) * (h - pad.t - pad.b);
 		const slot = (w - pad.l - pad.r) / (chart === "bar" ? count : Math.max(1, count - 1));
 		const x = (at: number): number => pad.l + slot * (chart === "bar" ? at + 0.5 : at);

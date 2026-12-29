@@ -1,4 +1,4 @@
-// Writes `src/roam-parts.generated.ts`: Elanor's parts with what their own type files say about them. Run it again for
+// Writes `src/roam-parts.generated.ts`: Elanor's parts with what their own type files say about them, and the icons Pi Roam gives plugins. Run it again for
 // each new Pi Roam: `node scripts/mockups/roam-parts.ts`.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -109,12 +109,22 @@ for (const exported of module === undefined ? [] : checker.getExportsOfModule(mo
 	}
 }
 
+const web = fileURLToPath(
+	new URL("../../node_modules/@earendil-works/pi-roam/dist/src/api/v1/web.d.ts", import.meta.url),
+);
+
+const icons = [...readFileSync(web, "utf8").matchAll(/export \{ (\w+)Icon \} from/gu)]
+	.map(([, name = ""]) => name)
+	.toSorted((a, b) => a.localeCompare(b));
+
 const file = fileURLToPath(new URL("../../plugins/mockups/src/roam-parts.generated.ts", import.meta.url));
 
 writeFileSync(
 	file,
 	`// Made by scripts/mockups/roam-parts.ts from @earendil-works/elanor-react ${version} (MIT). Don't change it by hand.
 export const ROAM_PARTS: Readonly<Record<string, { readonly about: string; readonly attributes: Readonly<Record<string, string>> }>> = ${JSON.stringify(parts, null, "\t")};
+
+export const ROAM_ICONS: readonly string[] = ${JSON.stringify(icons)};
 `,
 );
 

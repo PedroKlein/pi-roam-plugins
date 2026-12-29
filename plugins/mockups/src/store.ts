@@ -381,6 +381,7 @@ async function drawn(tx: Tx, rows: Rows, mockup: MockupId, drawing: Drawing): Pr
 	const isFirstThisRound = old !== undefined && html !== undefined && old.round < round;
 	const earlier = isFirstThisRound ? old.version : old?.earlier;
 	const letter = option ?? old?.option;
+	const isDrawnAnew = [html, width, height, look].some((each) => each !== undefined);
 
 	const screen: Screen = {
 		id,
@@ -399,7 +400,7 @@ async function drawn(tx: Tx, rows: Rows, mockup: MockupId, drawing: Drawing): Pr
 			others.map(({ data }) => data).filter((each) => each.id !== id),
 			{ page: on, section: row, before, old },
 		),
-		faults: html === undefined ? (old?.faults ?? []) : [],
+		faults: isDrawnAnew ? [] : (old?.faults ?? []),
 	};
 
 	tx.put(rows.screens, { mockup, id, data: screen });

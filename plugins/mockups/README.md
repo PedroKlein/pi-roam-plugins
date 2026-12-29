@@ -108,8 +108,8 @@ below the message box, rows in the sidebar and a dialog.
 
 ![A plugin's tab on Pi Roam's session page](images/roam.webp)
 
-The buttons, fields and switches are the running Pi Roam's own, with its fonts and colours. The agent looks up which parts there
-are, and hears about names it got wrong.
+The buttons, fields and switches are the running Pi Roam's own, with its fonts and colours. The agent looks up which parts and
+icons there are, and hears about names it got wrong.
 
 ## What the agent gets
 

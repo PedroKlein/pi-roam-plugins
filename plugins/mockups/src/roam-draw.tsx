@@ -211,7 +211,7 @@ function withParts(source: HTMLElement, attributes: RoamKit["attributes"], fault
 		const Icon = ICONS.get(OTHER_NAMES[plain] ?? plain);
 
 		if (Icon === undefined) {
-			faults.add(`there is no icon "${name}"`);
+			faults.add(`there is no icon "${name}": the list of parts ends with all there are`);
 
 			return null;
 		}
