@@ -5,6 +5,7 @@ import { type KindName, lit, oneOf, type Static, union } from "@earendil-works/p
 export const PluginId = oneOf(
 	"ask",
 	"plan",
+	"mockups",
 	"tree",
 	"annotate",
 	"adhd",
@@ -28,7 +29,7 @@ export const PluginId = oneOf(
 export type PluginId = Static<typeof PluginId>;
 
 export const GROUPS = [
-	{ group: "decide", plugins: ["ask", "plan", "tree", "annotate", "adhd"] },
+	{ group: "decide", plugins: ["ask", "plan", "mockups", "tree", "annotate", "adhd"] },
 	{
 		group: "work",
 		plugins: ["guard", "sandboxes", "coordinator", "routines", "web", "browser", "away", "pets"],
@@ -84,6 +85,7 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 	demoDark: "guide/demo-dark",
 	ask: "ask/form",
 	plan: "plan/plan",
+	mockups: "mockups/large",
 	tree: "tree/tree",
 	annotate: "annotate/notes",
 	adhd: "adhd/side",

@@ -8,7 +8,7 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Twenty plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
+Twenty-one plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
 
 **New here? [Install](/install#install-a-plugin) [Guide](/guide) first.** It shows what each of the others is for, lets you
 try six of them in a practice session, and adds the ones you want.
@@ -24,6 +24,7 @@ try six of them in a practice session, and adds the ones you want.
 <div class="plugins">
 <a href="./ask"><img src="../plugins/ask/images/form.webp" alt=""><strong>Ask</strong><span>Agents ask with a form, with pictures where they help, and keep working until you answer.</span></a>
 <a href="./plan"><img src="../plugins/plan/images/plan.webp" alt=""><strong>Plan</strong><span>A plan the agent keeps, which you can watch, change and take part in.</span></a>
+<a href="./mockups"><img src="../plugins/mockups/images/large.webp" alt=""><strong>Mockups</strong><span>Screens the agent draws before building them, to comment on, pick from and press through together.</span></a>
 <a href="./tree"><img src="../plugins/tree/images/tree.webp" alt=""><strong>Tree</strong><span>Every branch of a chat, to go back to, try again and switch between.</span></a>
 <a href="./annotate"><img src="../plugins/annotate/images/notes.webp" alt=""><strong>Annotate</strong><span>Mark up an agent's answer and send all your notes at once.</span></a>
 <a href="./adhd"><img src="../plugins/adhd/images/side.webp" alt=""><strong>ADHD</strong><span>Ask on the side, write anything down and find it on one Desk, and read where you were.</span></a>
