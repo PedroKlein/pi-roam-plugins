@@ -84,6 +84,20 @@
 	outline-offset: -4px;
 }
 
+.pages button[data-apart] {
+	position: relative;
+	margin-inline-start: 13px;
+}
+
+.pages button[data-apart]::before {
+	position: absolute;
+	inline-size: 1px;
+	background: var(--semantic-color-border-secondary);
+	content: "";
+	inset-block: 16px;
+	inset-inline-start: -7px;
+}
+
 .space {
 	flex: 1;
 }
@@ -109,6 +123,10 @@
 	display: flex;
 	flex: 1;
 	min-block-size: 0;
+}
+
+.stage[hidden] {
+	display: none;
 }
 
 .following {

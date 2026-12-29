@@ -15,17 +15,20 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { type ModalRouteProps, useOverlayCommandScope } from "@earendil-works/pi-roam/v1/web/kit";
 import { type ReactNode, useRef, useState } from "react";
-import { type MockupId, MockupKind, type Page, ViewerRemote } from "../contract.ts";
+import { type MockupId, MockupKind, type Page, type Style, ViewerRemote } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { mockupsPlugin } from "../plugin.ts";
 import { openBeside } from "./beside.ts";
+import { BuiltPage } from "./built-page.tsx";
 import { createCamera } from "./camera.ts";
 import { Canvas, type Tool } from "./canvas.tsx";
 import { Chat } from "./chat.tsx";
+import { hasOther, schemeOf } from "./dress.ts";
 import styles from "./large.module.css";
 import { usePeople, WhoIsHere } from "./people.tsx";
 import { Player } from "./player.tsx";
 import { type HeldMockup, MOCKUP_READ } from "./screen-frame.tsx";
+import { MockupSystem } from "./system-page.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
 const INFO = ["info"] as const;
@@ -99,10 +102,14 @@ function Whole({
 	const [isNoting, setNoting] = useState(false);
 	const [isPlaying, setPlaying] = useState(false);
 	const [following, setFollowing] = useState<string>();
-	const { name, pages, screens, round } = held.data;
+	const { name, pages, screens, round, style } = held.data;
+	const [isOther, setOther] = useState(false);
 	const page = pages.find(({ id }) => id === chosen) ?? pages[0];
+	const shown = shownOf(held, chosen);
 	const followed = people.here.find(({ by }) => by.key === following)?.by;
-	const isRedrawn = screens.some((each) => each.page === page?.id && each.round === round && round > 1);
+
+	const isRedrawn =
+		shown === "canvas" && screens.some((each) => each.page === page?.id && each.round === round && round > 1);
 
 	const session =
 		place.kind === "ready" && place.held.data.info.kind === SessionWorkspace.name ? sessionOf(workspace) : undefined;
@@ -119,8 +126,9 @@ function Whole({
 							setFollowing(undefined);
 							setChosen(id);
 						}}
+						held={held}
 						page={page}
-						pages={pages}
+						shown={shown}
 					/>
 					<span className={styles["space"]} />
 					{isRedrawn ? (
@@ -135,6 +143,7 @@ function Whole({
 							{t("showBefore")}
 						</Button>
 					) : null}
+					<OtherScheme isOther={isOther} onChange={setOther} shown={shown} style={style} />
 					<WhoIsHere onFollow={setFollowing} people={people} />
 					{hasChat ? (
 						<button
@@ -154,12 +163,15 @@ function Whole({
 						<Close />
 					)}
 				</header>
-				<div className={styles["stage"]}>
+				{shown === "system" ? <MockupSystem held={held} isOther={isOther} session={workspace} /> : null}
+				{shown === "built" ? <BuiltPage held={held} /> : null}
+				<div className={styles["stage"]} hidden={shown !== "canvas"}>
 					<Canvas
 						camera={camera}
 						following={followed?.key}
 						held={held}
 						isBefore={isBefore && isRedrawn}
+						isOther={isOther}
 						isNoting={isNoting}
 						isSmall={isNarrow}
 						key={page?.id}
@@ -217,6 +229,7 @@ function Whole({
 			{isPlaying && page !== undefined ? (
 				<Player
 					held={held}
+					isOther={isOther}
 					onStop={() => {
 						setPlaying(false);
 					}}
@@ -247,23 +260,81 @@ export function useHere({ workspace, mockup }: LargePiece, { can }: HeldMockup):
 	return tab;
 }
 
-/** The pages by name; nothing while there is only one. */
-export function PageTabs({
-	pages,
-	page,
-	onChoose,
+/** What of a mockup shows: a page of screens, how the build compares, or the design system. */
+export type Shown = "canvas" | "built" | "system";
+
+const BUILT = "built";
+const SYSTEM = "system";
+
+/** What the tab `chosen` shows; the canvas where there is nothing else to. */
+export function shownOf({ data: { checks, style } }: HeldMockup, chosen: string | undefined): Shown {
+	if (chosen === BUILT && checks.length > 0) {
+		return "built";
+	}
+
+	return chosen === SYSTEM && style.look !== null ? "system" : "canvas";
+}
+
+/** Shows the look's other version; nothing where it has only one. */
+export function OtherScheme({
+	style,
+	shown,
+	isOther,
+	onChange,
 }: {
-	readonly pages: readonly Page[];
-	readonly page: Page | undefined;
-	readonly onChoose: (page: string) => void;
+	readonly style: Style;
+	readonly shown: Shown;
+	readonly isOther: boolean;
+	readonly onChange: (isOther: boolean) => void;
 }): ReactNode {
 	const { t } = useMessages(messages);
 
-	return pages.length < 2 ? null : (
+	return shown === "built" || !hasOther(style) ? null : (
+		<Button
+			aria-pressed={isOther}
+			className={styles["toggle"]}
+			hierarchy="secondary"
+			onClick={() => {
+				onChange(!isOther);
+			}}
+		>
+			{t(schemeOf(style, true))}
+		</Button>
+	);
+}
+
+/** The pages by name, then what was built and the design system; nothing while there is only one of all these. */
+export function PageTabs({
+	held,
+	page,
+	shown,
+	onChoose,
+}: {
+	readonly held: HeldMockup;
+	readonly page: Page | undefined;
+	readonly shown: Shown;
+	readonly onChoose: (page: string) => void;
+}): ReactNode {
+	const { t } = useMessages(messages);
+	const { pages, checks, style } = held.data;
+	const only = pages.length === 1 ? pages[0] : undefined;
+
+	const tabs = [
+		...pages.map(({ id, title }) => ({
+			id,
+			title: only?.title === "Page 1" ? t("screensTab") : title,
+			isHere: shown === "canvas" && id === page?.id,
+		})),
+		...(checks.length === 0 ? [] : [{ id: BUILT, title: t("builtTab"), isHere: shown === "built" }]),
+		...(style.look === null ? [] : [{ id: SYSTEM, title: t("systemTab"), isHere: shown === "system" }]),
+	];
+
+	return tabs.length < 2 ? null : (
 		<nav aria-label={t("pages")} className={styles["pages"]}>
-			{pages.map(({ id, title }) => (
+			{tabs.map(({ id, title, isHere }) => (
 				<button
-					aria-current={id === page?.id ? "page" : undefined}
+					aria-current={isHere ? "page" : undefined}
+					data-apart={id === SYSTEM || undefined}
 					key={id}
 					onClick={() => {
 						onChoose(id);

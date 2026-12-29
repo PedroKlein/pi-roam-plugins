@@ -26,7 +26,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { type MockupId, MockupKind } from "../contract.ts";
+import { type MockupId, MockupKind, SystemKind } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const PART = { name: "Book button", path: "button:nth-of-type(1)", text: "Book" };
@@ -49,6 +49,49 @@ afterEach(async () => {
 	} finally {
 		await t.close(context);
 	}
+});
+
+describe("looks", () => {
+	it("draws with the session's design system, and changes with it", async () => {
+		await run(system("make", { name: "Trail look", from: "phone" }));
+		await make();
+		assert.match(await run(call("look", {})), /# Trail look/u);
+
+		await run(
+			system("write", {
+				tokens: [{ name: "main", label: "Main", value: "#aa3311", kind: "colour" }],
+				remove: ["Button"],
+			}),
+		);
+
+		const look = await run(call("look", {}));
+		assert.match(look, /--main #aa3311/u);
+		assert.doesNotMatch(look, /^- Button:/mu);
+	});
+
+	it("keeps what was tried on a mockup to that mockup", async () => {
+		await run(system("make", { name: "Trail look", from: "work" }));
+		await run(call("make", { title: "Hut booking", values: [{ name: "main", value: "#0b6b50" }] }));
+		assert.match(await run(call("look", {})), /--main #0b6b50 \(tried here/u);
+		assert.doesNotMatch(await run(system("read", {})), /#0b6b50 \(tried/u);
+		assert.match(await refused(call("style", { values: [{ name: "mian", value: "red" }] })), /no token "mian"/u);
+	});
+
+	it("lets a Viewer see a design system but not change it", async () => {
+		await run(system("make", { name: "Trail look", from: "work" }));
+		const vera = await person(t, { name: "Vera", in: [h.workspace], role: viewer }, context);
+
+		await (await t.client(vera, context)).root(async (ctx) => {
+			const { list } = await ctx.get(ThingsList, { workspace: h.workspace, kind: SystemKind.name, from: "" });
+			const { rows } = await until(list, (each) => each.rows.length > 0, within("the system's row", ctx));
+			const row = rows[0];
+			const thing = row === undefined ? undefined : idOf(SystemKind, row);
+			assert.ok(thing);
+			const ref = await ctx.get(SystemKind.contract, { workspace: h.workspace, thing });
+			assert.ok(withTicks(ref, "read"));
+			assert.equal(withTicks(ref, "edit"), undefined);
+		}, context);
+	});
 });
 
 describe("drawing", () => {
@@ -261,6 +304,10 @@ function on(id: string) {
 
 function call(tool: string, args: Asked): string {
 	return `return await tools.pedroklein__mockups__mockup__${tool}(${JSON.stringify(args)});`;
+}
+
+function system(tool: string, args: Asked): string {
+	return `return await tools.pedroklein__mockups__system__${tool}(${JSON.stringify(args)});`;
 }
 
 function screen(id: string, more: Asked = {}): string {

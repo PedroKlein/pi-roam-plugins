@@ -29,6 +29,7 @@ const taken = (slot: string): string => `(() => {
 	const found = [...document.body.querySelectorAll("*")].indexOf(${slot});
 	const mark = Object.assign(document.createElement("div"), { id: "mockup-slot" });
 	[...body.querySelectorAll("*")][found].replaceWith(mark);
+	body.querySelector("[data-mockup-card]")?.closest("[data-row-key]")?.remove();
 	body.querySelectorAll("script, link, style, noscript, iframe").forEach((each) => each.remove());
 	for (const each of body.querySelectorAll("*")) {
 		for (const { name, value } of [...each.attributes]) {
@@ -72,6 +73,10 @@ it("takes Pi Roam's pages", async (t) => {
 	await here.size(PHONE);
 	await open(main);
 	await browser.wait(`document.querySelector('[contenteditable="true"]')`);
+	await browser.wait(`document.querySelector('[data-coding-app="phone"]')`);
+	await browser.evaluate(`document.body.append(Object.assign(document.createElement("i"), { id: "nowhere" }))`);
+	await take("phoneChat", `document.querySelector("#nowhere")`);
+	await browser.evaluate(`document.querySelector("#nowhere").remove()`);
 	await here.choose(NAME);
 	await take("phone", small);
 

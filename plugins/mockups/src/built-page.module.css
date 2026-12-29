@@ -1,0 +1,146 @@
+.page {
+	display: flex;
+	flex: 1;
+	min-inline-size: 0;
+	flex-direction: column;
+	gap: 16px;
+	overflow: auto;
+	padding: 18px 34px 40px;
+	background: light-dark(#efefef, #1b1b1b);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.page > * {
+	flex: none;
+}
+
+.page h2,
+.page p,
+.page figure {
+	margin: 0;
+}
+
+.head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+}
+
+.head h2 {
+	font-size: 18px;
+	font-weight: 700;
+}
+
+.choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.choices button {
+	min-block-size: 36px;
+	padding: 0 14px;
+	border: 1px solid var(--semantic-color-text-information);
+	border-radius: 3px;
+	background: none;
+	color: var(--semantic-color-text-information);
+	font: inherit;
+	cursor: pointer;
+}
+
+.choices button[aria-pressed="true"] {
+	background: color-mix(in oklab, var(--semantic-color-background-fill-primary) 20%, transparent);
+}
+
+.choices button:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.pictures {
+	display: flex;
+	gap: 40px;
+}
+
+.pictures figcaption {
+	margin-block-end: 8px;
+	font-weight: 700;
+}
+
+.picture {
+	position: relative;
+	background: #fff;
+}
+
+.picture img,
+.paper {
+	position: absolute;
+	display: block;
+	overflow: hidden;
+	border-radius: 4px;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	transform-origin: 0 0;
+}
+
+.picture[data-top] img {
+	opacity: 0.6;
+}
+
+.mark,
+.number {
+	display: grid;
+	inline-size: 24px;
+	block-size: 24px;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-background-canvas);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.mark {
+	position: absolute;
+	margin: -14px 0 0 -12px;
+	box-shadow: 0 0 0 2px var(--semantic-color-background-canvas);
+}
+
+.mark[data-gone] {
+	border: 2px dashed var(--semantic-color-background-fill-primary);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+}
+
+.table {
+	padding: 8px 18px;
+	border-radius: 3px;
+	border-spacing: 0;
+	background: var(--semantic-color-background-canvas);
+	text-align: start;
+}
+
+.table th,
+.table td {
+	padding: 9px 12px 9px 0;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	text-align: start;
+	vertical-align: top;
+}
+
+.table thead th {
+	border: 0;
+	color: var(--semantic-color-text-secondary);
+	font-weight: 400;
+}
+
+.table tbody th {
+	font-weight: 700;
+}
+
+.table td:first-child {
+	inline-size: 40px;
+}

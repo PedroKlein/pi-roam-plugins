@@ -6,17 +6,22 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { ROAM } from "../contract.ts";
 import type { Drawn, Stage } from "./drawn.ts";
+import { unknownValues } from "./dress.ts";
 import type { RoamKit } from "./roam-kit.ts";
 import { roamStyles } from "./roam-styles.ts";
 
 type AnyPart = ComponentType<Record<string, unknown>>;
 
 const SLOT = "mockup-slot";
+const OVER = "mockup-over";
 const NAME = "MOCKUPNAME";
 
 // A view beside the chat keeps its own room, and the start page gives a part none.
-const PAGE_STYLE = `#${SLOT}{box-sizing:border-box;padding:16px}
-#${SLOT}[data-stage="list"]{inline-size:100%;max-inline-size:800px;padding-block-start:32px;text-align:start}`;
+const PAGE_STYLE = `html,body{margin:0}body{min-height:100vh;box-sizing:border-box}
+#${SLOT}{box-sizing:border-box;padding:16px}
+#${SLOT}[data-stage="list"]{inline-size:100%;max-inline-size:800px;padding-block-start:32px;text-align:start}
+#${OVER}{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgb(0 0 0 / 40%)}
+#${OVER}>*{inline-size:min(100%,480px);box-sizing:border-box;padding:24px;border-radius:var(--semantic-dimension-radius-large);background:var(--semantic-color-background-canvas)}`;
 
 let kit: Promise<RoamKit> | undefined;
 
@@ -39,21 +44,97 @@ async function loadKit(): Promise<RoamKit> {
 export async function drawnOnRoam(html: string, stage: Stage, title: string): Promise<Drawn> {
 	const [{ pages, attributes }, styles] = await Promise.all([loadKit(), roamStyles()]);
 	const faults = new Set<string>();
-	const page = new DOMParser().parseFromString(pages[stage === "sessionDark" ? "session" : stage], "text/html");
+	const source = new DOMParser().parseFromString(html, "text/html");
+	const drawn = withParts(source.body, attributes, faults);
+	const own = drawn.filter((node) => !(node instanceof HTMLElement && node.dataset["spot"] !== undefined));
+	const hasOwn = own.some((node) => node instanceof Element || node.textContent?.trim() !== "");
+	const bare = stage === "phone" && !hasOwn ? "phoneChat" : stage;
+	const page = new DOMParser().parseFromString(pages[bare === "sessionDark" ? "session" : bare], "text/html");
 	renameIn(page.body, title);
+
+	if (!hasOwn) {
+		withoutView(page);
+	}
+
+	for (const spot of drawn) {
+		if (spot instanceof HTMLElement && spot.dataset["spot"] !== undefined) {
+			putAt(page, spot, spot.dataset["spot"], faults);
+		}
+	}
+
 	followClasses(page, styles);
 
 	const slot = page.getElementById(SLOT);
-	const source = new DOMParser().parseFromString(html, "text/html");
 	slot?.setAttribute("data-stage", stage);
-	slot?.append(...withParts(source.body, attributes, faults), ...scriptsOf(source));
+	slot?.append(...own);
+	page.body.append(...scriptsOf(source));
 
 	return {
 		html: page.documentElement.outerHTML,
 		head: `${styles}\n${PAGE_STYLE}\n${stylesOf(source)}`,
 		scheme: stage === "sessionDark" ? "dark" : "light",
-		faults: [...faults],
+		faults: [...faults, ...unknownValues(html, styles)],
 	};
+}
+
+/** The other places a plugin can add to, by the name a screen gives them in `data-spot`. */
+const SPOTS: Readonly<Record<string, (page: Document, part: HTMLElement) => void>> = {
+	chat: (page, part) => {
+		const last = [...page.querySelectorAll("[data-row-key]")].at(-1);
+		const row = last?.cloneNode(false) as Element | undefined;
+		row?.append(part);
+		last?.before(row ?? part);
+	},
+	"message-box": (page, part) => {
+		page.querySelector("[data-composer-below]")?.append(part);
+	},
+	sidebar: (page, part) => {
+		const places = page.querySelector('[data-coding-section="pi.coding.places"]');
+		const section = places?.cloneNode(false) as Element | undefined;
+		section?.append(part);
+		places?.after(section ?? part);
+	},
+	dialog: (page, part) => {
+		const over = page.createElement("div");
+		over.id = OVER;
+		over.append(part);
+		page.body.append(over);
+	},
+};
+
+function putAt(page: Document, part: HTMLElement, spot: string, faults: Set<string>): void {
+	const put = SPOTS[spot];
+
+	if (put === undefined) {
+		faults.add(`there is no spot "${spot}": there is ${Object.keys(SPOTS).join(", ")}`);
+
+		return;
+	}
+
+	put(page, part);
+}
+
+/** A session that shows nothing beside its chat, for a plugin that adds only to other places. */
+function withoutView(page: Document): void {
+	const cell = page.getElementById(SLOT)?.closest('[class*="pane_splits_cell"]');
+	page.getElementById(SLOT)?.remove();
+
+	page.querySelector("[data-things-shown]")?.closest("[data-row-key]")?.remove();
+	const said = page.querySelector("[data-transcript-answer] p");
+
+	if (said !== null) {
+		said.textContent = "Done.";
+	}
+
+	if (cell instanceof HTMLElement) {
+		cell.previousElementSibling?.remove();
+
+		for (const other of cell.parentElement?.children ?? []) {
+			(other as HTMLElement).style.flex = "1 1 0";
+		}
+
+		cell.remove();
+	}
 }
 
 function renameIn(body: HTMLElement, title: string): void {

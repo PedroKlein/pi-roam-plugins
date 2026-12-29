@@ -273,12 +273,12 @@ export const messages = guidePlugin.messages({
 		mockupsWhy: "See a screen before it is built. Point at what is wrong, and it changes while you talk.",
 		mockupsHead: "You see what the agent understood only after it built it.",
 		mockupsDoes:
-			"The agent draws the screens first. You comment on any part, pick between options and press through them, alone or with others.",
+			"The agent draws the screens first, in your design system. You comment on any part and pick between options. Later it checks what it built against them.",
 		mockupsGood1: "Choosing between three ways to do a screen",
 		mockupsGood2: "Saying what is wrong by pointing at it",
-		mockupsGood3: "Drawing a plugin on Pi Roam’s own pages",
+		mockupsGood3: "Finding what the built page got wrong",
 		mockupsLimit:
-			"The agent can’t see the screens. It only hears when one doesn’t fit or fails. Nothing checks the built app against the mockup.",
+			"The agent sees its screens, and checks a built page, only where agent-browser is installed. The check compares looks, not what the page does.",
 		mockupsAlt: "A mockup in the large view, with three options for a screen and the chat beside it",
 		treeName: "Tree",
 		treeWhy: "When an answer goes the wrong way, go back, ask differently and keep both.",

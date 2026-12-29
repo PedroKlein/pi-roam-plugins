@@ -54,6 +54,8 @@ interface CanvasProps {
 	readonly tool: Tool;
 	/** Shows the screens as they were before this round. */
 	readonly isBefore: boolean;
+	/** Shows the look's other scheme: dark where it is light. */
+	readonly isOther?: boolean;
 	/** The side tab's way: picks below the options. */
 	readonly isSmall?: boolean;
 	readonly isNoting: boolean;
@@ -71,7 +73,7 @@ interface Hover {
 }
 
 export function Canvas(props: CanvasProps): ReactNode {
-	const { held, people, page, camera, tool, isBefore, isSmall = false, isNoting, onNoted } = props;
+	const { held, people, page, camera, tool, isBefore, isOther = false, isSmall = false, isNoting, onNoted } = props;
 	const { t } = useMessages(messages);
 	const { screens, notes, comments, round, busy } = held.data;
 	const pageId = page?.id ?? "";
@@ -157,7 +159,7 @@ export function Canvas(props: CanvasProps): ReactNode {
 						<Heading onStage={isSmall ? undefined : setStage} section={section} stage={stage} />
 						{section.screens.map((each) => (
 							<OneScreen
-								{...{ held, people, camera, stage, isSmall }}
+								{...{ held, people, camera, stage, isOther, isSmall }}
 								comments={comments.filter(({ screen, resolved }) => screen === each.screen.id && !resolved)}
 								draft={draft?.screen === each.screen.id ? draft : undefined}
 								frames={frames}
@@ -252,6 +254,7 @@ function OneScreen({
 	hover,
 	frames,
 	isBefore,
+	isOther,
 	isBusy,
 	isNamed,
 	isSmall,
@@ -271,6 +274,7 @@ function OneScreen({
 	readonly hover: Box | undefined;
 	readonly frames: RefObject<Map<string, FrameHandle>>;
 	readonly isBefore: boolean;
+	readonly isOther: boolean;
 	readonly isBusy: boolean;
 	readonly isNamed: boolean;
 	readonly isSmall: boolean;
@@ -317,6 +321,7 @@ function OneScreen({
 			>
 				<ScreenFrame
 					held={held}
+					isOther={isOther}
 					onBoxes={setBoxes}
 					parts={comments.map(({ part }) => part)}
 					ref={hold}
