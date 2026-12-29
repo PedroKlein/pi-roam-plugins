@@ -15,7 +15,7 @@ import {
 import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
 import { callAnswer, within } from "@earendil-works/pi-roam/v1/testing";
 import { type Ask, Desk, type Kept, SideChats } from "../plugins/adhd/contract.ts";
-import { folderNamed, homeWith, modelIn, PHONE, type Stage, stage } from "./stage.ts";
+import { folderNamed, homeWith, modelIn, PHONE, pluginFolder, type Stage, script, stage } from "./stage.ts";
 
 const VIEW = { width: 1360, height: 840, phone: false } as const;
 
@@ -350,4 +350,109 @@ it("a side chat on a phone", async (t) => {
 	await at.press("[data-side-line] button");
 	await at.reads("Redis would be faster", "[data-side-chat]");
 	await at.shot("phone");
+});
+
+const GOAL = "Login sessions survive a restart";
+const SMALL_STEPS = ["Move them to Postgres", "Get the tests to pass", "Delete expired rows"];
+
+const ADDRESS_FORM = {
+	questions: [
+		{
+			label: "Address form",
+			prompt: "Keep the old address form for guests?",
+			type: "single",
+			options: [
+				{ label: "Yes, only for guests", description: "Nothing changes for people without an account." },
+				{ label: "No, one form for all", description: "About 40 lines go away." },
+			],
+		},
+	],
+};
+
+/** Three other sessions with a note each: one asks, one still works and one is finished. */
+async function busy(t: TestContext, at: Stage): Promise<void> {
+	const others = [
+		{
+			place: "Design",
+			name: "Checkout redesign",
+			asked: "Put the checkout on one page.",
+			script: [script(`return await tools.pedroklein__ask__tools__ask(${JSON.stringify(ADDRESS_FORM)});`), "Done."],
+			until: "Done.",
+			note: "WANTED: A checkout on one page.\nSTANDS: Done, 18 tests pass. Pi asks about the address form.",
+		},
+		{
+			place: "Home server",
+			name: "Backup job",
+			asked: "Move the backups to the new disk.",
+			script: ["The job copies last month now."],
+			until: "copies last month",
+			note: "WANTED: Backups on the new disk.\nSTANDS: Last month is copied. The job still points at the old disk.",
+		},
+		{
+			place: "Blog",
+			name: "Feed order",
+			asked: "Sort the feed by date.",
+			script: ["The feed is sorted by date now."],
+			until: "sorted by date now",
+			note: "WANTED: Posts sorted by date.\nSTANDS: Finished. You have not read it yet.",
+		},
+	];
+
+	for (const { place, name, asked, script: answers, until: said, note } of others) {
+		const { home, session: make, open } = await homeWith(at, place, answers);
+		const session = await make(name);
+		await open(session);
+		await at.say(asked, said);
+		await answerWith(at, home, session, [note]);
+	}
+
+	await shop(t, at);
+}
+
+async function begin(at: Stage): Promise<void> {
+	await at.press("[data-focus-row]");
+	await at.type("[data-goal]", GOAL);
+
+	for (const step of SMALL_STEPS) {
+		await at.type("[data-small-step]", step);
+		await at.browser.enter();
+	}
+
+	await at.reads("Posts sorted by date.", "[data-to-park]");
+	await at.type('[aria-label="Your words for Checkout redesign"]', "Tell Rui when it is live.");
+}
+
+it("a focus, from its start to picking up the others", async (t) => {
+	const at = await stage(t, "adhd", { more: [pluginFolder("ask")], viewport: VIEW });
+	await busy(t, at);
+	await begin(at);
+	await at.shot("focus-start");
+	await at.press("[data-begin-start]");
+	await at.reads("3 sessions parked", "[data-focus-stack]");
+	await at.press(`[aria-label="Done: ${SMALL_STEPS[0] ?? ""}"]`);
+	await at.reads(SMALL_STEPS[1] ?? "", "[data-focus-goal] [data-step=current]");
+	await at.shot("focus");
+	await at.press("[data-rest-now]");
+	await at.shot("focus-rest");
+	await at.browser.escape();
+	await at.press("[data-focus-stack]");
+	await at.reads("Last month is copied.", "[data-parked-note]");
+	await at.shot("focus-parked");
+	await at.browser.escape();
+	await at.choose("It is done");
+	await at.reads("Pick up where you were");
+	await at.shot("focus-pick-up");
+});
+
+it("a focus on a phone", async (t) => {
+	const at = await stage(t, "adhd", { more: [pluginFolder("ask")], viewport: VIEW });
+	await busy(t, at);
+	await begin(at);
+	await at.press("[data-begin-start]");
+	await at.reads(GOAL, "[data-focus-goal]");
+	await at.size(PHONE);
+	await at.browser.colorScheme("dark");
+	await at.reads(GOAL, "[data-goal-above]");
+	await setTimeout(500);
+	await at.shot("focus-phone");
 });

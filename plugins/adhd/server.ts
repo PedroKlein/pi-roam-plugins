@@ -1,7 +1,14 @@
-// The plugin on the server: everyone's desk, which outlives the sessions its things came from.
+// The plugin on the server: everyone's desk, focus and parked sessions, which outlive the sessions they came from.
 import { defineFacet } from "@earendil-works/pi-roam/v1";
+import { serveSelections } from "@earendil-works/pi-roam/v1/server";
+import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
+import { Focusing, Sessions } from "./contract.ts";
 import { serveDesks } from "./src/desk.ts";
+import { serveParking } from "./src/parking.ts";
 
-export default defineFacet((host) => {
+export default defineFacet((host, facet) => {
+	facet.contribute(Preferences, [Focusing]);
+	serveSelections(host, [Sessions]);
 	serveDesks(host);
+	serveParking(host);
 });

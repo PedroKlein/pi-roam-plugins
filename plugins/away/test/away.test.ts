@@ -51,9 +51,11 @@ import {
 	PausedUntil,
 	RunAlerts,
 } from "../contract.ts";
+import { Focusing } from "../src/focusing.ts";
 import { type FakeMac, fakeMac } from "./fake-mac.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const ADHD = fileURLToPath(new URL("../../adhd/", import.meta.url));
 
 /** Longer than alerts wait to join, so that one which didn't come won't. */
 const QUIET_MS = 5000;
@@ -256,6 +258,25 @@ describe("the Mac", () => {
 	});
 });
 
+it("alerts only for the sessions in focus, until the focus is over", async () => {
+	await alertsBecome((state) => state !== "starting");
+	await t.close(context);
+	await start([ADHD]);
+	const focused = await sessionWith([]);
+	const parked = await sessionWith([]);
+	const focus = { todo: "sign-in", sessions: [focused], since: Date.now() };
+	await set(Focusing, { ...focus, until: null });
+	await ask(parked, "Parked?", ["Yes", "No"]);
+	await ask(focused, "Focused?", ["Yes", "No"]);
+	assert.equal((await alertNumber(1)).body, "Focused?");
+	await sleep(QUIET_MS);
+	assert.equal((await mac.shown()).length, 1);
+
+	await set(Focusing, { ...focus, until: Date.now() });
+	await ask(parked, "And now?", ["Yes", "No"]);
+	assert.equal((await alertNumber(2)).body, "And now?");
+});
+
 it("says when alerts are blocked, and when they can't be built", async () => {
 	await alertsBecome((state) => state === "ready");
 	await mac.says({ kind: "denied" });
@@ -266,8 +287,8 @@ it("says when alerts are blocked, and when they can't be built", async () => {
 	await alertsBecome((state) => state === "unavailable");
 });
 
-async function start(): Promise<void> {
-	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+async function start(more: readonly string[] = []): Promise<void> {
+	t = await testServer({ plugins: [ROOT, ...more, TEST_MODEL_PROVIDER], bases: "installed" }, context);
 	owner = await machineOwner(t, context);
 
 	home = await t.host.root(async (ctx) => {

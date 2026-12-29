@@ -38,9 +38,17 @@ export interface Living extends OpenedPage {
 	readonly goTo: (place: WorkspaceId, session: WorkspaceId) => Promise<void>;
 }
 
-/** Opens a page whose sessions run on a model that gives `script` in turn. */
-export async function living(viewport: Viewport, script: readonly string[] = ["Done."]): Promise<Living> {
-	const page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport }, context);
+/** Opens a page whose sessions run on a model that gives `script` in turn, with the plugins in the folders `more` too. */
+export async function living(
+	viewport: Viewport,
+	script: readonly string[] = ["Done."],
+	more: readonly string[] = [],
+): Promise<Living> {
+	const page = await openPage(
+		{ plugins: [ROOT, ...more, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport },
+		context,
+	);
+
 	const { server } = page;
 	const by = { kind: "person", person: page.as.person } as const;
 
