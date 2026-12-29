@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Choosing the settings file, and changes that are written to it, need Use on This device.
 - A server's policy file can name the gateway: allow it where other model providers are forbidden, or forbid it alone.
 - A settings file: keeps the gateway in a `gateway.json` to commit, written from the page and followed when it changes.
 - A limit whose error names its period (a daily or monthly spending limit) rests its provider until the next UTC day

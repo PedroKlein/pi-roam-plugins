@@ -1,9 +1,9 @@
 // A gateway kept in a file on Pi's machine: the file is read again whenever it changes, and a change made in Roam is
 // written to it. One reader or writer at a time per gateway, so neither undoes the other. Server code only.
-import { watch } from "node:fs";
-import { readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
 	arr,
 	type Context,
@@ -62,8 +62,13 @@ interface Held {
 	readonly host: () => ServerRuntime["host"];
 }
 
-/** How long a file must be left alone before it is read: one `git pull` changes it more than once. */
-const SETTLE_MS = 100;
+interface HeldByCaller extends Held {
+	/** Refuses a caller who may not use This device, where the file is. */
+	readonly checkDevice: (ctx: RootCtx) => Promise<void>;
+}
+
+/** How often the file is looked at. `fs.watch` isn't enough: macOS loses changes, and a link can point elsewhere. */
+const LOOK_MS = 1000;
 
 /** How long to wait for every provider to be listed. */
 const LIST_MS = 2000;
@@ -78,7 +83,7 @@ async function inTurn<T>(gateway: GatewayId, work: () => Promise<T>): Promise<T>
 }
 
 /** Changes the setup, and the file it is kept in. */
-export async function changeSetup(held: Held, change: Change, ctx: RootCtx): Promise<null> {
+export async function changeSetup(held: HeldByCaller, change: Change, ctx: RootCtx): Promise<null> {
 	return inTurn(held.gateway, async () => {
 		const { path, workspace } = held.file.value.value;
 
@@ -104,7 +109,7 @@ export async function changeSetup(held: Held, change: Change, ctx: RootCtx): Pro
 }
 
 /** Keeps the gateway in the file at `path`: what the file holds, or a new file with the setup as it is. */
-export async function keepIn(held: Held, typed: string, workspace: WorkspaceId, ctx: RootCtx): Promise<null> {
+export async function keepIn(held: HeldByCaller, typed: string, workspace: WorkspaceId, ctx: RootCtx): Promise<null> {
 	return inTurn(held.gateway, async () => {
 		if (typed === "") {
 			await held.file.update((now) => ({ ...now, path: "", missing: [], problem: "" }), ctx);
@@ -116,6 +121,8 @@ export async function keepIn(held: Held, typed: string, workspace: WorkspaceId, 
 		fullPath(path);
 
 		return held.host().root(async (root) => {
+			await held.checkDevice(root);
+
 			const before = await readSetup(path).catch((error: unknown) => {
 				if (isMissing(error)) {
 					return undefined;
@@ -214,29 +221,26 @@ async function endOf({ abortSignal }: Context): Promise<void> {
 }
 
 async function followChanges(path: string, changed: () => Promise<void>, context: Context): Promise<void> {
-	const real = await realFile(path);
-	let settling: NodeJS.Timeout | undefined;
+	let read: string | undefined;
 
-	const watcher = watch(dirname(real), (_event, name) => {
-		if (name === basename(real)) {
-			clearTimeout(settling);
+	while (context.abortSignal?.aborted !== true) {
+		const now = await stampOf(path);
 
-			settling = setTimeout(() => {
-				changed().catch(failed);
-			}, SETTLE_MS);
+		if (now !== read) {
+			read = now;
+			await changed();
 		}
-	});
 
-	const broken = Promise.withResolvers<never>();
-	const failed = broken.reject;
-	watcher.on("error", failed);
-
-	try {
-		await Promise.race([changed().then(async () => endOf(context)), broken.promise]);
-	} finally {
-		clearTimeout(settling);
-		watcher.close();
+		await sleep(LOOK_MS, undefined, { signal: context.abortSignal });
 	}
+}
+
+/** Differs after each change of the file at `path`; `""` while it can't be reached. */
+async function stampOf(path: string): Promise<string> {
+	return stat(fullPath(path)).then(
+		({ dev, ino, size, mtimeMs, ctimeMs }) => [dev, ino, size, mtimeMs, ctimeMs].join(" "),
+		() => "",
+	);
 }
 
 /** What the names in the file mean here: a provider's name now, else the provider that had it last. */
@@ -307,7 +311,7 @@ async function adopt(
 
 /** Makes `setup` the gateway's, and the file's at `path`. */
 async function write(
-	held: Held,
+	held: HeldByCaller,
 	path: string,
 	workspace: WorkspaceId,
 	setup: Setup,
@@ -331,6 +335,8 @@ async function write(
 	const file = toFile(setup, nameOf, before);
 
 	if (before === undefined || JSON.stringify(file) !== JSON.stringify(before.file)) {
+		await held.checkDevice(ctx);
+
 		await replaceFile(path, fileText(file, before?.text)).catch((error: unknown) => {
 			throw unusable(error);
 		});
