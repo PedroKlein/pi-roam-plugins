@@ -146,8 +146,8 @@ const SignInsInput = obj({ sites: arr(Site, { min: 1, max: 10 }), conversation: 
 export type SignInsInput = Static<typeof SignInsInput>;
 
 /**
- * May the agent's browser have your sign-ins for these sites, copied from the browser you use? A person who may take
- * control answers (Use on This device: the copy reads a browser there); the first answer settles it.
+ * May the agent's browser have your sign-ins for these sites, copied from the browser you use? Only This device's owner
+ * is asked: the copy reads their browser.
  */
 export const CopySignIns = browserPlugin.request("copy-sign-ins", {
 	version: 1,
@@ -179,14 +179,14 @@ export const HandedBackEntry = browserPlugin.entry<HandedBack>("handed-back");
  * on This device takes control and hands it back, asks the one who has it (`askControl`), who gives it or not (`answerAsker`), moves the browser while they drive it (`act`; anyone may open a page
  * when none runs), sizes its window and answers its dialogs. The agents wait until no one drives it (`free`, which
  * tells the window's size and the sign-ins to start with too), tell what they did (`did`) and which `HandOff` is open (`asks`),
- * and copy the sign-ins a person allowed (`copySignIns`, the agents' task only).
+ * and copy the sign-ins the device's `owner` allowed in `request` (`copySignIns`, the agents' task only).
  */
 // Version 2 added `fit`, version 3 `dialog`; version 4 has the tabs, the steps and a size of the window's own, not `fit`; version
 // 5 `asked`; version 6 more kinds of steps; version 7 has a browser per conversation, and `free` tells the sign-ins; version 8 has `askers`, and
 // `watch` may answer no address; version 9's `free` tells the browser app too; version 10 `act`s `window`; version 11
-// has `copySignIns`.
+// has `copySignIns`; version 12 tells the `owner`, and copies for a `request` they allowed.
 export const BrowserView = browserPlugin.remote("view", {
-	version: 11,
+	version: 12,
 	params: { session: SessionId, conversation: ConversationKey },
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -219,7 +219,11 @@ export const BrowserView = browserPlugin.remote("view", {
 		),
 		did: method(StepInput, nul()),
 		asks: method(obj({ request: union([nul(), Asked]) }), nul()),
-		copySignIns: method(obj({ sites: arr(Site, { min: 1, max: 10 }) }), obj({ copied: int(), from: str() })),
+		owner: method(obj({}), obj({ person: PersonId })),
+		copySignIns: method(
+			obj({ request: Asked, sites: arr(Site, { min: 1, max: 10 }) }),
+			obj({ copied: int(), from: str() }),
+		),
 	},
 });
 
@@ -241,7 +245,7 @@ export const InstalledApp = obj({ name: str(), path: str() });
 
 /**
  * The browser app the agents' browsers run, for the owners: `null` for agent-browser's own Chrome for Testing, else the
- * `path` of one of the `installed` apps. A browser that runs starts again in the new app at its next command.
+ * `path` of one of the `installed` apps. A browser that runs keeps its app until it closes.
  */
 export const BrowserApp = browserPlugin.remote("app", {
 	version: 1,

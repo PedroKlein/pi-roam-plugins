@@ -18,6 +18,7 @@ import {
 	type Host,
 	type PiRoamPrincipal,
 	type Reference,
+	type RequestId,
 	SessionId,
 	type Watchable,
 } from "@earendil-works/pi-roam/v1";
@@ -28,6 +29,8 @@ import {
 	givesTo,
 	Http,
 	OneThing,
+	People,
+	RequestOutcomeOf,
 	ServerRuntime,
 	SessionAccess,
 	serveRequestTypes,
@@ -38,7 +41,7 @@ import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { BrowserView, CopySignIns, HandOff, PageOpener, SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
-import { actIn, addCookies, resize } from "./src/acting.ts";
+import { actIn, addCookies, appOf, resize } from "./src/acting.ts";
 import { type BrowserOwner, browserName, type Launch } from "./src/agent-browser.ts";
 import { ChosenApp, serveBrowserApp } from "./src/browser-app.ts";
 import {
@@ -97,6 +100,7 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 			const runtime = self.registry(ServerRuntime);
 			const browser = self.writable(browserState(name));
 			const chosen = self.get(ChosenApp, {});
+			const launch = async (ctx: Ctx<PiRoamPrincipal>) => launchOf(session, name, chosen.path.value, ctx);
 
 			self.open(
 				async () =>
@@ -194,7 +198,11 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 						throw forbidden("browser: take control first");
 					}
 
-					await actIn(name, act, await launchOf(session, chosen, ctx));
+					await actIn(name, act, {
+						...(await launch(ctx)),
+						// The window is a browser started anew.
+						...(act.action === "window" ? { app: chosen.path.value } : {}),
+					});
 
 					return null;
 				},
@@ -218,16 +226,24 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 				free: async (_args, ctx) => {
 					await untilFree(name, ctx.abortSignal);
 
-					return { size: browserState(name).size, ...(await launchOf(session, chosen, ctx)) };
+					return { size: browserState(name).size, ...(await launch(ctx)) };
 				},
-				copySignIns: async ({ sites }, ctx) => {
-					// The agents' task calls it once a person allowed these sites; an agent's script can't reach it.
+				owner: async (_args, ctx) => {
+					const { person } = await (await ctx.get(People, {})).owner({}, ctx);
+
+					return { person };
+				},
+				copySignIns: async ({ request, sites }, ctx) => {
 					if (ctx.principal?.kind !== "worker") {
 						throw forbidden("browser: only the agents' task copies sign-ins");
 					}
 
+					if (!(await ownerAllowed(request as RequestId, ctx))) {
+						throw forbidden("browser: the device's owner didn't allow copying their sign-ins");
+					}
+
 					const { from, cookies } = await cookiesFor(sites);
-					const copied = await addCookies(name, cookies, await launchOf(session, chosen, ctx));
+					const copied = await addCookies(name, cookies, await launch(ctx));
 
 					return { copied, from };
 				},
@@ -283,7 +299,7 @@ function servePageOpener(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					drive(name, { person: person.person, name: person.name });
-					await actIn(name, { action: "open", url }, await launchOf(session, chosen, ctx));
+					await actIn(name, { action: "open", url }, await launchOf(session, name, chosen.path.value, ctx));
 
 					return null;
 				},
@@ -293,13 +309,25 @@ function servePageOpener(host: FacetHost<PiRoamPrincipal>): void {
 	);
 }
 
-/** How session `session`'s browsers start: with its sign-ins, in the app chosen. */
+/** How browser `browser` of session `session` starts: with its sign-ins, in the app `chosen` when it started. */
 async function launchOf(
 	session: SessionId,
-	chosen: { readonly path: { readonly value: string | null } },
+	browser: string,
+	chosen: string | null,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<Launch> {
-	return { signIns: await signInsOf(session, ctx), app: chosen.path.value };
+	return { signIns: await signInsOf(session, ctx), app: await appOf(browser, chosen) };
+}
+
+/** Whether This device's owner said yes to `request`. */
+async function ownerAllowed(request: RequestId, ctx: Ctx<PiRoamPrincipal>): Promise<boolean> {
+	const outcome = (await ctx.get(RequestOutcomeOf, { request })).outcome.value;
+	const { person: owner } = await (await ctx.get(People, {})).owner({}, ctx);
+
+	return (
+		outcome.kind === "resolved" &&
+		outcome.answers.some(({ person, answer }) => person === owner && (answer as { allow?: unknown }).allow === true)
+	);
 }
 
 function serveViewSocket(host: FacetHost<PiRoamPrincipal>): void {

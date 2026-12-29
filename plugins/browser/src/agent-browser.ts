@@ -46,8 +46,8 @@ async function runOnce(env: ExecutionEnv, browser: string, args: readonly string
 }
 
 /**
- * The data of what agent-browser printed, with its `warning` if it gave one (a dialog in the way, another tab active);
- * its error thrown.
+ * The data of what agent-browser printed, with its `warning` if it gave one (a dialog in the way, another tab active)
+ * and `launched` if the command started the browser; its error thrown.
  */
 export function answerOf(stdout: string, stderr: string, exitCode: unknown): Answer {
 	const answer = parsed(stdout);
@@ -56,17 +56,24 @@ export function answerOf(stdout: string, stderr: string, exitCode: unknown): Ans
 		throw failure("no-answer", `agent-browser exited ${String(exitCode)}: ${(stderr || stdout).trim()}`);
 	}
 
-	if (answer.code === HUNG) {
-		throw failure("hung", "agent-browser: its browser didn't answer");
+	if (isHung(answer)) {
+		throw failure("hung", "agent-browser: the page didn't answer in time");
 	}
 
 	if (answer.success !== true) {
 		throw failure("refused", `agent-browser: ${typeof answer.error === "string" ? answer.error : "failed"}`);
 	}
 
-	const { lifecycle: _lifecycle, ...data } = (answer.data ?? {}) as Record<string, unknown>;
+	const { lifecycle, ...data } = (answer.data ?? {}) as { lifecycle?: { launched?: unknown } } & Record<
+		string,
+		unknown
+	>;
 
-	return typeof answer.warning === "string" ? { ...data, warning: answer.warning } : data;
+	return {
+		...data,
+		...(typeof answer.warning === "string" ? { warning: answer.warning } : {}),
+		...(lifecycle?.launched === true ? { launched: true } : {}),
+	};
 }
 
 /**
@@ -126,8 +133,18 @@ export function asText(value: unknown): string {
 	return typeof value === "string" ? value : "";
 }
 
-// agent-browser's code for a command that reached its browser and got no answer in time.
-const HUNG = "outcome_unknown";
+/** Whether a page that doesn't answer holds the browser; agent-browser tells it differently from 0.45 on. */
+function isHung({ code, data, error }: Printed): boolean {
+	switch (code) {
+		case "outcome_unknown":
+			return true;
+		case "page_wedged":
+			// A tab it replaced works again.
+			return (data as { replaced?: unknown } | null | undefined)?.replaced !== true;
+		default:
+			return typeof error === "string" && error.endsWith("waiting for the page to start navigating");
+	}
+}
 
 interface Printed {
 	code?: unknown;

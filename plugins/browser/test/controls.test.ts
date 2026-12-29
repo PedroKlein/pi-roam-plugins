@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { it } from "node:test";
 import { SHOTS } from "@earendil-works/pi-roam/v1/testing";
-import { browsing, PAGE_SKIP, site, TOOLS, until } from "./browsing.ts";
+import { browsing, hangingSite, PAGE_SKIP, site, TOOLS, until } from "./browsing.ts";
 
 const PAGES = {
 	"/": `<title>Products</title><h1>Products</h1>`,
@@ -121,6 +121,22 @@ it(
 		await browser.wait(
 			`[...document.querySelectorAll("[data-browser-pane] button")].some((b) => b.textContent === "Hand back")`,
 		);
+
+		{
+			await using hanging = await hangingSite();
+			// A page that hangs may wait for the person at the window, to pick a certificate.
+			await address(`${hanging.url}/`);
+
+			await until(
+				async () =>
+					browser.evaluate<boolean>(
+						`document.querySelector("[data-browser-pane]").innerText.includes("didn't answer in time")`,
+					),
+				40,
+			);
+		}
+
+		assert.doesNotMatch(String(look("eval", "navigator.userAgent")["result"]), /Headless/);
 
 		assert.deepEqual(browser.errors, []);
 		assert.deepEqual(at.page.server.errors, []);

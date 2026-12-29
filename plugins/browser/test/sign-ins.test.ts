@@ -9,7 +9,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
 import { promisify } from "node:util";
-import { SHOTS } from "@earendil-works/pi-roam/v1/testing";
+import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	editor,
+	type PiRoamPrincipal,
+	Request,
+	RequestInbox,
+} from "@earendil-works/pi-roam/v1";
+import { person, SHOTS } from "@earendil-works/pi-roam/v1/testing";
 import { browsing, PAGE_SKIP, TOOLS, until } from "./browsing.ts";
 
 const ab = async (...args: string[]) => promisify(execFile)("agent-browser", args, { encoding: "utf8" });
@@ -30,7 +38,8 @@ for (const [answer, who] of [
 		async () => {
 			assert.ok(CHROMIUM !== undefined);
 			await using signedIn = await signInSite();
-			await using _theirs = await theirBrowser(CHROMIUM, `${signedIn.url}login`);
+			const elsewhere = signedIn.url.replace("127.0.0.1", "localhost");
+			await using _theirs = await theirBrowser(CHROMIUM, `${signedIn.url}app/login`, `${elsewhere}app/login`);
 			await using at = await browsing([
 				[
 					`await ${TOOLS}.open({ url: "data:text/html,<title>Start</title>" }); return await ${TOOLS}.signins({ sites: ["127.0.0.1"] })`,
@@ -39,9 +48,13 @@ for (const [answer, who] of [
 				[`return 1`, "Going on with the account."],
 			]);
 			const { browser, say } = at;
+			const ana = await person(at.page.server, { name: "Ana", in: [at.home], role: editor }, context);
+
+			const as = async <T>(one: typeof ana, fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) =>
+				(await at.page.server.client(one, context)).root(fn, context);
 
 			// Not `look`: it would block the site, which runs in this process.
-			const whoIs = async () => {
+			const whoIs = async (url = signedIn.url) => {
 				const run = async (...args: string[]) =>
 					(
 						JSON.parse((await ab("--session", at.name, "--json", ...args)).stdout) as {
@@ -49,7 +62,7 @@ for (const [answer, who] of [
 						}
 					).data;
 
-				await run("open", signedIn.url);
+				await run("open", `${url}app/`);
 
 				return (await run("get", "title"))["title"];
 			};
@@ -57,6 +70,21 @@ for (const [answer, who] of [
 			await say("Check my account.", "I asked for your sign-ins.");
 			await browser.wait(`document.body.innerText.includes("Copy your sign-ins for 127.0.0.1")`);
 			assert.equal(await whoIs(), "Nobody");
+
+			// The browser copied from is the device owner's: another Editor can't answer for them.
+			const [request] = await as(at.page.as, async (ctx) => {
+				const { rows } = await (await ctx.get(RequestInbox, {})).actionablePage({ limit: 10 }, ctx);
+
+				return rows.map((row) => row.request);
+			});
+
+			assert.ok(request);
+
+			await assert.rejects(
+				as(ana, async (ctx) => (await ctx.get(Request, { request })).answer?.({ answer: { allow: true } }, ctx)),
+				/not given to this caller/,
+			);
+
 			await browser.screenshot(join(SHOTS, "browser-sign-ins.png"));
 
 			const button = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${JSON.stringify(answer)})`;
@@ -65,17 +93,18 @@ for (const [answer, who] of [
 
 			await browser.wait(`document.body.innerText.includes("Going on with the account.")`);
 			assert.equal(await whoIs(), who);
+			assert.equal(await whoIs(elsewhere), "Nobody");
 			assert.deepEqual(browser.errors, []);
 			assert.deepEqual(at.page.server.errors, []);
 		},
 	);
 }
 
-/** A site whose `/login` signs in with a cookie pages can't read, and whose `/` is titled with who is signed in. */
+/** A site whose `/app/login` signs in to `/app` with a cookie pages can't read, and whose pages are titled with who is signed in. */
 async function signInSite(): Promise<{ url: string } & AsyncDisposable> {
 	const server = createServer((request, response) => {
-		if (request.url === "/login") {
-			response.writeHead(200, { "content-type": "text/html", "set-cookie": "who=ann; Path=/; HttpOnly" });
+		if (request.url === "/app/login") {
+			response.writeHead(200, { "content-type": "text/html", "set-cookie": "who=ann; Path=/app; HttpOnly" });
 			response.end("<title>Signed in</title>");
 
 			return;
@@ -99,13 +128,13 @@ async function signInSite(): Promise<{ url: string } & AsyncDisposable> {
 	};
 }
 
-/** The person's browser, signed in at `page`, with remote debugging on `THEIR_PORT`. */
-async function theirBrowser(binary: string, page: string): Promise<AsyncDisposable> {
+/** The person's browser, signed in at `first` and `second`, with remote debugging on `THEIR_PORT`. */
+async function theirBrowser(binary: string, first: string, second: string): Promise<AsyncDisposable> {
 	const folder = await mkdtemp(join(tmpdir(), "their-browser-"));
 
 	const process: ChildProcess = spawn(
 		binary,
-		[`--remote-debugging-port=${String(THEIR_PORT)}`, `--user-data-dir=${folder}`, page],
+		[`--remote-debugging-port=${String(THEIR_PORT)}`, `--user-data-dir=${folder}`, first],
 		{ stdio: "ignore" },
 	);
 
@@ -115,6 +144,8 @@ async function theirBrowser(binary: string, page: string): Promise<AsyncDisposab
 			() => false,
 		),
 	);
+
+	await fetch(`http://127.0.0.1:${String(THEIR_PORT)}/json/new?${encodeURIComponent(second)}`, { method: "PUT" });
 
 	return {
 		[Symbol.asyncDispose]: async () => {

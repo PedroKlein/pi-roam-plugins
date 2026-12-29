@@ -13,6 +13,9 @@ import type { Cookie } from "./their-browser.ts";
 const HAS_SCHEME = /^([a-z][a-z\d+.-]*:\/\/|about:|data:)/i;
 const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|[^/?#]+\.localhost)(?=[:/?#]|$)/i;
 const TAB_ID = /^t\d+$/;
+// agent-browser closes no window by itself unless told when. Longer than for the others: it counts only its own commands,
+// not what the person does in the window.
+const WINDOW_IDLE = "8h";
 
 /** Does `act` in browser `browser`, starting it as `launch` tells to open a page. */
 export async function actIn(browser: string, act: Static<typeof Act>, launch: Launch): Promise<void> {
@@ -38,7 +41,7 @@ export async function actIn(browser: string, act: Static<typeof Act>, launch: La
 				await localBrowser(browser, ["tab", "close", tabOf(act.tab)]);
 			} else {
 				await localBrowser(browser, ["close"]);
-				changeBrowser(browser, { driver: null });
+				changeBrowser(browser, { driver: null, window: false });
 			}
 
 			break;
@@ -50,7 +53,7 @@ export async function actIn(browser: string, act: Static<typeof Act>, launch: La
 
 /**
  * Starts browser `browser` again as a window, at its page and with its cookies and storage: agent-browser can't show a
- * running browser. Its other tabs are left behind. The window stays until the browser closes.
+ * running browser. Its other tabs are left behind. The window stays until the browser closes, or 8 hours without use.
  */
 async function toWindow(browser: string, launch: Launch): Promise<void> {
 	const run = async (args: readonly string[]) => localBrowser(browser, args);
@@ -66,7 +69,15 @@ async function toWindow(browser: string, launch: Launch): Promise<void> {
 			await run(["close"]);
 		}
 
-		await run([...launchArgs(launch), "--headed", ...sizeArgs(browserState(browser).size)]);
+		await run([
+			...launchArgs(launch),
+			"--headed",
+			"--idle-timeout",
+			WINDOW_IDLE,
+			...sizeArgs(browserState(browser).size),
+		]);
+
+		changeBrowser(browser, { app: launch.app, window: true });
 
 		if (state !== undefined) {
 			await run(["state", "load", state]);
@@ -80,6 +91,23 @@ async function toWindow(browser: string, launch: Launch): Promise<void> {
 			await rm(folder, { recursive: true, force: true });
 		}
 	}
+}
+
+/** The app browser `browser` runs, or starts in: `chosen`, unless it still runs in the one chosen before. */
+export async function appOf(browser: string, chosen: string | null): Promise<string | null> {
+	const { app } = browserState(browser);
+
+	if (app === chosen) {
+		return chosen;
+	}
+
+	if (await isRunning(browser).catch(() => false)) {
+		return app ?? null;
+	}
+
+	changeBrowser(browser, { app: chosen });
+
+	return chosen;
 }
 
 /** Adds `cookies` to browser `browser`, starting it as `launch` tells when none runs; how many. */

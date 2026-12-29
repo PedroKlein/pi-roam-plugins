@@ -1,6 +1,6 @@
 // Copies the sign-ins a person allowed into the asking conversation's browser, and tells the agent how it went. The
 // request is raised in this task's name, so Pi Roam wakes the task when it settles, after a restart too.
-import type { Context, RequestId, SessionId } from "@earendil-works/pi-roam/v1";
+import type { Context, Ctx, Reference, RequestId, SessionId } from "@earendil-works/pi-roam/v1";
 import {
 	chord,
 	defineTask,
@@ -23,17 +23,22 @@ type State = { phase: "raise" } | { phase: "answered"; request: RequestId };
 
 const DONE = { status: "terminal", outcome: { status: "completed", result: null } } as const;
 
-/** Raises `asked` in the name of a copying task. Again for the same task, it answers the same request. */
+/**
+ * Asks the device's owner, whose browser it is, in the name of a copying task. Again for the same task, it answers the
+ * same request.
+ */
 export async function raiseCopy(
-	{ input, callId }: AskedSites,
+	{ input, session, callId }: AskedSites,
 	task: Pick<Parameters<typeof withRequestInvocation>[0], "taskId" | "conversationId">,
 	context: Context,
 ): ReturnType<typeof raiseAsAgents> {
 	const { taskId, conversationId } = task;
 
+	const { person } = await chord(async (ctx) => (await viewOf({ session, input }, ctx)).owner({}, ctx), context);
+
 	return raiseAsAgents(
 		CopySignIns,
-		{ input, why: "" },
+		{ input, why: "", to: [person] },
 		withRequestInvocation({ taskId, conversationId, callId }, context),
 	);
 }
@@ -57,7 +62,8 @@ export const Copying = defineTask<AskedSites, State, null>({
 		},
 		answered: async (task, runtime, context) => {
 			const signal = await runtime.readSignal(RequestSettled, task.state.checkpoint.request, context);
-			const words = signal?.kind === "value" ? await outcome(task.input, signal.value, context) : undefined;
+			const { request } = task.state.checkpoint;
+			const words = signal?.kind === "value" ? await outcome(task.input, request, signal.value, context) : undefined;
 			const conversation = await runtime.conversation(runtime.conversationId, context);
 
 			await runtime.commit(async (tx) => {
@@ -73,13 +79,21 @@ export const Copying = defineTask<AskedSites, State, null>({
 		runtime.commit(() => ({ status: "terminal", outcome: { status: "aborted" } }), context),
 });
 
+async function viewOf(
+	{ session, input }: Pick<AskedSites, "session" | "input">,
+	ctx: Ctx,
+): Promise<Reference<typeof BrowserView>> {
+	return ctx.get(BrowserView, { session, conversation: input.conversation });
+}
+
 /** Copies on a yes; what the agent is told, or nothing for a request withdrawn. */
 async function outcome(
-	{ session, input }: AskedSites,
+	asked: AskedSites,
+	request: RequestId,
 	{ status, result }: RequestSettledValue,
 	context: Context,
 ): Promise<string | undefined> {
-	const sites = input.sites.join(", ");
+	const sites = asked.input.sites.join(", ");
 
 	switch (status) {
 		case "closed":
@@ -98,11 +112,7 @@ async function outcome(
 
 	try {
 		const { copied, from } = await chord(
-			async (ctx) =>
-				(await ctx.get(BrowserView, { session, conversation: input.conversation })).copySignIns(
-					{ sites: input.sites },
-					ctx,
-				),
+			async (ctx) => (await viewOf(asked, ctx)).copySignIns({ request, sites: asked.input.sites }, ctx),
 			context,
 		);
 

@@ -413,7 +413,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		defineTool({
 			name: name("signins"),
 			description:
-				"Asks a person to copy their sign-ins for `sites` (host names, as `vault.example.com`; with the sign-in " +
+				"Asks the device's owner to copy their sign-ins for `sites` (host names, as `vault.example.com`; with the sign-in " +
 				"service's own host when it has one) from the browser they use into yours, so you browse those sites signed " +
 				"in as them. Shows them a card and returns a receipt at once; when they answer, a message says how many " +
 				"cookies were copied: end your turn, or go on with work that doesn't need them. You never see the cookies. " +

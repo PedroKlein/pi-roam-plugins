@@ -1,5 +1,5 @@
 // The browser a person uses, reached by its remote debugging (Chrome's and Edge's chrome://inspect switch): the cookies
-// it would send to a few sites, and nothing else of it. Each connection may ask the person in that browser first.
+// it would send to a few sites, and nothing else of it is kept. Each connection may ask the person in that browser first.
 
 import { PluginError } from "@earendil-works/pi-roam/v1";
 import { browserPlugin } from "../plugin.ts";
@@ -50,10 +50,11 @@ export async function cookiesFor(sites: readonly string[]): Promise<Copied> {
 		};
 
 		try {
-			const urls = sites.map((site) => `https://${site}/`);
-			const { cookies } = (await call("Network.getCookies", { urls }, sessionId)) as { cookies: RawCookie[] };
+			// Asked for a site's address, it leaves out the cookies of the site's other paths: ask for all, keep the sites'.
+			const { cookies } = (await call("Storage.getCookies", {}, sessionId)) as { cookies: RawCookie[] };
+			const theirs = cookies.filter(({ domain }) => sites.some((site) => isFor(domain, site.toLowerCase())));
 
-			return { from: nameOf(product ?? ""), cookies: cookies.map(cookieOf) };
+			return { from: nameOf(product ?? ""), cookies: theirs.map(cookieOf) };
 		} finally {
 			await call("Target.detachFromTarget", { sessionId }).catch(() => undefined);
 		}
@@ -72,6 +73,11 @@ interface RawCookie {
 	secure: boolean;
 	session?: boolean;
 	sameSite?: string;
+}
+
+/** Whether a cookie of `domain` goes to `site`: its own, or one of a domain above it (`.example.com`). */
+function isFor(domain: string, site: string): boolean {
+	return domain.startsWith(".") ? `.${site}`.endsWith(domain) : domain === site;
 }
 
 function cookieOf({ name, value, domain, path, expires, httpOnly, secure, session, sameSite }: RawCookie): Cookie {

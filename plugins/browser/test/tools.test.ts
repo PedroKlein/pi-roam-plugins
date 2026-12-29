@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -24,7 +22,7 @@ import {
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 
 import { BrowserApp, BrowserView, ToolsKind } from "../contract.ts";
-import { site } from "./browsing.ts";
+import { hangingSite, site } from "./browsing.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -43,7 +41,13 @@ const EDGE = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
 
 const NO_EDGE = existsSync(EDGE) ? NO_AGENT_BROWSER : "Microsoft Edge isn't installed";
 
+const APP = [EDGE, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium"].find(
+	existsSync,
+);
+
 const USER_AGENT = "data:text/html,<title>Agent</title><script>document.write(navigator.userAgent)</script>";
+
+const ME = "<title>Me</title><p></p><script>document.querySelector('p').textContent = document.cookie</script>";
 
 let t: TestServer | undefined;
 let h: TestHarness | undefined;
@@ -102,35 +106,24 @@ it(
 );
 
 it("closes a browser whose page hangs, so the next call starts a new one", { skip: NO_AGENT_BROWSER }, async () => {
-	const hanging = createServer(() => undefined);
+	await using hanging = await hangingSite();
 
-	await new Promise<void>((resolve) => {
-		hanging.listen(0, "127.0.0.1", resolve);
-	});
+	const answer = await script(`
+		const b = tools.pedroklein__browser__tools;
+		let error = null;
+		try {
+			await b.open({ url: ${JSON.stringify(hanging.url)} });
+		} catch (e) {
+			error = String(e);
+		}
+		const started = Date.now();
+		const opened = await b.open({ url: ${JSON.stringify(PAGE)} });
+		return { error, title: opened.title, ms: Date.now() - started };
+	`);
 
-	try {
-		const url = `http://127.0.0.1:${String((hanging.address() as AddressInfo).port)}/`;
-
-		const answer = await script(`
-			const b = tools.pedroklein__browser__tools;
-			let error = null;
-			try {
-				await b.open({ url: ${JSON.stringify(url)} });
-			} catch (e) {
-				error = String(e);
-			}
-			const started = Date.now();
-			const opened = await b.open({ url: ${JSON.stringify(PAGE)} });
-			return { error, title: opened.title, ms: Date.now() - started };
-		`);
-
-		assert.match(String(answer["error"]), /didn't answer/);
-		assert.equal(answer["title"], "Form");
-		assert.ok(Number(answer["ms"]) < 15_000, `the next open took ${String(answer["ms"])} ms`);
-	} finally {
-		hanging.closeAllConnections();
-		hanging.close();
-	}
+	assert.match(String(answer["error"]), /didn't answer/);
+	assert.equal(answer["title"], "Form");
+	assert.ok(Number(answer["ms"]) < 15_000, `the next open took ${String(answer["ms"])} ms`);
 });
 
 it("runs the browser app an owner chose, and only one installed", { skip: NO_EDGE }, async () => {
@@ -150,6 +143,33 @@ it("runs the browser app an owner chose, and only one installed", { skip: NO_EDG
 		await chooseApp(null);
 	}
 });
+
+it(
+	"keeps a running browser, its page and its sign-ins when an owner chooses another app",
+	{ skip: APP === undefined ? "no other browser app is installed" : NO_AGENT_BROWSER },
+	async () => {
+		assert.ok(APP !== undefined);
+		const at = await site({ "/": `<title>Shop</title><script>document.cookie = "who=ann"</script>`, "/me": ME });
+
+		try {
+			await script(`return await tools.pedroklein__browser__tools__open({ url: "${at.url}/" })`);
+			await chooseApp(APP);
+
+			const answer = await script(`
+				const b = tools.pedroklein__browser__tools;
+				const { tabs } = await b.tab({ action: "list" });
+				await b.open({ url: "${at.url}/me" });
+				return { page: tabs[0].url, ...(await b.read({})) };
+			`);
+
+			assert.equal(answer["page"], `${at.url}/`);
+			assert.match(String(answer["content"]), /who=ann/);
+		} finally {
+			await chooseApp(null);
+			await at[Symbol.asyncDispose]();
+		}
+	},
+);
 
 it("answers agent-browser's error when a ref doesn't exist", { skip: NO_AGENT_BROWSER }, async () => {
 	const answer = await script(`
