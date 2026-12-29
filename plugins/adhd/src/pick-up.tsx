@@ -1,7 +1,14 @@
 // Coming back to the parked sessions, one at a time: the note beside what the session asks or did.
 import { Button } from "@earendil-works/elanor-react";
 import type { RequestId, SessionId } from "@earendil-works/pi-roam/v1";
-import { RequestSheet, useAction, useLinks, useMessages, useRequest } from "@earendil-works/pi-roam/v1/web";
+import {
+	CloseSmallIcon,
+	RequestSheet,
+	useAction,
+	useLinks,
+	useMessages,
+	useRequest,
+} from "@earendil-works/pi-roam/v1/web";
 import type { ModalRouteProps } from "@earendil-works/pi-roam/v1/web/kit";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { messages } from "../messages.ts";
@@ -76,7 +83,7 @@ export function PickUpPage({ close }: ModalRouteProps): ReactNode {
 
 	const { session, row, asks, standing, words } = first;
 	const name = row?.name ?? first.name;
-	const take = async () => acting.run(async (context) => send?.take({ sessions: [session] }, context));
+	const take = async (...sessions: SessionId[]) => acting.run(async (context) => send?.take({ sessions }, context));
 	const reached = given.reached === undefined ? "" : `${t("isDone", given.reached)} `;
 
 	return (
@@ -105,7 +112,7 @@ export function PickUpPage({ close }: ModalRouteProps): ReactNode {
 							<Button
 								hierarchy={asks === undefined ? "primary" : "tertiary"}
 								onClick={() =>
-									void (here === undefined ? take() : Promise.resolve()).then(() => {
+									void (here === undefined ? take(session) : Promise.resolve()).then(() => {
 										close();
 										links.open({ kind: "workspace", workspace: session });
 									})
@@ -124,18 +131,19 @@ export function PickUpPage({ close }: ModalRouteProps): ReactNode {
 								{t("focusOnThis")}
 							</Button>
 						)}
-						{here === undefined ? (
+						{here !== undefined || then.length === 0 ? null : (
 							<Button
 								hierarchy="tertiary"
 								onClick={() => {
-									if (row === undefined) {
-										void take();
-									} else {
-										setSkipped([...skipped, session]);
-									}
+									setSkipped([...skipped, session]);
 								}}
 							>
-								{t(row === undefined ? "remove" : "skip")}
+								{t("skip")}
+							</Button>
+						)}
+						{here === undefined ? (
+							<Button hierarchy="tertiary" onClick={() => void take(session)}>
+								{t("removeNote")}
 							</Button>
 						) : null}
 					</span>
@@ -148,9 +156,24 @@ export function PickUpPage({ close }: ModalRouteProps): ReactNode {
 								<li key={each.session}>
 									<b>{each.row?.name ?? each.name}</b>
 									<small>{each.asks?.description ?? stands(each.row, each.asks)}</small>
+									<button
+										aria-label={t("removeNoteOf", each.row?.name ?? each.name)}
+										className={styles["drop"]}
+										onClick={() => void take(each.session)}
+										type="button"
+									>
+										<CloseSmallIcon />
+									</button>
 								</li>
 							))}
 						</ul>
+						<Button
+							hierarchy="tertiary"
+							onClick={() => void take(...parked.map((note) => note.session))}
+							pending={acting.pending}
+						>
+							{t("removeAll", parked.length)}
+						</Button>
 					</aside>
 				)}
 			</div>

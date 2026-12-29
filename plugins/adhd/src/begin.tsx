@@ -1,33 +1,57 @@
 // Starting a focus: what the person wants done, with which sessions and for how long, and the notes of those that get
 // parked meanwhile.
 import { Button, Modal, SegmentedControl } from "@earendil-works/elanor-react";
-import { type Context, epochNow, type SelectionRow, type SessionId, uuidv7 } from "@earendil-works/pi-roam/v1";
+import {
+	type Context,
+	epochNow,
+	type SelectionRow,
+	type SessionId,
+	sessionOf,
+	uuidv7,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	CloseSmallIcon,
 	ErrorLine,
-	Menu,
 	useAction,
 	useLinks,
 	useMessages,
-	usePopup,
+	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ModalRouteProps, useOverlayCommandScope } from "@earendil-works/pi-roam/v1/web/kit";
-import { type ReactNode, useState } from "react";
-import type { Step } from "../contract.ts";
+import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Pacing, type Step } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type DeskHere, useDesk } from "./desk-here.ts";
 import styles from "./focus.module.css";
-import { idOfRow, type ParkingHere, toPark, useAsked, useFocus, useParking, useSessions } from "./focus-here.ts";
+import {
+	idOfRow,
+	leftOut,
+	PARKED_MAX,
+	type ParkingHere,
+	toPark,
+	useAsked,
+	useFocus,
+	useParking,
+	useSessions,
+} from "./focus-here.ts";
 import { useStands, Words } from "./focus-page.tsx";
 import { givenStart } from "./focus-routes.ts";
+import { toDraft } from "./mailbox.ts";
 import paper from "./notes.module.css";
+import { ParkMore } from "./park-more.tsx";
 import { textOf } from "./parts.ts";
-import { useFrom, useSessionHere } from "./session-here.ts";
+import { type PlaceHere, usePlaces } from "./places-here.ts";
+import { firstRound, Minutes, POMODORO } from "./pomodoro.tsx";
+import { useFrom, useSessionHere, useShown } from "./session-here.ts";
 import { useNoted, useWriteNotes } from "./standings.ts";
+import { Where } from "./where-to-work.tsx";
 
 const MINUTE_MS = 60_000;
 const TIMES = [0, 25, 50] as const;
-const SESSIONS_MAX = 20;
+const NOTHING = [] as const;
 
 /** The page that starts a focus. */
 export function BeginPage({ close }: ModalRouteProps): ReactNode {
@@ -36,6 +60,7 @@ export function BeginPage({ close }: ModalRouteProps): ReactNode {
 	const desk = useDesk();
 	const parking = useParking();
 	const rows = useSessions();
+	const places = usePlaces();
 
 	return (
 		<Modal.Root
@@ -50,8 +75,8 @@ export function BeginPage({ close }: ModalRouteProps): ReactNode {
 				<Modal.Backdrop />
 				<Modal.Viewport>
 					<Modal.Popup aria-label={t("focus")} className={styles["begin"]} data-begin="" ref={ref}>
-						{desk === undefined || parking === undefined || rows === undefined ? null : (
-							<Begin close={close} desk={desk} parking={parking} rows={rows} />
+						{desk === undefined || parking === undefined || rows === undefined || places === undefined ? null : (
+							<Begin close={close} desk={desk} parking={parking} places={places} rows={rows} />
 						)}
 					</Modal.Popup>
 				</Modal.Viewport>
@@ -64,41 +89,82 @@ function Begin(props: {
 	readonly close: () => void;
 	readonly desk: DeskHere;
 	readonly parking: ParkingHere;
+	readonly places: readonly PlaceHere[];
 	readonly rows: readonly SelectionRow[];
 }): ReactNode {
-	const { close, desk, parking, rows } = props;
+	const { close, desk, parking, places, rows } = props;
 	const { t } = useMessages(messages);
 	const [given] = useState(givenStart);
 	const [, setFocus] = useFocus();
+	const [pacing, setPacing] = usePreference(Pacing);
 	const here = useSessionHere();
+	const shown = useShown();
 	const links = useLinks();
 	const starting = useAction();
 	const known = useNoted();
 	const requests = useAsked();
 	const { now } = desk;
+	const wanted = useRef<HTMLTextAreaElement>(null);
 
-	const [picked, setPicked] = useState<readonly SessionId[] | undefined>(given && [given.session]);
+	useEffect(() => {
+		wanted.current?.focus();
+	}, []);
+
+	/** `null` for a new session, `undefined` for what is on the page. */
+	const [picked, setPicked] = useState<SessionId | null | undefined>(given?.session);
+	const [inPlace, setInPlace] = useState<WorkspaceId>();
 	const [text, setText] = useState(given?.goal ?? (now === undefined ? "" : textOf(now.parts)));
 	const [written, setWritten] = useState<readonly Step[]>();
 	const [minutes, setMinutes] = useState<number>(50);
+	const [work, setWork] = useState(pacing?.work ?? 25);
+	const [rest, setRest] = useState(pacing?.rest ?? 5);
 	const [words, setWords] = useState<ReadonlyMap<SessionId, string>>(new Map());
-
 	const [left, setLeft] = useState<readonly SessionId[]>([]);
+	const [added, setAdded] = useState<readonly SessionId[]>([]);
 
-	const sessions = picked ?? (here === undefined ? [] : [here.session]);
-	const from = useFrom(sessions[0]);
+	const session = picked === undefined ? here?.session : (picked ?? undefined);
+	const around = rows.find(({ row }) => row === shown)?.parent ?? shown;
+	const near = [inPlace, around, ...rows.map(({ parent }) => parent)];
+	const place = near.map((id) => places.find((each) => each.place === id)).find((found) => found) ?? places[0];
+	const target = useWorkspace(session === undefined ? place?.place : undefined, NOTHING);
+	const make = target.kind === "ready" ? target.held.can.make : undefined;
+	/** The session a first try made, so that a second one doesn't make another. */
+	const made = useRef<{ readonly place: WorkspaceId; readonly id: SessionId }>(undefined);
+	const from = useFrom(session);
 	const goal = text.trim();
 	const isNow = now !== undefined && goal === textOf(now.parts).trim();
 	const steps = written ?? (isNow ? now.steps : []);
-	const parked = toPark(rows, sessions, requests).filter((row) => !left.includes(idOfRow(row)));
+	const sessions = session === undefined ? [] : [session];
+
+	const parked = [
+		...toPark(rows, sessions, requests).filter((row) => !left.includes(idOfRow(row))),
+		...rows.filter((row) => added.includes(idOfRow(row)) && idOfRow(row) !== session),
+	];
+
+	const others = leftOut(rows, sessions, parked);
 	useWriteNotes(parked);
 
-	const wordsOf = (session: SessionId) =>
-		words.get(session) ?? parking.parked.find((each) => each.session === session)?.words ?? "";
+	const wordsOf = (of: SessionId) => words.get(of) ?? parking.parked.find((each) => each.session === of)?.words ?? "";
 
-	const start = async (context: Context) => {
+	const sessionIn = async (context: Context) => {
+		if (made.current === undefined || made.current.place !== place?.place) {
+			if (make === undefined || place === undefined) {
+				throw new Error(t("cantStart"));
+			}
+
+			const args = { kind: SessionWorkspace.name, name: t("sessionName"), input: { nameFromFirstMessage: true } };
+			const { workspace } = await make.makeWorkspace(args, context);
+			made.current = { place: place.place, id: sessionOf(workspace) };
+		}
+
+		return made.current.id;
+	};
+
+	const start = async (context: Context): Promise<SessionId> => {
 		const { send } = desk;
 		const id = isNow ? now.id : uuidv7();
+
+		const on = session ?? (await sessionIn(context));
 
 		if (!isNow) {
 			await send.keep({ id, drawer: "todo", parts: [goal], from: from ?? null }, context);
@@ -106,24 +172,32 @@ function Begin(props: {
 		}
 
 		await send.plan({ id, steps: [...steps] }, context);
-		await parking.send.take({ sessions: [...sessions] }, context);
+		await parking.send.take({ sessions: [on] }, context);
 
 		await parking.send.park({ sessions: parked.map((row) => ({ session: idOfRow(row), name: row.name })) }, context);
 
 		for (const row of parked) {
-			const session = idOfRow(row);
-			const own = words.get(session);
+			const parkedOne = idOfRow(row);
+			const own = words.get(parkedOne);
 
 			if (own === undefined) {
 				continue;
 			}
 
-			await parking.send.say({ session, words: own }, context);
+			await parking.send.say({ session: parkedOne, words: own }, context);
 		}
 
 		const since = epochNow();
-		const until = minutes === 0 ? null : since + minutes * MINUTE_MS;
-		await setFocus({ todo: id, sessions: [...sessions], since, until }, context);
+
+		if (minutes === POMODORO) {
+			await setPacing(firstRound(since, work, rest), context);
+		}
+
+		// The rounds have an end each, the focus around them has none.
+		const until = minutes <= 0 ? null : since + minutes * MINUTE_MS;
+		await setFocus({ todo: id, sessions: [on], since, until }, context);
+
+		return on;
 	};
 
 	return (
@@ -141,10 +215,13 @@ function Begin(props: {
 					}
 
 					close();
-					const [first] = sessions;
 
-					if (first !== undefined && (here === undefined || !sessions.includes(here.session))) {
-						links.open({ kind: "workspace", workspace: first });
+					if (session === undefined) {
+						toDraft.give(done.value, goal);
+					}
+
+					if (here?.session !== done.value) {
+						links.open({ kind: "workspace", workspace: done.value });
 					}
 				});
 			}}
@@ -155,6 +232,7 @@ function Begin(props: {
 						<span>{t("wantDone")}</span>
 						<textarea
 							data-goal=""
+							ref={wanted}
 							maxLength={1000}
 							onChange={(event) => {
 								setText(event.currentTarget.value.replaceAll("\n", " "));
@@ -170,29 +248,43 @@ function Begin(props: {
 						/>
 					</label>
 					<SmallSteps onChange={setWritten} steps={steps} />
-					<InSessions onChange={setPicked} rows={rows} sessions={sessions} />
 				</div>
-				<SegmentedControl.Root
-					aria-label={t("howLong")}
-					className={styles["times"]}
-					onValueChange={([next]) => {
-						if (next !== undefined) {
-							setMinutes(Number(next));
-						}
+				<Where
+					first={given?.session ?? here?.session}
+					onPick={(next) => {
+						setPicked(next ?? null);
 					}}
-					value={[String(minutes)]}
-				>
-					{TIMES.map((time) => (
-						<SegmentedControl.Item key={time} value={String(time)}>
-							{time === 0 ? t("untilIStop") : t("minutes", time)}
-						</SegmentedControl.Item>
-					))}
-				</SegmentedControl.Root>
+					onPlace={setInPlace}
+					place={place}
+					places={places}
+					rows={rows}
+					session={session}
+				/>
+				<div className={styles["howLong"]}>
+					<SegmentedControl.Root
+						aria-label={t("howLong")}
+						className={styles["times"]}
+						onValueChange={([next]) => {
+							if (next !== undefined) {
+								setMinutes(Number(next));
+							}
+						}}
+						value={[String(minutes)]}
+					>
+						{TIMES.map((time) => (
+							<SegmentedControl.Item key={time} value={String(time)}>
+								{time === 0 ? t("untilIStop") : t("minutes", time)}
+							</SegmentedControl.Item>
+						))}
+						<SegmentedControl.Item value={String(POMODORO)}>{t("pomodoro")}</SegmentedControl.Item>
+					</SegmentedControl.Root>
+					{minutes === POMODORO ? <Minutes onRest={setRest} onWork={setWork} rest={rest} work={work} /> : null}
+				</div>
 				<ErrorLine text={starting.error} />
 				<div className={styles["beginActs"]}>
 					<Button
 						data-begin-start=""
-						disabled={goal === ""}
+						disabled={goal === "" || (session === undefined && place === undefined)}
 						hierarchy="primary"
 						pending={starting.pending}
 						type="submit"
@@ -209,24 +301,36 @@ function Begin(props: {
 				<p>{t(parked.length === 0 ? "nothingToPark" : "agentsGoOn")}</p>
 				<ul>
 					{parked.map((row) => {
-						const session = idOfRow(row);
+						const each = idOfRow(row);
 
 						return (
 							<ToPark
-								isWriting={!known.has(session)}
-								key={session}
+								isWriting={!known.has(each)}
+								key={each}
 								onLeave={() => {
-									setLeft([...left, session]);
+									setLeft([...left, each]);
+									setAdded(added.filter((one) => one !== each));
 								}}
 								onWords={(own) => {
-									setWords(new Map(words).set(session, own));
+									setWords(new Map(words).set(each, own));
 								}}
 								row={row}
-								words={wordsOf(session)}
+								words={wordsOf(each)}
 							/>
 						);
 					})}
 				</ul>
+				{others.length === 0 ? null : (
+					<ParkMore
+						left={left}
+						max={PARKED_MAX - parked.length}
+						onPark={(more) => {
+							setLeft(left.filter((each) => !more.includes(each)));
+							setAdded([...added, ...more]);
+						}}
+						rows={others}
+					/>
+				)}
 			</section>
 		</form>
 	);
@@ -312,66 +416,5 @@ function SmallSteps(props: {
 				/>
 			</li>
 		</ul>
-	);
-}
-
-function InSessions(props: {
-	readonly rows: readonly SelectionRow[];
-	readonly sessions: readonly SessionId[];
-	readonly onChange: (sessions: readonly SessionId[]) => void;
-}): ReactNode {
-	const { rows, sessions, onChange } = props;
-	const { t } = useMessages(messages);
-	const menu = usePopup();
-	const others = rows.filter((row) => !sessions.includes(idOfRow(row))).slice(0, SESSIONS_MAX);
-
-	return (
-		<p className={styles["inSessions"]}>
-			<span>{t("inSessions")}</span>
-			{sessions.map((session) => {
-				const name = rows.find((row) => idOfRow(row) === session)?.name ?? "";
-
-				return (
-					<span data-in-session="" key={session}>
-						{name}
-						{sessions.length === 1 ? null : (
-							<button
-								aria-label={t("leaveOut", name)}
-								className={styles["drop"]}
-								onClick={() => {
-									onChange(sessions.filter((each) => each !== session));
-								}}
-								type="button"
-							>
-								<CloseSmallIcon />
-							</button>
-						)}
-					</span>
-				);
-			})}
-			{others.length === 0 || sessions.length === SESSIONS_MAX ? null : (
-				<Menu.Root popup={menu}>
-					<Menu.Trigger render={<button className={styles["ink"]} type="button" />}>
-						{t("addSession")}
-					</Menu.Trigger>
-					<Menu.Portal>
-						<Menu.Positioner align="start" sideOffset={4}>
-							<Menu.Popup>
-								{others.map((row) => (
-									<Menu.Item
-										key={row.row}
-										onClick={() => {
-											onChange([...sessions, idOfRow(row)]);
-										}}
-									>
-										{row.name}
-									</Menu.Item>
-								))}
-							</Menu.Popup>
-						</Menu.Positioner>
-					</Menu.Portal>
-				</Menu.Root>
-			)}
-		</p>
 	);
 }

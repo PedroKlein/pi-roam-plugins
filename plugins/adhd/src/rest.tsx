@@ -87,7 +87,8 @@ function Does({ session }: { readonly session: SessionId }): ReactNode {
 	return t(step?.kind === "thinking" ? "piThinks" : "piWorks");
 }
 
-function Mind(): ReactNode {
+/** A place for a stray thought. */
+export function Mind(): ReactNode {
 	const { t } = useMessages(messages);
 	const [text, setText] = useState("");
 	const [isKept, setKept] = useState(false);

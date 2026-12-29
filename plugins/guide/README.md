@@ -43,7 +43,7 @@ message box says what to try, and a ring marks where. It goes to what is easy to
 | Plan     | Open a step and leave a note there. The agent reads it before its next step.                                |
 | Guard    | Allow something for a while, or say no and what to do instead.                                              |
 | Annotate | Select words of an answer to correct them, or pinpoint a whole block.                                       |
-| ADHD     | Ask on the side, keep a message for later, find it all on the Desk, and focus on one goal.                  |
+| ADHD     | Ask on the side, keep a message for later, find it all on the Desk, and focus on one goal, also in rounds.  |
 | Tree     | Go back to a message and send it differently. Both ways stay.                                               |
 
 ![The tour: a ring around the button that explains one option](images/explain.webp)

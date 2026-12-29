@@ -41,7 +41,7 @@ import {
 	Sessions,
 } from "../contract.ts";
 import { Keeper } from "./awake.ts";
-import { Focusing, focusEnds } from "./focusing.ts";
+import { breakEnds, Focusing, focusEnds, Pacing } from "./focusing.ts";
 import type { Alert, Helper } from "./helper.ts";
 import { type QuickAnswer, quickAnswers } from "./quick-answers.ts";
 import { type Ended, isMuted, Runs, workingIn } from "./runs.ts";
@@ -117,7 +117,10 @@ class Watcher {
 		}, CHECK_MS);
 
 		try {
-			await Promise.all([...PREFERENCES, Focusing].map(async (preference) => this.#followSetting(preference)));
+			await Promise.all(
+				[...PREFERENCES, Focusing, Pacing].map(async (preference) => this.#followSetting(preference)),
+			);
+
 			await this.#followLooking();
 			await this.#followSessions();
 			await this.#followRequests();
@@ -322,11 +325,13 @@ class Watcher {
 		);
 	}
 
-	/** Whether the owner focuses on other sessions: ADHD tells of this one once they are back. */
+	/** Whether the owner focuses on other sessions or takes a break: ADHD tells of this one once they are back. */
 	#isLeftOut(session: WorkspaceId): boolean {
 		const focus = this.#setting(Focusing);
 
-		return focusEnds(focus) > Date.now() && focus?.sessions.some((each) => each === session) !== true;
+		const isBreak = breakEnds(focus, this.#setting(Pacing)) > Date.now();
+
+		return isBreak || (focusEnds(focus) > Date.now() && focus?.sessions.some((each) => each === session) !== true);
 	}
 
 	/**

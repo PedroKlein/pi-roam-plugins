@@ -55,15 +55,7 @@ export function ParkedPage({ close }: ModalRouteProps): ReactNode {
 									{t(isApproval(asks) ? "allowOrNot" : "answer")}
 								</InkButton>
 							)}
-							{row === undefined ? (
-								<InkButton
-									onClick={() =>
-										void saying.run(async (context) => send?.take({ sessions: [session] }, context))
-									}
-								>
-									{t("remove")}
-								</InkButton>
-							) : (
+							{row === undefined ? null : (
 								<InkButton
 									onClick={() => {
 										openBegin({ session, goal: standing?.wanted ?? row.name });
@@ -72,6 +64,11 @@ export function ParkedPage({ close }: ModalRouteProps): ReactNode {
 									{t("switchTo")}
 								</InkButton>
 							)}
+							<InkButton
+								onClick={() => void saying.run(async (context) => send?.take({ sessions: [session] }, context))}
+							>
+								{t("removeNote")}
+							</InkButton>
 						</NotePaper>
 					);
 				})}

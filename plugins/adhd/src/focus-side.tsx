@@ -1,18 +1,30 @@
 // The focus in place of the sidebar: the goal on a paper, and the parked sessions as a stack under it. On a phone the
 // paper is above the chat.
-import { useAction, useMessages, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
+import { ChevronRightIcon, useAction, useLinks, useMessages, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import { useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
 import { type ReactNode, type RefCallback, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Step } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type DeskHere, useDesk } from "./desk-here.ts";
+import { useEndFocus } from "./end-focus.ts";
 import styles from "./focus.module.css";
-import { type FocusHere, type SetFocus, useFocus, useParking, useTimeLeft } from "./focus-here.ts";
-import { InkButton } from "./focus-page.tsx";
-import { openPickUp, ParkedRoute } from "./focus-routes.ts";
+import {
+	type FocusHere,
+	idOfRow,
+	type SetFocus,
+	useAsked,
+	useFocus,
+	useParking,
+	useSessions,
+	useTimeLeft,
+} from "./focus-here.ts";
+import { InkButton, useStands, useTimeWords } from "./focus-page.tsx";
+import { ParkedRoute } from "./focus-routes.ts";
 import paper from "./notes.module.css";
 import { textOf } from "./parts.ts";
+import { Rounds } from "./pomodoro.tsx";
+import { useShown } from "./session-here.ts";
 import { lookOf } from "./todo.tsx";
 
 const MORE_MS = 10 * 60_000;
@@ -80,37 +92,26 @@ interface GoalProps {
 function Goal({ desk, here, set }: GoalProps): ReactNode {
 	const { t } = useMessages(messages);
 	const acting = useAction();
-	const parking = useParking();
-	const { focus, goal } = here;
-	const isUp = useTimeLeft(focus)?.minutes === 0;
-
-	const end = async (isReached: boolean) => {
-		const done = await acting.run(async (context) => {
-			if (isReached) {
-				await desk.send.finish({ id: goal.id, done: true }, context);
-			}
-
-			await set(null, context);
-		});
-
-		if (done.kind === "done" && (parking?.parked.length ?? 0) > 0) {
-			openPickUp(isReached ? { reached: textOf(goal.parts) } : {});
-		}
-	};
+	const ending = useEndFocus(here);
+	const { focus, goal, pomodoro } = here;
+	const isUp = useTimeLeft(here)?.minutes === 0;
+	const pending = acting.pending || ending.pending;
+	const error = acting.error ?? ending.error;
 
 	return (
 		<section className={`${paper["paper"] ?? ""} ${styles["goal"] ?? ""}`} data-focus-goal="">
 			<h1>{textOf(goal.parts)}</h1>
 			<GoalSteps desk={desk} here={here} />
 			<Time here={here} />
-			{acting.error === undefined ? null : <small role="alert">{acting.error}</small>}
+			<BackToWork here={here} />
+			{error === undefined ? null : <small role="alert">{error}</small>}
 			<span className={styles["inkActs"]}>
-				<InkButton disabled={acting.pending} onClick={() => void end(true)}>
+				<InkButton disabled={pending} onClick={() => void ending.end(true)}>
 					{t("itIsDone")}
 				</InkButton>
-				{isUp ? (
+				{isUp && pomodoro === undefined ? (
 					<InkButton
-						disabled={acting.pending}
+						disabled={pending}
 						onClick={() =>
 							void acting.run(async (context) => set({ ...focus, until: Date.now() + MORE_MS }, context))
 						}
@@ -118,11 +119,43 @@ function Goal({ desk, here, set }: GoalProps): ReactNode {
 						{t("moreMinutes")}
 					</InkButton>
 				) : null}
-				<InkButton disabled={acting.pending} onClick={() => void end(false)}>
+				<InkButton disabled={pending} onClick={() => void ending.end(false)}>
 					{t("stop")}
 				</InkButton>
 			</span>
 		</section>
+	);
+}
+
+/** From any page but those of the sessions in focus. */
+function BackToWork({ here: { focus } }: Pick<GoalProps, "here">): ReactNode {
+	const { t } = useMessages(messages);
+	const links = useLinks();
+	const stands = useStands();
+	const requests = useAsked();
+	const shown = useShown();
+	const row = useSessions()?.find((each) => focus.sessions.includes(idOfRow(each)));
+
+	return row === undefined || focus.sessions.some((each) => each === shown) ? null : (
+		<button
+			className={styles["backTo"]}
+			data-back-to=""
+			onClick={() => {
+				links.open({ kind: "workspace", workspace: idOfRow(row) });
+			}}
+			type="button"
+		>
+			<span>
+				<b>{t("backTo", row.name)}</b>
+				<small>
+					{stands(
+						row,
+						requests.find(({ workspace }) => workspace === row.row),
+					)}
+				</small>
+			</span>
+			<ChevronRightIcon />
+		</button>
 	);
 }
 
@@ -157,14 +190,15 @@ function GoalSteps({ desk, here: { goal } }: Omit<GoalProps, "set">): ReactNode 
 	);
 }
 
-function Time({ here: { focus } }: Pick<GoalProps, "here">): ReactNode {
-	const { t } = useMessages(messages);
-	const left = useTimeLeft(focus);
+function Time({ here }: Pick<GoalProps, "here">): ReactNode {
+	const left = useTimeLeft(here);
+	const words = useTimeWords(here);
 
 	return left === undefined ? null : (
 		<div className={styles["time"]} data-time-left={left.minutes}>
+			{here.pomodoro === undefined ? null : <Rounds isOver={left.minutes === 0} pomodoro={here.pomodoro} />}
 			<progress max={1} value={left.gone} />
-			<span>{left.minutes === 0 ? t("timeIsUp") : t("minutesLeft", left.minutes)}</span>
+			<span>{words}</span>
 		</div>
 	);
 }
@@ -200,7 +234,7 @@ export function GoalAbove(): ReactNode {
 
 function Above({ here }: Pick<GoalProps, "here">): ReactNode {
 	const { t } = useMessages(messages);
-	const left = useTimeLeft(here.focus);
+	const left = useTimeLeft(here);
 	const step = here.goal.steps.find(({ done }) => !done);
 
 	return (
