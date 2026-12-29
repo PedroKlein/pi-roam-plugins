@@ -45,9 +45,9 @@ const NO_REPORT: Report = { at: 0, applied: [], problems: [] };
 type Report = Static<typeof ApplyReport>;
 
 /** The plugin's store: its rows, their named queries and every write. */
-// Version 2 added the workstreams a workstream references, version 3 the pages.
+// Version 2 added the workstreams a workstream references, version 3 the pages, version 4 who lets Participants start.
 export const PlacesStore = placesPlugin.local("store", {
-	version: 3,
+	version: 4,
 	params: {},
 	members: {
 		memories: queries(obj({ text: str() }), { one: obj({ thing: str() }) }),
@@ -117,6 +117,9 @@ export const PlacesStore = placesPlugin.local("store", {
 		 * above (JSON, `""`: none yet): a model other than both was set by hand, so it is its own too.
 		 */
 		followOf: method(obj({ workspace: str() }), Follow),
+		/** The places whose Admin lets Participants start sessions there and below. */
+		participantStarts: method(obj({}), arr(str())),
+		letParticipants: method(obj({ workspace: str(), on: bool() }), nul()),
 		setFollow: method(obj({ workspace: str(), own: opt(bool()), last: opt(str()) }), nul()),
 	},
 });
@@ -175,6 +178,12 @@ const Follows = placesPlugin.table("follows", {
 	key: ["workspace"],
 });
 
+const ParticipantStarts = placesPlugin.table("participant-starts", {
+	version: 1,
+	columns: { workspace: str() },
+	key: ["workspace"],
+});
+
 const Managed = placesPlugin.table("managed", {
 	version: 1,
 	columns: { key: str(), workspace: str(), thing: str(), fingerprint: str() },
@@ -194,6 +203,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		const links = self.table(Links);
 		const workstreamLinks = self.table(WorkstreamLinks);
 		const pageLinks = self.table(PageLinks);
+		const participantStarts = self.table(ParticipantStarts);
 
 		const write = async (ctx: Parameters<typeof self.tx>[1], fn: (tx: Tx) => void): Promise<null> =>
 			self.tx(async (tx) => {
@@ -414,6 +424,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.deleteWhere(managed, (row) => eq(row.workspace, workspace));
 					tx.delete(fileIds, { workspace });
 					tx.delete(follows, { workspace });
+					tx.delete(participantStarts, { workspace });
 					tx.deleteWhere(links, (row) => eq(row.workspace, workspace));
 					tx.deleteWhere(workstreamLinks, (row) => eq(row.workspace, workspace));
 					tx.deleteWhere(pageLinks, (row) => eq(row.workspace, workspace));
@@ -424,6 +435,24 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 
 					return { own: row?.own ?? false, last: row?.last ?? "" };
 				}, ctx),
+			participantStarts: async (_args, ctx) =>
+				self.tx(async (tx) => {
+					const out = [];
+
+					for await (const row of tx.rows(participantStarts, query(ParticipantStarts))) {
+						out.push(row.workspace);
+					}
+
+					return out;
+				}, ctx),
+			letParticipants: async ({ workspace, on }, ctx) =>
+				write(ctx, (tx) => {
+					if (on) {
+						tx.put(participantStarts, { workspace });
+					} else {
+						tx.delete(participantStarts, { workspace });
+					}
+				}),
 			setFollow: async ({ workspace, own, last }, ctx) =>
 				self.tx(async (tx) => {
 					const row = await tx.get(follows, { workspace });

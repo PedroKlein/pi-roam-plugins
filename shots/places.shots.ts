@@ -5,14 +5,18 @@ import { fileURLToPath } from "node:url";
 import {
 	BACKGROUND_CONTEXT as context,
 	idOf,
+	participant,
+	SIGN_IN_STORAGE,
 	ThingsList,
 	until,
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { targetPath, within } from "@earendil-works/pi-roam/v1/testing";
+import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
+import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { type PagePerson, person, targetPath, within } from "@earendil-works/pi-roam/v1/testing";
 import { IndexKind } from "../plugins/places/contract.ts";
 import { FIRST_MAKING, Sandbox } from "../plugins/sandboxes/contract.ts";
 import { folderNamed, modelIn, PHONE, pluginFolder, type Stage, stage, WINDOW } from "./stage.ts";
@@ -277,6 +281,60 @@ it("a repo to add, some of them from another plugin", async (t) => {
 	await at.type("[role=dialog] input", "payment");
 	await at.reads("The payment form");
 	await at.shot("add-repo");
+});
+
+/** Signs the page in as `who` from the next page it opens. */
+async function signIn({ page: { server }, browser }: Stage, { person: id, name }: PagePerson): Promise<void> {
+	const { token } = await server.host.root(
+		async (ctx) =>
+			(await ctx.get(SignIns, {})).issue(
+				{ person: id, name, provider: "test", subject: id, label: "pictures", kind: "browser" },
+				ctx,
+			),
+		context,
+	);
+
+	await browser.evaluate(`localStorage.setItem(${JSON.stringify(SIGN_IN_STORAGE)}, ${JSON.stringify(token)})`);
+}
+
+it("who can start sessions, and a participant's message box", async (t) => {
+	const at = await stage(t, "places", { more: [pluginFolder("sandboxes")], viewport: { ...WINDOW, height: 560 } });
+	const { work, checkout, open } = await imported(t, at);
+	const { server, as } = at.page;
+
+	const sandbox = await server.host.root(async (ctx) => {
+		const by = { kind: "person", person: as.person } as const;
+		const own = { workspace: at.pi, name: "Team sandbox", input: { ...FIRST_MAKING, image: "node:26" }, by };
+
+		return (await makeThing(await ctx.get(Things, {}), Sandbox, own, ctx)).thing as string as MachineId;
+	}, context);
+
+	await (await server.client(as, context)).root(async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace: checkout, kind: SessionDefaultsKind.name, from: "" });
+		const { rows } = await until(list, (all) => all.rows.some(({ from }) => from === null), within("defaults", ctx));
+		const row = rows.find(({ from }) => from === null);
+		const thing = row === undefined ? undefined : idOf(SessionDefaultsKind, row);
+
+		if (thing === undefined) {
+			throw new Error("the workstream has no session defaults");
+		}
+
+		const defaults = withTicks(await ctx.get(SessionDefaultsKind.contract, { workspace: checkout, thing }), "edit");
+		await defaults?.setFields({ location: { kind: "scratch", machine: sandbox } }, ctx);
+	}, context);
+
+	await open(work, checkout);
+	await at.press('header button[aria-haspopup="menu"]');
+	await at.choose("Who can start sessions…");
+	await at.reads("They start in Team sandbox");
+	await at.press("[role=dialog] [role=switch]");
+	await at.browser.wait(`document.querySelector("[role=dialog] [role=switch]")?.ariaChecked === "true"`);
+	await at.shot("who-starts");
+	await signIn(at, await person(server, { name: "Ben", in: [checkout], role: participant }, context));
+	await open(work, checkout);
+	await at.reads("the only choice for participants");
+	await at.browser.type('[contenteditable="true"]', "Refunds fail when orders-api retries");
+	await at.shot("participant");
 });
 
 it("a workstream on a phone", async (t) => {

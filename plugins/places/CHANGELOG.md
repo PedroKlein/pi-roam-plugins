@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An Admin can let Participants start sessions from a workstream's page, always in the sandbox of its Session defaults and
+  never on This device ([how](README.md#let-participants-start-sessions)). Off by default. The index goes to version 6.
 - Other plugins can offer repos in **Add**, each in a group with the plugin's name, and learn on the server which repos a
   session's workstream has ([how](README.md#offer-repos-from-your-plugin)). An Editor without This device can add these.
 - Adding and removing repos need Editor, also by calling the server directly; a Participant could do both there. Agents

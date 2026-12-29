@@ -53,10 +53,9 @@ export function PlaceScreen({ workspace }: WorkspaceViewProps): JSX.Element {
 	const { t } = useMessages(messages);
 	const listed = useThings(workspace, { kind: IndexKind });
 
-	const index =
-		listed.kind === "ready"
-			? listed.rows.map((row) => idOf(IndexKind, row)).find((id) => id !== undefined)
-			: undefined;
+	const row = listed.kind === "ready" ? listed.rows.find((each) => idOf(IndexKind, each) !== undefined) : undefined;
+	const index = row === undefined ? undefined : idOf(IndexKind, row);
+	const saysWho = row?.ticks.includes("people") === true;
 
 	const held = useThing(IndexKind, workspace, index, NO_READ);
 
@@ -64,10 +63,19 @@ export function PlaceScreen({ workspace }: WorkspaceViewProps): JSX.Element {
 		return <Text>{held.kind === "loading" ? "…" : t("noIndex")}</Text>;
 	}
 
-	return <PlaceBody key={workspace} workspace={workspace} index={held.held} />;
+	return <PlaceBody key={workspace} workspace={workspace} index={held.held} saysWho={saysWho} />;
 }
 
-function PlaceBody({ workspace, index }: { readonly workspace: WorkspaceId; readonly index: IndexHeld }): JSX.Element {
+function PlaceBody({
+	workspace,
+	index,
+	saysWho,
+}: {
+	readonly workspace: WorkspaceId;
+	readonly index: IndexHeld;
+	/** Whether the person may say who starts sessions here. */
+	readonly saysWho: boolean;
+}): JSX.Element {
 	const { overlap, error } = useOverlap(index);
 	const [detail, setDetail] = useState<Detail | undefined>(undefined);
 	const read = index.can.read;
@@ -92,17 +100,19 @@ function PlaceBody({ workspace, index }: { readonly workspace: WorkspaceId; read
 		return error === undefined ? <Text>…</Text> : <ErrorLine text={error} />;
 	}
 
-	return <Place workspace={workspace} index={index} detail={detail} />;
+	return <Place workspace={workspace} index={index} detail={detail} saysWho={saysWho} />;
 }
 
 function Place({
 	workspace,
 	index,
 	detail,
+	saysWho,
 }: {
 	readonly workspace: WorkspaceId;
 	readonly index: IndexHeld;
 	readonly detail: Detail;
+	readonly saysWho: boolean;
 }): JSX.Element {
 	const [mapped, setMapped] = useState<"repos" | "workstreams" | undefined>(undefined);
 
@@ -126,7 +136,12 @@ function Place({
 	const gets = <SessionGets workspace={workspace} index={index} config={configHeld} />;
 
 	const start = (
-		<StartBox workspace={workspace} repos={repos} loading={detail.repos !== "" && reposHold.kind === "loading"} />
+		<StartBox
+			workspace={workspace}
+			index={index}
+			repos={repos}
+			loading={detail.repos !== "" && reposHold.kind === "loading"}
+		/>
 	);
 
 	const showList = (): void => {
@@ -138,7 +153,7 @@ function Place({
 			<div className={styles["page"]}>
 				<header className={styles["header"]}>
 					<PlaceTitle workspace={workspace} profile={profile} />
-					<PlaceMenu workspace={workspace} index={index} config={configHeld} />
+					<PlaceMenu workspace={workspace} index={index} config={configHeld} profile={profile} saysWho={saysWho} />
 				</header>
 				<div className={styles["start"]}>
 					{profile ? start : <WorkstreamStart workspace={workspace} start={start} />}

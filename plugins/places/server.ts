@@ -3,7 +3,9 @@
 // and the tool switches.
 import {
 	type Ctx,
+	callerKeyOf,
 	defineFacet,
+	forbidden,
 	type Host,
 	invalid,
 	type PiRoamPrincipal,
@@ -49,6 +51,7 @@ import { joinsAt, joinsOf, type PlaceNode } from "./src/joins.ts";
 import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
 import { MemoryTexts } from "./src/memory-text.ts";
 import { offeredRepos, serveOffered } from "./src/offered.ts";
+import { startFor, startRules } from "./src/participants.ts";
 import { fingerprintOf, instructionsItem, parsePlaceFile, type WantedLink } from "./src/place-file.ts";
 import { livePlace, server } from "./src/roam.ts";
 import { isSandbox, reposInSandboxes } from "./src/sandbox.ts";
@@ -398,11 +401,36 @@ export default defineFacet((host) => {
 	});
 
 	thingServer(host, IndexKind, {
-		implement: ({ workspace: here, caller, self }) => {
-			keepRoot(self.registry(ServerRuntime));
+		implement: ({ thing, workspace: here, caller, self }) => {
+			const runtime = self.registry(ServerRuntime);
+			keepRoot(runtime);
 			const store = self.get(PlacesStore, {});
 
 			return {
+				startRules: async (_args, ctx) => runtime.value.host.root(async (root) => startRules(here, ctx, root), ctx),
+				letParticipants: async ({ on }, ctx) => {
+					const things = await ctx.get(Things, {});
+					const answer = await things.answerOf({ workspace: here, thing, callerKey: callerKeyOf(caller) }, ctx);
+
+					if (answer?.ticks.includes("people") !== true) {
+						throw forbidden("Only an Admin here says who can start sessions.");
+					}
+
+					if ((await store.kindOf({ workspace: here }, ctx)) === "") {
+						throw invalid("args", "Only a profile or workstream says who can start sessions in it.");
+					}
+
+					return store.letParticipants({ workspace: here, on }, ctx);
+				},
+				startSession: async ({ repos }, ctx) => {
+					if (caller.kind !== "person") {
+						throw invalid("args", "Only a person starts a session this way.");
+					}
+
+					return {
+						session: await runtime.value.host.root(async (root) => startFor(here, repos, root), ctx),
+					};
+				},
 				search: async ({ query }, ctx) => {
 					const words = query
 						.toLowerCase()

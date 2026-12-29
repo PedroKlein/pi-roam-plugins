@@ -11,6 +11,7 @@ import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	DownloadIcon,
 	ErrorLine,
+	GroupIcon,
 	Menu,
 	MoreHorizIcon,
 	RefreshIcon,
@@ -20,11 +21,15 @@ import {
 	useMessages,
 	usePopup,
 	useSheet,
+	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { type JSX, useState } from "react";
 import { messages } from "../messages.ts";
+import { StartRulesSheet } from "./participant-start.tsx";
 import type { ConfigHeld, IndexHeld } from "./place-screen.tsx";
 import styles from "./places.module.css";
+
+const INFO = ["info"] as const;
 
 type Files = NonNullable<IndexHeld["can"]["files"]>;
 
@@ -33,19 +38,25 @@ export function PlaceMenu({
 	workspace,
 	index,
 	config,
+	profile,
+	saysWho,
 }: {
 	readonly workspace: WorkspaceId;
 	readonly index: IndexHeld;
 	readonly config: ConfigHeld | undefined;
+	readonly profile: boolean;
+	readonly saysWho: boolean;
 }): JSX.Element | null {
 	const { t } = useMessages(messages);
 	const popup = usePopup();
 	const sheet = useSheet();
+	const own = useWorkspace(workspace, INFO);
+	const name = own.kind === "ready" && own.held.data.info.present ? own.held.data.info.name : "";
 	const applying = useAction(config);
 	const apply = config?.can.edit?.apply;
 	const files = index.can.files;
 
-	if (apply === undefined && files === undefined) {
+	if (apply === undefined && files === undefined && !saysWho) {
 		return null;
 	}
 
@@ -62,6 +73,16 @@ export function PlaceMenu({
 				<Menu.Portal>
 					<Menu.Positioner align="end" sideOffset={4}>
 						<Menu.Popup>
+							{saysWho && (
+								<Menu.Item
+									icon={<GroupIcon />}
+									onClick={() => {
+										sheet.open("who");
+									}}
+								>
+									{t("whoCanStart")}
+								</Menu.Item>
+							)}
 							{apply !== undefined && (
 								<Menu.Item
 									icon={<RefreshIcon />}
@@ -107,6 +128,16 @@ export function PlaceMenu({
 					{applying.pending ? <p>{t("applying")}</p> : <Report config={config} />}
 					{applying.error !== undefined && <ErrorLine text={applying.error} />}
 				</SheetFrame>
+			)}
+			{sheet.isOpen("who") && (
+				<StartRulesSheet
+					index={index}
+					name={name}
+					profile={profile}
+					onClose={() => {
+						sheet.close();
+					}}
+				/>
 			)}
 			{sheet.isOpen("import") && files !== undefined && (
 				<ImportSheet
