@@ -3,6 +3,8 @@ import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { it, type TestContext } from "node:test";
 import { callAnswer } from "@earendil-works/pi-roam/v1/testing";
+import { liveModel } from "../plugins/coordinator/test/live-model.ts";
+import { answersWith } from "../plugins/coordinator/test/world.ts";
 import { folderNamed, homeWith, PHONE, type Stage, stage } from "./stage.ts";
 
 const WIDE = { width: 1360, height: 840, phone: false };
@@ -130,6 +132,89 @@ it("the tree beside the chat, a message's menu, a new branch and a new session",
 	await at.choose("Open session");
 	await at.reads("Copied from another session");
 	await endWork();
+});
+
+const REDIS = [
+	"## Did",
+	"- Kept sessions as Redis keys that expire",
+	"- Added Redis to docker compose",
+	"## Result",
+	"- Expired sessions need no clean-up",
+	"## Open",
+	"- How Redis is backed up",
+	"- The tests were not run",
+].join("\n");
+
+const POSTGRES = [
+	"## Did",
+	"- Added a `sessions` table, read through a small store",
+	"- Deleted expired rows when a session is read",
+	"## Result",
+	"- One service less to run",
+	"- A request takes one more query",
+	"## Open",
+	"- Sessions nobody reads stay until the next login",
+].join("\n");
+
+it("what is found in answers, two branches side by side and a hidden one", async (t) => {
+	const model = await liveModel((held) => (held.includes("Go with Postgres") ? POSTGRES : REDIS));
+
+	t.after(() => {
+		model.close();
+	});
+
+	const folder = await folderNamed(t, "shop");
+	const backend = join(import.meta.dirname, "../testing/gateway-backend");
+	const at = await stage(t, "tree", { more: [backend], viewport: WIDE });
+	const { session, open } = await homeWith(at, "Shop", ["ok"], folder);
+	const chat = await session("Login sessions");
+	await answersWith({ server: at.page.server, owner: at.page.as }, chat, model.at("shop"));
+	await open(chat);
+	const writes = (path: string) => callAnswer("write", { path: join(folder, path), content: "" });
+
+	model.next(
+		"shop",
+		"They live in a map in `auth.ts`, so a restart signs everyone out.",
+		"Postgres is there already. Redis is faster, and one more thing to run.",
+		writes("compose.yml"),
+		writes("sessions.ts"),
+		"Done. Redis can expire keys by itself, so no clean-up is needed.",
+		"Added it. The app waits until Redis answers.",
+		writes("migrations/014_sessions.sql"),
+		writes("sessions.ts"),
+		"Done. The migration adds a `sessions` table with the person, the token and when it expires.",
+		"Added the index in the same migration. Expired rows still stay in the table until something deletes them.",
+		writes("sessions.ts"),
+		"Each read now deletes that session if it has expired.",
+	);
+
+	await at.say("Move the login sessions out of memory", "signs everyone out");
+	await openTree(at);
+	await say(at, "Postgres or Redis?", "one more thing to run");
+	await say(at, "Try Redis first", "expire keys by itself");
+	await say(at, "Add it to docker compose", "waits until Redis");
+	await pick(at, "Try Redis first", "before");
+	await at.browser.wait(`document.querySelector("[data-tree-new]")`);
+	await clearBox(at);
+	await say(at, "Go with Postgres", "The migration adds");
+	await name(at, "Try Redis first", "Redis");
+	await say(at, "Index the expiry column", "Added the index");
+	await say(at, "Clean up when a session is read", "Each read now deletes");
+	await at.type("[data-tree] input", "expir");
+	await at.reads("Redis can expire", "[data-tree-found]");
+	await at.shot("search");
+	await at.browser.evaluate(`document.querySelector("[data-tree] input").select()`);
+	await at.browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", windowsVirtualKeyCode: 8 });
+	await pick(at, "Try Redis first", "compare");
+	await at.reads("How Redis is backed up", "[data-tree-column]");
+	await at.reads("One service less", "[data-tree-column]");
+	await at.shot("compare");
+	await at.choose("Close");
+	await at.browser.wait(`!document.querySelector("[data-tree-compare]")`);
+	await pick(at, "Try Redis first", "hide");
+	await at.choose("Show");
+	await at.reads("Bring back", "[data-tree-hidden]");
+	await at.shot("hidden");
 });
 
 it("the tree on a phone", async (t) => {

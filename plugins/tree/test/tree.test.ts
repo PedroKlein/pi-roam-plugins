@@ -31,6 +31,25 @@ it("puts the branches a chat left beside the way to where it stands", () => {
 	assert.deepEqual([tree.messages, tree.branches, tree.isNew], [7, 4, false]);
 });
 
+it("leaves a hidden branch out with those that leave it, unless the chat stands there", () => {
+	const branches = [
+		branch("1", undefined, [10, "One"], [20, "Two"]),
+		{ ...branch("2", ["1", 15], [30, "Other"]), hiddenAt: 5 },
+		branch("3", ["2", 35], [40, "Further"]),
+	];
+
+	const tree = treeOf(branches, key("1"));
+	assert.deepEqual([tree.messages, tree.branches], [2, 1]);
+
+	assert.deepEqual(
+		tree.hidden.map(({ node, messages }) => [node.turn?.said, messages]),
+		[["Other", 2]],
+	);
+
+	const there = treeOf(branches, key("3"));
+	assert.deepEqual([there.messages, there.hidden.length], [4, 0]);
+});
+
 it("draws the same messages around another branch once the chat goes there", () => {
 	const branches = [
 		{ ...branch("1", undefined, [10, "One"], [20, "Two"], [30, "Three"]), name: "First" },

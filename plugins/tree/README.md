@@ -38,7 +38,10 @@ Press a message for what you can do from it:
 - **Edit and send again** starts a branch before the message and puts its words in your message box.
 - **Continue after its answer** starts a branch there with an empty box.
 - **Open as a new session** copies the chat up to there.
+- **Compare with where I am** puts the two branches side by side. It shows on the messages of other branches.
 - **Name this branch** gives it a label in the tree. An empty name takes it away.
+- **Hide this branch** takes it out of the tree, with the branches that leave it. It shows on the messages of other
+  branches too.
 
 Under each answer in the chat, the branch button is a shortcut for **Continue after its answer**. Where several branches
 part, arrows beside it switch between them.
@@ -48,6 +51,31 @@ the session's model write down what you tried and decided on the other branch, a
 model request.
 
 ![A message sent again, with the summary of the branch that was left](images/summary.webp)
+
+## Find something
+
+Search looks through every branch, in your messages and in the answers to them, and shows the words around what it found.
+The buttons below it keep to messages, answers or the branch you are on.
+
+![Four messages found by a word in their answers](images/search.webp)
+
+## Compare branches
+
+**Compare with where I am** shows what each branch did after the last message they share, what came of it and what it
+leaves open, with its messages, its cost and the files it wrote. **Add a branch** puts a third beside them. **Go on from
+this one** takes the chat there, and **Bring its summary here** adds what was learned there to your branch.
+
+![Two branches side by side](images/compare.webp)
+
+The session's model writes each description, in one request per branch. The page keeps it until you reload or the branch
+goes on.
+
+## Hide a branch
+
+A hidden branch is out of the tree, the search and the arrows, for everybody in the session. Its chat stays stored, and
+**Bring back** under the tree shows it again.
+
+![A hidden branch under the tree](images/hidden.webp)
 
 ## Open as a new session
 
@@ -73,6 +101,8 @@ session sees the tree without the menus.
 
 - Files don't go back with the chat. After a switch they are as the last branch left them.
 - **Edit and send again** takes the words of a message, not its pictures.
-- Search looks at the first 300 characters of your messages, not at answers.
+- Pi Roam can't delete a branch, so hiding one frees no space.
+- **Compare** counts the files the agent wrote with its `edit` and `write` tools, not those a command changed, and leaves
+  out what subagents cost. Of a very long branch the model reads the end.
 - The session's cost figures count the branch you are on, not the ones you left.
 - A new branch without a message goes from the tree once you leave it.
