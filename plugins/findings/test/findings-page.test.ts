@@ -81,6 +81,7 @@ it("goes from the card to the fixes, a second look and the end", { skip: BROWSER
 	await reads(browser, "[data-findings-card]", "3 findings, 2 worth fixing");
 	assert.equal(await browser.evaluate(`document.querySelector("[data-findings-card-go]") === null`), true);
 	await press(browser, "[data-findings-line]");
+	await reads(browser, '[data-findings-row="twice"]', "Only read in the code, a guess");
 	await reads(browser, "[data-findings-go]", "Choose for 1 first");
 	await reads(browser, '[data-findings-row="key"]', "Security");
 	await press(browser, '[data-findings-row="key"] [data-findings-pick="leave"]');
@@ -107,7 +108,7 @@ it("goes from the card to the fixes, a second look and the end", { skip: BROWSER
 	await press(browser, "[data-findings-smaller]");
 	await reads(browser, "body", "I could not make it smaller.");
 	await press(browser, "[data-findings-again]");
-	await reads(browser, "[data-findings-stop]", "I would stop here");
+	await reads(browser, "[data-findings-stop]", "The one new finding comes from a fix");
 	await reads(browser, '[data-findings-row="off"]', "From the fix for: Pay twice charges twice");
 	await press(browser, "[data-findings-finish]");
 	await browser.wait(`document.querySelector("[data-findings-line]") === null`);

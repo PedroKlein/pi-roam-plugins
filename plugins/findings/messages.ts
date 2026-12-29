@@ -63,6 +63,7 @@ export const messages = findingsPlugin.messages({
 		bySteps: "Steps you can follow",
 		notSeen: "Not seen happening",
 		onlyRead: "I only read the code, so this is a guess.",
+		guess: "Only read in the code, a guess",
 		howFar: "How far to go",
 		leaveIt: "Leave it",
 		keepIt: "Keep it",
@@ -91,11 +92,15 @@ export const messages = findingsPlugin.messages({
 		stopHere: "I would stop here",
 		stopNothing: "The second look found nothing new.",
 		stopWhy: (all: number, caused: number) => {
-			const nobody = "nobody is likely to hit them.";
+			if (all === 1) {
+				return caused === 0
+					? "The one new finding isn’t worth its code."
+					: "The one new finding comes from a fix, and nobody is likely to hit it.";
+			}
 
 			return caused === 0
 				? `None of the ${String(all)} new findings is worth its code.`
-				: `${String(caused)} of the ${String(all)} new findings come from the fixes themselves, and ${nobody}`;
+				: `${String(caused)} of the ${String(all)} new findings ${caused === 1 ? "comes" : "come"} from the fixes themselves, and nobody is likely to hit them.`;
 		},
 		fromFix: (title: string) => `From the fix for: ${title}`,
 		lookAgain: "Look once more",

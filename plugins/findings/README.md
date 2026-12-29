@@ -44,8 +44,8 @@ the list beside the chat, in two parts:
 Change any of them. The bottom says how many lines your choice adds, and how many it would be to fix everything. Only a
 person can choose. A finding about security, lost data or something that can't be undone waits for your choice.
 
-A finding opens to where it is, how the agent saw it happen, and how far a fix can go. "Not seen happening" means that
-the agent only read the code. When you leave a finding, you can say why.
+A finding opens to where it is, how the agent saw it happen, and how far a fix can go. When the agent only read the
+code, the list calls the finding a guess. When you leave a finding, you can say why.
 
 ![One finding: who hits it, a failing test, and two ways to fix it](images/one.webp)
 

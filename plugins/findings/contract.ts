@@ -34,8 +34,8 @@ const Risk = oneOf("security", "data", "undo");
 const Where = obj({ file: str({ min: 1, max: 1000 }), line: opt(int({ min: 1 })) });
 
 const Fix = obj({
-	title: described(Title, "What the fix does, in a few words."),
-	about: opt(described(Line, "What speaks for it or against it, in one line.")),
+	title: described(Title, "What the fix does, in at most 120 characters."),
+	about: opt(described(Line, "What speaks for it or against it, in at most 300 characters.")),
 	lines: described(
 		Lines,
 		"Your estimate of the source lines it adds, tests left out; below 0 when it takes code away.",
@@ -52,9 +52,14 @@ const Proof = obj({
 
 const SAID = {
 	id: described(FindingId, "Your short name for it, in kebab case. Use the same one for what was left before."),
-	title: described(Title, "What is wrong, in a few plain words."),
-	who: opt(described(Line, "Who hits it in real use, and when. Omit it when you can't name anyone.")),
-	breaks: described(Line, "What breaks for them. To remove code: why it can go."),
+	title: described(Title, "What is wrong, in at most 120 characters."),
+	who: opt(
+		described(
+			Line,
+			"Who hits it, and when, in at most 300 characters. Check in the code who can reach it. Omit it when nobody can.",
+		),
+	),
+	breaks: described(Line, "What breaks for them, in at most 300 characters. To remove code: why it can go."),
 	where: opt(described(Where, "The file, from the repo's root.")),
 	proof: opt(
 		described(Proof, "How you saw it happen. Omit it when you only read the code: it then shows as a guess."),
@@ -67,7 +72,7 @@ const SAID = {
 	leave: opt(
 		described(
 			Line,
-			"Why you would leave it. Give it whenever nobody hits it or the fix costs more than the problem.",
+			"Why you would leave it, in at most 300 characters. Give it when nobody hits it or the fix costs more than the problem.",
 		),
 	),
 	from: opt(described(FindingId, "On a second look: the finding whose fix caused this one.")),

@@ -59,7 +59,7 @@ export const FINDINGS_DESCRIPTION =
 export const FINDINGS_INSTRUCTIONS =
 	`To review code, or to look for code that can go, call ${BY_NAME("start")} first: it says who uses the repo, how ` +
 	"people want reviews there and what they left on purpose. Look for what somebody really hits. That an input is " +
-	`possible isn't enough. Then give everything to ${BY_NAME("report")} in one call, also what you would leave (with ` +
+	`possible isn't enough, and before you name who hits it, check in the code who can call it. Then give everything to ${BY_NAME("report")} in one call, also what you would leave (with ` +
 	"`leave`), so people can disagree. An empty list is a good review. People choose on the page: end your turn, and " +
 	"their choice comes as a message. Fix only what they chose, in the way they chose, and after each fix call " +
 	`${BY_NAME("fixed")} with the lines it took. When a fix grows far past its estimate, stop and say so. When you ` +
@@ -169,7 +169,7 @@ export function findingsTools({ here }: SessionObjects, harness: Harness): reado
 			parameters: obj({
 				finding: FindingId,
 				lines: described(int({ min: -100_000, max: 100_000 }), "Below 0 when it took code away."),
-				note: opt(described(str({ min: 1, max: 300 }), "Why it took more than said, in one line.")),
+				note: opt(described(str({ min: 1, max: 300 }), "Why it took more than said, in at most 300 characters.")),
 				review: Which,
 			}),
 			structuredOutputSchema: obj({ told: Told, said: int() }),
