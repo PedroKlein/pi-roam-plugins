@@ -8,6 +8,7 @@ const adhdWeb = plugin(adhdPlugin.name);
 
 export const BeginRoute = adhdWeb.modalRoute("focus");
 export const RestRoute = adhdWeb.modalRoute("rest");
+export const BreakRoute = adhdWeb.modalRoute("break");
 export const ParkedRoute = adhdWeb.modalRoute("parked");
 export const PickUpRoute = adhdWeb.modalRoute("pick-up");
 

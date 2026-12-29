@@ -62,18 +62,23 @@ Desk**, and **Write anything** there sorts the same way.
 
 ## Focus on one thing
 
-**Focus** under Desk in the sidebar asks what you want done. Add small steps if you like, pick 25 or 50 minutes or no end,
-and press **Start**. **Focus on this** in a session's ⋯ starts with that session.
+**Focus** under Desk in the sidebar asks what you want done and where you work on it. Pick one of your sessions, or a new one in a
+place, which opens with your goal in the message box. The session on the page is picked already. Add small steps if you
+like, pick a time, and press **Start**. **Focus on this** in a session's ⋯ starts with that session.
 
 ![The start of a focus: the goal with small steps, and the three sessions that get parked](images/focus-start.webp)
 
 The other sessions you are busy with get parked. Pi writes a note for each, saying what you wanted and where it stands,
 and you can add a word for yourself. Their agents keep working. The × on a note leaves that session out.
 
+Pi parks the sessions that ask you something, work, have an answer you haven't read, or were used in the last day.
+**Park more** lists the others and why each stayed out. Every note is one small request to that session's model.
+
 ![A focus: the goal in place of the sidebar, and a stack of parked sessions](images/focus.webp)
 
 - **The goal takes the place of the sidebar**, with its steps, the time left and the parked sessions. ⌘K still opens
   everything.
+- **On the Inbox or any other page**, the paper has a button back to your session.
 - **While Pi works**, a line above the message box offers something to do for the same goal: write what comes next, read
   what changed, or ask on the side.
 - **Rest until Pi is done** shows a calm page and plays a sound once Pi is done or needs you. What you write there goes to
@@ -82,6 +87,23 @@ and you can add a word for yourself. Their agents keep working. The × on a note
 - **When the time is up**, nothing closes by itself. Take 10 more minutes, or stop.
 
 ![Rest: Pi runs a command, and a paper for what is on your mind](images/focus-rest.webp)
+
+### Pomodoro
+
+Pick **Pomodoro** as the time to work in rounds of 25 minutes with breaks of 5, or your own minutes. After four rounds
+the break is 15 minutes.
+
+![A round is over: a line above the message box offers the break](images/focus-round.webp)
+
+When a round is over, a sound plays and a line offers the break. Take it, or work 5 minutes more. During a break Away
+stays silent, also for the session in focus. The next round starts when you press **Start**, not before.
+
+![After a break: what comes next, and Start round 2](images/focus-ready.webp)
+
+The sound needs an open Pi page that you have clicked at least once. In a tab in the background it can come up to a minute
+late.
+
+### The parked sessions
 
 The stack opens the notes of all parked sessions. Answer a question right there, or press **Switch to this** to park what
 you do now and go on with that one.

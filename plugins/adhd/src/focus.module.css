@@ -368,6 +368,23 @@ li[data-step="done"] .dot::before {
 	margin-inline-start: auto;
 }
 
+.first {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding-block-end: 22px;
+	color: var(--semantic-color-text-secondary);
+	font-size: 16px;
+	line-height: 23px;
+}
+
+.first b {
+	color: var(--semantic-color-text-primary);
+	font-size: 23px;
+	font-weight: 600;
+	line-height: 30px;
+}
+
 .elsewhere {
 	display: flex;
 	flex-wrap: wrap;
@@ -530,25 +547,236 @@ li[data-step="done"] .dot::before {
 	}
 }
 
-.inSessions {
+.where {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.where legend {
+	margin-block-end: 8px;
+	padding: 0;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 22px;
+}
+
+.choice {
+	display: flex;
+	box-sizing: border-box;
+	align-items: center;
+	gap: 12px;
+	min-block-size: 46px;
+	padding: 6px 14px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 6px;
+	font-size: 16px;
+	line-height: 22px;
+}
+
+.choice > label {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 12px;
+}
+
+.choice:has(input:checked) {
+	border-color: var(--semantic-color-text-information);
+	background: color-mix(in srgb, var(--semantic-color-text-information) 9%, transparent);
+}
+
+.choice input,
+.others input {
+	flex: none;
+	inline-size: 16px;
+	block-size: 16px;
+	margin: 0;
+	accent-color: var(--semantic-color-text-information);
+}
+
+.choice label > span,
+.choice > span,
+.others label > span {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.choice small,
+.others small {
+	display: block;
+	color: var(--semantic-color-text-secondary);
+	font-size: 14px;
+	line-height: 20px;
+}
+
+.where > .choose {
+	align-self: start;
+}
+
+.placeName {
+	overflow: hidden;
+	max-inline-size: 11rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chooseFrom {
+	max-inline-size: 24rem;
+	max-block-size: min(24rem, 60dvh);
+	overflow-y: auto;
+}
+
+.howLong {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.minutes {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 0 14px;
-	margin: 10px 0 0;
+	gap: 12px 20px;
+	font-size: 15px;
+}
+
+.minutes label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.minutes input {
+	box-sizing: border-box;
+	inline-size: 4rem;
+	min-block-size: 34px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 4px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-size: 16px;
+	text-align: center;
+}
+
+.minutes p {
+	flex-basis: 100%;
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+}
+
+.rounds {
+	--dot: var(--faint-ink, light-dark(#6b5a1c, #e0cf94));
+
+	display: inline-flex;
+	gap: 7px;
+}
+
+.rounds i {
+	box-sizing: border-box;
+	inline-size: 12px;
+	block-size: 12px;
+	border: 1.5px solid var(--dot);
+	border-radius: 50%;
+}
+
+.rounds [data-round="done"] {
+	background: var(--dot);
+}
+
+.nextUp {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.nextUp small {
+	color: var(--faint-ink);
 	font-size: 15px;
 	line-height: 20px;
 }
 
-.inSessions > span:first-child {
-	margin-inline-end: -6px;
-	color: var(--faint-ink);
+.nextUp.nextUp b {
+	margin: 0;
+	font-size: 22px;
+	line-height: 29px;
 }
 
-.inSessions > [data-in-session] {
-	display: inline-flex;
+.backTo {
+	display: flex;
 	align-items: center;
-	gap: 2px;
+	gap: 10px;
+	padding: 9px 12px;
+	border: 1.5px solid var(--faint-ink);
+	border-radius: 5px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.backTo span {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.backTo b,
+.backTo small {
+	display: -webkit-box;
+}
+
+.backTo b {
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 22px;
+}
+
+.backTo small {
+	color: var(--faint-ink);
+	font-size: 14px;
+	line-height: 20px;
+}
+
+.others {
+	color: var(--semantic-color-text-secondary);
+	font-size: 15px;
+	line-height: 20px;
+}
+
+.others p {
+	margin: 0;
+}
+
+.others ul {
+	max-block-size: 50dvh;
+	margin: 14px 0 18px;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.others li {
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.others label {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-block-size: 56px;
+	color: var(--semantic-color-text-primary);
+	font-size: 16px;
+	line-height: 22px;
 }
 
 .times.times {

@@ -178,10 +178,31 @@ export function InkButton(props: {
 	return <button className={styles["ink"]} type="button" {...props} />;
 }
 
+/** How long the focus still goes, or its round or break; `undefined` without an end. */
+export function useTimeWords(here: FocusHere | undefined): string | undefined {
+	const { t } = useMessages(messages);
+	const left = useTimeLeft(here);
+	const pomodoro = here?.pomodoro;
+
+	if (left === undefined) {
+		return undefined;
+	}
+
+	if (pomodoro?.isBreak === true) {
+		return left.minutes === 0 ? t("breakIsOver") : t("onBreak", left.minutes);
+	}
+
+	if (pomodoro !== undefined) {
+		return `${t("roundOf", pomodoro.round)}, ${left.minutes === 0 ? t("timeForBreak") : t("minutesLeft", left.minutes)}`;
+	}
+
+	return left.minutes === 0 ? t("timeIsUp") : t("minutesLeft", left.minutes);
+}
+
 /** What the focus is about and how long it still goes. */
 export function useFocusLine(here: FocusHere | undefined): string {
 	const { t } = useMessages(messages);
-	const left = useTimeLeft(here?.focus);
+	const time = useTimeWords(here);
 
 	if (here === undefined) {
 		return t("eachWithNote");
@@ -189,7 +210,5 @@ export function useFocusLine(here: FocusHere | undefined): string {
 
 	const on = t("youAreOn", textOf(here.goal.parts));
 
-	return left === undefined
-		? `${on}.`
-		: `${on}, ${left.minutes === 0 ? t("timeIsUp").toLowerCase() : t("minutesLeft", left.minutes)}.`;
+	return time === undefined ? `${on}.` : `${on}, ${time.charAt(0).toLowerCase()}${time.slice(1)}.`;
 }

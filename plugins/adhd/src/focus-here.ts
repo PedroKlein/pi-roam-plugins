@@ -15,7 +15,7 @@ import { type Held, useAction, useHeld, useMe } from "@earendil-works/pi-roam/v1
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { markOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
-import { type Focus, Focusing, type Kept, type Parked, Parking, Sessions } from "../contract.ts";
+import { type Focus, Focusing, type Kept, Pacing, type Parked, Parking, type Pomodoro, Sessions } from "../contract.ts";
 import { useDesk } from "./desk-here.ts";
 
 const LIST = ["list"] as const;
@@ -24,16 +24,19 @@ const REVISION = ["revision"] as const;
 const EVERYWHERE = { screen: Sessions.name, selection: Sessions.name, workspace: PI_WORKSPACE } as const;
 
 const MINUTE_MS = 60_000;
-const TICK_MS = 5000;
+const TICK_MS = 1000;
 const RECENT_MS = 24 * 60 * MINUTE_MS;
 /** A session nobody has read may be one an agent or a routine made: only a newer one counts as the person's. */
 const UNREAD_RECENT_MS = 2 * 60 * MINUTE_MS;
 const ASKED_MAX = 50;
 const PARK_MAX = 12;
+/** As many as one call parks. */
+export const PARKED_MAX = 20;
 
 export interface FocusHere {
 	readonly focus: Focus;
 	readonly goal: Kept;
+	readonly pomodoro: Pomodoro | undefined;
 }
 
 export type SetFocus = (focus: Focus | null, context: Context) => Promise<void>;
@@ -41,10 +44,12 @@ export type SetFocus = (focus: Focus | null, context: Context) => Promise<void>;
 /** The focus, `undefined` without one, and how to change it. */
 export function useFocus(): readonly [FocusHere | undefined, SetFocus] {
 	const [focus, set] = usePreference(Focusing);
+	const [pacing] = usePreference(Pacing);
 	const desk = useDesk();
+	const pomodoro = pacing !== null && pacing.focusedAt === focus?.since ? pacing : undefined;
 	const goal = focus === null ? undefined : desk?.all.find(({ id }) => id === focus.todo);
 
-	return [focus === null || goal?.doneAt !== null ? undefined : { focus, goal }, set];
+	return [focus === null || goal?.doneAt !== null ? undefined : { focus, goal, pomodoro }, set];
 }
 
 /** Forgets a focus whose goal was finished or removed on the Desk. */
@@ -72,15 +77,17 @@ export function useForgetReached(): void {
 	}, [focus, goals]);
 }
 
-/** Minutes until the focus is over and the part of its time that is gone; `undefined` without a focus or an end. */
-export function useTimeLeft(focus: Focus | undefined): { readonly minutes: number; readonly gone: number } | undefined {
+/** Minutes until the focus, round or break is over and the part of its time that is gone; `undefined` without an end. */
+export function useTimeLeft(
+	here: FocusHere | undefined,
+): { readonly minutes: number; readonly gone: number } | undefined {
 	const now = useSyncExternalStore(everyTick, tick, tick);
 
-	if (focus === undefined || focus.until === null) {
+	const { since = 0, until = null } = here?.pomodoro ?? here?.focus ?? {};
+
+	if (until === null) {
 		return undefined;
 	}
-
-	const { since, until } = focus;
 
 	return {
 		minutes: Math.max(0, Math.ceil((until - Math.max(now, since)) / MINUTE_MS)),
@@ -134,6 +141,15 @@ const RANK = { "needs-you": 0, failed: 1, none: 2, working: 3 } as const;
 /** The order in which sessions need the person: those that ask, that failed, that ended, that work. */
 export function rankOf(row: SelectionRow | undefined, asked: readonly RequestView[]): number {
 	return asked.some(({ workspace }) => workspace === row?.row) ? 0 : RANK[row?.attention ?? "none"];
+}
+
+/** The sessions `toPark` leaves alone though something was said there. */
+export function leftOut(
+	rows: readonly SelectionRow[],
+	focused: readonly SessionId[],
+	parked: readonly SelectionRow[],
+): readonly SelectionRow[] {
+	return rows.filter((row) => !focused.includes(idOfRow(row)) && !hasNothing(row) && !parked.includes(row));
 }
 
 /** The session a row of `useSessions` is about. */

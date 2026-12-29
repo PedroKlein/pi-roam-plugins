@@ -1,8 +1,14 @@
 # Changelog
 
-## [0.2.1]
+## [0.3.0]
 
-- Remove the note of a parked session, or all of them at once, while you pick up or look at them.
+- Starting a focus asks where you work on it: in one of your sessions, or in a new one in a place, which opens with the
+  goal in its message box.
+- Pomodoro: rounds of work with a break after each, in minutes you choose. The next round waits for you to start it.
+- The goal has a button back to your session while another page is open.
+- See which sessions stay out of the parked ones and why, and park them too.
+- Remove the note of a parked session, or all of them at once.
+- A focus started from the Inbox no longer stays on the Inbox.
 
 ## [0.2.0]
 

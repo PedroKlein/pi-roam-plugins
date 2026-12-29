@@ -51,7 +51,7 @@ import {
 	PausedUntil,
 	RunAlerts,
 } from "../contract.ts";
-import { Focusing } from "../src/focusing.ts";
+import { Focusing, Pacing } from "../src/focusing.ts";
 import { type FakeMac, fakeMac } from "./fake-mac.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -271,6 +271,14 @@ it("alerts only for the sessions in focus, until the focus is over", async () =>
 	assert.equal((await alertNumber(1)).body, "Focused?");
 	await sleep(QUIET_MS);
 	assert.equal((await mac.shown()).length, 1);
+
+	const now = Date.now();
+	const round = { focusedAt: focus.since, work: 25, rest: 5, round: 1, since: now, until: now + 60_000 };
+	await set(Pacing, { ...round, isBreak: true });
+	await ask(focused, "In the break?", ["Yes", "No"]);
+	await sleep(QUIET_MS);
+	assert.equal((await mac.shown()).length, 1);
+	await set(Pacing, { ...round, isBreak: false });
 
 	await set(Focusing, { ...focus, until: Date.now() });
 	await ask(parked, "And now?", ["Yes", "No"]);

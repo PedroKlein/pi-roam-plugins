@@ -166,6 +166,30 @@ export const Focusing = adhdPlugin.preference<Focus | null>("focusing", {
 	default: null,
 });
 
+const Pomodoro = obj({
+	/** The `since` of the focus it paces. Beside another focus it only keeps the minutes the person last chose. */
+	focusedAt: Time,
+	/** Minutes of a round, and of the break after it. */
+	work: int({ min: 1, max: 180 }),
+	rest: int({ min: 1, max: 60 }),
+	/** The round that goes on, or in a break the one before it. */
+	round: int({ min: 1, max: 4 }),
+	isBreak: bool(),
+	since: Time,
+	/** When the round or the break is over. */
+	until: Time,
+});
+
+/** The rounds and breaks of a focus. */
+export type Pomodoro = Static<typeof Pomodoro>;
+
+/** What paces the person's focus, `null` before the first time. Away reads it too, from a copy of this declaration. */
+export const Pacing = adhdPlugin.preference<Pomodoro | null>("pomodoro", {
+	version: 1,
+	schema: union([Pomodoro, nul()]),
+	default: null,
+});
+
 /** Every session, the last touched first: which ones a focus parks, and what they do meanwhile. */
 export const Sessions = adhdPlugin.selection("sessions", {
 	kinds: [SessionWorkspace],

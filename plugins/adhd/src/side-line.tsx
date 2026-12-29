@@ -20,7 +20,7 @@ import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react
 import type { SideChat } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type ChatsHere, isAnswered, isNew, useChatsHere } from "./chats-here.ts";
-import { toChat, toSide } from "./mailbox.ts";
+import { toChat, toDraft, toSide } from "./mailbox.ts";
 import { SidePane, type Spot } from "./pane-spot.ts";
 import { AskOnSelection } from "./selection.tsx";
 import styles from "./side.module.css";
@@ -73,6 +73,15 @@ function Line({ session, side, here }: LineProps): ReactNode {
 				actions.focus({ at: "end" });
 			}),
 		[session, actions, t],
+	);
+
+	useEffect(
+		() =>
+			toDraft.take(session, (text) => {
+				actions.insert(text, { at: "end" });
+				actions.focus({ at: "end" });
+			}),
+		[session, actions],
 	);
 
 	const open = (spot: Spot) => {

@@ -12,11 +12,12 @@ import { BeginPage } from "./begin.tsx";
 import desk from "./desk.module.css";
 import styles from "./focus.module.css";
 import { useFocus, useForgetReached, useParking } from "./focus-here.ts";
-import { BeginRoute, openBegin, openPickUp, ParkedRoute, PickUpRoute, RestRoute } from "./focus-routes.ts";
+import { BeginRoute, BreakRoute, openBegin, openPickUp, ParkedRoute, PickUpRoute, RestRoute } from "./focus-routes.ts";
 import { FocusOver } from "./focus-side.tsx";
 import { TargetIcon } from "./icons.tsx";
 import { ParkedPage } from "./parked.tsx";
 import { PickUpPage } from "./pick-up.tsx";
+import { Bell, BreakPage } from "./pomodoro.tsx";
 import { RestPage } from "./rest.tsx";
 import { KeepNotes } from "./standings.ts";
 
@@ -26,6 +27,7 @@ const OpenFocus: Command = { id: adhdPlugin.id("focus"), title: messages.message
 export function focusOverPage(self: FacetSelf): void {
 	modalRouteView(self, { id: BeginRoute, component: BeginPage });
 	modalRouteView(self, { id: RestRoute, component: RestPage });
+	modalRouteView(self, { id: BreakRoute, component: BreakPage });
 	modalRouteView(self, { id: ParkedRoute, component: ParkedPage });
 	modalRouteView(self, { id: PickUpRoute, component: PickUpPage });
 	command(self, OpenFocus);
@@ -78,7 +80,12 @@ function FocusHold(): ReactNode {
 		};
 	}, [isOn, t]);
 
-	return <KeepNotes />;
+	return (
+		<>
+			<KeepNotes />
+			<Bell />
+		</>
+	);
 }
 
 /** The row under the Desk's that starts a focus, with what is parked still after one. */
