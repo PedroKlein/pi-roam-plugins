@@ -31,12 +31,70 @@ import { askPlugin } from "./plugin.ts";
 import { answerProblem, questionsTitle } from "./src/answers.ts";
 import { voteOf, votesOf } from "./src/votes.ts";
 
+const ListedFile = obj({
+	path: described(
+		str({ min: 1, max: 300 }),
+		"Its path from the top of what you show, with / between folders. A folder's own line ends with /; folders on the " +
+			"way to a file need none.",
+	),
+	change: opt(
+		described(
+			oneOf("new", "moved", "changed", "removed"),
+			"Leave out for what stays as it is. Say in the note where a moved file was.",
+		),
+	),
+	note: opt(described(str({ max: 120 }), "A few words on it: what goes in the folder, where a file came from.")),
+});
+
+export const Wireframe = obj({
+	rows: described(
+		arr(str({ min: 1, max: 200 }), { min: 1, max: 24 }),
+		"The screen from top to bottom, as in CSS grid-template-areas: each row names its cells, separated by spaces, the " +
+			'same number in every row. Repeat a name to make its part wider or taller, always a rectangle; "." is empty.',
+	),
+	parts: described(
+		map(str({ max: 400 })),
+		"The text of each part by its name in rows. The first line is its title. Each further line is a row in it, or a " +
+			"button when written as [Save].",
+	),
+	phone: opt(described(bool(), "True for a phone's screen.")),
+});
+
+/** A rough drawing of a screen: a grid of named parts. */
+export type Wireframe = Static<typeof Wireframe>;
+
+const Picture = union([
+	obj({
+		files: described(
+			arr(ListedFile, { min: 1, max: 150 }),
+			"A file structure. Show the files that matter, and mark what changes.",
+		),
+	}),
+	obj({
+		diagram: described(
+			str({ min: 1, max: 8000 }),
+			"An architecture or flow, as Mermaid source without a code fence.",
+		),
+	}),
+	obj({ wireframe: described(Wireframe, "A rough sketch of a screen: boxes and words, no colours.") }),
+]);
+
+/** What an option looks like: one of the three kinds the page draws itself. */
+export type Picture = Static<typeof Picture>;
+
 const Option = obj({
 	label: described(str({ min: 1, max: 200 }), "Short name of the option. It is what comes back when picked."),
 	description: opt(
 		described(str({ max: 2000 }), "What picking it means and its trade-offs. Give one for every option."),
 	),
 	recommended: opt(described(bool(), "True on what you would pick; say why in the description.")),
+	picture: opt(
+		described(
+			Picture,
+			"What picking it looks like, shown beside the chat. For choices about a file structure, an architecture or a " +
+				"screen. Give every option of the question the same kind, so they compare.",
+		),
+	),
 });
 
 export const Question = obj({
@@ -84,7 +142,7 @@ const Votes = obj({ votes: int() });
 
 /** The questions an agent raises, settled by the first answer or by a vote. */
 export const Questions = askPlugin.request("questions", {
-	version: 2,
+	version: 3,
 	input: Input,
 	answer: Answer,
 	answeredBy: { atLeast: participant },

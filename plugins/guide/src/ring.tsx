@@ -80,7 +80,8 @@ function useMarked(points: readonly Point[]): Marked | undefined {
 			if (!isUncovered(element, left + width / 2, top + height / 2)) {
 				if (tries > 0) {
 					tries -= 1;
-					element.scrollIntoView({ block: "center", inline: "nearest" });
+					// The chat at its end undoes a scroll to where its last one came from, so two places take turns.
+					element.scrollIntoView({ block: tries % 2 === 0 ? "nearest" : "center", inline: "nearest" });
 				}
 
 				setMarked(undefined);

@@ -141,6 +141,19 @@ for (const scheme of ["light", "dark"] as const) {
 	});
 }
 
+it("compares the pictures in the tour", async (t) => {
+	const { page, press, shot, browser } = await guide(t, SESSION, TOUR);
+	await page.open(pathOf());
+	await press("[data-play-demo]");
+	await browser.wait(`document.querySelector('[data-guide-ring="explainThis"]')`);
+	await press("[data-guide-next]");
+	await press('[data-ask-details="Redis"]');
+	await press('[data-ask-show="all"]');
+	await browser.wait(`document.querySelector('[data-guide-ring="pickThere"]')`);
+	await browser.wait(`document.querySelectorAll("[data-ask-picture] svg").length === 2`);
+	await shot("compare");
+});
+
 /** A scripted model gives `answers`, as the model of every new session. */
 async function runsOn(
 	page: Stage["page"],

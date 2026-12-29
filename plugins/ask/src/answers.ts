@@ -1,5 +1,6 @@
 // The rules of questions and answers, and the words the agent gets them in.
 import type { AskAnswer, AskInput, Settled } from "../contract.ts";
+import { pictureProblem } from "./pictures.ts";
 
 type Questions = AskInput["questions"];
 
@@ -22,6 +23,14 @@ export function questionsProblem(questions: Questions): string | undefined {
 
 		if (new Set(options.map((option) => option.label)).size < options.length) {
 			return `"${label}" has two options with the same label`;
+		}
+
+		for (const option of options) {
+			const problem = option.picture === undefined ? undefined : pictureProblem(option.picture);
+
+			if (problem !== undefined) {
+				return `The picture of "${option.label}": ${problem}`;
+			}
 		}
 	}
 
@@ -53,6 +62,25 @@ export function answerProblem(questions: Questions, { answers }: AskAnswer): str
 	return answers.every(({ picked, custom }) => picked.length === 0 && isBlank(custom))
 		? "nothing is answered"
 		: undefined;
+}
+
+export function emptyAnswer({ questions }: Pick<AskInput, "questions">): AskAnswer {
+	return { answers: questions.map(() => ({ picked: [] })) };
+}
+
+/** `answer` with the options `labels` picked, in the question's order; a note goes with its option. */
+export function withPicked(
+	{ type, options = [] }: Questions[number],
+	{ custom, notes = {} }: AskAnswer["answers"][number],
+	labels: readonly string[],
+): AskAnswer["answers"][number] {
+	return type === "single"
+		? { picked: labels.slice(0, 1) }
+		: {
+				...(custom === undefined ? {} : { custom }),
+				picked: options.map(({ label }) => label).filter((label) => labels.includes(label)),
+				notes: Object.fromEntries(Object.entries(notes).filter(([label]) => labels.includes(label))),
+			};
 }
 
 /** What `answer` says, option by option. */

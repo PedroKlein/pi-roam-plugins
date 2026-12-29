@@ -70,7 +70,13 @@ it("marks what each stop is about, on the plugins' own controls", { skip: BROWSE
 	await wait(rings("explainThis"));
 	await press('[data-ask-option="Redis"] [data-ask-explain]');
 	await wait(rings("askOn"));
-	await press("[data-ask-explain-close]");
+	await at.browser.evaluate(`document.querySelector("[data-transcript-scroller]").scrollTo(0, 1e6)`);
+	await press("[data-guide-next]");
+	await wait(rings("openDetails"));
+	await press('[data-ask-details="Redis"]');
+	await wait(rings("compareBoth"));
+	await press('[data-ask-show="all"]');
+	await wait(rings("pickThere"));
 	await press("[data-guide-next]");
 	await wait(rings("pickOne"));
 	await press('[data-ask-option="Postgres"] [role="radio"]');

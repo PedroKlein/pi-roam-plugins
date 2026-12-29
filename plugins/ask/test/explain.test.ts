@@ -27,7 +27,10 @@ const QUESTION: ExplainArgs["question"] = {
 	label: "Store",
 	prompt: "Where should sessions live?",
 	type: "single",
-	options: [{ label: "Postgres", description: "One more table." }, { label: "Redis" }],
+	options: [
+		{ label: "Postgres", description: "One more table.", picture: { diagram: "flowchart LR; Shop --> Postgres" } },
+		{ label: "Redis" },
+	],
 };
 
 let t: TestServer;
@@ -81,7 +84,13 @@ it("asks the session's model with what was said, and keeps out of the conversati
 
 	assert.deepEqual(explained, { text: "Where logins are kept." });
 
-	for (const part of ["Build the login page.", "Logins need a store.", "The option: Redis.", "Is it a new service?"]) {
+	for (const part of [
+		"Build the login page.",
+		"Logins need a store.",
+		"The option: Redis.",
+		"Is it a new service?",
+		"Shop --> Postgres",
+	]) {
 		assert.ok(sent.includes(part), `${part} in ${sent}`);
 	}
 
