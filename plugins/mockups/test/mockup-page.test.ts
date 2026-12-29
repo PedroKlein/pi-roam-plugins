@@ -121,6 +121,7 @@ it("sends a comment and a pick with the next message, and shows what changed", {
 	]);
 
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 
 	await press(browser, "Pick B", LARGE);
 	await pressPart(browser, "map-first", { x: 0.5, y: 0.9 });
@@ -169,6 +170,8 @@ it("draws a plugin's part on Pi Roam's own pages", { skip: BROWSER_SKIP }, async
 		),
 		"I see.",
 	]);
+
+	await reads(browser, "[data-chat]", "Here it is.");
 
 	for (const name of ["Session", "Session, dark", "Start page", "Phone"]) {
 		await press(browser, name, LARGE);
