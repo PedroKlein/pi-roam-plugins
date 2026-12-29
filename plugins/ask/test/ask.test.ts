@@ -198,6 +198,33 @@ it("refuses a form that can't be answered, and an answer the form doesn't have",
 	assert.equal(await inboxCount(), 1);
 });
 
+it("tells the agent what is wrong with an option's picture", async () => {
+	const wireframe = (rows: string[], parts: object) => ({ wireframe: { rows, parts } });
+
+	const refused = [
+		[wireframe(["a a", "b"], { a: "", b: "" }), /every row needs the same number of names/],
+		[wireframe(["a b", "b a"], { a: "", b: "" }), /"a" is not a rectangle/],
+		[wireframe(["a b"], { a: "" }), /"b" is in rows but not in parts/],
+		[wireframe(["a ."], { a: "", b: "" }), /"b" is in parts but not in rows/],
+		[{ files: [{ path: "src/a.ts" }, { path: "src/a.ts" }] }, /"src\/a.ts" is listed twice/],
+		[{ files: [{ path: "src" }, { path: "src/a.ts" }] }, /"src\/a.ts" lies in something listed as a file/],
+	] as const;
+
+	const session = await sessionWith([
+		...refused.map(([picture]) => asking([{ ...STORE, options: [{ label: "Postgres", picture }] }])),
+		"I give up.",
+	]);
+
+	await say(session, "Go.");
+	const results = toolResults(await answerIn(session, "I give up."));
+
+	for (const [index, [, problem]] of refused.entries()) {
+		assert.match(results[index] ?? "", problem);
+	}
+
+	assert.equal(await inboxCount(), 0);
+});
+
 it("says who answered alone, and who left it to the agent", async () => {
 	const { ana, ben } = await withPeople();
 	const session = await sessionWith([asking([STORE]), "Waiting.", "Thanks.", asking([STORE]), "Again.", "Alone."]);

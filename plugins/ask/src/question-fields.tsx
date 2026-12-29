@@ -12,8 +12,10 @@ import { InfoIcon, type RequestFormProps, useMessages } from "@earendil-works/pi
 import { type ReactNode, useState } from "react";
 import type { AskAnswer, AskInput } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { withPicked } from "./answers.ts";
 import styles from "./ask.module.css";
 import { Explanation } from "./explanation.tsx";
+import { DetailsButton, type DetailsOpener } from "./use-details.tsx";
 
 type Question = AskInput["questions"][number];
 type Answer = AskAnswer["answers"][number];
@@ -21,6 +23,9 @@ type Answer = AskAnswer["answers"][number];
 interface Props {
 	readonly request: RequestFormProps<AskInput, AskAnswer>["request"];
 	readonly question: Question;
+	/** Its place in the form. */
+	readonly index: number;
+	readonly details: DetailsOpener;
 	readonly answer: Answer;
 	readonly onChange: (answer: Answer) => void;
 	readonly disabled: boolean;
@@ -36,18 +41,14 @@ interface Explained {
 }
 
 export function QuestionFields(props: Props): ReactNode {
-	const { request, question, answer, onChange, disabled, titled, session, conversation } = props;
+	const { request, question, index, details, answer, onChange, disabled, titled, session, conversation } = props;
 	const { t } = useMessages(messages);
 	const [explained, setExplained] = useState<Explained>();
 	const { picked, custom = "", notes = {} } = answer;
 	const { type, options = [] } = question;
 
 	const pick = (labels: readonly string[]) => {
-		onChange({
-			...answer,
-			picked: options.map(({ label }) => label).filter((label) => labels.includes(label)),
-			notes: Object.fromEntries(Object.entries(notes).filter(([label]) => labels.includes(label))),
-		});
+		onChange(withPicked(question, answer, labels));
 	};
 
 	const write = (text: string) => {
@@ -96,6 +97,7 @@ export function QuestionFields(props: Props): ReactNode {
 						<InfoIcon />
 					</IconButton>
 				)}
+				<DetailsButton details={details} label={label} question={index} />
 			</div>
 			{picked.includes(label) ? (
 				<div className={styles["optionNote"]}>
@@ -147,7 +149,7 @@ export function QuestionFields(props: Props): ReactNode {
 						aria-label={question.prompt}
 						disabled={disabled}
 						onValueChange={(label) => {
-							onChange({ picked: [String(label)] });
+							pick([String(label)]);
 						}}
 						value={picked[0] ?? null}
 					>

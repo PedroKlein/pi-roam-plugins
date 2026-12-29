@@ -126,9 +126,10 @@ function request({ question, option, turns, ask }: ExplainArgs, messages: readon
 		"",
 		`The question: ${question.prompt}`,
 		...(question.context === undefined ? [] : [`Its context: ${question.context}`]),
-		...(question.options ?? []).map(({ label, description }) =>
+		...(question.options ?? []).flatMap(({ label, description, picture }) => [
 			description === undefined ? `- ${label}` : `- ${label}: ${description}`,
-		),
+			...(picture === undefined ? [] : [`  Its picture: ${JSON.stringify(picture)}`]),
+		]),
 		"",
 		option === undefined ? EXPLAIN_QUESTION : `The option: ${option}. ${EXPLAIN_OPTION}`,
 		...turns.flatMap((turn) => [

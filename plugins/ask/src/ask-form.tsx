@@ -1,28 +1,27 @@
 // The form of an agent's questions, the same in the conversation, the Inbox and the full sheet: one question at a time,
 // under steps that show each one's answer.
 import { Button, Notice, Stack, Tabs } from "@earendil-works/elanor-react";
-import type { RequestId } from "@earendil-works/pi-roam/v1";
 import { CheckIcon, type RequestFormProps, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
 import type { AskAnswer, AskInput } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { answerProblem, settledRows } from "./answers.ts";
+import { answerProblem, emptyAnswer, settledRows } from "./answers.ts";
 import { AnswerRows } from "./answers-card.tsx";
 import styles from "./ask.module.css";
+import { fill, useFilling } from "./filling.ts";
 import { QuestionFields } from "./question-fields.tsx";
+import { useDetails } from "./use-details.tsx";
 import { Voted, VoteLine } from "./voted.tsx";
 import { voteOf } from "./votes.ts";
 import { useWaitingForm } from "./waiting-forms.ts";
 
-/** Forms being filled in: Pi Roam drops a form's draft when the page leaves it. Gone with a reload. */
-const drafts = new Map<RequestId, AskAnswer>();
-
 export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode {
-	const { request, input, compact, status, mine, session, draft, canAnswer, refreshing, pending, failed } = props;
+	const { request, input, compact, status, mine, session, canAnswer, refreshing, pending, failed } = props;
 	const { questions, meanwhile, conversation } = input;
 	const { t } = useMessages(messages);
 	const [step, setStep] = useState(0);
-	const [again, setAgain] = useState(false);
+	const filling = useFilling(request);
+	const details = useDetails(props);
 	const vote = voteOf(input);
 	const voted = vote !== undefined && mine !== undefined;
 
@@ -38,26 +37,32 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 		return status === "resolved" && mine && !compact ? <AnswerRows rows={settledRows(input, mine)} /> : null;
 	}
 
-	if (voted && !again) {
+	if (voted && filling.again !== true) {
 		return (
 			<Voted
 				{...props}
 				onChange={() => {
-					setAgain(true);
+					fill(request, { again: true });
 				}}
 			/>
 		);
 	}
 
-	const answer: AskAnswer = draft ?? drafts.get(request) ?? mine ?? { answers: questions.map(() => ({ picked: [] })) };
+	const answer: AskAnswer = filling.answer ?? mine ?? emptyAnswer(input);
 
 	const change = (next: AskAnswer) => {
-		drafts.set(request, next);
+		fill(request, { answer: next });
 		props.setDraft(next);
 	};
 
 	const done = () => {
-		setAgain(false);
+		fill(request, { again: false });
+	};
+
+	const go = (next: number) => {
+		const [picked] = answer.answers[next]?.picked ?? [];
+		setStep(next);
+		details.follow(next, picked);
 	};
 
 	const several = questions.length > 1;
@@ -74,7 +79,7 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 			{several ? (
 				<Tabs.Root
 					onValueChange={(next) => {
-						setStep(Number(next));
+						go(Number(next));
 					}}
 					value={step}
 				>
@@ -101,9 +106,18 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 				<QuestionFields
 					answer={answer.answers[step] ?? { picked: [] }}
 					conversation={conversation}
+					details={details}
 					disabled={pending}
+					index={step}
 					key={step}
 					onChange={(next) => {
+						const before = answer.answers[step]?.picked ?? [];
+						const added = next.picked.find((label) => !before.includes(label));
+
+						if (added !== undefined) {
+							details.follow(step, added);
+						}
+
 						change({ answers: answer.answers.with(step, next) });
 					}}
 					question={question}
@@ -141,13 +155,14 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 					<Button
 						data-ask-next=""
 						onClick={() => {
-							setStep(step + 1);
+							go(step + 1);
 						}}
 					>
 						{t("next")}
 					</Button>
 				)}
 			</div>
+			{details.sheet}
 		</Stack>
 	);
 }
