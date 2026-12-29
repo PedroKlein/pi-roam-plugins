@@ -11,7 +11,8 @@ need it.
   one button.
 - **You want to see it before you read about it.** The tour is a real session where six of them do their work,
   and it marks what you would miss.
-- **A plugin needs setting up.** Guide says which ones and what is missing, and an agent can set up [Gateway](../gateway/README.md) with you.
+- **A plugin needs setting up.** Guide says which ones and what is missing, and an agent can set up
+  [Gateway](../gateway/README.md) and [Places](../places/README.md) with you.
 
 ## Install
 
@@ -82,6 +83,18 @@ gateway does, asks which provider should answer first, and gives your models nam
 Or press **Set it up myself** for the gateway's own page. Once it is set up, the page shows your names and who answers
 them, and both buttons change them.
 
+### Make places with an agent
+
+**Make them with an agent**, on Places' page, makes a new profile called Projects and starts a session with an agent on
+a model of yours. It asks what you work on, looks at the repos on the machine Pi runs on, and makes a workstream for
+each group you pick.
+
+![An agent proposes places from the repos it found](images/places.webp)
+
+- It may add to that profile and change nothing else. **Open your places**, at the end, takes that right back.
+- It guesses from the repos' names which belong together, so check its groups.
+- It costs a few requests, as with Gateway.
+
 ## How it works
 
 Your practice sessions and setups are in a private place of your own called Guide, in the sidebar. It is made with your first one.
@@ -90,7 +103,7 @@ Your practice sessions and setups are in a private place of your own called Guid
 
 - It knows the plugins of this repository, at the version you cloned. After a pull, press Apply on the Plugins page.
 - Taking the tour takes Editor in Pi, because it makes that place.
-- Only Gateway has a setup with an agent. For the others Guide says what is missing.
-- An agent you stop halfway stays Admin of the gateway until you delete its session.
+- Only Gateway and Places have a setup with an agent. For the others Guide says what is missing.
+- An agent you stop halfway keeps its right until you delete its session. The profile Projects stays until you delete it.
 - The tour's agent can't answer questions of yours. It says so, also in Ask's explanations and in side chats.
 - The rings follow the other plugins' controls. A step whose control isn't on the screen shows its words alone.

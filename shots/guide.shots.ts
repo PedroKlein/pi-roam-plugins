@@ -15,7 +15,7 @@ import { GatewayKind } from "../plugins/gateway/contract.ts";
 import { GuideApp } from "../plugins/guide/contract.ts";
 import type { PluginId } from "../plugins/guide/src/catalog.ts";
 import { BackendKind } from "../testing/gateway-backend/contract.ts";
-import { folderNamed, homeWith, pluginFolder, script, stage, WINDOW } from "./stage.ts";
+import { folderNamed, homeWith, pluginFolder, type Stage, script, stage, WINDOW } from "./stage.ts";
 
 const VIEW = { ...WINDOW, width: 1440, height: 900 };
 const SESSION = { ...WINDOW, width: 1440, height: 802 };
@@ -49,6 +49,23 @@ const FIRST = {
 		},
 	],
 	meanwhile: "I check which models both have",
+};
+
+const GROUPS = {
+	questions: [
+		{
+			label: "Places",
+			prompt: "Which places should I make?",
+			type: "multi",
+			context: "Each gets its repos. You can add and change them later.",
+			options: [
+				{ label: "Shop", description: "storefront, orders-api and mailer, all in acme.", recommended: true },
+				{ label: "Website", description: "docs and blog, both in acme.", recommended: true },
+				{ label: "Tools", description: "dotfiles and scripts, both your own." },
+			],
+		},
+	],
+	meanwhile: "I read what each place can hold",
 };
 
 it("shows what is here and what is missing, and one plugin", async (t) => {
@@ -124,11 +141,33 @@ for (const scheme of ["light", "dark"] as const) {
 	});
 }
 
+/** A scripted model gives `answers`, as the model of every new session. */
+async function runsOn(
+	page: Stage["page"],
+	pi: WorkspaceId,
+	answers: Parameters<typeof testModelProvider>[1]["script"],
+): Promise<void> {
+	const provider = await testModelProvider(
+		page.server,
+		{ workspace: pi, by: page.as, script: answers, name: "Agent" },
+		context,
+	);
+
+	const model = { provider, model: ids.model("faux-1"), thinking: "off" as const };
+
+	await (await page.server.client(page.as, context)).root(async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace: pi, kind: SessionDefaultsKind.name, from: "here" });
+		const [row] = (await until(list, ({ rows }) => rows.length > 0, ctx)).rows;
+		const at = { workspace: pi, thing: row?.thing as IdOf<typeof SessionDefaultsKind> };
+		await withTicks(await ctx.get(SessionDefaultsKind.contract, at), "edit")?.setFields({ model }, ctx);
+	}, context);
+}
+
 it("sets up a gateway with an agent", async (t) => {
 	const { page, pi, press, reads, shot, browser } = await guide(t, SESSION, ["ask", "gateway"]);
 	const by = { kind: "person", person: page.as.person } as const;
 
-	const chosen = await page.server.host.root(async (ctx) => {
+	const answers = await page.server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
 
 		const { thing: gateway } = await makeThing(
@@ -147,7 +186,7 @@ it("sets up a gateway with an agent", async (t) => {
 		const set = (alias: string, provider: string | undefined, model: string) =>
 			`await tools.pedroklein__gateway__gateway__set_model(${JSON.stringify({ gateway, alias, provider, model })});`;
 
-		const answers = [
+		const lines = [
 			script(step("choose"), `return await tools.pedroklein__ask__tools__ask(${JSON.stringify(FIRST)});`),
 			"A gateway gives your models names of its own, such as `heavy-1` for hard work and `light-1` for quick work. When a provider hits its limit, the next one answers and your session goes on.\n\nYou are signed in to Work and Personal, so I only need to know who goes first.",
 			script(
@@ -161,25 +200,34 @@ it("sets up a gateway with an agent", async (t) => {
 			"Your gateway is ready. `heavy-1` runs on Large 4 and `light-1` on Small 4, at Work first and then at Personal. Pick `heavy-1` in the model picker of your next session.",
 		];
 
-		const provider = await testModelProvider(
-			page.server,
-			{ workspace: pi, by: page.as, script: answers, name: "Agent" },
-			context,
-		);
-
-		return { provider, model: ids.model("faux-1"), thinking: "off" as const };
+		return lines;
 	}, context);
 
-	await (await page.server.client(page.as, context)).root(async (ctx) => {
-		const { list } = await ctx.get(ThingsList, { workspace: pi, kind: SessionDefaultsKind.name, from: "here" });
-		const [row] = (await until(list, ({ rows }) => rows.length > 0, ctx)).rows;
-		const at = { workspace: pi, thing: row?.thing as IdOf<typeof SessionDefaultsKind> };
-		await withTicks(await ctx.get(SessionDefaultsKind.contract, at), "edit")?.setFields({ model: chosen }, ctx);
-	}, context);
-
+	await runsOn(page, pi, answers);
 	await page.open(pathOf("gateway"));
 	await press("[data-setup-gateway]");
 	await browser.wait(`document.querySelector('[data-guide-step="choose"]')`);
 	await reads("who goes first");
 	await shot("setup");
+});
+
+it("makes places with an agent", async (t) => {
+	const { page, pi, press, reads, shot, browser } = await guide(t, SESSION, ["ask", "places"]);
+
+	await runsOn(page, pi, [
+		script(step("choose"), `return await tools.pedroklein__ask__tools__ask(${JSON.stringify(GROUPS)});`),
+		"A place knows its repos, its rules and what was decided last week, so a new session doesn't start from nothing.\n\nThis device has seven repos. I only guess from their names which belong together, so tell me if I'm wrong.",
+		script(step("name"), step("end")),
+		"Your places are ready.",
+	]);
+
+	await page.open(pathOf("places"));
+	await press("[data-setup-places]");
+	await browser.wait(`document.querySelector('[data-guide-step="choose"]')`);
+	await reads("start from nothing");
+	await shot("places");
+	await press("[data-ask-decide]");
+	await browser.wait(`document.querySelector('[data-guide-step="end"]')`);
+	await press("[data-guide-open]");
+	await reads("Projects", "h1");
 });

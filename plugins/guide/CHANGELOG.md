@@ -9,3 +9,4 @@
   ADHD and Tree. It replaces the first demo, which only had Ask, Plan and Guard.
 - **Set up** on the first page lists the plugins that need something, also once they have it, each with its steps.
 - An agent can explain Gateway and set one up with you, with the right to change only that one.
+- An agent can make places with you, from the repos you have, with the right to add to one new profile only.

@@ -83,18 +83,22 @@ export const Step = oneOf("begin", "ask", "guard", "choose", "name", "end");
 /** How far a session of Guide's is. The demo goes over `ask` and `guard`, a setup over `choose` and `name`. */
 export type Step = Static<typeof Step>;
 
-export const Tour = union([
-	obj({ kind: lit("demo"), chapters: arr(Chapter) }),
-	/** An agent sets up the gateway `thing`. */
+/** What an agent sets up with a person: the gateway `thing`, or places in the profile `place`. */
+export const Setup = union([
 	obj({ kind: lit("gateway"), thing: ThingId }),
+	obj({ kind: lit("places"), place: WorkspaceId }),
 ]);
+
+export type Setup = Static<typeof Setup>;
+
+export const Tour = union([obj({ kind: lit("demo"), chapters: arr(Chapter) }), Setup]);
 
 /** What a session of Guide's is for. */
 export type Tour = Static<typeof Tour>;
 
 /** Makes a session one of Guide's: what it is for, and how far its agent is. */
 export const Run = guidePlugin.thing("run", {
-	version: 1,
+	version: 2,
 	input: obj({ tour: Tour, folder: str() }),
 	state: { tour: Tour, step: Step },
 	methods: { reach: method(obj({ step: Step })) },
@@ -107,13 +111,13 @@ export const Run = guidePlugin.thing("run", {
 /** The scripted agent of a `Home`, a model provider with one model, and what starts Guide's sessions there. */
 export const Stage = guidePlugin.thing("stage", {
 	implements: ModelProvider,
-	version: 1,
+	version: 2,
 	input: obj({}),
 	methods: {
 		/** Makes the demo's session. */
 		demo: method(obj({}), SessionId),
-		/** Makes the session that sets up `gateway`, on a real model. */
-		setUp: method(obj({ gateway: ThingId, model: ModelChoice }), SessionId),
+		/** Makes the session of a setup, on a real model. */
+		setUp: method(obj({ setup: Setup, model: ModelChoice }), SessionId),
 	},
 	ticks: {
 		direct: {

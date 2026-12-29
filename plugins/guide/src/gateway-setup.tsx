@@ -11,9 +11,8 @@ import { useGatewaySetup, useSetupModel } from "./starting.ts";
 export function GatewaySetup({ standings }: { readonly standings: Standings }): ReactNode {
 	const { t } = useMessages(messages);
 	const { gateway, providers } = standings;
-	const model = useSetupModel(providers);
+	const { model, runsOn } = useSetupModel(providers);
 	const setup = useGatewaySetup(gateway, model);
-	const runsOn = providers.find(({ provider }) => provider === model?.provider)?.name;
 	const isSet = standings.of("gateway") === "on";
 
 	return (

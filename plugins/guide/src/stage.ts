@@ -43,7 +43,7 @@ import { Store } from "./store.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
-const NAMES = { demo: "Practice", gateway: "Set up Gateway" } as const;
+const NAMES = { demo: "Practice", gateway: "Set up Gateway", places: "Set up Places" } as const;
 
 const PromptCacheValue = guidePlugin.thingValue(Stage, "prompt-cache", {
 	version: 1,
@@ -52,9 +52,10 @@ const PromptCacheValue = guidePlugin.thingValue(Stage, "prompt-cache", {
 });
 
 const TourValue = guidePlugin.thingValue(Run, "tour", {
-	version: 1,
+	version: 2,
 	schema: Tour,
 	empty: { kind: "demo", chapters: [] },
+	migrate: (old) => old as Tour,
 });
 
 const StepValue = guidePlugin.thingValue(Run, "step", { version: 1, schema: Step, empty: "begin" });
@@ -149,8 +150,8 @@ export function serveStage(host: FacetHost<PiRoamPrincipal>): void {
 							throw error;
 						}
 					}, given),
-				setUp: async ({ gateway, model }, given) =>
-					runtime.value.host.root(async (ctx) => make({ kind: "gateway", thing: gateway }, model, "", ctx), given),
+				setUp: async ({ setup, model }, given) =>
+					runtime.value.host.root(async (ctx) => make(setup, model, "", ctx), given),
 			};
 		},
 	});
