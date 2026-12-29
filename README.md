@@ -21,6 +21,7 @@ lets you try six of them in a practice session, and adds the ones you want.
 | [Ask](plugins/ask/README.md) | Agents ask with a form and keep working until you answer. Have any option explained in private first, or see it as a diagram, file structure or sketch. |
 | [Plan](plugins/plan/README.md) | Agents keep a plan you can watch and change. Your steps arrive in the Inbox. |
 | [Mockups](plugins/mockups/README.md) | Agents draw screens before building them. Comment on any part, pick between options and press through them, alone or with others. |
+| [Findings](plugins/findings/README.md) | Reviews say who hits a problem and how much code its fix adds. You choose what to fix, and what you leave is remembered. |
 | [Tree](plugins/tree/README.md) | Go back to any message and send it differently. Keep every way in one tree and switch between them. |
 | [Annotate](plugins/annotate/README.md) | Mark up an agent's answer like a document and send all your notes in one message. |
 | [ADHD](plugins/adhd/README.md) | Ask on the side while the agent works, write anything down and find it on one Desk, and read where you were when you come back. |

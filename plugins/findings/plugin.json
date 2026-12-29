@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.findings",
+	"version": "0.1.0",
+	"title": "Findings",
+	"description": "What a review found, with who hits it, what breaks and how much code a fix adds. You choose what to fix and what to leave, and what you left stays left.",
+	"requires": ["pi.sessions", "pi.transcript"]
+}
