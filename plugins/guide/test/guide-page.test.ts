@@ -1,6 +1,6 @@
 // Guide as people meet it on the page: adding a plugin, playing the demo to its end, and what somebody else may do.
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, it } from "node:test";
@@ -19,6 +19,8 @@ import { GuideApp } from "../contract.ts";
 import { folderOfPlugin } from "./world.ts";
 
 const GUIDE = `/?app=${GuideApp}`;
+
+const TOUR = ["ask", "plan", "guard", "annotate", "adhd", "tree"];
 
 const temporary = await mkdtemp(join(tmpdir(), "guide-page-"));
 process.env["TMPDIR"] = temporary;
@@ -59,30 +61,102 @@ it("adds a plugin from the folder beside it", { skip: BROWSER_SKIP }, async () =
 	await wait('[data-plugin="tree"][data-standing="on"]');
 });
 
-it("plays the demo, skips what waits, and deletes it", { skip: BROWSER_SKIP }, async () => {
-	const { page: at, wait, press } = await opened(["ask", "plan", "guard"]);
+const rings = (say: string): string => `[data-guide-ring="${say}"]`;
+
+it("marks what each stop is about, on the plugins' own controls", { skip: BROWSER_SKIP }, async () => {
+	const { page: at, wait, press } = await opened(TOUR);
 	await at.open(GUIDE);
 	await press("[data-play-demo]");
-	await wait('[data-guide-step="ask"]');
-	await wait("[data-ask-send]");
-	await press("[data-guide-skip]");
-	await wait('[data-guide-step="guard"]');
-	await wait("[data-guard-deny]");
-	await press("[data-guide-skip]");
-	await wait('[data-guide-step="end"]');
-	await press("[data-guide-delete]");
-	await wait('[data-guide="first"]');
+	await wait(rings("explainThis"));
+	await press('[data-ask-option="Redis"] [data-ask-explain]');
+	await wait(rings("askOn"));
+	await press("[data-ask-explain-close]");
+	await press("[data-guide-next]");
+	await wait(rings("pickOne"));
+	await press('[data-ask-option="Postgres"] [role="radio"]');
+	await wait(rings("addNote"));
+	await press("[data-guide-next]");
+	await wait(rings("handBack"));
+	await press("[data-ask-send]");
+	await wait(rings("openPlan"));
+	await press("[data-plan-line] button");
+	await wait(rings("openStep"));
+	await press('[data-plan-step="old"] [aria-expanded="false"]');
+	await wait(rings("leaveNote"));
+	await press("[data-guide-next]");
+	await wait(rings("forAWhile"));
+	await press("[data-guide-next]");
+	await press("[data-guard-deny]");
+	await wait(rings("sayInstead"));
+	await press("[data-guard-confirm]");
+	await wait(rings("selectWords"));
+	assert.deepEqual(at.server.errors, []);
+});
+
+it("goes on for whoever presses Next, and deletes the session at the end", { skip: BROWSER_SKIP }, async () => {
+	const { page: at, browser, wait, press } = await opened(TOUR);
+	const folders = async () => (await readdir(temporary)).filter((name) => name.startsWith("guide-demo-"));
+	const before = await folders();
+	await at.open(GUIDE);
+	await press("[data-play-demo]");
+	await wait(rings("explainThis"));
+	assert.equal((await folders()).length, before.length + 1);
+	await press('[data-guide-jump="annotate"]');
+	await wait(rings("selectWords"));
+	await browser.wait(`document.body.innerText.includes("The old login stays, because you said no")`);
+	await press("[data-guide-next]");
+	await wait(rings("wholeBlocks"));
+	await press("[data-guide-next]");
+	await wait(rings("selectWords"));
+	await press("[data-guide-next]");
+	await wait(rings("keepLater"));
+	await press("[data-guide-next]");
+	await wait(rings("openDesk"));
+	await press("[data-guide-next]");
+	await wait(rings("openTree"));
+	await press("[data-tree-open]");
+	await wait(rings("pressMessage"));
+	await press("[data-guide-back]");
+	await wait(rings("openDesk"));
+	await press("[data-guide-next]");
+	await press("[data-tree-row]");
+	await wait(rings("sendAgain"));
+	await browser.escape();
+	await press("[data-guide-next]");
+	await wait('[data-guide="more"]');
 
 	const ends = Date.now() + 15_000;
 
-	while (Date.now() < ends && (await readdir(temporary)).some((name) => name.startsWith("guide-demo-"))) {
+	while (Date.now() < ends && (await folders()).length > before.length) {
 		await new Promise((resolve) => {
 			setTimeout(resolve, 200);
 		});
 	}
 
-	assert.ok(!(await readdir(temporary)).some((name) => name.startsWith("guide-demo-")));
+	assert.deepEqual(await folders(), before);
 	assert.deepEqual(at.server.errors, []);
+});
+
+it("says what a plugin still needs, also when nothing is missing", { skip: BROWSER_SKIP }, async () => {
+	const { page: at, browser, wait, press } = await opened(["themes", "gateway"]);
+	const home = await mkdtemp(join(temporary, "home-"));
+	const profile = process.env["HOME"];
+	process.env["HOME"] = home;
+
+	try {
+		await at.open(GUIDE);
+		await wait('[data-setups] [data-row="themes"][data-standing="needsProgram"]');
+		await wait('[data-setups] [data-row="gateway"][data-standing="notSetUp"]');
+		await browser.click('[data-setups] [data-row="themes"] a');
+		await wait('[data-setup="open"] [data-step="themesCli"][data-now="true"]');
+		await writeFile(join(home, ".profile"), "themes() { :; }\n");
+		await press("[data-check-again]");
+		await wait('[data-setup="ready"] [data-step="themesCli"][data-done="true"]');
+		await at.open(GUIDE);
+		await wait('[data-setups] [data-row="themes"][data-standing="on"]');
+	} finally {
+		process.env["HOME"] = profile;
+	}
 });
 
 it("tells somebody who isn't an owner to ask one, and lets them play", { skip: BROWSER_SKIP }, async () => {
@@ -92,7 +166,9 @@ it("tells somebody who isn't an owner to ask one, and lets them play", { skip: B
 	await browser.wait(`document.querySelector('[data-row="tree"]').innerText.includes("Ask an owner to add it")`);
 	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-add]").length`), 0);
 	await press("[data-play-demo]");
-	await wait('[data-guide-step="end"]');
+	await wait(rings("openPlan"));
+	await press("[data-guide-next]");
+	await wait('[data-guide="more"]');
 });
 
 it("leaves Pi's own start as it was, with a tile to it", { skip: BROWSER_SKIP }, async () => {
@@ -100,4 +176,20 @@ it("leaves Pi's own start as it was, with a tile to it", { skip: BROWSER_SKIP },
 	await at.open("/");
 	await browser.wait(`[...document.querySelectorAll("a, button")].some((each) => each.innerText.trim() === "Guide")`);
 	assert.equal(await browser.evaluate(`document.querySelector("[data-guide]")`), null);
+});
+
+it("opens from the commands on the coding page", { skip: BROWSER_SKIP }, async () => {
+	const { page: at, browser, wait } = await opened([]);
+	await at.open("/?app=pi.coding.app");
+	await wait("[data-coding-sidebar]");
+
+	await browser.evaluate(
+		`document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", ctrlKey: true, bubbles: true }))`,
+	);
+
+	await wait('[role="dialog"] input');
+	await browser.type('[role="dialog"] input', "open guide");
+	await browser.wait(`document.querySelector('[role="option"]')?.innerText.includes("Open Guide")`);
+	await browser.enter();
+	await wait('[data-guide="first"]');
 });

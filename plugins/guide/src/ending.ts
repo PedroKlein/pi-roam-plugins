@@ -9,11 +9,11 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { homePath, navigate, useAction, useHost, useLinks } from "@earendil-works/pi-roam/v1/web";
 import { GuideApp } from "../contract.ts";
-import type { PluginId } from "./catalog.ts";
+import type { Shown } from "./route.ts";
 
 export interface Ending {
 	/** Deletes the session and shows Guide's page of `then`. */
-	readonly remove: (then?: PluginId) => Promise<void>;
+	readonly remove: (then?: Shown) => Promise<void>;
 	/** Takes the agent's right to change `gateway` back, and opens it. */
 	readonly open: (gateway: ThingId) => Promise<void>;
 	readonly pending: boolean;
@@ -26,7 +26,7 @@ export function useEnding(session: SessionId): Ending {
 	const action = useAction();
 	const workspace = session as string as WorkspaceId;
 
-	const remove = async (then?: PluginId): Promise<void> => {
+	const remove = async (then?: Shown): Promise<void> => {
 		const ended = await action.run(async (context) =>
 			host.root(async (ctx) => {
 				const { parent } = (await ctx.get(Workspace, { workspace })).info.value;
