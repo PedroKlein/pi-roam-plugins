@@ -1,7 +1,15 @@
 // What people and Pi say about the parts of a screen: a pin on the part, and its thread beside the screen.
 import { Button, TextArea } from "@earendil-works/elanor-react";
 import { CheckIcon, ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	type KeyboardEvent,
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import type { Comment, Screen } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type Camera, useZoom } from "./camera.ts";
@@ -193,6 +201,15 @@ export function NewComment({
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const { part, box, screen } = draft;
+	const isHere = useRef(false);
+
+	useEffect(() => {
+		isHere.current = true;
+
+		return () => {
+			isHere.current = false;
+		};
+	}, []);
 
 	const add = async (text: string): Promise<void> => {
 		const join = held.can.join;
@@ -202,7 +219,8 @@ export function NewComment({
 		if (join !== undefined) {
 			const { kind } = await action.run(async (context) => join.comment({ id, screen, part, spot, text }, context));
 
-			if (kind === "done") {
+			// Who closed it meanwhile, or began another comment, is not brought back to this one.
+			if (kind === "done" && isHere.current) {
 				onAdded(id);
 			}
 		}

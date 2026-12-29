@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
 	BACKGROUND_CONTEXT as context,
@@ -68,6 +69,24 @@ afterEach(async () => {
 	await page?.close(context);
 });
 
+it("keeps a comment closed that was closed while it was being added", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying([...HUT_BOOKING, "I’d take B."]);
+
+	await press(browser, "Open large");
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await pressPart(browser, "map-first", { x: 0.5, y: 0.9 });
+	await browser.type("[data-aside] textarea", "Say what it costs, too.");
+
+	await browser.evaluate(`(() => {
+		[...document.querySelectorAll("[data-aside] button")].find((e) => e.innerText === "Add").click();
+		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+	})()`);
+
+	await reads(browser, "[data-chat]", "1 comment");
+	await sleep(500);
+	assert.ok(await browser.evaluate<boolean>(`document.querySelector("[data-aside]") === null`), "the comment opened");
+});
+
 it("sends a comment and a pick with the next message, and shows what changed", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying([
 		...HUT_BOOKING,
@@ -87,6 +106,7 @@ it("sends a comment and a pick with the next message, and shows what changed", {
 	await browser.screenshot(join(SHOTS, "mockup-comment.png"));
 	await press(browser, "Add", "[data-aside]");
 	await reads(browser, "[data-chat]", "Picked B, 1 comment");
+	await reads(browser, "[data-aside]", "Resolve");
 
 	await pressEscape(browser);
 	await browser.wait(`!document.querySelector("[data-aside]")`);
