@@ -51,27 +51,30 @@ import { drawCharts } from "./chart-script.ts";
 import { compare } from "./compare.ts";
 import { documentOf, dressFor, schemeOf } from "./dress.ts";
 import { Eyes, type Seen, type Sight } from "./eyes.ts";
+import { howToDraw } from "./guide.ts";
 import { FONTS, ICON_ALIASES, ICONS } from "./kit-files.generated.ts";
 import { ASKED } from "./look-args.ts";
-import { partsText } from "./roam-parts.ts";
+import { partsText, unknownParts } from "./roam-parts.ts";
 import type { RunOf } from "./section.ts";
 import { isStarter } from "./starters.ts";
 import { systemsIn } from "./styling.ts";
 import { subjectOf, Told } from "./told.ts";
 
-const Which = opt(described(MockupId, "The mockup's id. Omit for this session's own, its newest."));
+/** Which mockup a tool means: the newest here, unless it is given. */
+const Which = opt(MockupId);
 
 const LOOKS =
 	"`work` (apps with tables, forms and numbers), `phone` (a phone app), `site` (public pages, shops), `console` " +
-	"(dark, for machines, logs and code), `none` (your screens bring all their own styles), or a design system's id";
+	"(dark, for machines, logs and code), or a design system's id. `none` only to copy a product that has its own styles";
+
+const Style = str({ min: 1, max: 80 });
 
 const StyleArgs = {
-	style: opt(described(str({ min: 1, max: 80 }), `Where the look comes from: ${LOOKS}.`)),
+	style: opt(described(Style, `Its look: ${LOOKS}.`)),
 	values: opt(
 		described(
 			Tuned,
-			'Other values for some of its tokens, on this mockup only: `[{ name: "main", value: "#7a1f3d" }]`. A subject of ' +
-				"its own wants its own main colour.",
+			'Its own values for tokens: `[{ name: "main", value: "#7a1f3d" }]`. Its subject wants its own main colour.',
 		),
 	),
 };
@@ -79,7 +82,7 @@ const StyleArgs = {
 const KIT = { icons: ICONS, aliases: ICON_ALIASES, fonts: FONTS };
 const Image = obj({ type: lit("image"), data: str(), mimeType: str() });
 
-const Did = obj({ mockup: MockupId, name: str(), did: str() });
+const Wrong = described(arr(str()), "What is wrong to the eye. Fix all of it.");
 
 /** Pi Roam's own page, as a plugin's part is shown on it. */
 const ROAM_SIZE = { width: 1280, height: 860 };
@@ -122,13 +125,92 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 		return { html: documentOf(html, dress, drawCharts.toString()), faults: dress.faults };
 	};
 
+	const seeing = async (
+		mockup: MockupId | undefined,
+		id: string,
+		isOther: boolean,
+		api: ToolApi,
+		context: Context,
+	) => {
+		const { screen, html, faults } = await on(
+			mockup,
+			async (ref, ctx) => {
+				const wanted = found(ref.screens.value, id);
+
+				return { screen: wanted, ...(await sightOf(ref, wanted, isOther, ctx)) };
+			},
+			context,
+		);
+
+		const { picture, page } = await eyesOf(api, context).look({ kind: "document", html }, sizeOf(screen), []);
+
+		return { picture, wrong: [...faults, ...page.flaws] };
+	};
+
+	// Waiting for a page that never opens takes a while, so it is done once.
+	let isAlone = false;
+
+	/** What is wrong with a screen just drawn, as far as this session can tell without a browser or an open page. */
+	const wrongWith = async (screen: Screen, mockup: MockupId, api: ToolApi, context: Context): Promise<string[]> => {
+		const { html, style, isOpen } = await on(
+			mockup,
+			async (ref, ctx) => ({
+				html: (await ref.source({ screen: screen.id }, ctx)).html,
+				style: ref.style.value,
+				isOpen: ref.here.value.length > 0,
+			}),
+			context,
+		);
+
+		const known =
+			screen.look === "roam" ? unknownParts(html) : dressFor(style, html, schemeOf(style, false), KIT).faults;
+
+		if (screen.look === "roam" && isAlone && !isOpen) {
+			return [...known];
+		}
+
+		try {
+			const { wrong } = await seeing(mockup, screen.id, false, api, context);
+
+			isAlone = false;
+
+			return [...new Set([...known, ...wrong])];
+		} catch {
+			isAlone = !isOpen;
+
+			return [...known];
+		}
+	};
+
+	// Agents skip instructions that are only offered, so the first drawing waits until they were read.
+	const read = new Set<string>();
+
+	const howTo = (conversation: ToolApi["conversationId"], look: Screen["look"]): string => {
+		const key = `${look} ${String(conversation)}`;
+		const isNew = !read.has(key);
+		read.add(key);
+
+		return isNew ? `${howToDraw(look)}\n\n` : "";
+	};
+
+	const mustHaveRead = (conversation: ToolApi["conversationId"], look: Screen["look"]): void => {
+		if (!read.has(`${look} ${String(conversation)}`)) {
+			const how = agentTool(MockupKind.name, look === "roam" ? "parts" : "look");
+
+			throw invalid(
+				"args",
+				`Not drawn. First read how to draw and with what: return await tools.${how}({}), all of it.`,
+			);
+		}
+	};
+
 	const did = (id: MockupId, ref: Edit, text: string) => ({ mockup: id, name: ref.name.value, did: text });
 
 	return [
 		defineTool({
 			name: "make",
 			description:
-				"Makes an empty mockup in this session and answers its id. It opens for the person with its first screen, and " +
+				"Makes an empty mockup, before its first `screen`. It opens for the person with its first screen, and " +
 				"leaves a card in the conversation. Only for a new subject: go on with the one there is otherwise. Without " +
 				"`style` it draws with the session's design system, or `work` if there is none. " +
 				MAKER_NOTE,
@@ -162,35 +244,51 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 		defineTool({
 			name: "screen",
 			description:
-				"Draws one screen, or changes one: people see it at once. Give `html` for a new one, `edits` for a small " +
-				"change, and only what changes otherwise.",
+				"Draws a screen people see at once, and answers what is wrong with it: print that. Give `html` for a new one, " +
+				"`edits` for a small change, and only what changes otherwise.",
 			parameters: obj({ ...ScreenDraft, mockup: Which }),
-			structuredOutputSchema: Did,
-			execute: async ({ mockup, ...drawing }, _api, context) =>
-				answered(
-					await on(
-						mockup,
-						async (ref, ctx, id) => {
-							const { title, version } = await ref.draw(drawing, ctx);
+			structuredOutputSchema: obj({ mockup: MockupId, name: str(), did: str(), wrong: Wrong }),
+			execute: async ({ mockup, ...drawing }, api, context) => {
+				const { screen, ...done } = await on(
+					mockup,
+					async (ref, ctx, id) => {
+						const look =
+							drawing.look ?? ref.screens.value.find((each) => each.id === drawing.screen)?.look ?? "plain";
 
-							return did(id, ref, version === 1 ? `drew ${title}` : `changed ${title}`);
-						},
-						context,
-					),
-				),
+						if (drawing.html !== undefined) {
+							mustHaveRead(api.conversationId, look);
+						}
+
+						const drawn = await ref.draw(drawing, ctx);
+
+						return {
+							screen: drawn,
+							...did(id, ref, drawn.version === 1 ? `drew ${drawn.title}` : `changed ${drawn.title}`),
+						};
+					},
+					context,
+				);
+
+				const wrong =
+					drawing.html === undefined && drawing.edits === undefined
+						? []
+						: await wrongWith(screen, done.mockup, api, context);
+
+				return answered({ ...done, wrong });
+			},
 		}),
 		defineTool({
 			name: "style",
 			description:
 				"Changes the look of all plain screens at once: another `style`, or other `values`. `values` replaces the " +
 				"ones tried before. To keep values for the whole project, write them to its design system.",
-			parameters: obj({ ...StyleArgs, mockup: Which }),
-			structuredOutputSchema: Did,
+			parameters: obj({ ...StyleArgs, style: opt(described(Style, "As for `make`.")), mockup: Which }),
+			structuredOutputSchema: str(),
 			execute: async ({ mockup, style, values }, _api, context) =>
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx, id) => {
+						async (ref, ctx) => {
 							await ref.restyle(
 								{
 									...(style === undefined ? {} : { from: styleNamed(style) }),
@@ -199,7 +297,7 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 								ctx,
 							);
 
-							return did(id, ref, "changed the look");
+							return "changed the look";
 						},
 						context,
 					),
@@ -208,21 +306,24 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 		defineTool({
 			name: "look",
 			description:
-				"What the mockup's screens are made of: its look's feel, tokens, parts and rules. Read it before the first " +
-				"screen, then the good screen nearest to yours whole with `screen`, and draw from that.",
+				"How to draw well, and what with: tokens, parts, rules, good screens. The first `screen` waits for it. Then " +
+				"read the good screen nearest to yours whole with `screen`, and draw from that.",
 			parameters: obj({ mockup: Which, ...ASKED }),
 			structuredOutputSchema: str(),
-			execute: async ({ mockup, ...asked }, _api, context) =>
+			execute: async ({ mockup, ...asked }, { conversationId }, context) =>
 				answered(
 					await on(
 						mockup,
 						async (ref) => {
 							const { look, name, tuned } = ref.style.value;
+							const isWhole = Object.keys(asked).length === 0;
+							const how = isWhole ? howTo(conversationId, "plain") : "";
 
 							return Promise.resolve(
-								look === null
-									? "This mockup has no look: each screen brings its own styles."
-									: brief(look, name, tuned, asked),
+								how +
+									(look === null
+										? "This mockup has no look: each screen brings its own styles."
+										: brief(look, name, tuned, asked)),
 							);
 						},
 						context,
@@ -232,38 +333,24 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 		defineTool({
 			name: "see",
 			description:
-				"Your own look at a screen as people see it: a picture, and what is wrong to the eye (cut off, too small, hard " +
-				"to read). Always see a screen before you say it is done, and fix what looks weak. Show it to yourself with " +
-				"`image(result.image)`; never print its `data`.",
+				"A picture of a screen as people see it, and what is wrong with it. Always see a screen before you say it is " +
+				"done, and fix what looks weak. Show it to yourself with `image(result.image)`; never print its `data`.",
 			parameters: obj({
 				screen: ScreenId,
 				other: opt(described(bool(), "The look's other version: dark where it is light.")),
 				mockup: Which,
 			}),
-			structuredOutputSchema: obj({ image: Image, wrong: arr(str()) }),
+			structuredOutputSchema: obj({ image: Image, wrong: Wrong }),
 			execute: async ({ mockup, screen: id, other }, api, context) => {
-				const { screen, html, faults } = await on(
-					mockup,
-					async (ref, ctx) => {
-						const wanted = found(ref.screens.value, id);
+				const { picture, wrong } = await seeing(mockup, id, other === true, api, context);
 
-						return { screen: wanted, ...(await sightOf(ref, wanted, other === true, ctx)) };
-					},
-					context,
-				);
-
-				const seen = await eyesOf(api, context).look({ kind: "document", html }, sizeOf(screen), []);
-
-				return answered({
-					image: { type: "image", data: seen.picture, mimeType: "image/png" },
-					wrong: [...faults, ...seen.page.flaws],
-				});
+				return answered({ image: { type: "image", data: picture, mimeType: "image/png" }, wrong });
 			},
 		}),
 		defineTool({
 			name: "check",
 			description:
-				"Compares a page you built with its screen, part by part: words, colours, sizes, corners, and what is missing. " +
+				"Compares a page you built with its screen, part by part. " +
 				"People see the result in the mockup. Give the built page's `url`; without one it takes the page the session's " +
 				"browser is at, for pages behind a sign-in. Fix what differs and check again until only what you meant is left.",
 			parameters: obj({
@@ -334,8 +421,7 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 		defineTool({
 			name: "show",
 			description:
-				"Leaves a card of what you drew since people last wrote, which opens the mockup. Call it once, when you are " +
-				"done with a later round.",
+				"Ends a round: leaves a card of what you drew since people last wrote. Call it once, when all is right.",
 			parameters: obj({ mockup: Which }),
 			structuredOutputSchema: obj({ mockup: MockupId, name: str(), did: str(), told: Told }),
 			subject: subjectOf,
@@ -355,15 +441,15 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				"Says which screens you are about to change, before you write them: people see that on them. Skip it when " +
 				"you write them at once.",
 			parameters: obj({ screens: arr(ScreenId, { min: 1, max: 50 }), mockup: Which }),
-			structuredOutputSchema: Did,
+			structuredOutputSchema: str(),
 			execute: async ({ mockup, screens }, _api, context) =>
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx, id) => {
+						async (ref, ctx) => {
 							await ref.start({ screens }, ctx);
 
-							return did(id, ref, "started");
+							return "started";
 						},
 						context,
 					),
@@ -392,19 +478,19 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				"Answers a comment, in a line: what you did, or why not. `resolved` closes it: leave that to the person " +
 				"unless they said it is fine.",
 			parameters: obj({ comment: RowId, text: Words, resolved: opt(bool()), mockup: Which }),
-			structuredOutputSchema: Did,
+			structuredOutputSchema: str(),
 			execute: async ({ mockup, comment, text, resolved }, _api, context) =>
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx, id) => {
+						async (ref, ctx) => {
 							await ref.reply({ comment, text }, ctx);
 
 							if (resolved === true) {
 								await ref.resolve({ comment, resolved }, ctx);
 							}
 
-							return did(id, ref, "answered a comment");
+							return "answered a comment";
 						},
 						context,
 					),
@@ -421,12 +507,12 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				text: Words,
 				mockup: Which,
 			}),
-			structuredOutputSchema: Did,
+			structuredOutputSchema: str(),
 			execute: async ({ mockup, screen, part, text }, _api, context) =>
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx, id) => {
+						async (ref, ctx) => {
 							if (part !== undefined) {
 								await named(ref, screen, part, ctx);
 							}
@@ -442,7 +528,7 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 								ctx,
 							);
 
-							return did(id, ref, "asked a question");
+							return "asked a question";
 						},
 						context,
 					),
@@ -459,16 +545,16 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				note: opt(described(RowId, "An existing note's id.")),
 				mockup: Which,
 			}),
-			structuredOutputSchema: Did,
+			structuredOutputSchema: str(),
 			execute: async ({ mockup, screen, text, note }, _api, context) =>
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx, id) => {
+						async (ref, ctx) => {
 							if (note !== undefined && text === undefined) {
 								await ref.removeNote({ id: note }, ctx);
 
-								return did(id, ref, "removed a note");
+								return "removed a note";
 							}
 
 							const beside = screen === undefined ? undefined : found(ref.screens.value, screen);
@@ -480,7 +566,7 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 							const place = beside === undefined ? {} : { page: beside.page, section: beside.section };
 							await ref.note({ id: note ?? uuidv7(), text, ...place }, ctx);
 
-							return did(id, ref, note === undefined ? "left a note" : "changed a note");
+							return note === undefined ? "left a note" : "changed a note";
 						},
 						context,
 					),
@@ -495,16 +581,16 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				remove: opt(bool()),
 				mockup: Which,
 			}),
-			structuredOutputSchema: Did,
+			structuredOutputSchema: str(),
 			execute: async ({ mockup, page, title, remove }, _api, context) =>
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx, id) => {
+						async (ref, ctx) => {
 							if (remove === true) {
 								await ref.removePage({ page }, ctx);
 
-								return did(id, ref, `removed the page ${page}`);
+								return `removed the page ${page}`;
 							}
 
 							if (title === undefined) {
@@ -513,7 +599,7 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 
 							await ref.renamePage({ page, title }, ctx);
 
-							return did(id, ref, `renamed the page to ${title}`);
+							return `renamed the page to ${title}`;
 						},
 						context,
 					),
@@ -524,16 +610,16 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 			description:
 				"Removes a screen, with the comments on it. An option people didn't pick may stay: they may come back to it.",
 			parameters: obj({ screen: ScreenId, mockup: Which }),
-			structuredOutputSchema: Did,
+			structuredOutputSchema: str(),
 			execute: async ({ mockup, screen }, _api, context) =>
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx, id) => {
+						async (ref, ctx) => {
 							const { title } = found(ref.screens.value, screen);
 							await ref.removeScreen({ screen }, ctx);
 
-							return did(id, ref, `removed ${title}`);
+							return `removed ${title}`;
 						},
 						context,
 					),
@@ -542,11 +628,11 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 		defineTool({
 			name: "parts",
 			description:
-				'Pi Roam\'s own parts for a screen with `look: "roam"`: without `parts`, every tag with what it is for; ' +
-				"with it, those with their attributes.",
+				"How to draw a Pi Roam plugin, and Pi Roam's own parts for it. With `parts`, those with their attributes.",
 			parameters: obj({ parts: opt(arr(str({ min: 1, max: 80 }), { max: 30 })) }),
 			structuredOutputSchema: str(),
-			execute: async ({ parts }) => Promise.resolve(answered(partsText(parts))),
+			execute: async ({ parts }, { conversationId }) =>
+				Promise.resolve(answered((parts === undefined ? howTo(conversationId, "roam") : "") + partsText(parts))),
 		}),
 	];
 }

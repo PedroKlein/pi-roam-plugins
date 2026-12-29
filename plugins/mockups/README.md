@@ -119,10 +119,10 @@ A short guide to drawing well, which it reads once when it starts drawing, and t
 | Tool | What it does |
 | --- | --- |
 | `make`, `style` | makes a mockup in the session, or changes its look |
-| `look` | reads what the look has: its values, parts, rules and good screens |
-| `screen` | draws a screen as HTML, or changes parts of one |
+| `look` | reads how to draw well, and what the look has: its values, parts, rules and good screens |
+| `screen` | draws a screen as HTML, or changes parts of one, and says what is wrong with it: cut off, too narrow, too small or hard to read |
 | `start` | says which screens are about to change, so that you see it on them |
-| `see` | looks at a screen itself, and lists what is cut off, too narrow, too small or hard to read |
+| `see` | looks at a picture of a screen, and lists what is wrong with it |
 | `check` | compares a built page with its screen |
 | `show` | leaves a card with what changed since you last wrote |
 | `read`, `source` | lists what is on the mockup, or gives a screen's HTML, also an earlier version |

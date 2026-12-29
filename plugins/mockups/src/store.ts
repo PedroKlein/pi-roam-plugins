@@ -386,7 +386,7 @@ async function drawn(tx: Tx, rows: Rows, mockup: MockupId, drawing: Drawing): Pr
 		id,
 		page: on,
 		section: row,
-		title: title ?? old?.title ?? id,
+		title: titleOf(title ?? old?.title ?? id, letter),
 		...(letter === undefined ? {} : { option: letter }),
 		width: width ?? old?.width ?? PHONE.width,
 		height: height ?? old?.height ?? PHONE.height,
@@ -413,6 +413,14 @@ async function drawn(tx: Tx, rows: Rows, mockup: MockupId, drawing: Drawing): Pr
 	}
 
 	return screen;
+}
+
+/** The title without the option's letter in front, which the page shows itself. */
+function titleOf(title: string, option = ""): string {
+	const [letter = "", ...rest] = title.replace(/^option\s+/iu, "").split(/\s*[·:.)|–—-]\s+/u);
+	const start = title.indexOf(rest[0] ?? "", letter.length + 1);
+
+	return letter.toLowerCase() === option.toLowerCase() && rest.length > 0 ? title.slice(start) : title;
 }
 
 /** The HTML to keep as a new version; none when only the screen's words or size change. */

@@ -19,7 +19,7 @@ import {
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 } from "@earendil-works/pi-roam/v1/testing";
-import { MOCKUP_INSTRUCTIONS } from "../src/guide.ts";
+import { howToDraw } from "../src/guide.ts";
 import { STARTERS } from "../src/starters.ts";
 import { noErrors, press, reads, sessionSaying } from "./session-page.ts";
 
@@ -32,7 +32,7 @@ const EYES_SKIP = BROWSER_SKIP === false && !hasAgentBrowser() ? "agent-browser 
 const tool = (path: string, args: object): string =>
 	`await tools.pedroklein__mockups__${path}(${JSON.stringify(args)})`;
 
-const GUIDE_VALUES = MOCKUP_INSTRUCTIONS.match(/--semantic(-\w+)+/gu) ?? [];
+const GUIDE_VALUES = howToDraw("roam").match(/--semantic(-\w+)+/gu) ?? [];
 
 const script = (...lines: readonly string[]) => callAnswer("codemode", { code: lines.join(";\n") });
 
@@ -55,7 +55,10 @@ it("draws with a look, tries its choices, and shows its other version", { skip: 
 	const [overview, invoices] = STARTERS.work.screens;
 
 	const { browser } = await sessionSaying(opened(), [
-		script(tool("mockup__make", { title: "Tally", values: [{ name: "main", value: "#0b6b50" }] })),
+		script(
+			tool("mockup__make", { title: "Tally", values: [{ name: "main", value: "#0b6b50" }] }),
+			tool("mockup__look", {}),
+		),
 		script(tool("mockup__screen", { screen: "overview", ...overview })),
 		script(tool("mockup__screen", { screen: "invoices", ...invoices })),
 		"Two screens of Tally.",
@@ -83,6 +86,7 @@ it("carries what people type from screen to screen in Play", { skip: BROWSER_SKI
 	const { browser } = await sessionSaying(opened(), [
 		script(
 			tool("mockup__make", { title: "Sign up", style: "phone" }),
+			tool("mockup__look", {}),
 			tool("mockup__screen", {
 				screen: "name",
 				title: "Name",
@@ -135,9 +139,10 @@ it("lets Pi look at a screen and compare what was built", { skip: EYES_SKIP }, a
 	const { browser } = await sessionSaying(opened(), [
 		script(
 			tool("mockup__make", { title: "Trailhead", style: "phone" }),
+			tool("mockup__look", {}),
 			tool("mockup__screen", { screen: "pay", ...pay }),
 			`const seen = ${tool("mockup__see", { screen: "pay" })}`,
-			`const small = ${tool("mockup__screen", { screen: "small", title: "Small", width: 390, height: 300, html: '<p style="color:#bbb">Faint</p><b style="display:block;width:40px">45 min</b><i data-icon="nothing-like-it"></i>' })}`,
+			`const small = ${tool("mockup__screen", { screen: "small", title: "Small", width: 390, height: 300, html: '<p style="color:#bbb">Faint</p><b style="display:block;width:40px">45 min</b><div style="height:22px;padding:6px;overflow:hidden"><div class="cut">Milo, a puppy</div><div class="cut">09:00, vaccine</div></div><i data-icon="nothing-like-it"></i>' })}`,
 			`const wrong = ${tool("mockup__see", { screen: "small" })}`,
 			'await tools.pedroklein__mockups__mockup__note({ screen: "small", text: wrong.wrong.join(", ") })',
 			`const checked = ${tool("mockup__check", { screen: "pay", url })}`,
@@ -148,6 +153,7 @@ it("lets Pi look at a screen and compare what was built", { skip: EYES_SKIP }, a
 
 	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
 	await reads(browser, LARGE, '"45 min" breaks into 2 lines');
+	await reads(browser, LARGE, '"09:00, vaccine" is cut off at the bottom');
 	await press(browser, "Built");
 	await reads(browser, "[data-built]", "parts differ");
 	await browser.wait(`document.querySelector("[data-built] img")?.complete`);
@@ -165,6 +171,7 @@ it("draws a plugin's parts in the other places of a session", { skip: BROWSER_SK
 	const { browser } = await sessionSaying(opened(), [
 		script(
 			tool("mockup__make", { title: "Deploys", style: "none" }),
+			tool("mockup__parts", {}),
 			tool("mockup__screen", {
 				screen: "spots",
 				title: "Everywhere",
@@ -177,8 +184,10 @@ it("draws a plugin's parts in the other places of a session", { skip: BROWSER_SK
 				screen: "asks",
 				title: "Asks",
 				look: "roam",
-				html: `<style>i{${GUIDE_VALUES.map((name) => `x:var(${name})`).join(";")}}b{color:var(--semantic-colour)}</style><div data-spot="dialog"><h2 style="margin:0">Deploy now?</h2><ui-button hierarchy="primary">Deploy</ui-button></div><div data-spot="roof">No</div>`,
+				html: `<style>i{${GUIDE_VALUES.map((name) => `x:var(${name})`).join(";")}}b{color:var(--semantic-colour)}</style><div data-spot="dialog"><ui-page-header.root><ui-page-header.title>Deploy now?</ui-page-header.title></ui-page-header.root><ui-chip><ui-chip.label>Ready</ui-chip.label></ui-chip><ui-button hierarchy="primary">Deploy</ui-button></div><div data-spot="roof">No</div>`,
 			}),
+			`const wide = ${tool("mockup__screen", { screen: "wide", title: "Wide", look: "roam", html: `<table><tr>${"<td>deployment-of-a-service</td>".repeat(4)}</tr></table>` })}`,
+			'await tools.pedroklein__mockups__mockup__note({ screen: "wide", text: wide.wrong.join("; ") })',
 			`const seen = ${tool("mockup__see", { screen: "spots" })}`,
 			`const asks = ${tool("mockup__see", { screen: "asks" })}`,
 			`const wrong = asks.wrong.join("; ")`,
@@ -187,7 +196,8 @@ it("draws a plugin's parts in the other places of a session", { skip: BROWSER_SK
 		"Drawn.",
 	]);
 
-	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
+	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 3`);
+	await reads(browser, LARGE, "px wider than its place: drop columns");
 
 	await reads(
 		browser,
@@ -197,7 +207,7 @@ it("draws a plugin's parts in the other places of a session", { skip: BROWSER_SK
 
 	await browser.screenshot(join(SHOTS, "look-spots.png"));
 	await press(browser, "Phone");
-	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
+	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 3`);
 	await new Promise((done) => setTimeout(done, 1000));
 	await browser.screenshot(join(SHOTS, "look-spots-phone.png"));
 	noErrors(opened(), browser);
@@ -214,6 +224,7 @@ it("keeps a look for a whole project, and changes it there", { skip: BROWSER_SKI
 				rules: [{ kind: "never", text: "Two main buttons." }],
 			}),
 			tool("mockup__make", { title: "Tally", values: green }),
+			tool("mockup__look", {}),
 			tool("mockup__screen", { screen: "overview", ...STARTERS.work.screens[0] }),
 		),
 		"Drawn with Trail look.",

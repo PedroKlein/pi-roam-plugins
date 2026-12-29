@@ -26,7 +26,7 @@ const CHANGED = "The button on B now says the price, and there is a new screen, 
 const PINE = [{ name: "main", value: "#0b6b50" }];
 
 const HUT_BOOKING = [
-	script(call("make", { title: "Hut booking", style: "phone", values: PINE })),
+	script(call("make", { title: "Hut booking", style: "phone", values: PINE }), call("look", {})),
 	...HUT_SCREENS.map((hut) => script(call("screen", { ...hut, page: "First ideas" }))),
 	script(call("screen", { ...HUT_SCREENS[0], screen: "winter", option: undefined, page: "Winter version" })),
 	script(call("note", { screen: "map-first", text: NOTE })),
@@ -186,11 +186,11 @@ it("a design system, and what was built beside its mockup", async (t) => {
 	const url = `http://127.0.0.1:${String((built.address() as AddressInfo).port)}/`;
 
 	const { session, open } = await homeWith(at, "Tally", [
-		script(call("make", { title: "Tally", style: "work", values: PINE })),
+		script(call("make", { title: "Tally", style: "work", values: PINE }), call("look", {})),
 		script(call("screen", { screen: "overview", ...overview })),
 		script(call("screen", { screen: "invoice", ...invoice })),
 		FOLLOWS,
-		script(call("make", { title: "Trailhead", style: "phone", values: PINE })),
+		script(call("make", { title: "Trailhead", style: "phone", values: PINE }), call("look", {})),
 		script(call("screen", { screen: "pay", ...pay })),
 		script(call("check", { screen: "pay", url })),
 		CHECKED,
@@ -235,6 +235,7 @@ it("a control room's wall", async (t) => {
 	const { session, open } = await homeWith(at, "Kattegat North", [
 		script(
 			call("make", { title: "Control room", style: "console" }),
+			call("look", {}),
 			`const again = ${JSON.stringify(AGAIN)};`,
 			`const { html, ...wall } = ${JSON.stringify({ ...wall, html: shorter(wall.html) })};`,
 			'const whole = again.reduce((text, part, at) => text.replaceAll("{{" + at + "}}", part), html);',
@@ -257,6 +258,7 @@ it("a plugin's part on Pi Roam's own page", async (t) => {
 	const { session, open } = await homeWith(at, "Pi plugins", [
 		script(
 			call("make", { title: "Routines" }),
+			call("parts", {}),
 			call("screen", {
 				screen: "notice",
 				title: "Routines, with a notice on top",

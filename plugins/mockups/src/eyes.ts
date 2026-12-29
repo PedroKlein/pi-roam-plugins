@@ -21,6 +21,9 @@ export type Sight =
 	| { readonly kind: "url"; readonly url: string }
 	| { readonly kind: "browser"; readonly name: string };
 
+/** Looks under way, by browser: each waits for the one before it. */
+const looking = new Map<string, Promise<unknown>>();
+
 export class Eyes {
 	readonly #env: ExecutionEnv;
 	readonly #name: string;
@@ -37,7 +40,24 @@ export class Eyes {
 	}
 
 	/** Looks at `sight` at `size`: its picture, its parts, and the colours of its variables `names`. */
-	async look(sight: Sight, { width, height }: Size, names: readonly string[]): Promise<Seen> {
+	async look(sight: Sight, size: Size, names: readonly string[]): Promise<Seen> {
+		const before = looking.get(this.#name) ?? Promise.resolve();
+		const seen = before.then(async () => this.#look(sight, size, names));
+
+		const done = seen
+			.catch(() => undefined)
+			.finally(() => {
+				if (looking.get(this.#name) === done) {
+					looking.delete(this.#name);
+				}
+			});
+
+		looking.set(this.#name, done);
+
+		return seen;
+	}
+
+	async #look(sight: Sight, { width, height }: Size, names: readonly string[]): Promise<Seen> {
 		const folder = ok(await this.#env.createTempDir("mockup-", this.#context));
 		const at = async (name: string): Promise<string> => ok(await this.#env.joinPath([folder, name], this.#context));
 		const browser = sight.kind === "browser" ? sight.name : this.#name;

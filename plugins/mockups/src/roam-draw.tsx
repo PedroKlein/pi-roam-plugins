@@ -170,9 +170,10 @@ const scriptsOf = (source: Document): Element[] => [...source.querySelectorAll("
 const isPart = (value: unknown): value is AnyPart =>
 	typeof value === "function" || (typeof value === "object" && value !== null && "$$typeof" in value);
 
+/** Parts by their tag without its hyphens: `ui-page-header.title` is `PageHeader.Title`. */
 const PARTS: ReadonlyMap<string, AnyPart> = new Map(
 	Object.entries(elanor).flatMap(([name, value]): [string, AnyPart][] => {
-		const tag = `ui-${name.toLowerCase()}`;
+		const tag = `ui${name.toLowerCase()}`;
 
 		if (isPart(value)) {
 			return [[tag, value]];
@@ -190,13 +191,24 @@ const ICONS: ReadonlyMap<string, AnyPart> = new Map(
 	),
 );
 
+/** What agents call Pi Roam's icons by habit. */
+const OTHER_NAMES: Readonly<Record<string, string>> = {
+	plus: "add",
+	x: "close",
+	trash: "delete",
+	pencil: "edit",
+	cog: "settings",
+	gear: "settings",
+};
+
 /** The plugin's part with its tags drawn. Plain elements come back as they were written, with every attribute. */
 function withParts(source: HTMLElement, attributes: RoamKit["attributes"], faults: Set<string>): ChildNode[] {
 	const box = document.createElement("div");
 	const written: Element[] = [];
 
 	const iconOf = (name: string): ReactNode => {
-		const Icon = ICONS.get(name.replace(/icon$/iu, "").toLowerCase());
+		const plain = name.replace(/icon$/iu, "").replaceAll(/[-_ ]/gu, "").toLowerCase();
+		const Icon = ICONS.get(OTHER_NAMES[plain] ?? plain);
 
 		if (Icon === undefined) {
 			faults.add(`there is no icon "${name}"`);
@@ -248,7 +260,8 @@ function withParts(source: HTMLElement, attributes: RoamKit["attributes"], fault
 			return <span key={key}>{iconOf(node.getAttribute("name") ?? "")}</span>;
 		}
 
-		const Part = PARTS.get(tag);
+		const name = tag.replaceAll("-", "");
+		const Part = tag.startsWith("ui-") ? (PARTS.get(name) ?? PARTS.get(`${name}.root`)) : undefined;
 
 		if (Part !== undefined) {
 			const container = tag.endsWith(".portal") ? { container: box } : {};

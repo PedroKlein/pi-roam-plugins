@@ -25,6 +25,20 @@ export function partsText(asked: readonly string[] | undefined): string {
 		.join("\n");
 }
 
+/** The tags in `html` that name no part, each with those it may have meant. */
+export function unknownParts(html: string): string[] {
+	const tags = Object.keys(ROAM_PARTS);
+	const used = new Set([...html.matchAll(/<(ui-[\w.-]+)/gu)].map(([, tag = ""]) => tag.toLowerCase()));
+
+	return [...used]
+		.filter((tag) => tag !== "ui-icon" && !tags.includes(tag) && !tags.includes(`${tag}.root`))
+		.map((tag) => {
+			const near = tags.filter((each) => familyOf(each) === familyOf(tag));
+
+			return `there is no part <${tag}>${near.length === 0 ? "" : `; there is ${near.join(", ")}`}`.slice(0, 300);
+		});
+}
+
 function familyText(family: string, pieces: readonly string[]): string {
 	const about = ROAM_PARTS[`${family}.root`]?.about ?? ROAM_PARTS[family]?.about ?? "";
 	const inner = pieces.filter((piece) => piece !== family).map((piece) => piece.slice(family.length));

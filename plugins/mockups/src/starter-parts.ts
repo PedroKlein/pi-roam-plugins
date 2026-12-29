@@ -135,6 +135,23 @@ const GROUP: Parts[number] = {
 	],
 };
 
+const PHOTO: Parts[number] = {
+	name: "Photo",
+	about:
+		"Stands where a photo will be. `.photo` with the `data-tone` nearest to its subject: 1 sand and sky, 2 clay, 3 leaves, " +
+		"4 coffee and wood, 5 dusk, 6 water. For a product, draw its simple shape on it as SVG and say what it shows in `aria-label`.",
+	states: [
+		{
+			label: "A place",
+			html: `<div class="photo" data-tone="3" style="height:150px" role="img" aria-label="The valley from the hut"></div>`,
+		},
+		{
+			label: "A product",
+			html: `<div class="photo" data-tone="4" style="display:grid;height:150px;place-items:center" role="img" aria-label="A bag of coffee"><svg width="72" height="104" viewBox="0 0 72 104"><path d="M8 14 14 4h44l6 10v84a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z" fill="#2c2520"/><path d="M8 14h56" stroke="#fff" stroke-opacity=".25"/><rect x="18" y="38" width="36" height="42" rx="2" fill="#f3ece2"/><path d="M24 48h24M24 55h16" stroke="#2c2520" stroke-width="2.5"/></svg></div>`,
+		},
+	],
+};
+
 const SITE_SHELL: Parts[number] = {
 	name: "Page",
 	about:
@@ -156,4 +173,4 @@ const BOARD: Parts[number] = {
 
 export const PARTS: Parts = [SHELL, BUTTON, FIELD, SWITCHES, STATUS, TABLE, BOARD, CHART, WRONG];
 export const PHONE_PARTS: Parts = [PHONE_SHELL, BUTTON, GROUP, FIELD, SWITCHES, STATUS, CHART, WRONG];
-export const SITE_PARTS: Parts = [SITE_SHELL, BUTTON, FIELD, SWITCHES, STATUS, CHART, WRONG];
+export const SITE_PARTS: Parts = [SITE_SHELL, BUTTON, PHOTO, FIELD, SWITCHES, STATUS, CHART, WRONG];

@@ -8,21 +8,29 @@ const TOOL = (verb: string): string => agentTool(MockupKind.name, verb);
 
 /** The prompt keeps only its first 120 characters. */
 export const MOCKUP_DESCRIPTION =
-	"Mockups: screens you draw before building, on a canvas people comment on, pick from and press through. Read the " +
-	"instructions before you draw.";
+	"Mockups: draw screens before you build them; people comment, pick and press through. Read this namespace's api first.";
+
+/** `api()` shows these only up to 400 characters. How to draw comes with `look` and `parts` instead. */
+export const MOCKUP_INSTRUCTIONS = [
+	"For a new subject: 1. `make`. 2. `look({})` and print all of it: how to draw well, and with what. For a Pi Roam",
+	"plugin `parts({})` instead. 3. `look({ screen })`: a finished screen near to yours. 4. `screen` for each: print the",
+	"answer, fix what is `wrong`. 5. `see` each, make the weakest thing better. 6. Every round ends with `show`.",
+].join(" ");
 
 const WORK = [
 	`Make one mockup for a subject with ${TOOL("make")}, draw its screens one by one with ${TOOL("screen")}. It opens ` +
 		"over the whole page with the first screen, so don't open it yourself. After that go on with the same mockup: " +
-		`change its screens, add new ones, answer what people say on it, and end each later round with ${TOOL("show")}.`,
-	`A mockup has a look, which gives its plain screens finished parts, fonts and values. Read it once with ` +
-		`${TOOL("look")}, then read the good screen nearest to yours whole (\`look({ screen })\`) and build yours the same ` +
+		`change its screens, add new ones, answer what people say on it, and end each round with ${TOOL("show")}.`,
+	`A mockup has a look, which gives its plain screens finished parts, fonts and values. Read what ${TOOL("look")} ` +
+		`says of it, then read the good screen nearest to yours whole (\`look({ screen })\`) and build yours the same ` +
 		"way: its shell, its spacing, its density. Use the look's classes and variables; write CSS of your own only for " +
 		"what it has no part for, with its variables. Don't repeat the look's CSS in a screen: it is already there.",
 	'Icons are `<i data-icon="calendar"></i>`, any name from Lucide. Charts are drawn from numbers: `<div class="chart" ' +
 		'data-chart="line" data-series="4,8,6;3,5,4" data-labels="Mon,Tue,Wed">`. Never draw either by hand.',
-	`See every screen yourself with ${TOOL("see")} before you say anything about it, on its own and beside the good ` +
-		"screens you began from. Fix what it lists as wrong, then the weakest thing you see, and look again. Two rounds " +
+	`${TOOL("screen")} answers what is wrong with what you drew: cut off, too narrow, hard to read, parts that don't ` +
+		"exist. Print that answer, and fix all of it before you go on.",
+	`Then see every screen yourself with ${TOOL("see")} (\`image(result.image)\`) before you say anything about it, beside the good ` +
+		"screens you began from. Fix the weakest thing you see, and look again. Two rounds " +
 		"are normal. If this machine has no browser, say so once and check the HTML with more care.",
 	"A page holds sections, a section is a row of screens under a heading. When there is a real choice, draw two or " +
 		"three options in one section with `option` A, B, C: ways that differ in how they work, not in colour. Say in the " +
@@ -50,6 +58,7 @@ const TASTE = [
 	"Start from the subject. Who uses it, where, and what one thing should this screen let them do? Then ask what else " +
 		"is on that screen in a real product: where am I, what else can I do, who am I, what changed, what is the state of " +
 		"each thing. Draw the whole window with its navigation, not a card floating in it.",
+	"What shows twice agrees: the pane beside a list has the numbers of the row it is about, and totals add up.",
 	"Fill it as real use would. Six to ten rows, not three. Names, amounts, dates and places of this product, uneven as " +
 		"in life: a long name, a late one, an empty field. Never lorem ipsum, never “Item 1”.",
 	"Pick the density from the work: tools used all day are tight, with 13 to 14 px text and 36 px controls; a phone and " +
@@ -85,30 +94,36 @@ const ROAM = [
 		"`-medium`, `-large`, `--semantic-font-family-ui`.",
 	"Pi Roam is quiet: rows with a line between them rather than cards, plain sentences, sentence case, little colour. " +
 		"A notice only for what needs people now. Lists hold up with fifty rows and long names.",
-	"Know where it will live, and draw it there. What you write shows as a tab beside the chat, unless an outermost " +
+	"Know where it will live, and draw it there. What you write shows as a tab beside the chat, about 360 px wide: no " +
+		"tables or rows of numbers side by side there, but rows with two short lines and a status. It is a tab unless an outermost " +
 		'element says another place: `<div data-spot="chat">` for a card in the conversation, `"message-box"` for a line ' +
 		'or chips below the message box, `"sidebar"` for a group of rows in the sidebar, `"dialog"` for a dialog over the ' +
 		"page. One screen may fill several; without any other part there is no tab. Pi Roam's `ui-extension-points.md` " +
 		"lists every place a plugin can add to.",
 ];
 
-/** How to use the tools, asked for with them. */
-export const MOCKUP_INSTRUCTIONS = [
-	"# How a mockup works",
-	...WORK,
-	"# Drawing well",
-	...TASTE,
-	"# Drawing for Pi Roam",
-	...ROAM,
-].join("\n\n");
+/** How to draw, for screens of a look's parts or for a plugin of Pi Roam's own. */
+export const howToDraw = (look: "plain" | "roam"): string =>
+	[
+		"# How a mockup works",
+		...WORK,
+		"# Drawing well",
+		...TASTE,
+		...(look === "roam" ? ["# Drawing for Pi Roam", ...ROAM] : []),
+	].join("\n\n");
 
 export const SYSTEM_DESCRIPTION =
 	"Design systems: how this product looks and speaks. Mockups draw with it, and so should what you build.";
 
 const SYSTEM = (verb: string): string => agentTool(SystemKind.name, verb);
 
-/** How to make and keep a design system, asked for with its tools. */
-export const SYSTEM_INSTRUCTIONS = [
+/** `api()` shows these only up to 400 characters. */
+export const SYSTEM_INSTRUCTIONS =
+	"Follow the session's design system in mockups and in the code you write: `read` gives it in short, then ask for the " +
+	"parts you need. Before you `make` or `write` one, `read({ how: true })` says how.";
+
+/** How to make and keep a design system. */
+export const HOW_TO_MAKE = [
 	`A design system says how one product looks and speaks. ${SYSTEM("read")} gives the session's in short; ask for the ` +
 		"parts you need by name, never for everything. Follow it in mockups and in the code you write.",
 	"To make one from a project that exists, read before you write: its CSS variables or theme file, its component " +

@@ -144,6 +144,63 @@ describe("drawing", () => {
 		assert.match(await refused(call("screen", { screen: "new" })), /needs a `title`/);
 	});
 
+	it("shows an agent every tool, and waits until it read how to draw", async () => {
+		const api = await run('return await api("pedroklein__mockups__mockup");');
+		assert.match(api, /For a new subject: 1\. `make`/u);
+		assert.match(api, /mockup__make\(args: \{ title: string/u);
+		assert.match(api, /mockup__parts\(args:/u);
+
+		assert.match(
+			await run('return await api("pedroklein__mockups__system");'),
+			/`read\(\{ how: true \}\)` says how/u,
+		);
+
+		await run(call("make", { title: "Hut booking" }));
+		assert.match(await refused(screen("pay")), /Not drawn\. First read .*mockup__look\(\{\}\)/u);
+		assert.match(await run(call("look", {})), /# Drawing well[\s\S]*## Good screens/u);
+		assert.doesNotMatch(await run(call("look", {})), /# Drawing well/u);
+		await run(screen("pay"));
+		assert.match(await refused(screen("card", { look: "roam" })), /mockup__parts\(\{\}\)/u);
+		assert.match(await run(call("parts", {})), /# Drawing for Pi Roam/u);
+		await run(screen("card", { look: "roam" }));
+	});
+
+	it("answers what is wrong with a drawing", async () => {
+		await make();
+
+		const wrong = async (code: string) =>
+			run(code.replace("await", "const drawn = await").concat(" return drawn.wrong.join();"));
+
+		assert.equal(await wrong(screen("fine", { html: '<p><i data-icon="calendar"></i>Fine</p>' })), "");
+
+		assert.match(
+			await wrong(screen("odd", { html: '<i data-icon="calender-x"></i>' })),
+			/there is no icon "calender-x"/u,
+		);
+
+		await run(call("parts", {}));
+
+		assert.match(
+			await wrong(
+				screen("card", { look: "roam", html: "<ui-chip>A</ui-chip><ui-table.header>B</ui-table.header>" }),
+			),
+			/^there is no part <ui-table\.header>; there is ui-table\.root/u,
+		);
+	});
+
+	it("leaves the option's letter out of its title", async () => {
+		await make();
+		await run(screen("a", { option: "A", title: "A · By person" }));
+		await run(screen("b", { option: "B", title: "Option B: By time" }));
+		await run(screen("c", { option: "C", title: "Can wait - later" }));
+		const { screens } = await now(owner);
+
+		assert.deepEqual(
+			screens.map(({ title }) => title),
+			["By person", "By time", "Can wait - later"],
+		);
+	});
+
 	it("says there is no mockup yet when the session has none", async () => {
 		assert.match(await refused(screen("pay")), /no mockup yet/);
 	});
@@ -169,6 +226,7 @@ describe("a round", () => {
 	it("isn't over while the agent draws its first screens", async () => {
 		h.respond([
 			calls(call("make", { title: "Hut booking" })),
+			calls(call("look", {})),
 			calls(`${screen("list")} ${screen("map")}`),
 			calls(screen("dates")),
 			says("Done."),
@@ -333,6 +391,7 @@ async function participantNamed(name: string): Promise<PagePerson> {
 
 async function make(): Promise<void> {
 	await run(call("make", { title: "Hut booking" }));
+	await run(call("look", {}));
 }
 
 function says(text: string) {

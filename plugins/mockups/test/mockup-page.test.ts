@@ -41,7 +41,7 @@ const call = (verb: string, args: object): string =>
 const script = (...calls: readonly string[]) => callAnswer("codemode", { code: calls.join("\n") });
 
 const HUT_BOOKING = [
-	script(call("make", { title: "Hut booking", style: "none" })),
+	script(call("make", { title: "Hut booking", style: "none" }), call("look", {})),
 	...HUTS.map((hut) => script(call("screen", hut))),
 	script(call("note", { screen: "map-first", text: "I left search out." })),
 ];
@@ -158,6 +158,7 @@ it("draws a plugin's part on Pi Roam's own pages", { skip: BROWSER_SKIP }, async
 	const { browser } = await sessionSaying(opened(), [
 		script(
 			call("make", { title: "Routines" }),
+			call("parts", {}),
 			call("screen", { screen: "list", title: "The list", look: "roam", html }),
 		),
 		"Here it is.",

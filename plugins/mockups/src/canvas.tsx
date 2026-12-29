@@ -156,7 +156,12 @@ export function Canvas(props: CanvasProps): ReactNode {
 			<div className={styles["world"]} ref={world} style={{ "--u": placed.unit } as CSSProperties}>
 				{placed.sections.map((section) => (
 					<div data-section={section.title} key={section.title}>
-						<Heading onStage={isSmall ? undefined : setStage} section={section} stage={stage} />
+						<div
+							className={styles["heading"]}
+							style={{ left: section.x, top: section.y, width: section.w === 0 ? undefined : section.w }}
+						>
+							<h2>{section.title}</h2>
+						</div>
 						{section.screens.map((each) => (
 							<OneScreen
 								{...{ held, people, camera, stage, isOther, isSmall }}
@@ -190,6 +195,9 @@ export function Canvas(props: CanvasProps): ReactNode {
 				))}
 				{isSmall ? null : <Cursors held={held} page={pageId} people={people} />}
 			</div>
+			{!isSmall && placed.sections.some(({ screens: row }) => row.some(({ screen }) => screen.look === "roam")) ? (
+				<Stages onStage={setStage} stage={stage} />
+			) : null}
 			{placed.sections.length === 0 ? (
 				<div className={styles["empty"]}>
 					<strong>{t("nothingYet")}</strong>
@@ -200,43 +208,31 @@ export function Canvas(props: CanvasProps): ReactNode {
 	);
 }
 
-function Heading({
-	section: { title, x, y, w, screens },
-	stage,
-	onStage,
-}: {
-	readonly section: PlacedSection;
-	readonly stage: Stage;
-	readonly onStage: ((stage: Stage) => void) | undefined;
-}): ReactNode {
+/** Which of Pi Roam's pages the plugin's parts are shown on. */
+function Stages({ stage, onStage }: { readonly stage: Stage; readonly onStage: (stage: Stage) => void }): ReactNode {
 	const { t } = useMessages(messages);
 
 	return (
-		<div className={styles["heading"]} style={{ left: x, top: y, width: w === 0 ? undefined : w }}>
-			<h2>{title}</h2>
-			{onStage !== undefined && screens.some(({ screen }) => screen.look === "roam") ? (
-				<fieldset
-					className={styles["stages"]}
-					onPointerDown={(event) => {
-						event.stopPropagation();
+		<fieldset
+			className={styles["stages"]}
+			onPointerDown={(event) => {
+				event.stopPropagation();
+			}}
+		>
+			<legend>{t("showItOn")}</legend>
+			{STAGES.map((each) => (
+				<button
+					aria-pressed={each === stage}
+					key={each}
+					onClick={() => {
+						onStage(each);
 					}}
+					type="button"
 				>
-					<legend>{t("showItOn")}</legend>
-					{STAGES.map((each) => (
-						<button
-							aria-pressed={each === stage}
-							key={each}
-							onClick={() => {
-								onStage(each);
-							}}
-							type="button"
-						>
-							{t(STAGE_NAME[each])}
-						</button>
-					))}
-				</fieldset>
-			) : null}
-		</div>
+					{t(STAGE_NAME[each])}
+				</button>
+			))}
+		</fieldset>
 	);
 }
 

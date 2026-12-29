@@ -1,5 +1,6 @@
 // The agents' tools on design systems: make one, change it, and read it part by part.
 import {
+	bool,
 	type Ctx,
 	described,
 	invalid,
@@ -23,6 +24,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Starter, type System, SystemChange, SystemId, SystemKind, Title } from "../contract.ts";
 import { type Asked, brief } from "./brief.ts";
+import { HOW_TO_MAKE } from "./guide.ts";
 import { ASKED } from "./look-args.ts";
 import { isStarter, STARTERS } from "./starters.ts";
 import { systemsIn } from "./styling.ts";
@@ -103,17 +105,23 @@ export function systemTools({ here }: SessionObjects): readonly CodeModeTool[] {
 		defineTool({
 			name: "read",
 			description: "A design system in words. With `parts`, `screen` or `css`, that whole.",
-			parameters: obj({ system: Which, ...ASKED }),
+			parameters: obj({
+				system: Which,
+				how: opt(described(bool(), "How to make a good one, instead.")),
+				...ASKED,
+			}),
 			structuredOutputSchema: str(),
-			execute: async ({ system, ...asked }, _api, context) =>
-				answered(
-					await chord(async (ctx) => {
-						const id = await idOr(system, ctx);
-						const ref = await getThingWith(SystemKind, id, "read", ctx);
+			execute: async ({ system, how, ...asked }, _api, context) =>
+				how === true
+					? answered(HOW_TO_MAKE)
+					: answered(
+							await chord(async (ctx) => {
+								const id = await idOr(system, ctx);
+								const ref = await getThingWith(SystemKind, id, "read", ctx);
 
-						return brief(ref.system.value, ref.name.value, [], asked satisfies Asked);
-					}, context),
-				),
+								return brief(ref.system.value, ref.name.value, [], asked satisfies Asked);
+							}, context),
+						),
 		}),
 	];
 }

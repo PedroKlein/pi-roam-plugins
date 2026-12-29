@@ -104,6 +104,41 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 	};
 
+	// On one of Pi Roam's own pages only what the plugin puts there counts.
+	const OWN = "#mockup-slot, [data-spot]";
+
+	/** Where the box ends that `element` may fill to the right. */
+	const roomFor = (element: Element): number => {
+		for (let at = element.parentElement; at !== null && at !== document.body; at = at.parentElement) {
+			if (getComputedStyle(at).overflowX !== "visible" || at.matches(OWN)) {
+				return at.getBoundingClientRect().right;
+			}
+		}
+
+		return window.innerWidth;
+	};
+
+	/** Whether a box that hides what doesn't fit ends above `bottom`. */
+	const isCutBelow = (element: Element, bottom: number): boolean => {
+		for (let at: Element | null = element; at !== null && at !== document.body; at = at.parentElement) {
+			const { overflowY, position, webkitLineClamp } = getComputedStyle(at);
+
+			if (webkitLineClamp !== "none" || position === "fixed") {
+				return false;
+			}
+
+			if (/hidden|clip/u.test(overflowY) && at.getBoundingClientRect().bottom < bottom) {
+				return true;
+			}
+
+			if (/auto|scroll/u.test(overflowY)) {
+				return false;
+			}
+		}
+
+		return false;
+	};
+
 	const roles: Readonly<Record<string, string>> = {
 		A: "link",
 		BUTTON: "button",
@@ -122,8 +157,6 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 	const flaws = new Set<string>();
 	const isPhone = window.innerWidth <= 480;
 
-	// On one of Pi Roam's own pages only what the plugin puts there counts.
-	const OWN = "#mockup-slot, [data-spot]";
 	const isOnRoam = document.querySelector(OWN) !== null;
 
 	for (const element of document.body.querySelectorAll<HTMLElement | SVGElement>("*:not(script, style, svg *)")) {
@@ -172,6 +205,14 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 			});
 		}
 
+		if (element.tagName === "TABLE") {
+			const tooWide = Math.round(x + width - roomFor(element));
+
+			if (tooWide > 2) {
+				flaws.add(`a table is ${String(tooWide)} px wider than its place: drop columns, or put two facts in one`);
+			}
+		}
+
 		const isOff = element.closest(":disabled, [aria-disabled=true]") !== null;
 
 		if (own !== "" && !isOff) {
@@ -195,9 +236,15 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 				flaws.add(`"${called}" is only ${String(size)} px large`);
 			}
 
+			const range = document.createRange();
+			range.selectNodeContents(element);
+			const words = range.getBoundingClientRect();
+
+			if (element.childElementCount === 0 && isCutBelow(element, words.bottom - size / 4)) {
+				flaws.add(`"${called}" is cut off at the bottom: give it more height, or less in it`);
+			}
+
 			if (own.length <= 14 && size < 20 && own.includes(" ") && element.childElementCount === 0) {
-				const range = document.createRange();
-				range.selectNodeContents(element);
 				const lines = new Set([...range.getClientRects()].map((line) => Math.round(line.top)));
 
 				if (lines.size > 1) {

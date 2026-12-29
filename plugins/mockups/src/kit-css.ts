@@ -146,6 +146,7 @@ input[type=checkbox].switch:checked::after{transform:translateX(7.5px)}
 .status,.tag{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:99px;background:var(--sunken-2);color:var(--ink-2);font-size:var(--text-xs);font-weight:500;white-space:nowrap}
 .status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .tag{border-radius:6px}
+:is(.stack,.panel-body,.details,.card,.grid)>:is(.status,.tag){align-self:flex-start;justify-self:start}
 :is(.status,.tag,.notice,.delta).good{background:var(--good-soft);color:var(--good-text)}
 :is(.status,.tag,.notice,.delta).warn{background:var(--warn-soft);color:var(--warn-text)}
 :is(.status,.tag,.notice,.delta).bad{background:var(--bad-soft);color:var(--bad-text)}
