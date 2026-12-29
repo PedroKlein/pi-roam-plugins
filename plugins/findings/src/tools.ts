@@ -164,7 +164,7 @@ export function findingsTools({ here }: SessionObjects, harness: Harness): reado
 		defineTool({
 			name: "fixed",
 			description:
-				"Says that a fix a person chose is in, with the source lines it really added: added less removed, tests left " +
+				"Says that a fix a person chose is in, with the source lines it added over all files, less those removed, tests left " +
 				"out, from `git diff --numstat`. Call it again when the fix changes.",
 			parameters: obj({
 				finding: FindingId,

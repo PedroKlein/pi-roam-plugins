@@ -38,7 +38,7 @@ const Fix = obj({
 	about: opt(described(Line, "What speaks for it or against it, in at most 300 characters.")),
 	lines: described(
 		Lines,
-		"Your estimate of the source lines it adds, tests left out; below 0 when it takes code away.",
+		"Your estimate of the source lines it adds over all files, less those it removes, tests left out. May be below 0.",
 	),
 });
 
