@@ -73,6 +73,8 @@ interface Life {
 	/** Walks along what it is on; whether there is room. */
 	readonly pace: () => boolean;
 	readonly comeDown: () => void;
+	/** Says nothing by itself, not even with a trick. */
+	readonly isSilent: boolean;
 	readonly hasCompany: boolean;
 	/** Goes to another pet. */
 	readonly visit: () => void;
@@ -209,12 +211,9 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 		}
 
 		if (urge === "play") {
-			perform(
-				trickOf(pet, anyOf([...GAMES, ...(pet.tricks ?? []).map(({ name }) => name)]) ?? "jump") ?? {
-					name: "",
-					steps: [],
-				},
-			);
+			const game = trickOf(pet, anyOf([...GAMES, ...(pet.tricks ?? []).map(({ name }) => name)]) ?? "jump");
+			const { says, ...quietly } = game ?? { name: "", steps: [] };
+			perform(says === undefined || life.isSilent ? quietly : { ...quietly, says });
 		}
 
 		if (urge === "sit" || urge === "look") {

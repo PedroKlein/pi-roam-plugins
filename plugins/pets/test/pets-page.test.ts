@@ -13,6 +13,7 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, ROOT_MAIN, SessionPresence } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	BROWSER_SKIP,
@@ -22,6 +23,7 @@ import {
 	PHONE,
 	person,
 	SHOTS,
+	testModelProvider,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { Meeting, Mine } from "../contract.ts";
@@ -826,6 +828,18 @@ it("lets somebody set up one pet, and leaves the others as they are", { skip: BR
 	assert.deepEqual(browser.errors, []);
 });
 
+it("offers models on the home page too", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server, as } = await at(DESKTOP);
+	const pi = await server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
+	await testModelProvider(server, { workspace: pi, by: as, name: "Everywhere" }, context);
+	await here.open("/?app=pi.coding.app");
+	await openPets();
+	await press("Settings", "[data-owned=Pip]");
+	await choose("To draw it", "One I choose");
+	await chooseModel("faux-thinking");
+	assert.deepEqual(browser.errors, []);
+});
+
 it("uses the models chosen for a pet", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(DESKTOP);
 	await openPets();
@@ -851,28 +865,34 @@ it("uses the models chosen for a pet", { skip: BROWSER_SKIP }, async () => {
 	assert.deepEqual(browser.errors, []);
 });
 
-it("says nothing by itself when it is to be silent", { skip: BROWSER_SKIP }, async () => {
+it("says nothing by itself when it is to be silent, not even with a trick", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(DESKTOP);
-	await keep(STARTERS[0], null);
-	await keep(STARTERS[2], here.setup);
+	const [pip] = STARTERS;
+	assert.ok(pip !== undefined);
+	// Such a pet plays its own trick when chance is always this high.
+	const nature = { lively: 10, curious: 0, friendly: 0, sleepy: 0 };
+	const player = { ...pip, nature, tricks: [{ name: "beep", says: "Beep!", steps: [{ ms: 600 }] }] };
+	await keep(player, null);
+	await keep({ ...player, name: "Hush" }, here.setup);
 	await openPets();
-	await press("Settings", "[data-owned=Bolt]");
+	await press("Settings", "[data-owned=Hush]");
 	await choose("How much it talks", "Silent");
 	await press("Close");
+	await letGo();
 
 	await browser.evaluate(`{
-		${ALWAYS_TALKS}
-		window.said = new Set();
+		Math.random = () => 0.9;
+		window.did = new Set();
 		setInterval(() => {
 			for (const pet of document.querySelectorAll("[data-pet]")) {
-				if (pet.querySelector("p")?.innerText) window.said.add(pet.dataset.pet);
+				const isPlaying = pet.querySelector("[data-trick=beep]") !== null;
+				if (isPlaying) window.did.add(pet.dataset.pet + (pet.innerText.includes("Beep!") ? " beeps" : " plays"));
 			}
 		}, 50);
 	}`);
 
-	await browser.wait(`window.said.has("Pip")`);
-	await setTimeout(8000);
-	assert.deepEqual(await browser.evaluate(`[...window.said]`), ["Pip"]);
+	await browser.wait(`window.did.has("Pip beeps") && window.did.has("Hush plays")`);
+	assert.equal(await browser.evaluate(`window.did.has("Hush beeps")`), false);
 	assert.deepEqual(browser.errors, []);
 });
 

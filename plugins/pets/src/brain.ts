@@ -419,6 +419,9 @@ function askOf(wanted: Wanted, messages: readonly Message[]): string {
 		told("you_talked", talk.map((line) => `[${line.who}] ${line.text}`).join("\n")),
 		ASK_HEAR,
 		told("the_person_tells_you", text),
+		wanted.pet.language === undefined
+			? "Say it in the language of that message, even if you and your own lines are in another."
+			: `Say it in ${wanted.pet.language}.`,
 	].join("\n\n");
 }
 

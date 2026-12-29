@@ -124,11 +124,14 @@ export function useAsked(): readonly RequestView[] {
 	}, [rows, shown]);
 }
 
-/** The place the page shows, or that of the session it shows. */
+/** The place the page shows, or that of the session it shows; else Pi itself, by the id that its models go by. */
 export function usePlaceHere(): WorkspaceId | undefined {
 	const shown = useShown();
+	const hold = useHeld(RolePlaces, PLACES, LIST);
+	const rows = hold.kind === "ready" ? hold.held.data.list.rows : [];
+	const pi = rows.find(({ kind }) => kind === Pi.name)?.workspace ?? rows[0]?.path[0]?.workspace;
 
-	return useSessions()?.find(({ row }) => row === shown)?.parent ?? (shown === "inbox" ? undefined : shown);
+	return useSessions()?.find(({ row }) => row === shown)?.parent ?? (shown === "inbox" ? undefined : shown) ?? pi;
 }
 
 /** The workspace the page shows, or the Inbox. */

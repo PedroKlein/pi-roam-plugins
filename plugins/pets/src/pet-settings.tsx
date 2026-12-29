@@ -1,6 +1,6 @@
 // The settings of one pet: who it is, the models it uses, what it does and when, what it learned and remembers.
 import { Button, Checkbox, CopyButton, IconButton } from "@earendil-works/elanor-react";
-import { PI_WORKSPACE, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { CloseIcon, DownloadIcon, ErrorLine, PickRow, RowList, useAction } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
@@ -129,7 +129,9 @@ export function PetSettings(props: {
 						label={t("plays")}
 						model={setup.model}
 						onPick={(model) => {
-							set({ model });
+							// A pet's few words need no thinking, unless somebody asks for it.
+							const isFirst = setup.model === undefined && model !== undefined;
+							set({ model: isFirst ? { ...model, thinking: "off" } : model });
 						}}
 						place={place}
 						usual={t("sessionsModel")}
@@ -375,7 +377,7 @@ function ModelRows(props: {
 	const here = usePlaceHere();
 	const [isChoosing, setChoosing] = useState(false);
 	const isOwn = model !== undefined || isChoosing;
-	const offered = useSessionModels(isOwn ? (place ?? here ?? PI_WORKSPACE) : undefined, "new");
+	const offered = useSessionModels(isOwn ? (place ?? here) : undefined, "new");
 
 	return (
 		<>
@@ -398,14 +400,13 @@ function ModelRows(props: {
 			{isOwn ? (
 				<ModelPicker
 					models={offered.kind === "ready" ? offered.rows : undefined}
-					onChange={(chosen) => {
-						// A pet's few words need no thinking, unless somebody asks for it.
-						onPick(model === undefined ? { ...chosen, thinking: "off" } : chosen);
-					}}
+					onChange={onPick}
 					value={model ?? null}
 					variant="rows"
 				/>
 			) : null}
+			{offered.kind === "failed" ? <ErrorLine text={offered.error} /> : null}
+			{isOwn && offered.kind === "unavailable" ? <ErrorLine text={offered.why} /> : null}
 		</>
 	);
 }

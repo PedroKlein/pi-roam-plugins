@@ -112,7 +112,7 @@ export const messages = petsPlugin.messages({
 		placesModel: "The place's usual model",
 		ownModel: "One I choose",
 		language: "Language",
-		languageHint: "The lines that came with its drawing stay as they are.",
+		languageHint: 'The lines that came with its drawing, and short replies such as "On it.", stay as they are.',
 		languageMine: "The one I write in",
 		whatItDoes: "What it does",
 		asAll: (way: string) => `As all pets (${way})`,

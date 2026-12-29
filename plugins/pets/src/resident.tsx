@@ -220,6 +220,7 @@ export function Resident(props: ResidentProps): ReactNode {
 			explore: () => world.seek("around", false),
 			pace: world.pace,
 			comeDown: world.leave,
+			isSilent,
 			hasCompany: company.length > 0,
 			visit: () => {
 				const visit = anyOf(company);
