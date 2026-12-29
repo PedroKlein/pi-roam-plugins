@@ -123,6 +123,18 @@ it("hands on the last answer of an agent that finished with only a line", async 
 	assert.equal(input.said, plan);
 });
 
+it("shows a person every line that a command printed, and hands them on as they are", async () => {
+	w = await newWorld();
+	const lines = command("Tests", "echo '> one'; echo two");
+	const go: Step = { kind: "approval", name: "Go on?", back: "Tests" };
+	const routine = await save(w, "once", ofSteps(w, [lines, go, command("End", 'echo "$step_text" > told')]));
+	const { request, input } = await waiting(w);
+	assert.equal(input.said, "```\n> one\ntwo\n```");
+	await answer(w, request, { how: "on", comment: "" });
+	await runEnds(w, routine);
+	assert.equal(await readFile(join(w.folder, "told"), "utf8"), "> one\ntwo\n");
+});
+
 const APPROVED: readonly Step[] = [
 	BUILD,
 	{ kind: "approval", name: "Is it right?", back: "Build" },

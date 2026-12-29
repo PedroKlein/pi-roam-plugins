@@ -36,6 +36,7 @@ import {
 import { routinesPlugin } from "../plugin.ts";
 import { followSession, messageOf, NEW_TALK, openSession, stopSession, tellSession } from "./agent-run.ts";
 import { filled } from "./blanks.ts";
+import { blockOf } from "./block.ts";
 import { CUT_OFF, commandRuns } from "./command-run.ts";
 import { asPerson, type ServerCtx, whoIs } from "./people.ts";
 import { lastResult, nextOf, type StepEnd, told } from "./walk.ts";
@@ -180,7 +181,7 @@ export function serveSteps(host: FacetHost<PiRoamPrincipal>): void {
 				}
 
 				const { name } = (await ctx.get(Workspace, { workspace })).info.value;
-				const { from, text: said } = lastResult(went);
+				const { kind, from, text: said } = lastResult(went);
 				const before = went.findLast((each) => each.session !== null)?.session ?? null;
 
 				const { request } = await raiseAsServer(
@@ -193,7 +194,7 @@ export function serveSteps(host: FacetHost<PiRoamPrincipal>): void {
 							name,
 							step: step.name,
 							from,
-							said,
+							said: kind === "command" ? blockOf(said) : said,
 							session: before,
 							...(step.back === undefined ? {} : { back: step.back }),
 						},
