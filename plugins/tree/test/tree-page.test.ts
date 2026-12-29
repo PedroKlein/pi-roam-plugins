@@ -292,7 +292,7 @@ const lacks = async (browser: Browser, text: string): Promise<unknown> =>
 	browser.wait(`!document.body.innerText.includes(${JSON.stringify(text)})`);
 
 async function press(browser: Browser, label: string): Promise<void> {
-	const found = `[...document.querySelectorAll("button, [role=menuitem]")].find((e) => e.checkVisibility() && e.innerText.trim() === ${JSON.stringify(label)})`;
+	const found = `[...document.querySelectorAll("button, [role=menuitem]")].find((e) => e.checkVisibility() && !e.matches(":disabled, [aria-disabled=true]") && e.innerText.trim() === ${JSON.stringify(label)})`;
 	await browser.wait(found);
 	await browser.evaluate(`${found}.click()`);
 }
