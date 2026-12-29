@@ -76,10 +76,12 @@ export const Tree = treePlugin.remote("tree", {
 		inRepository: method(obj({ conversation: ConversationKey }), bool()),
 		/** Adds a worktree of the branch's repository at its last commit, on a new git branch called after `name`. */
 		addWorktree: method(obj({ conversation: ConversationKey, name: str({ min: 1, max: 200 }) }), Location),
+		/** Takes back what `addWorktree` made at `folder`, git branch included; refused by git once it holds changes. */
+		removeWorktree: method(obj({ conversation: ConversationKey, folder: str() }), nul()),
 	},
 	ticks: {
 		read: { gives: ["branches", "copy", "inRepository"] },
-		configure: { gives: ["before", "after", "rename", "summarize", "fill", "addWorktree"] },
+		configure: { gives: ["before", "after", "rename", "summarize", "fill", "addWorktree", "removeWorktree"] },
 	},
 });
 

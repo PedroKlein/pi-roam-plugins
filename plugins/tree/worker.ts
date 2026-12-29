@@ -17,7 +17,7 @@ import { appendCopies, pieceOf } from "./src/copying.ts";
 import { entriesFrom, entryAfter, entryBefore, isMessage } from "./src/entries.ts";
 import { movedEntry, summaryEntry } from "./src/notes.ts";
 import { SummarizeBranch } from "./src/summary.ts";
-import { addWorktree, inRepository } from "./src/worktree.ts";
+import { addWorktree, inRepository, removeWorktree } from "./src/worktree.ts";
 
 const OWN = { ownership: { kind: "ownerless" } } as const;
 
@@ -161,6 +161,20 @@ export default defineFacet((host) => {
 					}
 
 					return { ...place.location, folder: made.folder as typeof place.location.folder };
+				},
+				removeWorktree: async ({ conversation, folder }, ctx) => {
+					const place = await placeOf(await opened(ctx), conversation, ctx);
+
+					const error =
+						place === undefined
+							? "tree: the branch works in no folder"
+							: await removeWorktree(place.env, place.location.folder, folder, ctx);
+
+					if (error !== undefined) {
+						throw invalid("args", error);
+					}
+
+					return null;
 				},
 			};
 		},

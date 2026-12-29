@@ -280,6 +280,17 @@ it("adds a worktree at the last commit, beside the repository and in a bare clon
 	assert.equal(again.folder, `${folder}-partition-the-sessoes-table-2`);
 	assert.equal(git(again.folder, "branch", "--show-current"), "partition-the-sessoes-table-2");
 
+	const takeBack = async (worktree: string) =>
+		act(async (tree, ctx) => tree.removeWorktree({ conversation: ROOT_CONVERSATION, folder: worktree }, ctx));
+
+	await takeBack(again.folder);
+	assert.ok(!existsSync(again.folder));
+	assert.equal(git(folder, "branch", "--list", "*-2"), "");
+
+	writeFileSync(join(made.folder, "new.txt"), "new");
+	await assert.rejects(takeBack(made.folder), /contains modified or untracked files/);
+	assert.ok(existsSync(join(made.folder, "new.txt")));
+
 	const clone = join(folder, "..", "clone");
 	git(folder, "clone", "-q", "--bare", folder, join(clone, ".git"));
 	git(clone, "worktree", "add", "-q", "--detach", "main");

@@ -64,6 +64,31 @@ export async function addWorktree(
 	}
 }
 
+/** Removes the worktree `folder` is in and its branch, seen from `from`; answers git's error, if any. */
+export async function removeWorktree(
+	env: ExecutionEnv,
+	from: string,
+	folder: string,
+	context: Context,
+): Promise<string | undefined> {
+	const repository = await repositoryAt(env, folder, context);
+
+	if (repository === undefined) {
+		return `${folder} is in no git repository`;
+	}
+
+	const branch = (await git(env, folder, ["branch", "--show-current"], context)).out.trim();
+	const removed = await git(env, from, ["worktree", "remove", repository.top], context);
+
+	if (!removed.ok) {
+		return removed.out.trim();
+	}
+
+	const { ok, out } = await git(env, from, ["branch", "-d", branch], context);
+
+	return ok ? undefined : out.trim();
+}
+
 async function commonConfig(env: ExecutionEnv, top: string, context: Context): Promise<string> {
 	const { out } = await git(env, top, ["rev-parse", "--path-format=absolute", "--git-common-dir"], context);
 

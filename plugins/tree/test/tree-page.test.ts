@@ -158,6 +158,16 @@ it("keeps the copy of a private session private", { skip: BROWSER_SKIP }, async 
 	assert.deepEqual(server.errors, []);
 });
 
+it("says why no session opens for someone who may only edit this one", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server, as } = await chat("Ada");
+	await letEdit(server, await shownWorkspace(browser), as);
+	await openTree(browser);
+	await pick(browser, "Go with Postgres", "session");
+	await reads(browser, "[data-tree-form]", "You can't start sessions in this project.");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
 it("shows the tree to someone who may only read, with nothing to press", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await chat("Ada");
 	await openTree(browser);
@@ -242,6 +252,13 @@ async function say(browser: Browser, text: string, answer: string): Promise<void
 
 const shownWorkspace = async (browser: Browser): Promise<WorkspaceId> =>
 	(await browser.evaluate<string>("location.pathname")).split("/").at(-1) as WorkspaceId;
+
+async function letEdit(server: TestServer, workspace: WorkspaceId, as: OpenedPage["as"]): Promise<void> {
+	await (await server.client(await owner(server, context), context)).root(async (ctx) => {
+		const share = withTicks(await ctx.get(Workspace, { workspace }), "share");
+		await share?.setRole({ party: { kind: "person", person: as.person }, role: "editor" }, ctx);
+	}, context);
+}
 
 async function openTree(browser: Browser): Promise<void> {
 	await browser.click('button[aria-label="Add a view"]');
