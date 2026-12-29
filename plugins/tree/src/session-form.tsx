@@ -41,12 +41,11 @@ export function SessionForm({ chat: { session, main, held }, node, onClose }: Se
 			: undefined;
 
 	const make = async (context: Context): Promise<WorkspaceId | undefined> => {
-		if (makes === undefined || running === undefined || read === undefined) {
+		if (place.kind !== "ready" || makes === undefined || running === undefined || read === undefined) {
 			return undefined;
 		}
 
 		const { conversation } = node.branch;
-		const { entries } = await read.copy({ conversation, turn: node.turn.entry }, context);
 
 		const worktree = wantsWorktree
 			? await held.can.configure?.addWorktree({ conversation: main, name }, context)
@@ -63,10 +62,30 @@ export function SessionForm({ chat: { session, main, held }, node, onClose }: Se
 			context,
 		);
 
-		await host.root(async (ctx) => {
-			const made = withTicks(await ctx.get(Tree, { session: sessionOf(workspace) }), "configure");
-			await made?.fill({ entries, ...(worktree === undefined ? {} : { worktree: worktree.folder }) }, ctx);
-		}, context);
+		try {
+			await host.root(async (ctx) => {
+				const made = withTicks(await ctx.get(Tree, { session: sessionOf(workspace) }), "configure");
+
+				if (made === undefined) {
+					throw new Error(t("notCopied"));
+				}
+
+				for (let start = 0, last = false; !last; ) {
+					const piece = await read.copy({ conversation, turn: node.turn.entry, start }, ctx);
+
+					await made.fill(
+						{ start, ...piece, ...(worktree === undefined ? {} : { worktree: worktree.folder }) },
+						ctx,
+					);
+
+					start += piece.text.length;
+					last = piece.last;
+				}
+			}, context);
+		} catch (error) {
+			await place.held.can.move?.removeWorkspace({ workspace }, context);
+			throw error;
+		}
 
 		return workspace;
 	};

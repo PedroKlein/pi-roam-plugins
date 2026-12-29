@@ -58,6 +58,7 @@ export const messages = treePlugin.messages({
 		ownWorktree: "Give it its own worktree",
 		ownWorktreeHint: "Both can work at once without touching each other’s files. Starts from the last commit.",
 		create: "Open session",
+		notCopied: "You can't write in the new session, so the chat wasn't copied.",
 		moved: (folder: string) => `Copied from another session. This one works in ${folder}.`,
 	},
 });

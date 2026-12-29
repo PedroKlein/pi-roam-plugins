@@ -1,6 +1,7 @@
 // The tree as a person meets it in a full page: a branch from under an answer and back, a message sent again from the
 // tree on a phone, and what someone sees who may only read.
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { afterEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -105,6 +106,23 @@ it("finds a message of a branch the chat left, and folds that branch away", { sk
 	assert.deepEqual(await rows(browser, 2), ["Postgres or Redis?", "Try Redis"]);
 });
 
+it("opens a chat longer than a page may send at once as a new session", { skip: BROWSER_SKIP }, async () => {
+	const long = Array.from({ length: 13 }, () => randomBytes(75_000).toString("base64"));
+	const { browser, server } = await chat(undefined, ["Postgres or Redis?", ...long, "Go with Postgres"]);
+	const before = await browser.evaluate<string>("location.pathname");
+	await openTree(browser);
+	await pick(browser, "Go with Postgres", "session");
+	await press(browser, "Open session");
+
+	await browser.wait(
+		`!document.querySelector("[data-tree-form]") && !location.pathname.startsWith(${JSON.stringify(before)})`,
+	);
+
+	await reads(browser, "body", "Second answer.");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
 it("shows the tree to someone who may only read, with nothing to press", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await chat("Ada");
 	await openTree(browser);
@@ -121,8 +139,8 @@ it("shows the tree to someone who may only read, with nothing to press", { skip:
 	assert.deepEqual(server.errors, []);
 });
 
-/** A page on a session that heard two messages, signed in as its owner or as `reader`, who may only read it. */
-async function chat(reader?: string): Promise<OpenedPage> {
+/** A page on a session that heard `sent`, signed in as its owner or as `reader`, who may only read it. */
+async function chat(reader?: string, sent = ["Postgres or Redis?", "Go with Postgres"]): Promise<OpenedPage> {
 	const as = async (server: TestServer) =>
 		reader === undefined ? owner(server, context) : person(server, { name: reader }, context);
 
@@ -164,7 +182,7 @@ async function chat(reader?: string): Promise<OpenedPage> {
 		}, context);
 	}
 
-	for (const text of ["Postgres or Redis?", "Go with Postgres"]) {
+	for (const text of sent) {
 		await server.host.root(async (ctx) => {
 			await (await ctx.get(SessionControl, { session })).send(
 				{ text, author: { ...by, name: boss.name }, requestId: uuidv7() },
