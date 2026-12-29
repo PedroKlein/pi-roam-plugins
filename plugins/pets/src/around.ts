@@ -17,7 +17,8 @@ import { Mine, type Owned, Sessions } from "../contract.ts";
 import { type Ended, Runs } from "./runs.ts";
 import { FIRST } from "./starters.ts";
 
-const PETS = ["pets"] as const;
+const PETS = ["pets", "isNew"] as const;
+const AWAY = ["away"] as const;
 const LIST = ["list"] as const;
 const REVISION = ["revision"] as const;
 const ASKED_MAX = 20;
@@ -45,10 +46,19 @@ export function useMine(): MyPets | undefined {
 		return undefined;
 	}
 
-	const { pets } = hold.held.data;
+	const { pets, isNew } = hold.held.data;
 
-	return { pets: pets.length === 0 ? [STARTER] : pets, isNew: pets.length === 0, send: hold.held.plain };
+	return { pets: isNew ? [STARTER] : pets, isNew, send: hold.held.plain };
 }
+
+/** The pets the person put away. */
+export function useAway(): readonly Owned[] {
+	const hold = useHeld(Mine, {}, AWAY);
+
+	return hold.kind === "ready" ? hold.held.data.away : NOBODY;
+}
+
+const NOBODY: readonly Owned[] = [];
 
 export interface PlaceHere {
 	readonly place: WorkspaceId;
@@ -112,6 +122,13 @@ export function useAsked(): readonly RequestView[] {
 
 		return rows.filter(isElsewhere).sort((a, b) => a.raisedAt - b.raisedAt);
 	}, [rows, shown]);
+}
+
+/** The place the page shows, or that of the session it shows. */
+export function usePlaceHere(): WorkspaceId | undefined {
+	const shown = useShown();
+
+	return useSessions()?.find(({ row }) => row === shown)?.parent ?? (shown === "inbox" ? undefined : shown);
 }
 
 /** The workspace the page shows, or the Inbox. */

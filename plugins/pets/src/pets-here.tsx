@@ -5,29 +5,20 @@ import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { useAction, useCommand, useHeld, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import {
-	AsleepUntil,
-	Failed,
-	Finished,
-	Free,
-	type FreeTime,
-	type Owned,
-	type Post,
-	Posts,
-	Questions,
-	Size,
-	Thinks,
-	type Way,
-} from "../contract.ts";
+import { AsleepUntil, type FreeTime, type Owned, type Post, Posts, Size, type Way } from "../contract.ts";
 import { type MyPets, useAsked, useEnded, useMine, usePlaces, useSessions, useShown } from "./around.ts";
+import type { Someone } from "./brain-here.ts";
 import { keeperOf } from "./care.ts";
 import { CallOver, SendHome } from "./commands.ts";
 import { useMeeting, Visitors } from "./meeting.tsx";
 import { useMemories } from "./memory.ts";
 import { isSame, TRICKS_MAX, type Trick } from "./pet.ts";
+import { usePosts } from "./posts.ts";
+import { quietEnds } from "./quiet.ts";
 import { type Errand, Resident, type ResidentProps } from "./resident.tsx";
 import { type Freedom, useTypingSense } from "./routine.ts";
 import { type Ended, isWorking } from "./runs.ts";
+import { type Behaviour, useBehaviour, useSetups } from "./setups.ts";
 import { spotsOf } from "./spots.ts";
 import { useTalking } from "./talking.ts";
 import { type Grounds, useGrounds } from "./walk.ts";
@@ -74,20 +65,16 @@ function Residents(props: {
 	const asked = useAsked();
 	const { ended, told, promise } = useEnded(rows);
 	const spots = useMemo(() => spotsOf(rows ?? [], places), [rows, places]);
-	const [questions] = usePreference(Questions);
-	const [finished] = usePreference(Finished);
-	const [failed] = usePreference(Failed);
-	const [free] = usePreference(Free);
-	const [size] = usePreference(Size);
+	const [visitorSize] = usePreference(Size);
+	const setups = useSetups();
+	const behaviour = useBehaviour();
+	const behaviourOf = (id: string) => behaviour(setups.of(id));
 	const [napUntil, setNapUntil] = useState(0);
 	const isNapping = useBefore(napUntil);
-	const waiting = questions === "off" || isAsleep ? NONE : asked;
 	/** The pet everyone starts with, once it is kept: it goes on living where it is. */
 	const [keptId, setKept] = useState<string>();
-	const [open, setOpen] = useOpenNote(isNapping ? undefined : waiting.at(-1));
 	const meeting = useMeeting(pets, places, rows, isAsleep || grounds.box.name !== "box");
 
-	const [thinks] = usePreference(Thinks);
 	const [, setAsleepUntil] = usePreference(AsleepUntil);
 	const saving = useAction();
 	const shown = useShown();
@@ -95,15 +82,22 @@ function Residents(props: {
 
 	useTypingSense();
 
-	const { postOf, post, postAll } = props.posts;
+	const { of: postOf, change: changePosts, move: movePost } = props.posts;
 	const isNarrow = useNarrowViewport();
 
+	const sendAll = (change: Partial<Post>) => {
+		changePosts(
+			pets.map(({ id }) => id),
+			(before) => ({ ...before, ...change }),
+		);
+	};
+
 	useCommand(CallOver, () => {
-		postAll(pets, { over: true });
+		sendAll({ over: true });
 	});
 
 	useCommand(SendHome, () => {
-		postAll(pets, { over: false });
+		sendAll({ over: false });
 	});
 
 	const of = useMemo(() => {
@@ -117,16 +111,28 @@ function Residents(props: {
 		};
 	}, [pets, places, rows]);
 
-	const wayOfEnded = (one: Ended) => (one.failed === undefined ? finished : failed);
+	const isAsleepNow = (id: string) => isAsleep || behaviourOf(id).isQuiet;
+
+	const waiting = asked.filter(({ workspace }) => {
+		const keeper = of(workspace);
+
+		return keeper !== undefined && !isAsleepNow(keeper) && behaviourOf(keeper).questions !== "off";
+	});
+
+	const [open, setOpen] = useOpenNote(isNapping ? undefined : waiting.at(-1));
+
+	const wayOfEnded = (one: Ended, { finished, failed }: Behaviour) => (one.failed === undefined ? finished : failed);
 
 	const errandOf = ({ id }: Owned): Errand => {
-		if (isAsleep) {
+		if (isAsleepNow(id)) {
 			return { kind: "asleep" };
 		}
 
 		const own = waiting.filter(({ workspace }) => of(workspace) === id);
 
-		const news = ended.find((one) => of(one.session) === id && (one.isPromised || wayOfEnded(one) !== "off"));
+		const news = ended.find(
+			(one) => of(one.session) === id && (one.isPromised || wayOfEnded(one, behaviourOf(id)) !== "off"),
+		);
 
 		const working = (rows ?? []).filter((row) => isWorking(row) && of(row.row as WorkspaceId) === id);
 
@@ -153,18 +159,18 @@ function Residents(props: {
 		return open.pet === keyOf(id) ? "pressed" : undefined;
 	};
 
-	const wayOf = (errand: Errand): Way => {
+	const wayOf = (errand: Errand, how: Behaviour): Way => {
 		switch (errand.kind) {
 			case "ask":
 			case "nap":
-				return questions;
+				return how.questions;
 			case "told":
-				return wayOfEnded(errand.ended) === "off" ? "home" : wayOfEnded(errand.ended);
+				return wayOfEnded(errand.ended, how) === "off" ? "home" : wayOfEnded(errand.ended, how);
 			case "meet":
 				return "over";
 			case "work":
 			case "free":
-				return free === "hide" ? "off" : "home";
+				return how.free === "hide" ? "off" : "home";
 			case "asleep":
 				return "home";
 		}
@@ -173,13 +179,14 @@ function Residents(props: {
 	const all = pets
 		.map((owned) => {
 			const errand = errandOf(owned);
-			const way = wayOf(errand);
+			const how = behaviourOf(owned.id);
+			const way = wayOf(errand, how);
 			// A question is never lost with a folded sidebar.
 			const isCalled = !isNarrow && way !== "off" && postOf(owned.id).over;
 			const isLost = way === "home" && errand.kind === "ask" && grounds.rail === undefined;
 			const isOver = way === "over" || isCalled || isLost;
 
-			return { owned, errand, isOver, isShown: way !== "off" && (isOver || grounds.rail !== undefined) };
+			return { owned, errand, how, isOver, isShown: way !== "off" && (isOver || grounds.rail !== undefined) };
 		})
 		.filter(({ isShown }) => isShown)
 		.sort((a, b) => PRESSING.indexOf(a.errand.kind) - PRESSING.indexOf(b.errand.kind))
@@ -204,22 +211,37 @@ function Residents(props: {
 
 		if (kept !== id) {
 			setKept(kept);
-			post(kept, { ...postOf(id), pet: kept });
+			movePost(id, kept);
 			memories.move(id, kept);
 		}
+	};
+
+	const someoneOf = ({ id, pet }: Owned, { model, language }: Behaviour): Someone => ({
+		pet,
+		memory: memories.toldOf(id),
+		model,
+		language,
+	});
+
+	const wake = (id: string) => {
+		setups.change([id], (before) =>
+			before.quiet === undefined || !behaviourOf(id).isQuiet
+				? before
+				: { ...before, awakeUntil: quietEnds(before.quiet, Date.now()) },
+		);
 	};
 
 	const tricksWithout = ({ pet }: Owned, trick: string) => (pet.tricks ?? []).filter(({ name }) => name !== trick);
 
 	return (
 		<div data-pets="">
-			{all.map(({ owned, errand, isOver }) => (
+			{all.map(({ owned, errand, how, isOver }) => (
 				<Resident
 					errand={errand}
 					grounds={grounds}
 					isOver={isOver}
 					key={keyOf(owned.id)}
-					freedom={freedomOf(free, postOf(owned.id))}
+					freedom={freedomOf(how.free, postOf(owned.id))}
 					onLater={() => {
 						setNapUntil(Date.now() + LATER_MS);
 						setOpen(undefined);
@@ -232,7 +254,7 @@ function Residents(props: {
 						}
 					}}
 					onPost={(change) => {
-						post(owned.id, change);
+						changePosts([owned.id], (before) => ({ ...before, ...change }));
 					}}
 					onLearn={(trick) => {
 						keepTricks(owned, [...tricksWithout(owned, trick.name), trick].slice(-TRICKS_MAX));
@@ -251,18 +273,25 @@ function Residents(props: {
 								...visit,
 								isTold,
 								pair: [owned, host.owned],
-								memoryOf: memories.toldOf,
+								cast: [someoneOf(owned, how), someoneOf(host.owned, host.how)],
 								onTalked: (talk) => {
 									memories.talked([owned.id, id], talk);
 								},
-								thinksIn: isTold || thinks ? thinksIn : undefined,
+								thinksIn: isTold || how.musesEvery !== undefined ? thinksIn : undefined,
 							});
 						}
 					}}
 					company={all
-						.filter((one) => one.owned.id !== owned.id && one.isOver === isOver && isAtEase(one.errand))
+						.filter(
+							(one) =>
+								one.owned.id !== owned.id &&
+								one.isOver === isOver &&
+								isAtEase(one.errand) &&
+								!one.how.isSilent &&
+								!how.isSilent,
+						)
 						.map((one) => one.owned.pet.name)}
-					memory={memories.toldOf(owned.id)}
+					someone={someoneOf(owned, how)}
 					onRemember={(text) => {
 						memories.remember(owned.id, text);
 					}}
@@ -277,6 +306,10 @@ function Residents(props: {
 					others={all.filter((one) => one.owned.id !== owned.id).map((one) => one.owned.pet)}
 					visits={visits[owned.id] ?? 0}
 					onSleep={(ms) => {
+						if (ms === 0) {
+							wake(owned.id);
+						}
+
 						void saving.overlap(async (ctx) => setAsleepUntil(ms === 0 ? 0 : Date.now() + ms, ctx));
 					}}
 					onTold={told}
@@ -286,14 +319,15 @@ function Residents(props: {
 					open={noteOf(owned.id)}
 					owned={owned}
 					post={isNarrow ? undefined : postOf(owned.id)}
-					scale={SCALES[size]}
+					scale={SCALES[how.size]}
 					thinksIn={thinksIn}
-					thinks={thinks}
+					isSilent={how.isSilent}
+					musesEvery={how.musesEvery}
 					watched={here !== undefined && of(here.row as WorkspaceId) === owned.id ? here : undefined}
 					{...rowOf(owned, isOver)}
 				/>
 			))}
-			<Visitors grounds={grounds} scale={SCALES[size]} visitors={meeting.visitors} />
+			<Visitors grounds={grounds} scale={SCALES[visitorSize]} visitors={meeting.visitors} />
 		</div>
 	);
 }
@@ -309,43 +343,6 @@ function freedomOf(free: FreeTime, { stays }: Post): Freedom {
 
 	return stays ? "stay" : free;
 }
-
-/** Where the person told each pet to be. */
-function usePosts() {
-	const [saved, save] = usePreference(Posts);
-	const saving = useAction();
-
-	const [own, setOwn] = useState<{ readonly posts: readonly Post[]; readonly over: readonly Post[] }>({
-		posts: saved,
-		over: saved,
-	});
-
-	// What was just said holds until it comes back saved.
-	const posts = own.over === saved ? own.posts : saved;
-	const postOf = (pet: string): Post => posts.find((one) => one.pet === pet) ?? { pet, over: false, stays: false };
-
-	const set = (changed: readonly Post[]) => {
-		const next = [...posts.filter(({ pet }) => !changed.some((one) => one.pet === pet)), ...changed].filter(
-			({ over, stays, at, without = [], busy }) =>
-				over || stays || at !== undefined || without.length > 0 || busy !== undefined,
-		);
-
-		setOwn({ posts: next, over: saved });
-		void saving.overlap(async (ctx) => save(next, ctx));
-	};
-
-	return {
-		postOf,
-		post: (pet: string, change: Partial<Post>) => {
-			set([{ ...postOf(pet), ...change }]);
-		},
-		postAll: (pets: readonly Owned[], change: Partial<Post>) => {
-			set(pets.map(({ id }) => ({ ...postOf(id), ...change })));
-		},
-	};
-}
-
-const NONE: readonly RequestView[] = [];
 
 /** Which note is open: the one of a new question until it was seen, else the one somebody pressed. */
 function useOpenNote(newest: RequestView | undefined) {

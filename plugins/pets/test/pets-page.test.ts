@@ -438,6 +438,7 @@ it("remembers what it is told, until somebody deletes it", { skip: BROWSER_SKIP 
 	await setTimeout(1000);
 	await browser.call("Page.reload");
 	await openPets();
+	await press("Settings", "[data-owned=Pip]");
 	await browser.wait(`document.querySelector("[data-pet-memory] summary")?.innerText === "Pip remembers 2 things"`);
 	await browser.click("[data-pet-memory] summary");
 
@@ -754,12 +755,150 @@ it("keeps, shares, places and lets go of pets on their page", { skip: BROWSER_SK
 	await browser.wait(`document.querySelector("[data-pet-preview=Wisp]")`);
 	await browser.click("[data-pet-keep]");
 	await browser.wait(`document.querySelector("[data-owned=Wisp]")?.innerText.includes("only keeps you company")`);
-	await press("Let go", "[data-owned=Brew]");
-	await browser.wait(`!document.querySelector("[data-owned=Brew]")`);
+	await press("Settings", "[data-owned=Brew]");
+	await press("Let go for good", "[data-pet-settings]");
+	await press("Yes, Brew is gone for good", "[data-pet-settings]");
+	await browser.wait(`document.querySelector("[data-owned=Wisp]") && !document.querySelector("[data-owned=Brew]")`);
 
 	await browser.evaluate(`document.querySelector("[data-pet-paste]").select()`);
 	await browser.call("Input.insertText", { text: "hello" });
 	await browser.wait(`document.querySelector("[data-pets-page]").innerText.includes("There is no pet in it")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("puts a pet away with all it is, and brings it back", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await openPets();
+	await press("Put away", "[data-owned=Pip]");
+	await browser.wait(`document.querySelector("[data-pets-away] [data-owned=Pip]")`);
+	await browser.wait(`!document.querySelector("[data-pet]")`);
+	await browser.wait(`document.querySelector("[data-pets-page]").innerText.includes("Nobody is here")`);
+	await browser.screenshot(join(SHOTS, "pets-away.png"));
+	await press("Bring back", "[data-owned=Pip]");
+	await browser.wait(`document.querySelector("[data-pet=Pip]") && !document.querySelector("[data-pets-away]")`);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("lets somebody set up one pet, and leaves the others as they are", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server, as } = await at(DESKTOP);
+	const trick = { name: "whistle", says: "Fweet!", steps: [{ ms: 1500, mood: "done" as const }] };
+
+	await (await server.client(as, context)).root(async (ctx) => {
+		const pets = await ctx.get(Mine, {});
+		await pets.keep({ id: "one", pet: { ...FIRST, name: "Bolt", tricks: [trick] }, place: null }, ctx);
+		await pets.keep({ id: "two", pet: FIRST, place: here.setup }, ctx);
+	}, context);
+
+	await openPets();
+	await press("Settings", "[data-owned=Bolt]");
+	await browser.wait(`document.querySelector("[data-pet-settings=Bolt]")`);
+	await browser.type("[data-pet-settings] textarea", "Grumpy before noon.");
+	await mine((pets) => pets[0]?.character === "Grumpy before noon.");
+	await browser.type("[data-pet-settings] input", "y");
+	await choose("Questions", "Off");
+	await choose("Size", "Large");
+	await choose("Where it lives", "The message box");
+	await press("Rename whistle", "[data-pet-settings]");
+	await browser.type("[data-trick-row=whistle] input", "d");
+	await browser.enter();
+
+	const [bolt] = await mine((pets) => pets[0]?.tricks?.[0]?.name === "whistled");
+	assert.equal(bolt?.name, "Bolty");
+	assert.equal(bolt.character, "Grumpy before noon.");
+	await press("Try whistled", "[data-pet-settings]");
+	await browser.wait(`document.querySelector("[data-pet-settings] [data-trick=whistled]")`);
+	await browser.wait(`!document.querySelector("[data-pet-settings] [data-trick=whistled]")`);
+	await press("Forget whistled", "[data-pet-settings]");
+	await mine((pets) => pets[0]?.tricks?.length === 0);
+
+	await browser.wait(`document.querySelector("[data-pet=Bolty]")?.dataset.goal === "box"`);
+
+	const wide = async (pet: string) =>
+		browser.evaluate<number>(`document.querySelector("[data-pet=${pet}]").offsetWidth`);
+
+	assert.equal(await wide("Bolty"), ((await wide("Pip")) * 4) / 3);
+
+	await press("Close");
+	await here.ask(await here.sessionIn(here.shop, "Shop work"), "Red or blue?", ["Red", "Blue"]);
+	await here.ask(await here.sessionIn(here.setup, "Setup work"), "Vim or Zed?", ["Vim", "Zed"]);
+	await noteSays("Vim or Zed?");
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet=Bolty]").dataset.doing`), "free");
+	assert.deepEqual(browser.errors, []);
+});
+
+it("uses the models chosen for a pet", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await openPets();
+	await press("Settings", "[data-owned=Pip]");
+	await choose("To talk and play", "One I choose");
+	await chooseModel("faux-thinking");
+	await browser.screenshot(join(SHOTS, "pets-settings.png"));
+	await press("‹ All pets");
+	await browser.wait(`document.querySelector("[data-owned=Pip]").innerText.includes("faux-thinking")`);
+
+	await press("Settings", "[data-owned=Pip]");
+	await choose("To talk and play", "The session's own model");
+	await choose("To draw it", "One I choose");
+	await chooseModel("faux-thinking");
+	await press("Change its look", "[data-pet-settings]");
+	await browser.type("[data-pet-settings] [data-pet-describe]", "a hat");
+	await browser.click("[data-pet-settings] [data-pet-hatch]");
+
+	await browser.wait(
+		`!document.querySelector("[data-pet-settings]") && document.body.innerText.includes("faux-thinking")`,
+	);
+
+	assert.deepEqual(browser.errors, []);
+});
+
+it("says nothing by itself when it is to be silent", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await keep(STARTERS[0], null);
+	await keep(STARTERS[2], here.setup);
+	await openPets();
+	await press("Settings", "[data-owned=Bolt]");
+	await choose("How much it talks", "Silent");
+	await press("Close");
+
+	await browser.evaluate(`{
+		${ALWAYS_TALKS}
+		window.said = new Set();
+		setInterval(() => {
+			for (const pet of document.querySelectorAll("[data-pet]")) {
+				if (pet.querySelector("p")?.innerText) window.said.add(pet.dataset.pet);
+			}
+		}, 50);
+	}`);
+
+	await browser.wait(`window.said.has("Pip")`);
+	await setTimeout(8000);
+	assert.deepEqual(await browser.evaluate(`[...window.said]`), ["Pip"]);
+	assert.deepEqual(browser.errors, []);
+});
+
+it("sleeps in its quiet hours, until somebody wakes it", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await at(DESKTOP);
+	await openPets();
+	await press("Settings", "[data-owned=Pip]");
+	await browser.wait(`document.querySelector("[data-pet-quiet=from]")`);
+
+	const set = async (which: string, hours: number) =>
+		browser.evaluate(`{
+			const input = document.querySelector("[data-pet-quiet=${which}]");
+			const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+			set.call(input, String((new Date().getHours() + ${String(hours + 24)}) % 24).padStart(2, "0") + ":00");
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		}`);
+
+	await set("from", -1);
+	await set("to", 3);
+	await browser.wait(`document.querySelector("[data-pet=Pip]").dataset.doing === "asleep"`);
+	await press("Close");
+	await here.ask(await here.sessionIn(here.shop, "Shop work"), "Red or blue?", ["Red", "Blue"]);
+	assert.equal(await waiting(), 1);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-pet=Pip]").dataset.doing`), "asleep");
+	await order("wake up");
+	await noteSays("Red or blue?");
 	assert.deepEqual(browser.errors, []);
 });
 
@@ -794,7 +933,9 @@ it("takes a Codex pet from its two files, and copies one to share", { skip: BROW
 	assert.equal(blocky.about, "A block.");
 
 	await browser.evaluate(`navigator.clipboard.writeText = async (text) => { window.copied = text; }`);
-	await browser.click('[aria-label="Copy Blocky to share"]');
+	await press("Settings", "[data-owned=Blocky]");
+	await press("Copy Blocky to share", "[data-pet-settings]");
+	await browser.wait("window.copied");
 	assert.deepEqual(await browser.evaluate(`JSON.parse(window.copied)`), blocky);
 	assert.deepEqual(browser.errors, []);
 });
@@ -922,6 +1063,29 @@ async function press(label: string, inside = "body"): Promise<void> {
 	const found = `[...document.querySelectorAll(${JSON.stringify(`${inside} button, ${inside} a`)})].find((e) => e.checkVisibility() && (e.innerText.trim() === ${JSON.stringify(label)} || e.ariaLabel === ${JSON.stringify(label)}))`;
 	await here.browser.wait(found);
 	await here.browser.evaluate(`${found}.click()`);
+}
+
+/** Picks `option` in the row called `label` of a pet's settings. */
+async function choose(label: string, option: string): Promise<void> {
+	const { browser } = here;
+	const row = `[...document.querySelectorAll("[data-pet-settings] button")].find((e) => e.innerText.startsWith(${JSON.stringify(label)}))`;
+	await browser.wait(row);
+	await browser.evaluate(`${row}.scrollIntoView({ block: "center" })`);
+	await browser.evaluate(`${row}.click()`);
+	const found = `[...document.querySelectorAll('[role^=menuitem], [role=option]')].find((e) => e.checkVisibility() && e.innerText.trim() === ${JSON.stringify(option)})`;
+	await browser.wait(found);
+	await browser.evaluate(`${found}.click()`);
+	await browser.wait(`${row}.innerText.includes(${JSON.stringify(option)})`);
+}
+
+/** Picks a model in the list of the row that asks for one. */
+async function chooseModel(model: string): Promise<void> {
+	const { browser } = here;
+	await browser.click("[data-pet-settings] [data-providers-picker=pick]");
+	const found = `[...document.querySelectorAll("[role=option], [role^=menuitem]")].find((e) => e.checkVisibility() && e.innerText.includes(${JSON.stringify(model)}))`;
+	await browser.wait(found);
+	await browser.evaluate(`${found}.click()`);
+	await browser.wait(`document.querySelector("[data-pet-settings]").innerText.includes(${JSON.stringify(model)})`);
 }
 
 /** Presses the pet and tells it something. */

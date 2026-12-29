@@ -32,6 +32,7 @@ animates it. This is a whole one:
 | `pet` | `1`, the version of this format. |
 | `name`, `about` | Up to 40 and 200 characters. |
 | `nature` | What it is like: `lively`, `curious`, `friendly` and `sleepy`, each from 0 to 10, 5 without. Optional. |
+| `character` | How it talks and behaves, up to 500 characters, for the model that plays it. Optional. |
 | `says` | What it says: `calm`, `work`, `ask`, `done`, `failed`, and when it is `poked` or `petted`. Up to 12 lines of 80 characters each. Optional. |
 | `size` | Width and height of its grid, up to 64 each. About 20 by 20 suits the others. |
 | `colours` | Up to 32, each with a `key` of one character and a `hex`. |

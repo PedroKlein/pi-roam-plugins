@@ -4,7 +4,7 @@ import { uuidv7 } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
 import type { Owned } from "../contract.ts";
-import { useMine } from "./around.ts";
+import { useAway, useMine } from "./around.ts";
 import type { Mood, Pet } from "./pet.ts";
 import styles from "./pets-page.module.css";
 import { Sprite } from "./sprite.tsx";
@@ -24,7 +24,8 @@ export function Preview({ pet, children }: { readonly pet: Pet; readonly childre
 	const mine = useMine();
 	const keeping = useAction();
 	const [kept, setKept] = useState<Pet>();
-	const own = mine === undefined || mine.isNew ? [] : mine.pets;
+	const away = useAway();
+	const own = mine === undefined || mine.isNew ? [] : [...mine.pets, ...away];
 	const before = own.length === 1 ? own[0] : own.find((one) => one.pet.name === pet.name);
 
 	const keep = async (inPlaceOf?: Owned) => {

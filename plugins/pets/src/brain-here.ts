@@ -1,23 +1,33 @@
 // The way from the page to the model that thinks for the pets: the one of the session on screen, else of the last used.
 import { type SelectionRow, sessionOf, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import { useAction, useHost } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useEffectEvent, useState } from "react";
-import { type Answer, type Banter, Brain, type Heard, type Met, type Thought } from "../contract.ts";
+import { type Answer, type Banter, Brain, type Heard, type Language, type Met, type Thought } from "../contract.ts";
 import type { Pet } from "./pet.ts";
 import { trickNames } from "./tricks.ts";
 
 const LOOK_MS = 5000;
 /** A model gives up by itself a little earlier. */
 const PATIENCE_MS = 25_000;
-const MUSE_MS = 6 * 60_000;
 const STALE_MS = 20 * 60_000;
 const DRAWING_MAX = 40_000;
 
-/** A pet with what it remembers. */
+const SPOKEN: Record<Language, string> = {
+	pt: "Brazilian Portuguese",
+	en: "English",
+	es: "Spanish",
+	de: "German",
+	fr: "French",
+};
+
+/** A pet with what it remembers, and how it was set up. */
 export interface Someone {
 	readonly pet: Pet;
 	readonly memory: readonly string[];
+	readonly model: ModelChoice | undefined;
+	readonly language: Language | undefined;
 }
 
 type ToldMet = Omit<Met, "pets"> & { readonly pets: readonly [Someone, Someone] };
@@ -50,7 +60,13 @@ export function useHear(): {
 					const brain = withTicks(await ctx.get(Brain, { session: sessionOf(session) }), "send");
 
 					return brain?.hear(
-						{ ...heard, pet: selfOf(someone), tricks: [...trickNames(pet)], ...drawingOf(pet) },
+						{
+							...heard,
+							...playedBy(someone),
+							pet: selfOf(someone),
+							tricks: [...trickNames(pet)],
+							...drawingOf(pet),
+						},
 						ctx,
 					);
 				}, context),
@@ -78,7 +94,7 @@ export function useBanter(): (session: WorkspaceId, met: ToldMet) => Promise<rea
 			host.root(async (ctx) => {
 				const brain = withTicks(await ctx.get(Brain, { session: sessionOf(session) }), "send");
 
-				return brain?.banter({ ...met, pets: pets.map(selfOf) }, ctx);
+				return brain?.banter({ ...met, ...playedBy(pets[0]), pets: pets.map(selfOf) }, ctx);
 			}, context),
 		);
 
@@ -86,11 +102,12 @@ export function useBanter(): (session: WorkspaceId, met: ToldMet) => Promise<rea
 	};
 }
 
-/** What a pet could say about the session on screen, asked for only after something happened there. */
+/** What a pet could say about the session on screen, asked for after something happened there, at most `every` so many ms. */
 export function useThoughts(
 	someone: Someone,
 	shown: SelectionRow | undefined,
 	sceneNow: () => string,
+	every: number,
 ): {
 	readonly hasThought: boolean;
 	readonly takeThought: () => Thought | undefined;
@@ -114,7 +131,7 @@ export function useThoughts(
 			session === undefined ||
 			answeredAt === 0 ||
 			about === now ||
-			Date.now() - at < MUSE_MS ||
+			Date.now() - at < every ||
 			!document.hasFocus()
 		) {
 			return;
@@ -127,7 +144,7 @@ export function useThoughts(
 				host.root(async (ctx) => {
 					const brain = withTicks(await ctx.get(Brain, { session: sessionOf(session) }), "send");
 
-					return brain?.muse({ pet: selfOf(someone), scene: sceneNow() }, ctx);
+					return brain?.muse({ ...playedBy(someone), pet: selfOf(someone), scene: sceneNow() }, ctx);
 				}, context),
 			)
 			.then((done) => {
@@ -160,12 +177,24 @@ export function useThoughts(
 /** When and about what a model was last asked for thoughts, for all pets of this page. */
 let mused = { at: 0, about: "" };
 
-function selfOf({ pet: { name, about, nature, says }, memory }: Someone): Heard["pet"] {
+function playedBy({ model }: Someone): Pick<Heard, "model"> {
+	return model === undefined ? {} : { model };
+}
+
+function selfOf({ pet: { name, about, nature, character, says }, memory, language }: Someone): Heard["pet"] {
 	const lines = Object.values(says ?? {})
 		.flat()
 		.slice(0, 12);
 
-	return { name, about, lines, memory: [...memory], ...(nature === undefined ? {} : { nature }) };
+	return {
+		name,
+		about,
+		lines,
+		memory: [...memory],
+		...(nature === undefined ? {} : { nature }),
+		...(character === undefined ? {} : { character }),
+		...(language === undefined ? {} : { language: SPOKEN[language] }),
+	};
 }
 
 function drawingOf(pet: Pet): Pick<Heard, "drawing"> {

@@ -36,7 +36,7 @@ export const HATCHERY_INSTRUCTIONS =
 
 const FORMAT = `A pet is one JSON object. It is drawn pixel by pixel on a small grid and moves by itself.
 
-{ pet: 1, name, about, nature?, says?, size: [width, height], colours: [{ key, hex }], outline?, gait, plain?, parts: [...] }
+{ pet: 1, name, about, nature?, character?, says?, size: [width, height], colours: [{ key, hex }], outline?, gait, plain?, parts: [...] }
 
 - size: 8 to 64 each; around [20, 20] looks best and suits the others. x goes right, y goes down. The pet faces right.
 - colours: each has a key of one character and a hex such as "#f4a259". 5 to 9 colours: base, a darker shade for the
@@ -61,6 +61,7 @@ const FORMAT = `A pet is one JSON object. It is drawn pixel by pixel on a small 
   lines of up to 80 characters. Give it a character of its own: short, dry, funny, never about private things.
 
 - nature: { lively, curious, friendly, sleepy }, each 0 to 10: it decides what the pet does with its day.
+- character: how it talks and behaves, in a sentence or two, for the model that plays it.
 - tricks: leave them out; it learns those from its person. When you change a pet, keep the ones it has.
 
 Be bold: the silhouette alone should say what it is. Exaggerate what is typical (a teapot's spout, an octopus's arms),

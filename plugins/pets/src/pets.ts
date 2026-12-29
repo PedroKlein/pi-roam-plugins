@@ -1,6 +1,7 @@
 // The pets on the server: the ones people kept, and the ones agents drew for somebody to look at.
 import {
 	allow,
+	bool,
 	constant,
 	deny,
 	EpochMs,
@@ -19,6 +20,7 @@ import {
 	queries,
 	query,
 	str,
+	type Tx,
 	unknown,
 	uuidv7,
 	WorkspaceId,
@@ -31,6 +33,7 @@ import { Pet, problemsOf } from "./pet.ts";
 
 /** Each is looked at by every page of its person. */
 const PETS_MAX = 8;
+const AWAY_MAX = 12;
 const DRAWN_MAX = 500;
 const LOOKS_MAX = 20;
 
@@ -49,7 +52,8 @@ const DrawingsV1 = petsPlugin.table("drawings", {
 
 /** Any pet, which is checked before it is kept: what a pet can have grows without another version. */
 const AnyPet = json(unknown(), { version: 2, migrate: (first) => first });
-const Kept = evolveTable(KeptV1, (table) => table.json("pet", AnyPet));
+const KeptV2 = evolveTable(KeptV1, (table) => table.json("pet", AnyPet));
+const Kept = evolveTable(KeptV2, (table) => table.add("away", bool({ default: false })));
 const DrawingsV2 = evolveTable(DrawingsV1, (table) => table.json("pet", AnyPet));
 
 const Drawings = evolveTable(DrawingsV2, (table) =>
@@ -60,7 +64,7 @@ const PetStore = petsPlugin.local("pets", {
 	version: 1,
 	params: {},
 	members: {
-		kept: queries(obj({ id: str(), pet: Pet, place: opt(WorkspaceId), at: EpochMs }), {
+		kept: queries(obj({ id: str(), pet: Pet, place: opt(WorkspaceId), at: EpochMs, away: bool() }), {
 			of: obj({ person: PersonId }),
 			by: obj({ id: str() }),
 		}),
@@ -69,6 +73,7 @@ const PetStore = petsPlugin.local("pets", {
 			series: obj({ series: str() }),
 		}),
 		keep: method(obj({ person: PersonId, ...OWNED })),
+		putAway: method(obj({ person: PersonId, id: str(), isAway: bool() })),
 		letGo: method(obj({ person: PersonId, id: str() })),
 		/** `series` is the same for every look of one pet; empty for a pet on its own. */
 		draw: method(obj({ pet: Pet, series: str() }), str()),
@@ -81,6 +86,20 @@ export function servePets(host: FacetHost<PiRoamPrincipal>): void {
 		const kept = self.table(Kept);
 		const drawings = self.table(Drawings);
 		const of = ({ person }: { person: PersonId }) => query(Kept).where((row) => eq(row.person, person));
+
+		/** Refuses one more pet of `person` that is away, or here. */
+		const makeRoom = async (tx: Tx, person: PersonId, isAway: boolean) => {
+			const { items } = await tx.page(kept, of({ person }), PETS_MAX + AWAY_MAX);
+
+			if (items.filter(({ away }) => away === isAway).length >= (isAway ? AWAY_MAX : PETS_MAX)) {
+				throw invalid(
+					"args",
+					isAway
+						? `A person has at most ${String(AWAY_MAX)} pets put away.`
+						: `A person has at most ${String(PETS_MAX)} pets around. Put one away first.`,
+				);
+			}
+		};
 
 		return {
 			kept: self.queries(
@@ -109,16 +128,27 @@ export function servePets(host: FacetHost<PiRoamPrincipal>): void {
 						throw forbidden("It is somebody else's pet.");
 					}
 
-					if (before === undefined && (await tx.page(kept, of({ person }), PETS_MAX)).items.length >= PETS_MAX) {
-						throw invalid("args", `A person has at most ${String(PETS_MAX)} pets.`);
+					if (before === undefined) {
+						await makeRoom(tx, person, false);
 					}
 
-					const at = before?.at ?? epochNow();
-					tx.put(kept, { id, person, pet, at, ...(place === null ? {} : { place }) });
+					const { at = epochNow(), away = false } = before ?? {};
+					tx.put(kept, { id, person, pet, at, away, ...(place === null ? {} : { place }) });
 
 					return null;
 				}, ctx);
 			},
+			putAway: async ({ person, id, isAway }, ctx) =>
+				self.tx(async (tx) => {
+					const before = await tx.get(kept, { id });
+
+					if (before?.person === person && before.away !== isAway) {
+						await makeRoom(tx, person, isAway);
+						tx.put(kept, { ...before, away: isAway });
+					}
+
+					return null;
+				}, ctx),
 			letGo: async ({ person, id }, ctx) =>
 				self.tx(async (tx) => {
 					if ((await tx.get(kept, { id }))?.person === person) {
@@ -149,11 +179,21 @@ export function servePets(host: FacetHost<PiRoamPrincipal>): void {
 		Mine,
 		(_params, _principal, { person }, self) => {
 			const store = self.get(PetStore, {});
+			const kept = self.liveQuery(store.kept.of, { person }, { first: PETS_MAX + AWAY_MAX });
+
+			const those = (isAway: boolean) =>
+				self.derive([kept], ([{ rows }]) =>
+					rows
+						.filter(({ away }) => away === isAway)
+						.toSorted((a, b) => a.at - b.at)
+						.map(({ id, pet, place }) => ({ id, pet, place: place ?? null })),
+				);
 
 			return {
-				pets: self.derive([self.liveQuery(store.kept.of, { person }, { first: PETS_MAX })], ([{ rows }]) =>
-					rows.toSorted((a, b) => a.at - b.at).map(({ id, pet, place }) => ({ id, pet, place: place ?? null })),
-				),
+				pets: those(false),
+				away: those(true),
+				isNew: self.derive([kept], ([{ rows }]) => rows.length === 0),
+				putAway: async (which, ctx) => store.putAway({ person, ...which }, ctx),
 				keep: async (owned, ctx) => store.keep({ person, ...owned }, ctx),
 				letGo: async ({ id }, ctx) => store.letGo({ person, id }, ctx),
 			};

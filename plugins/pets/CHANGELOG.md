@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.0]
+
+- Put a pet away and bring it back. It keeps its look, memory, tricks and settings, and does nothing meanwhile.
+- Each pet has settings of its own: its name, how it talks and behaves, its nature, the models it talks and is drawn with,
+  its language, what it tells you and how, how much it talks, its size and where it lives. What you leave alone follows the
+  settings for all pets.
+- Quiet hours: a pet sleeps in them and brings nothing. "Wake up" wakes it until they end.
+- Look at the tricks a pet learned, and rename or delete them.
+- **Let go for good** asks once more before a pet is gone.
+
 ## [0.8.1]
 
 - While an agent draws a pet, there is one card, with the newest look. Arrows on it show the earlier ones, to keep one of

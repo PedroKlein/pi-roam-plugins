@@ -47,7 +47,8 @@
 	gap: 12px;
 }
 
-.page h2:not(.head h2) {
+.page section > h2,
+.page h3 {
 	margin: 0;
 	font-size: 1.125rem;
 	line-height: 1.5rem;
@@ -172,14 +173,19 @@
 }
 
 .ready button:focus-visible,
-.paste:focus-visible {
+.paste:focus-visible,
+.clock:focus-visible {
 	outline: 2px solid var(--semantic-color-focus-ring);
 }
 
 .paste {
 	flex: 1;
-	box-sizing: border-box;
 	min-inline-size: 180px;
+}
+
+.paste,
+.clock {
+	box-sizing: border-box;
 	min-block-size: 40px;
 	padding-inline: 12px;
 	border: 1px solid var(--semantic-color-border-secondary);
@@ -202,4 +208,99 @@
 	gap: 4px;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
+}
+
+.page .about h2 {
+	margin: 0;
+	font-size: 1.625rem;
+	line-height: 2rem;
+}
+
+.pair,
+.times,
+.foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 16px;
+}
+
+.pair > * {
+	flex: 1 1 240px;
+}
+
+.times,
+.foot {
+	align-items: center;
+}
+
+.times {
+	align-items: end;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.field > :first-child {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.check {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-block-size: 40px;
+}
+
+.traits {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+	gap: 14px 32px;
+}
+
+.trait {
+	display: grid;
+	grid-template-columns: 86px minmax(0, 1fr);
+	gap: 2px 12px;
+	align-items: center;
+}
+
+.trait input {
+	min-block-size: 24px;
+	margin: 0;
+	accent-color: var(--semantic-color-text-information);
+}
+
+.trait small {
+	display: flex;
+	grid-column: 2;
+	justify-content: space-between;
+}
+
+.tricks {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 8px;
+}
+
+.tricks li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 8px 4px 16px;
+}
+
+.tricks li + li,
+.foot {
+	border-top: 1px solid var(--semantic-color-border-secondary);
+}
+
+.foot {
+	padding-top: 16px;
 }
