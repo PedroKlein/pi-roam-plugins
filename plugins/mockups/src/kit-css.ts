@@ -37,6 +37,11 @@ small,.small{font-size:var(--text-s)}
 .line{height:1px;background:var(--line)}
 
 .app{display:grid;grid-template-columns:240px minmax(0,1fr);height:100vh;overflow:hidden}
+.app.with-details{grid-template-columns:220px minmax(0,1fr) 380px}
+.app.no-side{grid-template-columns:minmax(0,1fr) 420px}
+.details{display:flex;min-width:0;min-height:0;flex-direction:column;overflow:auto;border-left:1px solid var(--line);background:var(--surface)}
+.details>.panel-body{display:flex;flex:1 0 auto;flex-direction:column;gap:var(--s4)}
+.details>footer{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);border-top:1px solid var(--line)}
 .side{display:flex;flex-direction:column;gap:var(--s4);padding:var(--s3);border-right:1px solid var(--line);background:var(--sunken)}
 .brand{display:flex;align-items:center;gap:10px;height:36px;padding:0 var(--s2);font-weight:600}
 .logo{display:grid;flex:none;width:26px;height:26px;place-items:center;border-radius:7px;background:var(--main);color:var(--on-main);font-size:13px;font-weight:700}
@@ -66,7 +71,7 @@ small,.small{font-size:var(--text-s)}
 .panel-body{padding:var(--s4)}
 .panel-foot{display:flex;align-items:center;gap:var(--s2);padding:var(--s3) var(--s4);border-top:1px solid var(--line);color:var(--ink-2);font-size:var(--text-s)}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:var(--control);padding:0 14px;border:1px solid var(--line-2);border-radius:var(--corner-s);background:var(--surface);box-shadow:var(--shadow-1);font-weight:500;white-space:nowrap;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:var(--control);padding:0 14px;border:1px solid var(--line-2);border-radius:var(--corner-s);background:var(--surface);box-shadow:var(--shadow-1);color:var(--ink);font-weight:500;white-space:nowrap;cursor:pointer}
 .btn:hover{background:var(--hover-solid)}
 .btn [data-icon]{width:16px;height:16px;margin-left:-2px}
 .btn.main{border-color:transparent;background:var(--main);color:var(--on-main);box-shadow:none}
@@ -124,7 +129,14 @@ input[type=checkbox].switch:checked::after{transform:translateX(7.5px)}
 .panel>.table:first-child th:last-child{border-top-right-radius:var(--corner)}
 .list>*{display:flex;align-items:center;gap:var(--s3);min-height:var(--list-row,56px);padding:var(--s2) var(--s4);border-bottom:1px solid var(--line)}
 .list>:last-child{border-bottom:0}
+.list>[aria-current]{background:var(--main-soft)}
+:is(.list>[aria-current],tr[aria-selected=true]) :is(.status,.tag){background:var(--surface)}
 .list .grow,.grow{flex:1;min-width:0}
+.board{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:var(--s4);align-items:start}
+.board>*{display:flex;min-width:0;flex-direction:column;gap:var(--s3)}
+.card{display:block;padding:var(--s3);border:1px solid var(--line);border-radius:var(--corner);background:var(--surface);box-shadow:var(--shadow-1)}
+.card[aria-current]{border-color:var(--main);box-shadow:0 0 0 1px var(--main)}
+.card>.row{flex-wrap:wrap;margin-top:10px;font-size:var(--text-s);white-space:nowrap}
 .pair{display:flex;justify-content:space-between;gap:var(--s4);padding:7px 0}
 .pair>:first-child{color:var(--ink-2)}
 .pair>:last-child{font-variant-numeric:tabular-nums;text-align:right}
@@ -147,6 +159,7 @@ input[type=checkbox].switch:checked::after{transform:translateX(7.5px)}
 .delta.good,.delta.bad{background:none}
 .delta [data-icon]{width:14px;height:14px}
 .avatar{--tone:215;display:grid;flex:none;width:30px;height:30px;place-items:center;border-radius:50%;background:oklch(.91 .045 var(--tone));color:oklch(.38 .08 var(--tone));font-size:11.5px;font-weight:600;letter-spacing:0}
+.avatar.small{width:24px;height:24px;font-size:11px}
 .avatar.large{width:44px;height:44px;font-size:15px}
 .avatar[data-tone="2"]{--tone:155}.avatar[data-tone="3"]{--tone:75}.avatar[data-tone="4"]{--tone:20}.avatar[data-tone="5"]{--tone:300}.avatar[data-tone="6"]{--tone:255}
 .avatars{display:flex}.avatars .avatar{box-shadow:0 0 0 2px var(--surface)}.avatars .avatar+.avatar{margin-left:-8px}

@@ -111,7 +111,8 @@ const SHELL: Parts[number] = {
 	name: "Page",
 	about:
 		"`.app` holds `.side` (with `.brand` and `.nav`) and `.main-col` (with `.top` and `.body`). In the body a " +
-		"`.page-head`, `.panel`s, `.stats`, a `.split`. The good screens show it whole.",
+		"`.page-head`, `.panel`s, `.stats`, a `.split`. `.app.with-details` adds a `.details` pane on the right for what is " +
+		"chosen; `.app.no-side` has that pane and no sidebar. The good screens show it whole.",
 	states: [],
 };
 
@@ -142,6 +143,17 @@ const SITE_SHELL: Parts[number] = {
 	states: [],
 };
 
-export const PARTS: Parts = [SHELL, BUTTON, FIELD, SWITCHES, STATUS, TABLE, CHART, WRONG];
+const BOARD: Parts[number] = {
+	name: "Board",
+	about: "Work that moves from step to step. A `.board` of columns with `.card`s; `aria-current` on the open one.",
+	states: [
+		{
+			label: "Cards",
+			html: `<div class="board"><section><h3>To check</h3><a href="#" class="card" aria-current="true"><div class="strong cut">Gazelle Orange C7</div><div class="small muted">Lights go out over bumps</div><div class="row"><span class="status warn">Friday</span></div></a></section><section><h3>Ready</h3><a href="#" class="card"><div class="strong cut">Koga Miyata</div><div class="small muted">Wheel trued</div></a></section></div>`,
+		},
+	],
+};
+
+export const PARTS: Parts = [SHELL, BUTTON, FIELD, SWITCHES, STATUS, TABLE, BOARD, CHART, WRONG];
 export const PHONE_PARTS: Parts = [PHONE_SHELL, BUTTON, GROUP, FIELD, SWITCHES, STATUS, CHART, WRONG];
 export const SITE_PARTS: Parts = [SITE_SHELL, BUTTON, FIELD, SWITCHES, STATUS, CHART, WRONG];

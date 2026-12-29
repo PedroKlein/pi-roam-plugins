@@ -137,8 +137,9 @@ it("lets Pi look at a screen and compare what was built", { skip: EYES_SKIP }, a
 			tool("mockup__make", { title: "Trailhead", style: "phone" }),
 			tool("mockup__screen", { screen: "pay", ...pay }),
 			`const seen = ${tool("mockup__see", { screen: "pay" })}`,
-			`const small = ${tool("mockup__screen", { screen: "small", title: "Small", width: 390, height: 300, html: '<p style="color:#bbb">Faint</p><i data-icon="nothing-like-it"></i>' })}`,
+			`const small = ${tool("mockup__screen", { screen: "small", title: "Small", width: 390, height: 300, html: '<p style="color:#bbb">Faint</p><b style="display:block;width:40px">45 min</b><i data-icon="nothing-like-it"></i>' })}`,
 			`const wrong = ${tool("mockup__see", { screen: "small" })}`,
+			'await tools.pedroklein__mockups__mockup__note({ screen: "small", text: wrong.wrong.join(", ") })',
 			`const checked = ${tool("mockup__check", { screen: "pay", url })}`,
 			"console.log(JSON.stringify({ seen: [seen.wrong, seen.image.data.length > 20000], wrong: wrong.wrong, checked: [checked.parts, checked.differ] }))",
 		),
@@ -146,6 +147,7 @@ it("lets Pi look at a screen and compare what was built", { skip: EYES_SKIP }, a
 	]);
 
 	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
+	await reads(browser, LARGE, '"45 min" breaks into 2 lines');
 	await press(browser, "Built");
 	await reads(browser, "[data-built]", "parts differ");
 	await browser.wait(`document.querySelector("[data-built] img")?.complete`);

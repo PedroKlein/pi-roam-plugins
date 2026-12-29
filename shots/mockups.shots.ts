@@ -211,6 +211,44 @@ it("a design system, and what was built beside its mockup", async (t) => {
 	await shot("built");
 });
 
+/** What the wall's 40 tiles have in common: a scripted answer holds 10,000 characters at most. */
+const AGAIN = [
+	'</b><span class="spacer"></span><span></span></span><span class="num v">',
+	'<small> MW</small></span><span class="progress"><span style="display:block;width:',
+	'%"></span></span></button><button data-name="',
+	'" class="t "><span class="row"><b>',
+];
+
+const shorter = (html: string): string =>
+	AGAIN.reduce((text, part, at) => text.replaceAll(part, `{{${String(at)}}}`), html);
+
+it("a control room's wall", async (t) => {
+	const at = await stage(t, "mockups", { viewport: VIEW });
+	const wall = STARTERS.console.screens[2];
+
+	if (wall === undefined) {
+		throw new Error("The look has no such screen.");
+	}
+
+	const said = "The wall shows all 40 at once, and the turbine that stopped is open on the right.";
+
+	const { session, open } = await homeWith(at, "Kattegat North", [
+		script(
+			call("make", { title: "Control room", style: "console" }),
+			`const again = ${JSON.stringify(AGAIN)};`,
+			`const { html, ...wall } = ${JSON.stringify({ ...wall, html: shorter(wall.html) })};`,
+			'const whole = again.reduce((text, part, at) => text.replaceAll("{{" + at + "}}", part), html);',
+			'await tools.pedroklein__mockups__mockup__screen({ ...wall, html: whole, screen: "wall", title: "Night shift" });',
+		),
+		said,
+	]);
+
+	await open(await session("Control room"));
+	await at.say("Mock up the wall our night shift watches 40 wind turbines on.", said);
+	await at.browser.wait(`document.querySelector("${LARGE} ${DRAWN}")`);
+	await at.shot("wall");
+});
+
 it("a plugin's part on Pi Roam's own page", async (t) => {
 	const at = await stage(t, "mockups", { viewport: VIEW });
 	const { shot, say } = at;

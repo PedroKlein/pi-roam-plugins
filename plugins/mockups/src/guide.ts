@@ -53,7 +53,10 @@ const TASTE = [
 	"Fill it as real use would. Six to ten rows, not three. Names, amounts, dates and places of this product, uneven as " +
 		"in life: a long name, a late one, an empty field. Never lorem ipsum, never “Item 1”.",
 	"Pick the density from the work: tools used all day are tight, with 13 to 14 px text and 36 px controls; a phone and " +
-		"a public page have room.",
+		"a public page have room. On a tablet people press with fingers from further away: set `--text:16px` and " +
+		"`--control:48px`, and use the width for a list with its details beside it, not for a stretched phone.",
+	"Draw for the screen the thing is used on. Something people do at a desk or a counter, or watch on a wall, is not a " +
+		"phone screen: draw a phone only when they asked for one or it is used on the go.",
 	"Let one thing lead on each screen: one main button, one largest text, one place of strong colour. The rest is " +
 		"quiet, and greys do most of the work. Set the look's `main` to a colour that fits the subject. Align everything to " +
 		"few edges, and let related things stand closer than unrelated ones.",

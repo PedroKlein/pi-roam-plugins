@@ -195,6 +195,16 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 				flaws.add(`"${called}" is only ${String(size)} px large`);
 			}
 
+			if (own.length <= 14 && size < 20 && own.includes(" ") && element.childElementCount === 0) {
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				const lines = new Set([...range.getClientRects()].map((line) => Math.round(line.top)));
+
+				if (lines.size > 1) {
+					flaws.add(`"${called}" breaks into ${String(lines.size)} lines: give it room`);
+				}
+			}
+
 			const isCut = style.overflowX !== "visible" && element.scrollWidth > element.clientWidth + 1;
 
 			if (isCut && style.textOverflow !== "ellipsis") {

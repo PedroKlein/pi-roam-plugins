@@ -69,7 +69,7 @@ function tokensOf(sizes: Sizes): Token[] {
 		colour("ink-3", "Ink, faint", "#676d77", "#8d939d", "Hints, times and icons"),
 		colour("canvas", "Canvas", sizes.canvas ?? "#fbfbfc", "#101214", "Behind everything"),
 		colour("surface", "Surface", "#ffffff", "#17191d", "Panels, fields and bars"),
-		colour("raised", "Raised", "#ffffff", "#212429", "Dialogs and menus"),
+		colour("raised", "Raised", "#ffffff", "#2a2e35", "Dialogs and menus"),
 		colour("sunken", "Sunken", "#f6f7f8", "#131518", "The sidebar and table heads"),
 		colour("sunken-2", "Sunken, more", "#edeef1", "#25282e", "Tags, tiles and tracks"),
 		colour("line", "Line", "#e7e8eb", "#26292f", "Between things"),

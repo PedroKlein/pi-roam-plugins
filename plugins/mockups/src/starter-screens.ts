@@ -53,6 +53,29 @@ const ROWS = [
 	invoice("1044", "Northside School", "Eleven classroom doors", 4, "22 May", PAID, "€12,310.00"),
 ];
 
+const face = (letters: string, tone: number, size = ""): string =>
+	`<span class="avatar${size}" data-tone="${String(tone)}">${letters}</span>`;
+
+const RUBEN = face("RB", 2, " small");
+const MO = face("MO", 5, " small");
+
+const job = (bike: string, what: string, who: string, time: string, status = "", isOpen = false): string =>
+	`<a href="#" class="card"${isOpen ? ' aria-current="true"' : ""} data-name="${bike}"><div class="strong cut">${bike}</div><div class="small muted">${what}</div><div class="row">${status}<span class="spacer"></span><span class="muted">${time}</span>${who}</div></a>`;
+
+const lane = (title: string, count: string, jobs: string): string =>
+	`<section data-name="${title}"><header class="row"><h2 style="font-size:var(--text)">${title}</h2><span class="tag">${count}</span></header>${jobs}</section>`;
+
+const person = (
+	name: string,
+	letters: string,
+	tone: number,
+	pass: string,
+	status: string,
+	when: string,
+	isOpen = false,
+): string =>
+	`<a href="#" data-name="${name}"${isOpen ? ' aria-current="true"' : ""}>${face(letters, tone)}<div class="grow"><div class="strong cut">${name}</div><small class="muted">${pass}</small></div>${status}<small class="muted num" style="width:48px;text-align:right">${when}</small></a>`;
+
 export const WORK_SCREENS: Screens = [
 	{
 		title: "Overview",
@@ -112,6 +135,19 @@ export const WORK_SCREENS: Screens = [
 <label class="field" data-name="Reply address"><span>Replies go to</span><input value="ines@lindenwood" aria-invalid="true"><span class="error">${icon("circle-alert")}This address has no ending, such as “.com”.</span></label>
 <div class="row"><button class="btn main">Save changes</button><button class="btn quiet">Discard</button></div>
 </div></main></div></div>`,
+	},
+	{
+		title: "Board with details",
+		width: 1440,
+		height: 900,
+		html: `<div class="app with-details"><aside class="side"><div class="brand"><span class="logo">S</span>Spoke &amp; Sons</div><nav class="nav">${link("calendar-days", "Today", "11", true)}${link("bike", "Bikes")}${link("users", "Customers")}${link("package", "Parts", "3")}${link("receipt", "Bills")}</nav><nav class="nav side-foot">${link("settings", "Settings")}</nav></aside><div class="main-col"><header class="top"><button class="btn icon small quiet" aria-label="Day before">${icon("chevron-left")}</button><h1 style="font-size:var(--text-l)">Thursday 12 June</h1><button class="btn icon small quiet" aria-label="Day after">${icon("chevron-right")}</button><span class="spacer"></span><button class="btn main">${icon("plus")}New repair</button></header><main class="body"><div class="notice warn">${icon("clock")}<div class="grow"><span class="strong">Ruben has 4 h 30 of work and leaves at 15:00.</span> Move one repair to Mo, or to Friday.</div><button class="btn small">Move one</button></div><div class="board">${lane("To check", "3", job("Gazelle Orange C7", "Lights go out over bumps", RUBEN, "30 min") + job("Batavus Finez", "Yearly service", MO, "1 h 15") + job("Child's Puky 16″", "Chain falls off", MO, "20 min"))}${lane("Waiting for parts", "2", job("Trek Domane AL 4", "Rear shifter, 105", RUBEN, "1 h", '<span class="status warn">Friday</span>') + job("Brompton M6L", "Hub gear cable", RUBEN, "1 h", '<span class="status good">Came in</span>'))}${lane("On the stand", "2", job("VanMoof S3", "Motor cuts out uphill", RUBEN, "2 h", '<span class="status bad">Due 15:00</span>', true) + job("Cube Kathmandu", "New brake pads, bleed", MO, "1 h", '<span class="status">Due 17:00</span>'))}${lane("Ready", "4", job("Koga Miyata", "Wheel trued", MO, "Called") + job("Specialized Sirrus", "Two new tyres", RUBEN, "Called") + job("Canyon Grail CF", "Headset replaced", RUBEN, "Not called") + job("Sparta M8b", "Battery contact cleaned", MO, "Called"))}</div></main></div><aside class="details" data-name="Repair 2291"><header class="panel-head"><h2 class="grow">Repair 2291</h2><button class="btn icon small quiet" aria-label="Close">${icon("x")}</button></header><div class="panel-body"><div><h1 style="font-size:20px">VanMoof S3</h1><p class="muted">Motor cuts out uphill, after about ten minutes</p></div><div class="row gap-3">${face("HV", 3)}<div class="grow"><div class="strong">Hanneke Verschoor-Blok</div><small class="muted">Picks it up today at 15:00</small></div><button class="btn small">${icon("phone")}Call</button></div><div class="line"></div><h3>Work</h3><div class="stack gap-3"><label class="check"><input type="checkbox" checked>Read the error log</label><label class="check"><input type="checkbox" checked>Check the battery contacts</label><label class="check"><input type="checkbox">Replace the torque sensor</label><label class="check"><input type="checkbox">Ride up the bridge twice</label></div><div class="line"></div><div><div class="pair"><span>Torque sensor</span><span>€89.00</span></div><div class="pair"><span>Work, 2 h</span><span>€130.00</span></div><div class="pair total"><span>Together</span><span>€219.00</span></div></div><div class="notice">${icon("message-square")}<div class="grow">She agreed to anything below €250.</div></div></div><footer><button class="btn main wide">Mark as ready</button></footer></aside></div>`,
+	},
+	{
+		title: "Tablet on a counter",
+		width: 1180,
+		height: 820,
+		html: `<style>:root{--text:16px;--text-s:15px;--text-xs:13px;--text-l:20px;--title:30px;--control:48px;--list-row:68px}</style><div class="app no-side"><div class="main-col"><header class="top" style="height:72px"><span class="logo">G</span><b>Granite Hall</b><span class="spacer"></span><span class="muted num">Tuesday 18:12</span>${face("NO", 5)}</header><main class="body gap-4"><div class="row gap-3"><div class="input grow">${icon("search")}<input placeholder="Name, email or card number"></div><button class="btn">${icon("scan-line")}Scan a card</button></div><section class="panel" style="flex:1;overflow:hidden" data-name="Arrivals"><header class="panel-head"><h2 class="grow">At the door</h2><small class="muted">64 of 120 inside</small></header><div class="list">${person("Amara Diallo", "AD", 3, "Monthly pass", '<span class="status warn">Pass ends today</span>', "18:12", true)}${person("Tobias Krogh-Andersen", "TK", 2, "10 visits, 4 left", '<span class="status good">Inside</span>', "18:09")}${person("Lea Marchetti", "LM", 4, "First visit", '<span class="status bad">Waiver missing</span>', "18:07")}${person("Jun Watanabe", "JW", 6, "Yearly pass", '<span class="status good">Inside</span>', "18:01")}${person("Priya Nair", "PN", 5, "Yearly pass", '<span class="status good">Inside</span>', "17:58")}${person("Oskar Lind", "OL", 1, "Day ticket", '<span class="status good">Inside</span>', "17:55")}${person("Nadia Haddad", "NH", 3, "Course, Tuesdays", '<span class="status good">Inside</span>', "17:49")}</div></section></main></div>
+<aside class="details" data-name="Amara Diallo"><div class="panel-body" style="padding:24px"><div class="row gap-3"><span class="avatar large" data-tone="3" style="width:64px;height:64px;font-size:20px">AD</span><div class="grow"><h1 style="font-size:24px">Amara Diallo</h1><span class="muted">Member since March 2027</span></div></div><div class="notice warn">${icon("calendar-clock")}<div class="grow"><div class="strong">Her pass ends today</div>She can climb tonight. Ask if she wants another month.</div></div><div><div class="pair"><span>Pass</span><span>Monthly, €58</span></div><div class="pair"><span>Waiver</span><span>Signed 4 March</span></div><div class="pair"><span>Rope test</span><span>Passed, lead</span></div><div class="pair"><span>Visits this month</span><span>9</span></div></div><h2>Rent today</h2><div class="stack gap-3"><label class="row"><input type="checkbox" checked><span class="grow">Shoes, size 39</span><span class="num">€5.00</span></label><label class="row"><input type="checkbox"><span class="grow">Harness</span><span class="num">€4.00</span></label><label class="row"><input type="checkbox"><span class="grow">Chalk bag</span><span class="num">€2.00</span></label></div></div><footer style="padding:20px 24px"><button class="btn main wide" style="height:60px">Check in, €5.00</button><button class="btn wide">Renew for a month, €58.00</button></footer></aside></div>`,
 	},
 ];
 
@@ -193,6 +229,28 @@ const deploy = (
 ): string =>
 	`<tr><td><div class="row gap-3">${icon("git-commit-horizontal")}<span class="strong cut" style="max-width:300px">${what}</span></div></td><td><span class="row">${avatar(by, tone).replace("avatar", 'avatar" style="width:22px;height:22px;font-size:11px')}${by}</span></td><td><span class="tag mono">${where}</span></td><td>${status}</td><td class="right mono muted">${took}</td><td class="right muted">${when}</td></tr>`;
 
+const POWER = [
+	5.9, 6.1, 6.4, 5.7, 6, 6.2, 0, 5.8, 6.3, 6.1, 5.5, 5.9, 6, 6.4, 6.2, 5.8, 5.6, 6.1, 3.1, 6, 5.9, 6.3, 0, 6.2, 5.7,
+	5.9, 6.1, 6, 5.8, 6.4, 3.8, 6.2, 5.6, 5.9, 6.3, 6, 5.8, 6.1, 6.2, 5.7,
+];
+
+const TROUBLE: Readonly<Record<string, readonly [string, string]>> = {
+	K07: ["bad", "Stopped"],
+	K19: ["warn", "Slowed"],
+	K23: ["", "Service"],
+	K31: ["warn", "Slowed"],
+};
+
+const turbine = (power: number, at: number): string => {
+	const name = `K${String(at + 1).padStart(2, "0")}`;
+	const [tone, word] = TROUBLE[name] ?? ["", ""];
+
+	return `<button data-name="${name}" class="t ${tone}"${name === "K07" ? ' aria-pressed="true"' : ""}><span class="row"><b>${name}</b><span class="spacer"></span><span>${word}</span></span><span class="num v">${power.toFixed(1)}<small> MW</small></span><span class="progress"><span style="display:block;width:${String(Math.round((power / 6.6) * 100))}%"></span></span></button>`;
+};
+
+const alarm = (tone: string, word: string, what: string, more: string, when: string): string =>
+	`<div data-name="${what}"><span class="status ${tone}">${word}</span><div class="grow"><div class="strong cut">${what}</div><small class="muted">${more}</small></div><small class="faint num">${when}</small></div>`;
+
 export const CONSOLE_SCREENS: Screens = [
 	{
 		title: "Service",
@@ -227,5 +285,18 @@ export const CONSOLE_SCREENS: Screens = [
 			.join(
 				"",
 			)}</div><aside data-name="Details" style="border-left:1px solid var(--line);background:var(--surface);padding:20px" class="stack gap-4"><div class="row"><span class="status bad">Error</span><span class="spacer"></span><button class="btn icon small quiet" aria-label="Close">${icon("x")}</button></div><h2>Timeout after 3,000 ms</h2><p class="muted">The bank gateway didn’t answer. The order was kept and will be tried again at 14:14.</p><div><div class="pair"><span>Service</span><span>checkout-api</span></div><div class="pair"><span>Order</span><span class="mono">ord_81K2</span></div><div class="pair"><span>Seen</span><span>14 times today</span></div></div><button class="btn">${icon("route")}Follow this request</button></aside></div></div></div>`,
+	},
+	{
+		title: "Forty things at once",
+		width: 1680,
+		height: 1050,
+		html: `<style>.farm{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}.t{display:flex;flex-direction:column;gap:6px;padding:10px 12px;text-align:left;border:1px solid var(--line);border-radius:var(--corner-s);background:var(--surface);font-size:var(--text-xs);color:var(--ink-2)}.t b{color:var(--ink)}.t .v{font-size:var(--text-l);font-weight:600;color:var(--ink)}.t .v small{font-weight:400;color:var(--ink-2)}.t .progress{height:4px}.t.bad{border-color:var(--bad);background:var(--bad-soft)}.t.bad .row>span:last-child{color:var(--bad-text)}.t.warn{border-color:var(--warn)}.t.warn .row>span:last-child{color:var(--warn-text)}.t[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}</style>
+<div class="app with-details"><aside class="side"><div class="brand"><span class="logo">K</span><span class="grow cut">Kattegat North</span>${icon("chevrons-up-down")}</div><nav class="nav">${link("layout-grid", "Farm", "", true)}${link("bell", "Alarms", "3")}${link("wind", "Weather")}${link("wrench", "Service", "2")}${link("ship", "Boats", "1")}${link("file-text", "Shift log")}</nav><div class="side-foot row">${face("SL", 2)}<div class="grow"><div class="strong">Sanne Lund</div><small class="muted">On shift until 07:00</small></div></div></aside>
+<div class="main-col"><header class="top"><h1 style="font-size:var(--text-l)">Farm</h1><span class="muted">40 turbines</span><span class="spacer"></span><span class="muted num">Tuesday 14 October, 02:41:08</span><button class="btn">${icon("notebook-pen")}Write in the log</button></header>
+<main class="body gap-4"><section class="panel stats" data-name="Now"><div class="stat"><span>Power now</span><span class="value">223.0<small class="muted"> of 264 MW</small></span></div><div class="stat"><span>Wind at 105 m</span><span class="value">11.8<small class="muted"> m/s, west</small></span></div><div class="stat"><span>Running</span><span class="value">38<small class="muted"> of 40</small></span></div><div class="stat"><span>Waves</span><span class="value">1.9<small class="muted"> m, boats stay in</small></span></div></section>
+<section data-name="Turbines"><div class="row" style="margin-bottom:12px"><h2 class="grow">Turbines</h2><div class="segment"><button aria-pressed="true">Power</button><button>Wind</button><button>Temperature</button></div></div><div class="farm">${POWER.map(turbine).join("")}</div></section>
+<section class="panel" data-name="Power, last 12 hours" style="flex:1;display:flex;flex-direction:column;min-height:240px"><header class="panel-head"><h2 class="grow">Power, last 12 hours</h2><div class="legend"><span>Made</span><span>Expected</span></div></header><div class="panel-body" style="flex:1;min-height:0"><div class="chart" style="height:100%" data-chart="line" data-series="142,151,168,180,196,205,214,221,226,230,228,224,223;140,150,165,182,195,207,216,224,229,233,234,235,236" data-labels="15:00,16:00,17:00,18:00,19:00,20:00,21:00,22:00,23:00,00:00,01:00,02:00,02:41" data-unit=" MW"></div></div></section></main></div>
+<aside class="details" data-name="Turbine K07"><header class="panel-head"><h2>K07</h2><span class="status bad">Stopped</span><span class="spacer"></span><button class="btn icon small quiet" aria-label="Close">${icon("x")}</button></header><div class="panel-body" style="flex:none"><div class="notice bad">${icon("thermometer")}<div class="grow"><div class="strong">Gearbox oil at 81°, limit 75°</div>It stopped itself at 02:27. The oil is cooling 1° every 3 minutes.</div></div><div class="chart" style="height:150px" data-chart="line" data-series="62,63,63,65,68,72,76,81,80,78,76" data-labels="01:50,01:55,02:00,02:05,02:10,02:15,02:20,02:27,02:31,02:36,02:41" data-unit="°"></div><div><div class="pair"><span>Oil now</span><span>76°</span></div><div class="pair"><span>Blades</span><span>Turned out of the wind</span></div><div class="pair"><span>Last service</span><span>3 September</span></div><div class="pair"><span>Lost so far</span><span>1.4 MWh</span></div></div><button class="btn main wide">Start again below 65°</button><button class="btn wide">Call the service team</button></div>
+<header class="panel-head" style="border-top:1px solid var(--line)"><h2 class="grow">Alarms</h2><a class="link" href="#">All</a></header><div class="list">${alarm("bad", "Stopped", "K07 gearbox oil", "81°, over the limit", "02:27")}${alarm("warn", "Slowed", "K19 blade 2 vibrates", "Held at 50%", "01:52")}${alarm("warn", "Slowed", "K31 generator warm", "Held at 60%", "00:18")}</div></aside></div>`,
 	},
 ];

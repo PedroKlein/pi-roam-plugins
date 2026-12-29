@@ -66,6 +66,10 @@ people use all day, **Phone**, **Website** and **Console**. Say which you want, 
 
 ![Two screens that follow the Work look](images/work.webp)
 
+Screens have any size: a phone, a tablet on a counter, a desktop app, a whole public page or a wall of machines.
+
+![One wide screen in the Console look, with 40 wind turbines](images/wall.webp)
+
 The **Design system** tab shows what the screens are made of: what each colour is for, type, space, every part in its states,
 rules, and good screens to copy. Press another main colour or other corners to try them on this mockup. **Dark** shows its
 other version.
@@ -118,7 +122,7 @@ A short guide to drawing well, which it reads once when it starts drawing, and t
 | `look` | reads what the look has: its values, parts, rules and good screens |
 | `screen` | draws a screen as HTML, or changes parts of one |
 | `start` | says which screens are about to change, so that you see it on them |
-| `see` | looks at a screen itself, and lists what is cut off, too small or hard to read |
+| `see` | looks at a screen itself, and lists what is cut off, too narrow, too small or hard to read |
 | `check` | compares a built page with its screen |
 | `show` | leaves a card with what changed since you last wrote |
 | `read`, `source` | lists what is on the mockup, or gives a screen's HTML, also an earlier version |
