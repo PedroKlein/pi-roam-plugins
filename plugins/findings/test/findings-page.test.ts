@@ -84,6 +84,7 @@ it("goes from the card to the fixes, a second look and the end", { skip: BROWSER
 	await reads(browser, '[data-findings-row="twice"]', "Only read in the code, a guess");
 	await reads(browser, "[data-findings-go]", "Choose for 1 first");
 	await reads(browser, '[data-findings-row="key"]', "Security");
+	await reads(browser, '[data-findings-row="key"]', "The agent would leave it: You have no viewers");
 	await press(browser, '[data-findings-row="key"] [data-findings-pick="leave"]');
 	await reads(browser, "[data-findings-go]", "Fix 1");
 	await reads(browser, "[data-findings]", "Fixing all 3 would add 78");

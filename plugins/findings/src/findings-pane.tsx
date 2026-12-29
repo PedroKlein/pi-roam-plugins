@@ -267,6 +267,7 @@ function OpenRow({ held, acts, finding, openOne }: OpenRowProps): ReactNode {
 					<>
 						{who === undefined ? null : <span>{who}</span>}
 						<Quiet>{breaks}</Quiet>
+						{leave === undefined ? null : <Quiet>{t("wouldLeave", leave)}</Quiet>}
 						{finding.proof === undefined && review.mode !== "cut" ? <Quiet>{t("guess")}</Quiet> : null}
 					</>
 				)}

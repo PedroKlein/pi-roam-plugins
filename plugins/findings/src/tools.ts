@@ -60,7 +60,7 @@ export const FINDINGS_INSTRUCTIONS =
 	`To review code, or to look for code that can go, call ${BY_NAME("start")} first: it says who uses the repo, how ` +
 	"people want reviews there and what they left on purpose. Look for what somebody really hits. That an input is " +
 	`possible isn't enough, and before you name who hits it, check in the code who can call it. Then give everything to ${BY_NAME("report")} in one call, also what you would leave (with ` +
-	"`leave`), so people can disagree. An empty list is a good review. People choose on the page: end your turn, and " +
+	"`leave`), so people can disagree. Report an empty list when you found nothing: until then the page says you look. People choose on the page: end your turn, and " +
 	"their choice comes as a message. Fix only what they chose, in the way they chose, and after each fix call " +
 	`${BY_NAME("fixed")} with the lines it took. When a fix grows far past its estimate, stop and say so. When you ` +
 	`notice something else while you work, don't fix it: put it in ${BY_NAME("report")}. After the fixes, look again ` +
