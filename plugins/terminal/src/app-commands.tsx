@@ -18,7 +18,7 @@ export const OpenAnApp: Command = {
 	id: terminalPlugin.id("open"),
 	title: messages.message("openTerminal"),
 	icon: TerminalIcon,
-	keys: ["mod+shift+a"],
+	keys: ["ctrl+shift+a"],
 };
 
 /** Pi Roam's own, which also opens a shell where Pi works. */

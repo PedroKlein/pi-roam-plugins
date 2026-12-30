@@ -6,19 +6,20 @@ import {
 	DockToRightIcon,
 	ErrorLine,
 	useAction,
+	useCommand,
 	useCommandKeys,
 	useNarrowViewport,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ModalRouteProps, openModalRoute, useOverlayCommandScope } from "@earendil-works/pi-roam/v1/web/kit";
 import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
 import type { App } from "../contract.ts";
-import { AppKeys, commandOf } from "./app-commands.tsx";
+import { AppKeys, commandOf, OpenAnApp } from "./app-commands.tsx";
 import { type PlaceApps, useAppsHere } from "./apps-here.ts";
 import { chatOf, useWindowOpen } from "./beside.ts";
 import { TerminalFooter } from "./footer.tsx";
 import { RoamPane } from "./roam-pane.tsx";
 import type { TerminalRow } from "./roam-terminals.ts";
-import { WindowRoute, type windowRoute } from "./routes.ts";
+import { OpenRoute, WindowRoute, type windowRoute } from "./routes.ts";
 import { type SessionHere, useSessionHere } from "./session-here.ts";
 import { TerminalTabs } from "./tabs.tsx";
 import styles from "./terminal.module.css";
@@ -99,6 +100,10 @@ function Shows({ here, places, shown, close }: ShowsProps): ReactNode {
 	const show = (terminal: TerminalId): void => {
 		openModalRoute(WindowRoute, [session, terminal]);
 	};
+
+	useCommand(OpenAnApp, () => {
+		openModalRoute(OpenRoute, [session]);
+	});
 
 	useQuit(here, row, app, close);
 	useKeysInside(shown);
