@@ -15,11 +15,22 @@ import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { ChangesPaneToken } from "@earendil-works/pi-roam/v1/web/vcs";
 import type { ReactNode } from "react";
 import { messages } from "../messages.ts";
+import { Choose } from "./choose.tsx";
 import styles from "./focus.module.css";
-import { hasNothing, idOfRow, useFocus, useParking, useSessions, useTimeLeft } from "./focus-here.ts";
-import { InkButton, NotePaper } from "./focus-page.tsx";
+import {
+	type FocusHere,
+	hasNothing,
+	idOfRow,
+	useAsked,
+	useFocus,
+	useParking,
+	useSessions,
+	useTimeLeft,
+} from "./focus-here.ts";
+import { InkButton, NotePaper, useStands } from "./focus-page.tsx";
 import { ParkedRoute, RestRoute } from "./focus-routes.ts";
 import { MoonIcon } from "./icons.tsx";
+import { useInFocus } from "./in-focus.ts";
 import { toSide } from "./mailbox.ts";
 import { SidePane } from "./pane-spot.ts";
 import { textOf } from "./parts.ts";
@@ -50,7 +61,7 @@ export function Meanwhile({ session, isRunning }: MeanwhileProps): ReactNode {
 			{isRoundOver ? null : <While isRunning={isRunning} session={session} />}
 		</>
 	) : (
-		<Elsewhere session={session} />
+		<Elsewhere here={here} session={session} />
 	);
 }
 
@@ -134,23 +145,31 @@ function First({ session }: Pick<MeanwhileProps, "session">): ReactNode {
 	);
 }
 
-function Elsewhere({ session }: Pick<MeanwhileProps, "session">): ReactNode {
+function Elsewhere({ session, here }: Pick<MeanwhileProps, "session"> & { readonly here: FocusHere }): ReactNode {
 	const { t } = useMessages(messages);
-	const [here, set] = useFocus();
-	const parking = useParking();
 	const links = useLinks();
-	const adding = useAction();
-
-	if (here === undefined) {
-		return null;
-	}
-
-	const { focus, goal } = here;
-	const [first] = focus.sessions;
+	const { inFocus, most, isFull, bring, pending, error } = useInFocus(here);
+	const stands = useStands();
+	const requests = useAsked();
+	const [first] = here.focus.sessions;
 
 	return (
 		<div className={styles["elsewhere"]} data-not-in-focus="">
-			<span>{adding.error ?? t("notInFocus", textOf(goal.parts))}</span>
+			<span>{error ?? (isFull ? t("focusIsFull", most) : t("notInFocus", textOf(here.goal.parts)))}</span>
+			{isFull ? (
+				<Choose
+					items={inFocus.map((row) => ({
+						id: idOfRow(row),
+						name: row.name,
+						line: stands(
+							row,
+							requests.find(({ workspace }) => workspace === row.row),
+						),
+					}))}
+					label={t("swapWith")}
+					onChoose={(id) => void bring(session, id)}
+				/>
+			) : null}
 			{first === undefined ? null : (
 				<Button
 					density="compact"
@@ -162,19 +181,11 @@ function Elsewhere({ session }: Pick<MeanwhileProps, "session">): ReactNode {
 					{t("backToFocus")}
 				</Button>
 			)}
-			<Button
-				density="compact"
-				hierarchy="tertiary"
-				onClick={() =>
-					void adding.run(async (context) => {
-						await set({ ...focus, sessions: [...focus.sessions, session] }, context);
-						await parking?.send.take({ sessions: [session] }, context);
-					})
-				}
-				pending={adding.pending}
-			>
-				{t("needThisToo")}
-			</Button>
+			{isFull ? null : (
+				<Button density="compact" hierarchy="tertiary" onClick={() => void bring(session)} pending={pending}>
+					{t("needThisToo")}
+				</Button>
+			)}
 		</div>
 	);
 }

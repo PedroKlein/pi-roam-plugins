@@ -35,12 +35,26 @@ function restAfter({ round, rest }: Pomodoro): number {
 	return round === ROUNDS.length ? Math.max(LONG_REST, rest) : rest;
 }
 
-function roundAfter({ round }: Pomodoro): number {
+export function roundAfter({ round }: Pomodoro): number {
 	return (round % ROUNDS.length) + 1;
 }
 
-/** Moves the pomodoro on. */
-function useMoves(pomodoro: Pomodoro) {
+type Move = () => Promise<unknown>;
+
+interface Moves {
+	readonly pending: boolean;
+	readonly error: string | undefined;
+	readonly takeBreak: Move;
+	readonly addTime: Move;
+	/** The round from its start, with the minutes as they are now. */
+	readonly startAgain: Move;
+	readonly endBreak: Move;
+	readonly startRound: Move;
+	readonly setMinutes: (minutes: Partial<Pick<Pomodoro, "work" | "rest">>) => Promise<unknown>;
+}
+
+/** Moves the pomodoro on, also one that stands still since `pausedAt`. */
+export function useMoves(pomodoro: Pomodoro, pausedAt?: number): Moves {
 	const [, set] = usePreference(Pacing);
 	const moving = useAction();
 
@@ -58,7 +72,13 @@ function useMoves(pomodoro: Pomodoro) {
 				openModalRoute(BreakRoute);
 			}
 		},
-		workOn: async () => move({ until: Date.now() + MORE * MINUTE_MS }),
+		addTime: async () => move({ until: Math.max(pomodoro.until, pausedAt ?? Date.now()) + MORE * MINUTE_MS }),
+		startAgain: async () => {
+			const since = Date.now();
+
+			return move({ since, until: since + pomodoro.work * MINUTE_MS });
+		},
+		setMinutes: async (minutes) => moving.overlap(async (context) => set({ ...pomodoro, ...minutes }, context)),
 		endBreak: async () => move({ until: Date.now() }),
 		startRound: async () => {
 			const since = Date.now();
@@ -76,7 +96,7 @@ function useMoves(pomodoro: Pomodoro) {
 /** Rings once when a round or a break is over, however many pages are open. */
 export function Bell(): null {
 	const [here] = useFocus();
-	const until = here?.pomodoro?.until;
+	const until = here?.clock.pausedAt === undefined ? here?.pomodoro?.until : undefined;
 
 	useEffect(() => {
 		if (until === undefined || until <= Date.now()) {
@@ -104,17 +124,18 @@ interface MinutesProps {
 	readonly rest: number;
 	readonly onWork: (minutes: number) => void;
 	readonly onRest: (minutes: number) => void;
+	readonly line: string;
 }
 
 /** How long the rounds and breaks take. */
-export function Minutes({ work, rest, onWork, onRest }: MinutesProps): ReactNode {
+export function Minutes({ work, rest, onWork, onRest, line }: MinutesProps): ReactNode {
 	const { t } = useMessages(messages);
 
 	return (
 		<div className={styles["minutes"]}>
 			<Count label={t("minOfWork")} max={180} onChange={onWork} value={work} />
 			<Count label={t("minBreak")} max={60} onChange={onRest} value={rest} />
-			<p>{t("longBreak")}</p>
+			<p>{line}</p>
 		</div>
 	);
 }
@@ -155,10 +176,18 @@ export function Rounds({ pomodoro, isOver }: { readonly pomodoro: Pomodoro; read
 	return (
 		<span aria-label={t("roundOf", round)} className={styles["rounds"]} data-done={done} role="img">
 			{ROUNDS.map((each) => (
-				<i data-round={each <= done ? "done" : ""} key={each} />
+				<i data-round={lookOfRound(each, done, round)} key={each} />
 			))}
 		</span>
 	);
+}
+
+function lookOfRound(each: number, done: number, round: number): string {
+	if (each <= done) {
+		return "done";
+	}
+
+	return each === round ? "now" : "";
 }
 
 /** Above the message box: what comes now that a round or a break is over, and the way back into a break. */
@@ -172,7 +201,7 @@ export function RoundLine({ here }: { readonly here: FocusHere }): ReactNode {
 				<span>{left.minutes === 0 ? t("breakIsOver") : t("onBreak", left.minutes)}</span>
 			) : (
 				<span>
-					<b>{t("areUp", here.pomodoro.work)}</b> {t("piGoesOn")}
+					<b>{t("areUp", Math.round((here.pomodoro.until - here.pomodoro.since) / MINUTE_MS))}</b> {t("piGoesOn")}
 				</span>
 			)}
 			<RoundActs pomodoro={here.pomodoro} />
@@ -182,7 +211,7 @@ export function RoundLine({ here }: { readonly here: FocusHere }): ReactNode {
 
 function RoundActs({ pomodoro }: { readonly pomodoro: Pomodoro }): ReactNode {
 	const { t } = useMessages(messages);
-	const { pending, error, takeBreak, workOn, startRound } = useMoves(pomodoro);
+	const { pending, error, takeBreak, addTime, startRound } = useMoves(pomodoro);
 
 	return (
 		<>
@@ -196,7 +225,7 @@ function RoundActs({ pomodoro }: { readonly pomodoro: Pomodoro }): ReactNode {
 				{pomodoro.isBreak ? t("startRound", roundAfter(pomodoro)) : t("takeBreak", restAfter(pomodoro))}
 			</Button>
 			{pomodoro.isBreak ? null : (
-				<Button density="compact" disabled={pending} hierarchy="tertiary" onClick={() => void workOn()}>
+				<Button density="compact" disabled={pending} hierarchy="tertiary" onClick={() => void addTime()}>
 					{t("fiveMore")}
 				</Button>
 			)}

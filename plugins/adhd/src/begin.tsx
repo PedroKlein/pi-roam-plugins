@@ -6,23 +6,14 @@ import {
 	epochNow,
 	type SelectionRow,
 	type SessionId,
-	sessionOf,
 	uuidv7,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import {
-	CloseSmallIcon,
-	ErrorLine,
-	useAction,
-	useLinks,
-	useMessages,
-	useWorkspace,
-} from "@earendil-works/pi-roam/v1/web";
+import { CloseSmallIcon, ErrorLine, useAction, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ModalRouteProps, useOverlayCommandScope } from "@earendil-works/pi-roam/v1/web/kit";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Pacing, type Step } from "../contract.ts";
+import { Most, Pacing, type Step } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type DeskHere, useDesk } from "./desk-here.ts";
 import styles from "./focus.module.css";
@@ -40,6 +31,7 @@ import {
 import { useStands, Words } from "./focus-page.tsx";
 import { givenStart } from "./focus-routes.ts";
 import { toDraft } from "./mailbox.ts";
+import { useNewSession } from "./new-session.ts";
 import paper from "./notes.module.css";
 import { ParkMore } from "./park-more.tsx";
 import { textOf } from "./parts.ts";
@@ -47,11 +39,10 @@ import { type PlaceHere, usePlaces } from "./places-here.ts";
 import { firstRound, Minutes, POMODORO } from "./pomodoro.tsx";
 import { useFrom, useSessionHere, useShown } from "./session-here.ts";
 import { useNoted, useWriteNotes } from "./standings.ts";
-import { Where } from "./where-to-work.tsx";
+import { NEW, type Pick, Where } from "./where-to-work.tsx";
 
 const MINUTE_MS = 60_000;
 const TIMES = [0, 25, 50] as const;
-const NOTHING = [] as const;
 
 /** The page that starts a focus. */
 export function BeginPage({ close }: ModalRouteProps): ReactNode {
@@ -110,8 +101,9 @@ function Begin(props: {
 		wanted.current?.focus();
 	}, []);
 
-	/** `null` for a new session, `undefined` for what is on the page. */
-	const [picked, setPicked] = useState<SessionId | null | undefined>(given?.session);
+	/** `undefined` for what is on the page. */
+	const [picked, setPicked] = useState<readonly Pick[] | undefined>(given && [given.session]);
+	const [most] = usePreference(Most);
 	const [inPlace, setInPlace] = useState<WorkspaceId>();
 	const [text, setText] = useState(given?.goal ?? (now === undefined ? "" : textOf(now.parts)));
 	const [written, setWritten] = useState<readonly Step[]>();
@@ -122,23 +114,22 @@ function Begin(props: {
 	const [left, setLeft] = useState<readonly SessionId[]>([]);
 	const [added, setAdded] = useState<readonly SessionId[]>([]);
 
-	const session = picked === undefined ? here?.session : (picked ?? undefined);
+	const picks = (picked ?? [here?.session ?? NEW]).slice(0, most);
+	const sessions = picks.flatMap((pick) => (pick === NEW ? [] : pick));
 	const around = rows.find(({ row }) => row === shown)?.parent ?? shown;
 	const near = [inPlace, around, ...rows.map(({ parent }) => parent)];
 	const place = near.map((id) => places.find((each) => each.place === id)).find((found) => found) ?? places[0];
-	const target = useWorkspace(session === undefined ? place?.place : undefined, NOTHING);
-	const make = target.kind === "ready" ? target.held.can.make : undefined;
+	const make = useNewSession(picks.includes(NEW) ? place?.place : undefined);
 	/** The session a first try made, so that a second one doesn't make another. */
 	const made = useRef<{ readonly place: WorkspaceId; readonly id: SessionId }>(undefined);
-	const from = useFrom(session);
+	const from = useFrom(sessions[0]);
 	const goal = text.trim();
 	const isNow = now !== undefined && goal === textOf(now.parts).trim();
 	const steps = written ?? (isNow ? now.steps : []);
-	const sessions = session === undefined ? [] : [session];
 
 	const parked = [
 		...toPark(rows, sessions, requests).filter((row) => !left.includes(idOfRow(row))),
-		...rows.filter((row) => added.includes(idOfRow(row)) && idOfRow(row) !== session),
+		...rows.filter((row) => added.includes(idOfRow(row)) && !sessions.includes(idOfRow(row))),
 	];
 
 	const others = leftOut(rows, sessions, parked);
@@ -146,25 +137,20 @@ function Begin(props: {
 
 	const wordsOf = (of: SessionId) => words.get(of) ?? parking.parked.find((each) => each.session === of)?.words ?? "";
 
-	const sessionIn = async (context: Context) => {
-		if (made.current === undefined || made.current.place !== place?.place) {
-			if (make === undefined || place === undefined) {
-				throw new Error(t("cantStart"));
-			}
-
-			const args = { kind: SessionWorkspace.name, name: t("sessionName"), input: { nameFromFirstMessage: true } };
-			const { workspace } = await make.makeWorkspace(args, context);
-			made.current = { place: place.place, id: sessionOf(workspace) };
+	const sessionIn = async (at: WorkspaceId, context: Context) => {
+		if (made.current?.place !== at) {
+			made.current = { place: at, id: await make(context) };
 		}
 
 		return made.current.id;
 	};
 
-	const start = async (context: Context): Promise<SessionId> => {
+	const start = async (context: Context): Promise<readonly SessionId[]> => {
 		const { send } = desk;
 		const id = isNow ? now.id : uuidv7();
 
-		const on = session ?? (await sessionIn(context));
+		const fresh = picks.includes(NEW) && place !== undefined ? await sessionIn(place.place, context) : undefined;
+		const on = picks.flatMap((pick) => (pick === NEW ? (fresh ?? []) : pick));
 
 		if (!isNow) {
 			await send.keep({ id, drawer: "todo", parts: [goal], from: from ?? null }, context);
@@ -172,7 +158,7 @@ function Begin(props: {
 		}
 
 		await send.plan({ id, steps: [...steps] }, context);
-		await parking.send.take({ sessions: [on] }, context);
+		await parking.send.take({ sessions: on }, context);
 
 		await parking.send.park({ sessions: parked.map((row) => ({ session: idOfRow(row), name: row.name })) }, context);
 
@@ -195,7 +181,11 @@ function Begin(props: {
 
 		// The rounds have an end each, the focus around them has none.
 		const until = minutes <= 0 ? null : since + minutes * MINUTE_MS;
-		await setFocus({ todo: id, sessions: [on], since, until }, context);
+		await setFocus({ todo: id, sessions: on, since, until }, context);
+
+		if (fresh !== undefined) {
+			toDraft.give(fresh, goal);
+		}
 
 		return on;
 	};
@@ -216,12 +206,10 @@ function Begin(props: {
 
 					close();
 
-					if (session === undefined) {
-						toDraft.give(done.value, goal);
-					}
+					const [first] = done.value;
 
-					if (here?.session !== done.value) {
-						links.open({ kind: "workspace", workspace: done.value });
+					if (first !== undefined && !done.value.some((each) => each === here?.session)) {
+						links.open({ kind: "workspace", workspace: first });
 					}
 				});
 			}}
@@ -252,13 +240,14 @@ function Begin(props: {
 				<Where
 					first={given?.session ?? here?.session}
 					onPick={(next) => {
-						setPicked(next ?? null);
+						setPicked(next);
 					}}
+					most={most}
 					onPlace={setInPlace}
+					picks={picks}
 					place={place}
 					places={places}
 					rows={rows}
-					session={session}
 				/>
 				<div className={styles["howLong"]}>
 					<SegmentedControl.Root
@@ -278,13 +267,15 @@ function Begin(props: {
 						))}
 						<SegmentedControl.Item value={String(POMODORO)}>{t("pomodoro")}</SegmentedControl.Item>
 					</SegmentedControl.Root>
-					{minutes === POMODORO ? <Minutes onRest={setRest} onWork={setWork} rest={rest} work={work} /> : null}
+					{minutes === POMODORO ? (
+						<Minutes line={t("longBreak")} onRest={setRest} onWork={setWork} rest={rest} work={work} />
+					) : null}
 				</div>
 				<ErrorLine text={starting.error} />
 				<div className={styles["beginActs"]}>
 					<Button
 						data-begin-start=""
-						disabled={goal === "" || (session === undefined && place === undefined)}
+						disabled={goal === "" || picks.length === 0 || (picks.includes(NEW) && place === undefined)}
 						hierarchy="primary"
 						pending={starting.pending}
 						type="submit"

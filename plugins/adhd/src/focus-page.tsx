@@ -188,6 +188,10 @@ export function useTimeWords(here: FocusHere | undefined): string | undefined {
 		return undefined;
 	}
 
+	if (here?.clock.pausedAt !== undefined) {
+		return t("pausedWith", t("minutesLeft", left.minutes));
+	}
+
 	if (pomodoro?.isBreak === true) {
 		return left.minutes === 0 ? t("breakIsOver") : t("onBreak", left.minutes);
 	}

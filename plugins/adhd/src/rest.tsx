@@ -68,7 +68,8 @@ export function RestPage({ close }: ModalRouteProps): ReactNode {
 	);
 }
 
-function Does({ session }: { readonly session: SessionId }): ReactNode {
+/** What Pi does in `session` right now. */
+export function Does({ session }: { readonly session: SessionId }): ReactNode {
 	const { t } = useMessages(messages);
 	const agent = useSessionAgent(session, RUNS);
 	const main = useMainConversation(session);

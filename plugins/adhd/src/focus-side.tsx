@@ -1,11 +1,14 @@
 // The focus in place of the sidebar: the goal on a paper, and the parked sessions as a stack under it. On a phone the
 // paper is above the chat.
-import { ChevronRightIcon, useAction, useLinks, useMessages, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
+import type { SelectionRow, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { useAction, useLinks, useMessages, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import { useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
+import { WorkingMark } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ReactNode, type RefCallback, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Step } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { Choose } from "./choose.tsx";
 import { type DeskHere, useDesk } from "./desk-here.ts";
 import { useEndFocus } from "./end-focus.ts";
 import styles from "./focus.module.css";
@@ -21,10 +24,16 @@ import {
 } from "./focus-here.ts";
 import { InkButton, useStands, useTimeWords } from "./focus-page.tsx";
 import { ParkedRoute } from "./focus-routes.ts";
+import { type InFocus as InFocusHere, useInFocus } from "./in-focus.ts";
+import { toDraft } from "./mailbox.ts";
+import { useNewSession } from "./new-session.ts";
 import paper from "./notes.module.css";
 import { textOf } from "./parts.ts";
+import { usePlaces } from "./places-here.ts";
 import { Rounds } from "./pomodoro.tsx";
+import { Does } from "./rest.tsx";
 import { useShown } from "./session-here.ts";
+import { TimeActs } from "./time-acts.tsx";
 import { lookOf } from "./todo.tsx";
 
 const MORE_MS = 10 * 60_000;
@@ -103,7 +112,7 @@ function Goal({ desk, here, set }: GoalProps): ReactNode {
 			<h1>{textOf(goal.parts)}</h1>
 			<GoalSteps desk={desk} here={here} />
 			<Time here={here} />
-			<BackToWork here={here} />
+			<InFocus here={here} />
 			{error === undefined ? null : <small role="alert">{error}</small>}
 			<span className={styles["inkActs"]}>
 				<InkButton disabled={pending} onClick={() => void ending.end(true)}>
@@ -127,35 +136,89 @@ function Goal({ desk, here, set }: GoalProps): ReactNode {
 	);
 }
 
-/** From any page but those of the sessions in focus. */
-function BackToWork({ here: { focus } }: Pick<GoalProps, "here">): ReactNode {
-	const { t } = useMessages(messages);
+/** The sessions of the focus, one press apart, and a way to add one. */
+function InFocus({ here }: Pick<GoalProps, "here">): ReactNode {
+	const { inFocus, isFull, bring, pending, error } = useInFocus(here);
+
+	return (
+		<div className={styles["inFocus"]}>
+			{inFocus.map((row) => (
+				<OneInFocus key={row.row} row={row} />
+			))}
+			{error === undefined ? null : <small role="alert">{error}</small>}
+			{isFull || pending ? null : <Add bring={bring} here={here} near={inFocus[0]?.parent} />}
+		</div>
+	);
+}
+
+function OneInFocus({ row }: { readonly row: SelectionRow }): ReactNode {
 	const links = useLinks();
 	const stands = useStands();
-	const requests = useAsked();
-	const shown = useShown();
-	const row = useSessions()?.find((each) => focus.sessions.includes(idOfRow(each)));
+	const asks = useAsked().find(({ workspace }) => workspace === row.row);
+	const session = idOfRow(row);
+	const isShown = useShown() === session;
+	const needsYou = asks !== undefined || row.attention === "needs-you";
+	const isWorking = !needsYou && row.attention === "working";
 
-	return row === undefined || focus.sessions.some((each) => each === shown) ? null : (
+	return (
 		<button
-			className={styles["backTo"]}
-			data-back-to=""
+			aria-current={isShown ? "page" : undefined}
+			data-in-focus={needsYou ? "needs-you" : ""}
 			onClick={() => {
-				links.open({ kind: "workspace", workspace: idOfRow(row) });
+				links.open({ kind: "workspace", workspace: session });
 			}}
 			type="button"
 		>
 			<span>
-				<b>{t("backTo", row.name)}</b>
-				<small>
-					{stands(
-						row,
-						requests.find(({ workspace }) => workspace === row.row),
-					)}
-				</small>
+				<b>{row.name}</b>
+				<small>{isWorking ? <Does session={session} /> : stands(row, asks)}</small>
 			</span>
-			<ChevronRightIcon />
+			{isWorking ? <WorkingMark working /> : null}
 		</button>
+	);
+}
+
+const NEW = "new";
+const LISTED = 30;
+
+function Add(props: {
+	readonly here: FocusHere;
+	/** The place a new one is made in. */
+	readonly near: WorkspaceId | undefined;
+	readonly bring: InFocusHere["bring"];
+}): ReactNode {
+	const { here, near, bring } = props;
+	const { t } = useMessages(messages);
+	const links = useLinks();
+	const places = usePlaces();
+	const place = places?.find((each) => each.place === near) ?? places?.[0];
+	const make = useNewSession(place?.place);
+	const making = useAction();
+	const rows = useSessions()?.filter((row) => !here.focus.sessions.includes(idOfRow(row))) ?? [];
+
+	const addNew = async () => {
+		const made = await making.run(make);
+
+		if (made.kind === "done") {
+			toDraft.give(made.value, textOf(here.goal.parts));
+			await bring(made.value);
+			links.open({ kind: "workspace", workspace: made.value });
+		}
+	};
+
+	return (
+		<>
+			{making.error === undefined ? null : <small role="alert">{making.error}</small>}
+			<Choose<SessionId | typeof NEW>
+				items={[
+					...(place === undefined ? [] : [{ id: NEW, name: t("newSessionIn", place.name) } as const]),
+					...rows.slice(0, LISTED).map((row) => ({ id: idOfRow(row), name: row.name })),
+				]}
+				label={t("addSession")}
+				onChoose={(id) => void (id === NEW ? addNew() : bring(id))}
+				trigger={<button className={styles["ink"]} data-add-session="" type="button" />}
+			/>
+		</>
 	);
 }
 
@@ -196,9 +259,17 @@ function Time({ here }: Pick<GoalProps, "here">): ReactNode {
 
 	return left === undefined ? null : (
 		<div className={styles["time"]} data-time-left={left.minutes}>
-			{here.pomodoro === undefined ? null : <Rounds isOver={left.minutes === 0} pomodoro={here.pomodoro} />}
+			{here.pomodoro === undefined ? null : (
+				<div>
+					<Rounds isOver={left.minutes === 0} pomodoro={here.pomodoro} />
+					<TimeActs here={here} />
+				</div>
+			)}
 			<progress max={1} value={left.gone} />
-			<span>{words}</span>
+			<div>
+				<span>{words}</span>
+				{here.pomodoro === undefined ? <TimeActs here={here} /> : null}
+			</div>
 		</div>
 	);
 }
@@ -236,11 +307,12 @@ function Above({ here }: Pick<GoalProps, "here">): ReactNode {
 	const { t } = useMessages(messages);
 	const left = useTimeLeft(here);
 	const step = here.goal.steps.find(({ done }) => !done);
+	const timeAbove = left?.minutes === 0 ? t("timeIsUp") : t("minutes", left?.minutes ?? 0);
 
 	return (
 		<div className={`${paper["paper"] ?? ""} ${styles["above"] ?? ""}`} data-goal-above="">
 			<b>{textOf(here.goal.parts)}</b>
-			{left === undefined ? null : <span>{left.minutes === 0 ? t("timeIsUp") : t("minutes", left.minutes)}</span>}
+			{left === undefined ? null : <span>{here.clock.pausedAt === undefined ? timeAbove : t("isPaused")}</span>}
 			{step === undefined ? null : <small>{step.text}</small>}
 		</div>
 	);

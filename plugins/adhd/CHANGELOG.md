@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0]
+
+- Focus on up to three sessions at once, or as many as you choose, from one to six. They are on the paper with what Pi
+  does in each, one press apart.
+- Add a session to a running focus, or swap one in when it is full. The one that leaves gets parked with a note.
+- Pause the clock of a focus or a round and go on later.
+- Take a break early, give a round 5 more minutes at any time, start it again, or change its minutes on the way.
+- Start the next round from the paper before the break is over.
+
 ## [0.3.0]
 
 - Starting a focus asks where you work on it: in one of your sessions, or in a new one in a place, which opens with the

@@ -190,6 +190,28 @@ export const Pacing = adhdPlugin.preference<Pomodoro | null>("pomodoro", {
 	default: null,
 });
 
+/** A clock the person stopped. It goes on once the focus, round or break it belongs to begins at another moment. */
+const Pause = obj({
+	/** The `since` of the focus, round or break that waits. */
+	since: Time,
+	/** When its time would have been up. */
+	until: Time,
+	at: Time,
+});
+
+export const Pausing = adhdPlugin.preference<Static<typeof Pause> | null>("pause", {
+	version: 1,
+	schema: union([Pause, nul()]),
+	default: null,
+});
+
+/** How many sessions the person wants in one focus at most. */
+export const Most = adhdPlugin.preference("most-sessions", {
+	version: 1,
+	schema: int({ min: 1, max: 20 }),
+	default: 3,
+});
+
 /** Every session, the last touched first: which ones a focus parks, and what they do meanwhile. */
 export const Sessions = adhdPlugin.selection("sessions", {
 	kinds: [SessionWorkspace],

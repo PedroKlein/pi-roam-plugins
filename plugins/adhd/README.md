@@ -62,11 +62,13 @@ Desk**, and **Write anything** there sorts the same way.
 
 ## Focus on one thing
 
-**Focus** under Desk in the sidebar asks what you want done and where you work on it. Pick one of your sessions, or a new one in a
-place, which opens with your goal in the message box. The session on the page is picked already. Add small steps if you
+**Focus** under Desk in the sidebar asks what you want done and where you work on it. Tick your sessions, or a new one in
+a place, which opens with your goal in the message box. The session on the page is ticked already. Add small steps if you
 like, pick a time, and press **Start**. **Focus on this** in a session's ⋯ starts with that session.
 
 ![The start of a focus: the goal with small steps, and the three sessions that get parked](images/focus-start.webp)
+
+A focus holds up to three sessions. **Up to 3** beside the question changes that, from one to six, and Pi remembers it.
 
 The other sessions you are busy with get parked. Pi writes a note for each, saying what you wanted and where it stands,
 and you can add a word for yourself. Their agents keep working. The × on a note leaves that session out.
@@ -78,7 +80,9 @@ Pi parks the sessions that ask you something, work, have an answer you haven't r
 
 - **The goal takes the place of the sidebar**, with its steps, the time left and the parked sessions. ⌘K still opens
   everything.
-- **On the Inbox or any other page**, the paper has a button back to your session.
+- **The sessions of the focus are on the paper**, with what Pi does in each. Press one to go there. A dot marks one that
+  needs you. **Add a session** brings in another, or makes a new one.
+- **The pause button** stops the clock until you press it again. It stays quiet meanwhile.
 - **While Pi works**, a line above the message box offers something to do for the same goal: write what comes next, read
   what changed, or ask on the side.
 - **Rest until Pi is done** shows a calm page and plays a sound once Pi is done or needs you. What you write there goes to
@@ -87,6 +91,11 @@ Pi parks the sessions that ask you something, work, have an answer you haven't r
 - **When the time is up**, nothing closes by itself. Take 10 more minutes, or stop.
 
 ![Rest: Pi runs a command, and a paper for what is on your mind](images/focus-rest.webp)
+
+![Two sessions in one focus on the paper, and a button to add a third](images/focus-several.webp)
+
+When you open a session that is not in the focus, a line offers to take it in. If the focus is full, **Swap with…** takes
+it in for one of the others, which gets parked with a note.
 
 ### Pomodoro
 
@@ -99,6 +108,11 @@ When a round is over, a sound plays and a line offers the break. Take it, or wor
 stays silent, also for the session in focus. The next round starts when you press **Start**, not before.
 
 ![After a break: what comes next, and Start round 2](images/focus-ready.webp)
+
+The buttons beside the rounds pause the clock, or take the break right now. **⋯** gives the round 5 more minutes, starts it
+again, or changes the minutes from the next round on. In a break, the button starts the next round early.
+
+![The buttons of a round, and what ⋯ offers](images/focus-more.webp)
 
 The sound needs an open Pi page that you have clicked at least once. In a tab in the background it can come up to a minute
 late.
@@ -207,7 +221,9 @@ need to be allowed to write in the session.
 
 **Focus**
 
-- One at a time, with up to 20 sessions in it. It is yours alone: others in the session see nothing of it.
+- One at a time, with up to six sessions in it. It is yours alone: others in the session see nothing of it.
+- A pause lasts until you end it, and Away stays quiet as long. Only 8 hours after its start does
+  a focus count as forgotten, and Away alerts again.
 - Nothing is locked. A parked session you open says that you are focusing on something else.
 - Each note is one small request to the model of that session, with the start of its chat and about its last 20,000
   characters, and a second one if no answer comes within 30 seconds. Without a model the note only says whether the

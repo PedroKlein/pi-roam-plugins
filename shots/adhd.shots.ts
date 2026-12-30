@@ -444,6 +444,17 @@ it("a focus, from its start to picking up the others", async (t) => {
 	await at.shot("focus-pick-up");
 });
 
+it("a focus with two sessions", async (t) => {
+	const at = await stage(t, "adhd", { more: [pluginFolder("ask")], viewport: VIEW });
+	await busy(t, at);
+	await begin(at);
+	await at.press("[data-offered]:not(:has(:checked)) input");
+	await at.press("[data-begin-start]");
+	await at.reads("Add a session", "[data-focus-goal]");
+	await at.reads("2 sessions parked", "[data-focus-stack]");
+	await at.shot("focus-several");
+});
+
 it("a focus in rounds", async (t) => {
 	const at = await stage(t, "adhd", { more: [pluginFolder("ask")], viewport: VIEW });
 	await shop(t, at);
@@ -458,6 +469,11 @@ it("a focus in rounds", async (t) => {
 	await at.choose("Pomodoro");
 	await at.press("[data-begin-start]");
 	await at.reads("Round 1 of 4", "[data-focus-goal]");
+	await at.press('[aria-label="More for this round"]');
+	await at.reads("Start this round again", "[data-round-more]");
+	await setTimeout(500);
+	await at.shot("focus-more");
+	await at.browser.escape();
 	await at.browser.evaluate("{ const now = Date.now; Date.now = () => now() + 25 * 60_000; }");
 	await at.reads("25 minutes are up.", "[data-round-line]");
 	await at.shot("focus-round");
