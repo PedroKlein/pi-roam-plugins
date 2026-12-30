@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.terminal",
+	"version": "0.1.0",
+	"title": "Terminal",
+	"description": "Terminal apps such as lazygit or your dev server, one key away in a window over the session or beside the chat. They open where Pi works, and Pi can go on when one ends.",
+	"requires": ["pi.environments", "pi.files", "pi.sessions", "pi.terminals", "pi.transcript"]
+}
