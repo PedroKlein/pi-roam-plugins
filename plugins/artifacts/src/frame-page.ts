@@ -13,7 +13,7 @@ const POLICY = [
 	"form-action 'none'",
 	"base-uri 'none'",
 	"frame-ancestors 'self'",
-	"sandbox allow-scripts",
+	"sandbox allow-scripts allow-modals",
 ].join("; ");
 
 export const FRAME_HEADERS = { "Content-Security-Policy": POLICY, "X-Frame-Options": "SAMEORIGIN" };

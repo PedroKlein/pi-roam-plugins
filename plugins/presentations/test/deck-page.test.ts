@@ -174,22 +174,47 @@ it("fits a phone", { skip: BROWSER_SKIP }, async () => {
 });
 
 it("prints each slide on a page of its own, and nothing else", { skip: BROWSER_SKIP }, async () => {
+	await opened().browser.call("Page.addScriptToEvaluateOnNewDocument", {
+		source: `if (window !== top) window.print = () => {
+			top.postMessage({ printed: document.documentElement.outerHTML }, "*");
+			dispatchEvent(new Event("afterprint"));
+		}`,
+	});
+
 	const { browser } = await sessionSaying(opened(), TALK);
 	await browser.wait(`document.querySelectorAll("${LARGE} nav ${DRAWN}").length === 6`);
-	await browser.evaluate(`void (window.print = () => { document.body.dataset.asked = "yes"; })`);
-	await press(browser, "PDF", LARGE);
-	await browser.wait(`document.body.dataset.asked === "yes"`);
 
-	const printed = await browser.call("Page.printToPDF", { preferCSSPageSize: true, printBackground: true });
+	await browser.evaluate(
+		`void addEventListener("message", ({ data }) => { if (data.printed) window.printed = data.printed; })`,
+	);
+
+	await press(browser, "PDF", LARGE);
+	await browser.wait(`window.printed !== undefined && document.querySelector("[data-print]") === null`);
+	const html = await browser.evaluate<string>("window.printed");
+	noErrors(opened(), browser);
+
+	const paper = await Browser.start();
+	others.push(paper);
+
+	const { frameTree } = (await paper.call("Page.getFrameTree")) as { frameTree: { frame: { id: string } } };
+	await paper.call("Page.setDocumentContent", { frameId: frameTree.frame.id, html });
+	await paper.wait(`document.readyState === "complete"`);
+
+	assert.deepEqual(
+		await paper.evaluate(
+			`[...document.querySelectorAll("iframe")].map((frame) => frame.contentDocument.querySelector("h1") !== null)`,
+		),
+		LATE_BUS.map(() => true),
+	);
+
+	const printed = await paper.call("Page.printToPDF", { preferCSSPageSize: true, printBackground: true });
 
 	const pdf = Buffer.from((printed as { readonly data: string }).data, "base64");
 	writeFileSync(join(SHOTS, "deck.pdf"), pdf);
 	const pages = pdf.toString("latin1");
 	assert.equal(pages.match(/\/Type\s*\/Page\b/gu)?.length, 6);
+	assert.match(pages, /\/FontDescriptor/u, "the pages have no words on them");
 	assert.deepEqual([...new Set(pages.match(/\/MediaBox\s*\[[^\]]*\]/gu))], ["/MediaBox [0 0 960 540]"]);
-	await browser.evaluate(`void window.dispatchEvent(new Event("afterprint"))`);
-	await browser.wait(`document.querySelector("[data-print]") === null`);
-	noErrors(opened(), browser);
 });
 
 function opened(): OpenedPage {

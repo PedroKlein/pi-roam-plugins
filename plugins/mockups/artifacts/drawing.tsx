@@ -22,6 +22,10 @@ export interface Drawing extends Dress {
 export interface FrameHandle {
 	/** The part at a point of the piece, in its own pixels. */
 	readonly at: (x: number, y: number) => Promise<FoundPart | null>;
+	/** The drawn piece as it looks now: a page of its own, without scripts. */
+	readonly still: () => Promise<string>;
+	/** Prints it, and settles once that is over; for a frame with `canPrint`. */
+	readonly print: () => Promise<void>;
 }
 
 export interface FrameProps {
@@ -37,6 +41,8 @@ export interface FrameProps {
 	readonly values?: Values;
 	/** Whether people press things in it. */
 	readonly isPressed?: boolean;
+	/** Whether it may open the browser's print window. */
+	readonly canPrint?: boolean;
 	/** Parts whose places `onBoxes` tells, whenever the piece is drawn or they change. */
 	readonly parts?: readonly Part[];
 	readonly onBoxes?: (boxes: readonly (Box | null)[]) => void;

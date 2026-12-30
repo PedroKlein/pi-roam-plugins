@@ -17,6 +17,7 @@ export function frameScript(): void {
 	const whole = "button, a, input, select, textarea, label, h1, h2, h3, h4, h5, h6, p, li, img, svg, td, th";
 	const faults = new Set<string>();
 	let isDrawn = false;
+	let framed: Promise<unknown> = Promise.resolve();
 	let given: Values = {};
 
 	// What the page marks as the piece, or all of it.
@@ -166,6 +167,17 @@ export function frameScript(): void {
 
 		document.body.replaceChildren(...drawn.body.childNodes);
 
+		framed = Promise.all(
+			[...document.querySelectorAll("iframe")].map(
+				async (frame) =>
+					new Promise((loaded) => {
+						frame.addEventListener("load", () => {
+							loaded(frame.contentDocument?.fonts.ready);
+						});
+					}),
+			),
+		);
+
 		fill();
 		window.drawCharts?.();
 
@@ -189,6 +201,25 @@ export function frameScript(): void {
 			// Not an animation frame: a frame out of sight gets none.
 			setTimeout(tellFaults);
 		});
+	};
+
+	const still = (): string => {
+		const copy = document.documentElement.cloneNode(true) as HTMLElement;
+		const canvases = document.querySelectorAll("canvas");
+
+		copy.querySelectorAll("canvas").forEach((canvas, at) => {
+			const image = document.createElement("img");
+			image.src = canvases[at]?.toDataURL() ?? "";
+			image.className = canvas.className;
+			image.style.cssText = canvas.style.cssText;
+			canvas.replaceWith(image);
+		});
+
+		copy.querySelectorAll("script").forEach((script) => {
+			script.remove();
+		});
+
+		return `<!doctype html>${copy.outerHTML}`;
 	};
 
 	const partAt = (x: number, y: number): Element | null => {
@@ -220,6 +251,12 @@ export function frameScript(): void {
 		} else if (data.kind === "at") {
 			const at = partAt(data.x, data.y);
 			say({ kind: "at", id: data.id, found: at === null ? null : { part: partOf(at), box: boxOf(at) } });
+		} else if (data.kind === "still") {
+			say({ kind: "still", html: still() });
+		} else if (data.kind === "print") {
+			void framed.then(() => {
+				window.print();
+			});
 		} else {
 			say({
 				kind: "found",
@@ -234,6 +271,10 @@ export function frameScript(): void {
 
 	window.addEventListener("error", (event) => {
 		note(event.message === "" ? "something it loads isn't there" : `its script failed: ${event.message}`);
+	});
+
+	window.addEventListener("afterprint", () => {
+		say({ kind: "printed" });
 	});
 
 	document.addEventListener("securitypolicyviolation", ({ blockedURI }) => {

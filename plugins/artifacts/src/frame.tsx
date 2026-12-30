@@ -62,9 +62,12 @@ function Layer({
 	onSettled,
 	...props
 }: FrameProps & { readonly isBehind: boolean; readonly onSettled: () => void }): ReactNode {
-	const { title, values = NO_VALUES, isPressed = false, parts, onBoxes, onDrawn, onGo, onKey, ref } = props;
+	const { title, values = NO_VALUES, isPressed = false, canPrint = false, parts, ref } = props;
+	const { onBoxes, onDrawn, onGo, onKey } = props;
 	const frame = useRef<HTMLIFrameElement>(null);
 	const asked = useRef(new Map<number, (found: FoundPart | null) => void>());
+	const stills = useRef<((html: string) => void)[]>([]);
+	const prints = useRef<(() => void)[]>([]);
 	const faults = useRef<readonly string[]>([]);
 	const [isDrawn, setDrawn] = useState(false);
 	const [isFailed, setFailed] = useState(false);
@@ -85,6 +88,16 @@ function Layer({
 				const id = Math.max(0, ...asked.current.keys()) + 1;
 				asked.current.set(id, found);
 				say({ kind: "at", id, x, y });
+			}),
+		still: async () =>
+			new Promise((told) => {
+				stills.current.push(told);
+				say({ kind: "still" });
+			}),
+		print: async () =>
+			new Promise((printed) => {
+				prints.current.push(printed);
+				say({ kind: "print" });
 			}),
 	}));
 
@@ -115,6 +128,18 @@ function Layer({
 			case "at": {
 				asked.current.get(message.id)?.(message.found);
 				asked.current.delete(message.id);
+
+				break;
+			}
+
+			case "still": {
+				stills.current.shift()?.(message.html);
+
+				break;
+			}
+
+			case "printed": {
+				prints.current.shift()?.();
 
 				break;
 			}
@@ -168,7 +193,7 @@ function Layer({
 				data-pressed={isPressed || undefined}
 				hidden={isFailed}
 				ref={frame}
-				sandbox="allow-scripts"
+				sandbox={canPrint ? "allow-scripts allow-modals" : "allow-scripts"}
 				src={FRAME}
 				style={isBehind ? { visibility: "hidden" } : undefined}
 				tabIndex={isPressed ? undefined : -1}
