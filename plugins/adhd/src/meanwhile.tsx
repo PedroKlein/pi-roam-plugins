@@ -35,6 +35,7 @@ import { toSide } from "./mailbox.ts";
 import { SidePane } from "./pane-spot.ts";
 import { textOf } from "./parts.ts";
 import { RoundLine } from "./pomodoro.tsx";
+import { useNoted } from "./standings.ts";
 
 interface MeanwhileProps {
 	readonly session: SessionId;
@@ -195,6 +196,10 @@ function ParkedHere({ session }: Pick<MeanwhileProps, "session">): ReactNode {
 	const parking = useParking();
 	const acting = useAction();
 	const note = parking?.parked.find((each) => each.session === session);
+	const isWriting = !useNoted().has(session);
+	const row = useSessions()?.find((each) => idOfRow(each) === session);
+	const asks = useAsked().find(({ workspace }) => workspace === row?.row);
+	const stands = useStands();
 
 	return parking === undefined || note === undefined ? null : (
 		<div className={styles["here"]} data-parked-here="">
@@ -202,7 +207,8 @@ function ParkedHere({ session }: Pick<MeanwhileProps, "session">): ReactNode {
 				name={t("youParkedThis")}
 				onWords={(words) => void acting.run(async (context) => parking.send.say({ session, words }, context))}
 				standing={note.standing}
-				stands={t("writingStanding")}
+				session={session}
+				stands={isWriting ? t("writingStanding") : stands(row, asks)}
 				words={note.words}
 			>
 				<InkButton

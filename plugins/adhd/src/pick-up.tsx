@@ -100,6 +100,7 @@ export function PickUpPage({ close }: ModalRouteProps): ReactNode {
 			<div className={styles["pickUp"]} key={session}>
 				<NotePaper
 					name={name}
+					session={session}
 					onWords={(own) => void acting.run(async (context) => send?.say({ session, words: own }, context))}
 					standing={standing}
 					stands={stands(row, asks)}

@@ -1017,6 +1017,19 @@ li[data-step="done"] .dot::before {
 	animation: breathe 1.6s ease-in-out infinite;
 }
 
+.noNote .ink {
+	min-block-size: 0;
+	color: inherit;
+	font-size: inherit;
+}
+
+.note .noNote {
+	display: block;
+	color: var(--faint-ink);
+	font-size: 14px;
+	line-height: 20px;
+}
+
 .words {
 	font-weight: 600;
 }

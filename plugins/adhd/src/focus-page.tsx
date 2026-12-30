@@ -1,7 +1,7 @@
 // What the pages of a focus are made of: the frame that covers everything, and the note about a parked session.
 
 import { Modal } from "@earendil-works/elanor-react";
-import { Question, type RequestView, type SelectionRow } from "@earendil-works/pi-roam/v1";
+import { Question, type RequestView, type SelectionRow, type SessionId } from "@earendil-works/pi-roam/v1";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useOverlayCommandScope } from "@earendil-works/pi-roam/v1/web/kit";
 import { markOf } from "@earendil-works/pi-roam/v1/web/sessions";
@@ -12,6 +12,7 @@ import styles from "./focus.module.css";
 import { type FocusHere, hasNothing, useTimeLeft } from "./focus-here.ts";
 import paper from "./notes.module.css";
 import { textOf } from "./parts.ts";
+import { type Noted, useNoted, writeAgain } from "./standings.ts";
 
 /** A page over everything else, closed by Escape. */
 export function FullPage(props: {
@@ -97,6 +98,7 @@ export function isApproval({ type }: RequestView): boolean {
 }
 
 export interface NoteProps {
+	readonly session: SessionId;
 	readonly name: string;
 	readonly standing: Standing | null;
 	/** What the session does now, told in place of `standing`. */
@@ -108,7 +110,8 @@ export interface NoteProps {
 /** The note about a parked session as a paper. */
 export function NotePaper({ children, ...note }: NoteProps & { readonly children?: ReactNode }): ReactNode {
 	const { t } = useMessages(messages);
-	const { name, standing, stands, words } = note;
+	const { session, name, standing, stands, words } = note;
+	const noted = useNoted().get(session);
 
 	return (
 		<article className={`${paper["paper"] ?? ""} ${styles["note"] ?? ""}`} data-parked-note="">
@@ -122,7 +125,10 @@ export function NotePaper({ children, ...note }: NoteProps & { readonly children
 				)}
 				<div>
 					<dt>{t("nowIs")}</dt>
-					<dd>{standing?.stands ?? stands}</dd>
+					<dd>
+						{standing?.stands ?? stands}
+						{standing === null && noted?.standing === null ? <NoNote noted={noted} session={session} /> : null}
+					</dd>
 				</div>
 				<div data-words={words === "" ? "none" : ""}>
 					{words === "" ? null : <dt>{t("yourWords")}</dt>}
@@ -133,6 +139,24 @@ export function NotePaper({ children, ...note }: NoteProps & { readonly children
 			</dl>
 			{children === undefined ? null : <span className={styles["inkActs"]}>{children}</span>}
 		</article>
+	);
+}
+
+/** Says why no note tells of `session`, and tries once more. */
+export function NoNote({ session, noted }: { readonly session: SessionId; readonly noted: Noted }): ReactNode {
+	const { t } = useMessages(messages);
+
+	return (
+		<small className={styles["noNote"]} data-no-note="">
+			{t(noted.isReached ? "noNote" : "sessionSilent")}{" "}
+			<InkButton
+				onClick={() => {
+					writeAgain(session);
+				}}
+			>
+				{t("tryAgain")}
+			</InkButton>
+		</small>
 	);
 }
 

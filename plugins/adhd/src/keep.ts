@@ -1,8 +1,9 @@
 // Writing anything down: it is kept first, as not sorted, and then the model of the session on the page finds its place.
-import { BACKGROUND_CONTEXT, type Context, type SessionId, until, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT, type Context, type SessionId, until, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { useHost } from "@earendil-works/pi-roam/v1/web";
 import { useSyncExternalStore } from "react";
-import { Desk, Helper } from "../contract.ts";
+import { Desk } from "../contract.ts";
+import { askHelper } from "./ask-helper.ts";
 import { today } from "./days.ts";
 import { useDesk } from "./desk-here.ts";
 import { useSessionHere } from "./session-here.ts";
@@ -32,10 +33,10 @@ export function useKeep(isTold: boolean): ((text: string, context: Context) => P
 		return undefined;
 	}
 
-	const sort = async (id: string, text: string, session: SessionId) =>
-		host.root(async (ctx) => {
-			const helper = withTicks(await ctx.get(Helper, { session }), "send");
-			const sorted = await helper?.sort({ text, today: today() }, ctx);
+	const sort = async (id: string, text: string, session: SessionId) => {
+		const sorted = await askHelper(host, session, async (helper, ctx) => helper.sort({ text, today: today() }, ctx));
+
+		await host.root(async (ctx) => {
 			const { kept, move } = await ctx.get(Desk, {});
 			const now = (await until(kept, () => true, ctx)).find((each) => each.id === id);
 
@@ -43,6 +44,7 @@ export function useKeep(isTold: boolean): ((text: string, context: Context) => P
 				await move({ id, ...sorted }, ctx);
 			}
 		}, BACKGROUND_CONTEXT);
+	};
 
 	return async (text, context) => {
 		const id = uuidv7();

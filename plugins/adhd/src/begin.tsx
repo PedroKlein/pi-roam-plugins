@@ -28,7 +28,7 @@ import {
 	useParking,
 	useSessions,
 } from "./focus-here.ts";
-import { useStands, Words } from "./focus-page.tsx";
+import { NoNote, useStands, Words } from "./focus-page.tsx";
 import { givenStart } from "./focus-routes.ts";
 import { toDraft } from "./mailbox.ts";
 import { useNewSession } from "./new-session.ts";
@@ -337,7 +337,8 @@ function ToPark(props: {
 	const { row, isWriting, words, onWords, onLeave } = props;
 	const { t } = useMessages(messages);
 	const session = idOfRow(row);
-	const standing = useNoted().get(session)?.standing;
+	const noted = useNoted().get(session);
+	const standing = noted?.standing;
 	const asks = useAsked().find(({ workspace }) => workspace === row.row);
 	const stands = useStands();
 
@@ -349,6 +350,7 @@ function ToPark(props: {
 			</button>
 			{standing ? <span>{standing.wanted}</span> : null}
 			<small>{standing?.stands ?? (isWriting ? t("writingStanding") : stands(row, asks))}</small>
+			{noted?.standing === null ? <NoNote noted={noted} session={session} /> : null}
 			<Words name={row.name} onWords={onWords} words={words} />
 		</li>
 	);

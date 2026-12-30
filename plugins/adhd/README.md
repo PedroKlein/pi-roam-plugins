@@ -227,7 +227,8 @@ need to be allowed to write in the session.
 - Nothing is locked. A parked session you open says that you are focusing on something else.
 - Each note is one small request to the model of that session, with the start of its chat and about its last 20,000
   characters, and a second one if no answer comes within 30 seconds. Without a model the note only says whether the
-  session asks, works or is finished.
+  session asks, works or is finished, and offers another try. So does a session that doesn't answer within 20 seconds,
+  such as one whose agent still runs without this plugin.
 - It parks sessions that ask you something, that you haven't read, or that did something in the last day, 12 at most. An
   empty session is left alone.
 - The sound needs the page to stay open. Away's alerts reach you when it is closed.
