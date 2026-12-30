@@ -6,6 +6,7 @@ const COUNTS = ["none", "one", "two", "three", "four", "five", "six"];
 export const messages = guidePlugin.messages({
 	en: {
 		guide: "Guide",
+		yourSessions: "Your sessions",
 		openGuide: "Open Guide",
 		tickSee: "See how far it is",
 		tickReach: "Say how far it is",
@@ -202,12 +203,11 @@ export const messages = guidePlugin.messages({
 		keepLater: "Write, then press this",
 		waitsHere: "It waits here",
 		deskTitle: "Write anything down, from anywhere in Pi.",
-		deskText: "⌘⇧K opens a paper over what you’re doing (Ctrl+Alt+K elsewhere). What you write is on the Desk.",
-		openDesk: "It’s all here",
+		deskText:
+			"⌘⇧K opens a paper over what you’re doing (Ctrl+Alt+K elsewhere). What you write is on the Desk, in the sidebar of your own sessions.",
 		focusTitle: "Too many sessions at once? Focus on one goal.",
 		focusText:
-			"Say what you want done and in which sessions, for a time or as a pomodoro. The other sessions wait, each with a note, and come back one at a time.",
-		startFocus: "Start here",
+			"Start it in the sidebar of your own sessions. Say what you want done and in which of them, for a time or as a pomodoro. The other sessions wait, each with a note, and come back one at a time.",
 		treeTitle: "Go back to a message and send it differently.",
 		treeText: "Open the tree, press your first message, then Edit and send again. Both ways stay.",
 		openTree: "Open the tree",

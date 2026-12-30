@@ -13,13 +13,12 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import { useAction, useHost, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { firstOffered } from "@earendil-works/pi-roam/v1/web/providers";
 import { useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
-import { Home, Shelf, Stage } from "../contract.ts";
+import { GuideApp, Home, Shelf, Stage } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { GATEWAY, PROFILE } from "./catalog.ts";
 import type { Standings } from "./standing.ts";
@@ -121,7 +120,7 @@ function useStarting(work: (ctx: Ctx) => Promise<SessionId>): Starting {
 		if (made.kind === "done") {
 			links.open(
 				{ kind: "workspace", workspace: made.value as string as WorkspaceId },
-				{ kind: "app", app: CodingApp },
+				{ kind: "app", app: GuideApp },
 			);
 		}
 	};
