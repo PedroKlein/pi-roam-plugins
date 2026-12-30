@@ -9,15 +9,12 @@ import {
 	described,
 	epochNow,
 	forbidden,
-	idOf,
 	int,
 	invalid,
 	obj,
 	opt,
 	type PiRoamPrincipal,
 	str,
-	ThingsList,
-	until,
 	uuidv7,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
@@ -46,12 +43,11 @@ import {
 	Wrong,
 	wantedLook,
 } from "../artifacts/studio.ts";
-import { commentsText, talkAbout, threadText } from "../artifacts/worker.ts";
+import { commentsText, newestOf, type RunOf, talkAbout, threadText } from "../artifacts/worker.ts";
 import { type Difference, MockupId, MockupKind, type Screen, ScreenDraft, ScreenId, Title } from "../contract.ts";
 import { compare } from "./compare.ts";
 import { howToDraw } from "./guide.ts";
 import { partsText, unknownParts } from "./roam-parts.ts";
-import type { RunOf } from "./section.ts";
 import { subjectOf, Told } from "./told.ts";
 
 /** Which mockup a tool means: the newest here, unless it is given. */
@@ -79,7 +75,7 @@ export function mockupTools(
 		context: Parameters<typeof chord>[1],
 	): Promise<T> =>
 		chord(async (ctx) => {
-			const id = mockup ?? (await newest(here.info.value.workspace, ctx));
+			const id = mockup ?? (await newestOf(MockupKind, here.info.value.workspace, ctx));
 			const { ref } = await open(id, ctx);
 
 			return act(ref, ctx, id);
@@ -655,19 +651,6 @@ function browserOf(workspace: WorkspaceId, conversation: string): string {
 
 function differenceText({ part, built, mockup }: Difference): string {
 	return built === "" ? `${part}: not there` : `${part}: ${built}; the mockup has ${mockup}`;
-}
-
-async function newest(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<MockupId> {
-	const { list } = await ctx.get(ThingsList, { workspace, kind: MockupKind.name, from: "" });
-	const { rows } = await until(list, () => true, ctx);
-	const row = rows.at(-1);
-	const id = row === undefined ? undefined : idOf(MockupKind, row);
-
-	if (id === undefined) {
-		throw invalid("args", `This session has no mockup yet: make one with ${agentTool(MockupKind.name, "make")}.`);
-	}
-
-	return id;
 }
 
 async function named(ref: Edit, screen: string, part: string, ctx: Ctx<PiRoamPrincipal>): Promise<void> {

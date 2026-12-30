@@ -24,6 +24,7 @@ export function drawCharts(): void {
 		const w = Math.max(40, width || W);
 		const h = Math.max(20, height || 200);
 		const isSpark = chart === "spark";
+		const widest = Number(getComputedStyle(element).getPropertyValue("--bar")) || 28;
 		const count = Math.max(...rows.map(({ length }) => length));
 		const most = Math.max(...rows.flat(), 0);
 		const least = isSpark ? Math.min(...rows.flat()) : 0;
@@ -82,7 +83,7 @@ export function drawCharts(): void {
 
 			for (const [at, row] of rows.entries()) {
 				if (chart === "bar") {
-					const bar = Math.min(28, (slot * 0.62) / rows.length);
+					const bar = Math.min(widest, (slot * 0.62) / rows.length);
 
 					for (const [i, value] of row.entries()) {
 						const left = x(i) - (bar * rows.length) / 2 + bar * at + (rows.length > 1 ? 1 : 0);

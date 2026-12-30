@@ -1,14 +1,23 @@
 // What is said about an artifact as Pi reads it, for a kind's tools and prompt and for the messages that bring comments.
 import {
+	type AnyKind,
 	agentTool,
+	type Context,
 	type Ctx,
+	type IdOf,
+	idOf,
+	invalid,
 	isChordError,
 	type PiRoamPrincipal,
 	type ThingId,
+	ThingsList,
+	until,
 	type WithTicks,
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { type ConversationId, LiveDoc } from "@earendil-works/pi-roam/v1/worker";
+import type { OpenHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { type Line, type Part, type Said, Talk, type Thread } from "./contract.ts";
 import { artifactsPlugin } from "./plugin.ts";
 
@@ -29,6 +38,34 @@ export interface KindInWords {
 export const KindsInWords = artifactsPlugin.registry<KindInWords, readonly KindInWords[]>("kinds-in-words", {
 	version: 1,
 });
+
+/** Names the run a conversation's agent is in: the same for all its requests until people write again. */
+export type RunOf = (conversation: ConversationId, context: Context) => Promise<string | undefined>;
+
+export function runsOf(harness: () => OpenHarness | undefined): RunOf {
+	return async (conversation, context) =>
+		(await harness()?.durable.snapshot(LiveDoc, conversation, context))?.run?.inputs.join();
+}
+
+/** The artifact a tool means when none is given: the newest of its kind there. */
+export async function newestOf<K extends AnyKind>(
+	Kind: K,
+	workspace: WorkspaceId,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<IdOf<K>> {
+	const { list } = await ctx.get(ThingsList, { workspace, kind: Kind.name, from: "" });
+	const { rows } = await until(list, () => true, ctx);
+	const row = rows.at(-1);
+	const id = row === undefined ? undefined : idOf(Kind, row);
+
+	if (id === undefined) {
+		const what = Kind.name.split(".").at(-1) ?? "artifact";
+
+		throw invalid("args", `This session has no ${what} yet: make one with ${agentTool(Kind.name, "make")}.`);
+	}
+
+	return id;
+}
 
 /** What is said about an artifact, for agents who may change it; none for others. */
 export async function talkAbout(

@@ -1,16 +1,8 @@
 // The plugin on the server: the mockups, what is live on them, and Pi Roam's own pages.
-import {
-	type Caller,
-	type Ctx,
-	callerKeyOf,
-	contribute,
-	defineFacet,
-	forbidden,
-	type PiRoamPrincipal,
-	withTicks,
-} from "@earendil-works/pi-roam/v1";
+import { type Ctx, contribute, defineFacet, type PiRoamPrincipal, withTicks } from "@earendil-works/pi-roam/v1";
 import { Http, thingServer } from "@earendil-works/pi-roam/v1/server";
-import { type Author, Keeping, Talk } from "./artifacts/contract.ts";
+import { Keeping, Talk } from "./artifacts/contract.ts";
+import { authorOf, mustBeAgent } from "./artifacts/server.ts";
 import { MockupKind, ROAM } from "./contract.ts";
 import { mockupsPlugin } from "./plugin.ts";
 import { CheckStore, serveChecks } from "./src/checks.ts";
@@ -111,15 +103,3 @@ export default defineFacet((host) => {
 		});
 	});
 });
-
-function mustBeAgent(caller: Caller): void {
-	if (caller.kind !== "agent") {
-		throw forbidden("Only a session's agents do this.");
-	}
-}
-
-function authorOf(caller: Caller, ctx: Ctx<PiRoamPrincipal>): Author {
-	const name = ctx.principal?.kind === "person" ? ctx.principal.name : "Pi";
-
-	return { key: callerKeyOf(caller), name, agent: caller.kind !== "person" };
-}

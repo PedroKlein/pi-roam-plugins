@@ -1,21 +1,13 @@
 // The mockups in the main agent's prompt, short: which comments it was sent and hasn't answered, what people picked, and
 // what a page found wrong. The comments' words came with the message that brought them.
-import { type Context, withTicks } from "@earendil-works/pi-roam/v1";
+import { withTicks } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { type ConversationId, chord, LiveDoc, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
-import type { HeldThing, OpenHarness, SessionObjects } from "@earendil-works/pi-roam/v1/worker/harness";
-import { heardText, talkAbout } from "../artifacts/worker.ts";
+import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
+import type { HeldThing, SessionObjects } from "@earendil-works/pi-roam/v1/worker/harness";
+import { heardText, type RunOf, talkAbout } from "../artifacts/worker.ts";
 import { MockupKind, type Pick, type Screen } from "../contract.ts";
 
 type Held = HeldThing<typeof MockupKind>;
-
-/** Names the run a conversation's agent is in: the same for all its requests until people write again. */
-export type RunOf = (conversation: ConversationId, context: Context) => Promise<string | undefined>;
-
-export function runsOf(harness: () => OpenHarness | undefined): RunOf {
-	return async (conversation, context) =>
-		(await harness()?.durable.snapshot(LiveDoc, conversation, context))?.run?.inputs.join();
-}
 
 export function mockupSection(mockups: readonly Held[], { here, agent }: SessionObjects, runOf: RunOf): PromptSection {
 	return {

@@ -73,7 +73,7 @@ function Layer({
 		frame.current?.contentWindow?.postMessage(message, "*");
 	}, []);
 
-	useImperativeHandle(ref, () => ({
+	useImperativeHandle(isBehind ? undefined : ref, () => ({
 		at: async (x, y) =>
 			new Promise((found) => {
 				if (!isDrawn) {

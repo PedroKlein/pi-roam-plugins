@@ -3,11 +3,11 @@ import { contribute, defineFacet } from "@earendil-works/pi-roam/v1";
 import { getThingWith, SessionHarness, thingHarness, thingTools } from "@earendil-works/pi-roam/v1/worker/harness";
 import { thingMention } from "@earendil-works/pi-roam/v1/worker/mentions";
 import { Studios } from "./artifacts/studio.ts";
-import { KindsInWords } from "./artifacts/worker.ts";
+import { KindsInWords, runsOf } from "./artifacts/worker.ts";
 import { type MockupId, MockupKind } from "./contract.ts";
 import { mockupsPlugin } from "./plugin.ts";
 import { MOCKUP_DESCRIPTION, MOCKUP_INSTRUCTIONS } from "./src/guide.ts";
-import { mockupSection, runsOf, titleOf } from "./src/section.ts";
+import { mockupSection, titleOf } from "./src/section.ts";
 import { mockupTools } from "./src/tools.ts";
 
 export default defineFacet((host) => {

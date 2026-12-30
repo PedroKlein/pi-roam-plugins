@@ -31,6 +31,7 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { Author, Comment, Part, Place, RowId, Said, Spot, Words } from "../artifacts/contract.ts";
+import { edited } from "../artifacts/edits.ts";
 import {
 	Drawing,
 	Heard,
@@ -44,7 +45,6 @@ import {
 	Title,
 } from "../contract.ts";
 import { mockupsPlugin } from "../plugin.ts";
-import { edited } from "./edits.ts";
 
 const SCREENS_MAX = 200;
 const NOTES_MAX = 300;

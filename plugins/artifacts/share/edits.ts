@@ -1,4 +1,4 @@
-// Exact replacements in a screen's HTML, so that a small change doesn't write the whole screen again.
+// Exact replacements in a piece's HTML, so that a small change doesn't write the whole piece again.
 import { invalid } from "@earendil-works/pi-roam/v1";
 
 /** `html` with each edit made in turn; refused when an `old` isn't there exactly once. */
