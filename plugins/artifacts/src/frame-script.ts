@@ -2,7 +2,7 @@
 // outside itself.
 import type { Part } from "../share/contract.ts";
 import type { Values } from "../share/drawing.tsx";
-import type { Box } from "../share/web.tsx";
+import type { Box, FoundPart } from "../share/web.tsx";
 import type { FromFrame, ToFrame } from "./frame-talk.ts";
 
 declare global {
@@ -19,6 +19,8 @@ export function frameScript(): void {
 	let isDrawn = false;
 	let framed: Promise<unknown> = Promise.resolve();
 	let given: Values = {};
+	let sought: readonly Part[] = [];
+	let pointed: Element | null = null;
 
 	// What the page marks as the piece, or all of it.
 	const own = (): Element => document.querySelector('[data-piece="own"]') ?? document.body;
@@ -89,6 +91,19 @@ export function frameScript(): void {
 		return there === null || there.hasAttribute("data-name") ? undefined : there;
 	};
 
+	const heightNow = (): number => Math.ceil(document.body.getBoundingClientRect().height);
+
+	const tellPlaces = (): void => {
+		say({
+			kind: "found",
+			boxes: sought.map((part) => {
+				const at = find(part);
+
+				return at === undefined ? null : boxOf(at);
+			}),
+		});
+	};
+
 	const tellFaults = (): void => {
 		const { scrollWidth, scrollHeight } = document.documentElement;
 		const isLong = document.body.hasAttribute("data-scroll");
@@ -102,7 +117,7 @@ export function frameScript(): void {
 		say({
 			kind: "drawn",
 			faults: [...sizes, ...faults].slice(0, 20),
-			height: Math.ceil(document.body.getBoundingClientRect().height),
+			height: heightNow(),
 		});
 	};
 
@@ -200,6 +215,14 @@ export function frameScript(): void {
 			isDrawn = true;
 			// Not an animation frame: a frame out of sight gets none.
 			setTimeout(tellFaults);
+
+			new ResizeObserver(() => {
+				say({ kind: "height", height: heightNow() });
+
+				if (sought.length > 0) {
+					tellPlaces();
+				}
+			}).observe(document.body);
 		});
 	};
 
@@ -232,6 +255,18 @@ export function frameScript(): void {
 		return at.closest("[data-name]") ?? at.closest(whole) ?? at;
 	};
 
+	const foundAt = (at: Element | null): FoundPart | null =>
+		at === null ? null : { part: partOf(at), box: boxOf(at) };
+
+	const point = ({ clientX, clientY }: PointerEvent): void => {
+		const at = partAt(clientX, clientY);
+
+		if (at !== pointed) {
+			pointed = at;
+			say({ kind: "point", found: foundAt(at) });
+		}
+	};
+
 	const note = (fault: string): void => {
 		faults.add(fault.slice(0, 300));
 
@@ -250,7 +285,7 @@ export function frameScript(): void {
 			draw(data.html, data.head, data.scheme);
 		} else if (data.kind === "at") {
 			const at = partAt(data.x, data.y);
-			say({ kind: "at", id: data.id, found: at === null ? null : { part: partOf(at), box: boxOf(at) } });
+			say({ kind: "at", id: data.id, found: foundAt(at) });
 		} else if (data.kind === "still") {
 			say({ kind: "still", html: still() });
 		} else if (data.kind === "print") {
@@ -258,14 +293,8 @@ export function frameScript(): void {
 				window.print();
 			});
 		} else {
-			say({
-				kind: "found",
-				boxes: data.parts.map((part) => {
-					const at = find(part);
-
-					return at === undefined ? null : boxOf(at);
-				}),
-			});
+			sought = data.parts;
+			tellPlaces();
 		}
 	});
 
@@ -286,6 +315,9 @@ export function frameScript(): void {
 			say({ kind: "key", key });
 		}
 	});
+
+	document.addEventListener("pointermove", point);
+	document.addEventListener("pointerdown", point);
 
 	document.addEventListener("click", (event) => {
 		const pressed = event.target instanceof Element ? event.target : null;

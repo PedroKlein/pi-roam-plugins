@@ -53,6 +53,8 @@ export const messages = guidePlugin.messages({
 			"Agents can draw without agent-browser. With it, they also see what they drew and check the page they built.",
 		presentationsSetup:
 			"Agents can make slides without agent-browser. With it, they also see them, and fix what doesn’t fit.",
+		explainersSetup:
+			"Agents can explain without agent-browser. With it, they also see their pages, and fix what doesn’t fit.",
 		gatewaySetup: "When one provider hits its limit, the next one goes on.",
 		placesSetup: "Each kind of work gets a place, with its own instructions, repos and memory.",
 		awaySetup: "Your Mac tells you when an agent waits, and stays awake while one works.",
@@ -85,6 +87,9 @@ export const messages = guidePlugin.messages({
 		presentationsUse: "Ask for a presentation",
 		presentationsUseText:
 			"Say what it is about, who listens and how long you have. It opens by itself, and you comment on any part.",
+		explainersUse: "Ask how something works",
+		explainersUseText:
+			"Say what you want to understand, and that you want to see it. It opens by itself, and you ask on any part for more.",
 		placesUse: "Make your places",
 		placesUseText: "An agent can make them with you, below. By hand: New in the sidebar, then Profile.",
 		awayUse: "Allow its notifications",
@@ -313,15 +318,26 @@ export const messages = guidePlugin.messages({
 		presentationsLimit:
 			"It doesn’t open or make PowerPoint files. The agent sees its slides only where agent-browser is installed.",
 		presentationsAlt: "Six slides in the large view, with what to say below and the chat beside them",
+		explainersName: "Explainers",
+		explainersWhy: "Ask how something works and get a page to press and look into, instead of a wall of text.",
+		explainersHead: "The answer is right, and four screens long.",
+		explainersDoes:
+			"The agent runs the real thing, records what happens and draws it. You step through it, point at any part and ask, and the answer opens right there. Below each part you see what it was recorded or read from, and whether that changed since.",
+		explainersGood1: "Understanding a system you have to change next week",
+		explainersGood2: "Seeing what really happens, step by step, in a run of your own code",
+		explainersGood3: "Going deeper where you are curious, and nowhere else",
+		explainersLimit:
+			"A recording shows one run, not every case. The agent sees its pages only where agent-browser is installed.",
+		explainersAlt: "An explainer in the large view: lanes that show each save of a task, and the chat beside it",
 		artifactsName: "Artifacts",
-		artifactsWhy: "What Mockups and Presentations share: comments, looks and who is here.",
+		artifactsWhy: "What Mockups, Presentations and Explainers share: comments, looks and who is here.",
 		artifactsHead: "What an agent draws is worth talking about, part by part.",
 		artifactsDoes:
-			"Mockups and Presentations stand on it. You comment on any part and send your comments together. People reply to each other, and a design system is kept once for both.",
+			"Mockups, Presentations and Explainers stand on it. You comment on any part and send your comments together. People reply to each other, and a design system is kept once for all of them.",
 		artifactsGood1: "Going through a drawing and sending all you noticed at once",
 		artifactsGood2: "Asking a colleague about one part, in their Inbox",
-		artifactsGood3: "The same colours and parts in your mockups and your slides",
-		artifactsLimit: "It does nothing by itself. Mockups and Presentations don’t run without it.",
+		artifactsGood3: "The same colours and parts in your mockups, slides and explanations",
+		artifactsLimit: "It does nothing by itself. Mockups, Presentations and Explainers don’t run without it.",
 		artifactsAlt: "The Comments tab, with three comments ticked to go to Pi together",
 		findingsName: "Findings",
 		findingsWhy: "Agents fix every edge case they can think of. Choose the ones worth the code.",

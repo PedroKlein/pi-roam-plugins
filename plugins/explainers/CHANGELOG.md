@@ -1,0 +1,9 @@
+# Changelog
+
+## [Unreleased]
+
+- The agent explains how something works as a page of parts to look at and press, in a large view with the chat beside it or in a tab.
+- **Explain this** on anything in a part: the answer opens below it, and can be asked about again.
+- Recordings of real runs, which the parts draw from.
+- Below each part: what was recorded or read for it, and a warning when that changed.
+- Comments, threads, mentions, design systems and looks as in Mockups and Presentations.

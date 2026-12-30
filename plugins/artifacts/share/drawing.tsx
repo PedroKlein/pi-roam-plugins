@@ -48,6 +48,10 @@ export interface FrameProps {
 	readonly onBoxes?: (boxes: readonly (Box | null)[]) => void;
 	/** It is drawn: how high it is, and what is wrong with it. */
 	readonly onDrawn?: (drawn: { readonly height: number; readonly faults: readonly string[] }) => void;
+	/** Its content is as high as this now, for a kind whose frame grows with it. */
+	readonly onHeight?: (height: number) => void;
+	/** The part people point at, where they press things in it; none beside every part. */
+	readonly onPoint?: (found: FoundPart | null) => void;
 	/** A press on something with `data-to`. */
 	readonly onGo?: (to: string, values: Values) => void;
 	/** A key pressed in it that it did nothing with. */

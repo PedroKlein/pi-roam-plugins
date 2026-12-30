@@ -1,0 +1,12 @@
+.paper {
+	position: relative;
+	overflow: hidden;
+}
+
+.paper[hidden] {
+	display: none;
+}
+
+.paper > div {
+	transform-origin: 0 0;
+}

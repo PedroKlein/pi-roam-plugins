@@ -34,6 +34,7 @@ export function Write({
 	isPending,
 	people,
 	isPiHere,
+	now,
 	onWritten,
 	onCancel,
 }: {
@@ -45,6 +46,8 @@ export function Write({
 	readonly isPending: boolean;
 	readonly people: People;
 	readonly isPiHere: boolean;
+	/** Comes first, and Enter does it: it goes to Pi at once, and says `otherwise` when nothing was written. */
+	readonly now?: { readonly action: string; readonly otherwise: string } | undefined;
 	/** Whether it was taken: the box is emptied then. */
 	readonly onWritten: (written: Written) => Promise<boolean>;
 	readonly onCancel: (() => void) | undefined;
@@ -119,8 +122,10 @@ export function Write({
 	const toPi = isPiHere && names.includes(pi);
 	const words = text.trim();
 
-	const send = async (): Promise<void> => {
-		if (words !== "" && !isPending && (await onWritten({ text: words, asks, toPi }))) {
+	const send = async (isNow = now !== undefined): Promise<void> => {
+		const said = words === "" && isNow ? (now?.otherwise ?? "") : words;
+
+		if (said !== "" && !isPending && (await onWritten({ text: said, asks, toPi: toPi || isNow }))) {
 			setText("");
 			setChosen([]);
 		}
@@ -187,9 +192,19 @@ export function Write({
 						{t("cancel")}
 					</Button>
 				)}
-				<Button disabled={words === ""} hierarchy="primary" onClick={() => void send()} pending={isPending}>
+				<Button
+					disabled={words === ""}
+					hierarchy={now === undefined ? "primary" : "secondary"}
+					onClick={() => void send(false)}
+					pending={isPending}
+				>
 					{action}
 				</Button>
+				{now === undefined ? null : (
+					<Button hierarchy="primary" onClick={() => void send(true)} pending={isPending}>
+						{now.action}
+					</Button>
+				)}
 			</div>
 		</>
 	);

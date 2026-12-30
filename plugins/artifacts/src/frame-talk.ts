@@ -21,12 +21,15 @@ export type ToFrame =
 	| { readonly kind: "still" }
 	| { readonly kind: "print" };
 
-/** From a frame: it listens, it drew, the part at a point, where parts are, a press on something that leads
- * on, a key pressed in it, how it looks now, or that printing is over. */
+/** From a frame: it listens, it drew, it is as high as its content now, the part at a point, what a person points at,
+ * where parts are, a press on something that leads on, a key pressed in it, how it looks now, or that printing is
+ * over. */
 export type FromFrame =
 	| { readonly kind: "ready" }
 	| { readonly kind: "drawn"; readonly faults: readonly string[]; readonly height: number }
+	| { readonly kind: "height"; readonly height: number }
 	| { readonly kind: "at"; readonly id: number; readonly found: FoundPart | null }
+	| { readonly kind: "point"; readonly found: FoundPart | null }
 	| { readonly kind: "found"; readonly boxes: readonly (Box | null)[] }
 	| { readonly kind: "go"; readonly to: string; readonly values: Values }
 	| { readonly kind: "key"; readonly key: string }

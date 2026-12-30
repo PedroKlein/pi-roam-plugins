@@ -132,6 +132,8 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 	const isPhone = window.innerWidth <= 480;
 
 	const isOnRoam = document.querySelector(OWN) !== null;
+	// The page around it gives the margins.
+	const isFlush = document.body.hasAttribute("data-flush");
 
 	for (const element of document.body.querySelectorAll<HTMLElement | SVGElement>("*:not(script, style, svg *)")) {
 		if (isOnRoam && element.closest(OWN) === null) {
@@ -215,7 +217,7 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 				}
 			}
 
-			if (x < 4 && !isOnRoam && style.position !== "absolute") {
+			if (x < 4 && !isOnRoam && !isFlush && style.position !== "absolute") {
 				flaws.add(`"${called}" touches the left edge: put it in the look's layout`);
 			}
 
