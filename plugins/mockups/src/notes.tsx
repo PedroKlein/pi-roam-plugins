@@ -1,12 +1,12 @@
 // Sticky notes by people and Pi. Anyone who takes part can move one; its writer changes its words.
 import { CloseSmallIcon, ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState } from "react";
+import type { People } from "../artifacts/web.tsx";
 import type { Note } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { Camera } from "./camera.ts";
 import type { PlacedSection } from "./layout.ts";
 import styles from "./notes.module.css";
-import type { People } from "./people.tsx";
 import type { HeldMockup } from "./screen-frame.tsx";
 
 /** How far a press moves before it drags. */

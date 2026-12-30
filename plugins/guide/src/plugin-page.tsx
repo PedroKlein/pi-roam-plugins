@@ -82,7 +82,7 @@ function About({ id }: Pick<Shown, "id">): ReactNode {
 function Next({ id, standings, isOwner }: Shown & { readonly isOwner: boolean }): ReactNode {
 	const { t } = useMessages(messages);
 	const standing = standings.of(id);
-	const adding = useAdding(id, standing === "off");
+	const adding = useAdding(id);
 
 	if (standing === "missing" || standing === "off") {
 		if (!isOwner) {

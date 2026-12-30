@@ -5,7 +5,7 @@ import { ErrorLine, useAction, useHost, useMessages } from "@earendil-works/pi-r
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Bench, type Checked } from "../contract.ts";
 import { messages } from "../messages.ts";
-import type { PluginId } from "./catalog.ts";
+import { BASES, type PluginId } from "./catalog.ts";
 import styles from "./guide.module.css";
 
 export function Needs({ id }: { readonly id: PluginId }): ReactNode {
@@ -45,6 +45,14 @@ export function Needs({ id }: { readonly id: PluginId }): ReactNode {
 								{t("checkAgain")}
 							</Button>
 						)}
+					</li>
+				))}
+				{BASES[id]?.map((base) => (
+					<li key={base}>
+						<div>
+							<strong>{t(`${base}Name`)}</strong>
+							<p>{t("addedWithIt")}</p>
+						</div>
 					</li>
 				))}
 				<li>
