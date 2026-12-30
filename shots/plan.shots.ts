@@ -261,3 +261,71 @@ const NOTES: Readonly<Record<string, string>> = {
 function call(tool: string, args: object): string {
 	return `await tools.pedroklein__plan__plan__${tool}(${JSON.stringify(args)});`;
 }
+
+const DRAWN = script(
+	call("make", {
+		title: "Add a page to the shop",
+		steps: [
+			{ id: "draw", title: "Draw it" },
+			{ id: "pick", title: "Pick one", after: ["draw"], yours: true },
+			{ id: "build", title: "Build it", after: ["pick"] },
+			{ id: "compare", title: "Compare it with the drawing", after: ["build"] },
+			{ id: "docs", title: "Write it down", after: ["compare"] },
+		],
+	}),
+	...["draw", "pick", "build", "compare", "docs"].map((step) =>
+		call("step", { step, status: "done", note: "It is in" }),
+	),
+);
+
+it("the templates, and keeping a finished plan as one", async (t) => {
+	const at = await stage(t, "plan", { viewport: TALL });
+	const end = "The page is in the shop.";
+	const { session, open } = await homeWith(at, "Storefront", [DRAWN, end]);
+	await open(await session("Page for gifts"));
+	await at.say("Add a page for gifts.", end);
+	await at.press("[data-plan-line] button");
+	await at.reads("Keep its steps for the next time?", "[data-plan-save]");
+	await at.shot("save");
+	await at.press("[data-plan-save] button");
+	await at.press("[data-plan-save] a");
+	await at.reads("Same change in many files", "[data-plan-templates]");
+	await at.press('[data-plan-template="Review a big change"] [data-plan-template-use]');
+	await at.type("[data-plan-template-about]", "Pull request 104");
+	await at.shot("templates");
+	await at.size(PHONE);
+	await at.shot("templates-phone");
+});
+
+const SIDES = {
+	"Does it work": "Trying the page with an empty cart",
+	"Is it safe": "Reading how the card number travels",
+	"Can it be less": "Comparing with the page for books",
+};
+
+const FOLLOWING = `const has = (use) => { try { use(); return true; } catch { return false; } };
+if (!has(() => tools.pedroklein__plan__plan__follow)) {
+	const said = await Promise.allSettled(Object.entries(${JSON.stringify(SIDES)}).map(async ([part, note]) =>
+		tools.pedroklein__plan__plan__step({ step: "look", part, status: "doing", note })));
+	if (said.some(({ status }) => status === "fulfilled")) await tools.bash({ command: "sleep 12" });
+	return;
+}
+${call("follow", { template: "Review a big change", name: "Pull request 104", about: "Pull request 104" })}`;
+
+it("a big review that follows a template", async (t) => {
+	const at = await stage(t, "plan", { viewport: TALL });
+	const end = "27 files, all in the page for gifts.";
+	const { session, open } = await homeWith(at, "Storefront", [script(FOLLOWING), end]);
+	await open(await session("Page for gifts"));
+	await at.browser.wait(`document.querySelector('[contenteditable="true"]')`);
+
+	await at.browser.type(
+		'[contenteditable="true"]',
+		"Follow the plan template “Review a big change” for: pull request 104",
+	);
+
+	await at.browser.click('button[aria-label="Send"]');
+	await at.press("[data-plan-line] button");
+	await at.reads("Reading how the card number travels", "[data-plan]");
+	await at.shot("follow");
+});

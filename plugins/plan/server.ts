@@ -27,6 +27,7 @@ import { planPlugin } from "./plugin.ts";
 import { changed, checked, commented, found, marked, newSteps } from "./src/edits.ts";
 import { begun, partMarked, partSaid, reviewed, sentBack } from "./src/runs.ts";
 import { isClosed } from "./src/steps.ts";
+import { serveTemplates } from "./src/templates.ts";
 
 const PlanSteps = planPlugin.thingValue(PlanKind, "steps", {
 	version: 3,
@@ -44,6 +45,7 @@ const PlanScript = planPlugin.thingValue(PlanKind, "script", {
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
 export default defineFacet((host, facet) => {
+	serveTemplates(host);
 	serveRequestTypes(facet, [YourStep, Review]);
 
 	thingServer(host, PlanKind, {

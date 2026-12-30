@@ -23,8 +23,15 @@ import { ended, resultOf, took, useWords } from "./words.ts";
 
 export function planToolCards(self: FacetSelf): void {
 	const words = (
-		done: "callMade" | "callStep" | "callRead" | "callRun" | "callWaited",
-		running: "callMaking" | "callStepping" | "callReading" | "callRunning" | "callWaiting",
+		done: "callFollowed" | "callTemplates" | "callMade" | "callStep" | "callRead" | "callRun" | "callWaited",
+		running:
+			| "callFollowing"
+			| "callTemplating"
+			| "callMaking"
+			| "callStepping"
+			| "callReading"
+			| "callRunning"
+			| "callWaiting",
 	) => ({
 		// A call that waits for a person is parked, which Roam words as done.
 		describe: ({ status }: CardCall) =>
@@ -34,6 +41,8 @@ export function planToolCards(self: FacetSelf): void {
 
 	const moment = { standalone: true, item: Moment } as const;
 	toolCard(self, agentTool(PlanKind.name, "make"), { ...words("callMade", "callMaking"), ...moment });
+	toolCard(self, agentTool(PlanKind.name, "follow"), { ...words("callFollowed", "callFollowing"), ...moment });
+	toolCard(self, agentTool(PlanKind.name, "templates"), words("callTemplates", "callTemplating"));
 	toolCard(self, agentTool(PlanKind.name, "step"), { ...words("callStep", "callStepping"), ...moment });
 	toolCard(self, agentTool(PlanKind.name, "change"), { ...words("callStep", "callStepping"), ...moment });
 

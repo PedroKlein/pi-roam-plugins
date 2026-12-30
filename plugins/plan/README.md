@@ -56,6 +56,33 @@ ones again.
 
 ![A stopped script: 14 of 16 done, two failed, with the reasons](images/script-stopped.webp)
 
+## Follow a template
+
+A template is a plan's steps, ready to follow again. Three come with Plan:
+
+| Template | Its steps |
+| --- | --- |
+| **Review a big change** | One subagent reads the change, three look from a side each, one sees every finding happen. You choose what to fix. The agent fixes that, looks once more, and stops. |
+| **Simplify a folder** | Subagents find code that can go and check that nobody uses it. You choose, the agent removes it. |
+| **Same change in many files** | One subagent finds the files, one changes each of them, four at a time. You look it over. |
+
+Type `/` in an empty message box and pick one, or open **Plan templates** from the command menu. Say what it is for, such
+as a pull request or a folder. You can also ask for one in your own words.
+
+![The templates: three that come with Plan, and one saved from a plan](images/templates.webp)
+
+The steps for subagents run by themselves, up to the first step that is yours. After your answer the agent does the
+rest itself, as in any plan.
+
+![A review that follows a template: three subagents look from a side each](images/follow.webp)
+
+With the Findings plugin, what they found stands on one list, and you choose there.
+
+**Save as template** on a finished plan keeps its steps for the next time, under the plan's name. Everyone in this Pi can
+use it, and so can their agents. Only you can remove it. Notes, results, names of people and skipped steps stay behind.
+
+![A finished plan, with the offer to keep its steps](images/save.webp)
+
 ## Do your step
 
 Your steps arrive in the Inbox once the steps before them are done, with an answer to give back or **I can't do this**.
@@ -85,8 +112,8 @@ shared one shows who works on what and how far they are. A step belongs to one s
 
 ## What the agent gets
 
-Six tools. The first four are in every conversation of the session, subagents too; `run` and `wait` are for the scripts
-of its main conversation:
+Eight tools. `run` and `wait` are for the scripts of a session's main conversation, and `follow` is for that conversation
+too. The others are in every conversation of the session, subagents too:
 
 | Tool | What it does |
 | --- | --- |
@@ -95,6 +122,8 @@ of its main conversation:
 | `pedroklein__plan__plan__change` | adds, edits and skips steps, with the reason |
 | `pedroklein__plan__plan__read` | reads a plan in full |
 | `pedroklein__plan__plan__run` | gives a step, or a `part` of it, to a subagent and answers what it said |
+| `pedroklein__plan__plan__templates` | lists the templates |
+| `pedroklein__plan__plan__follow` | makes a plan from a template and runs its first steps with subagents |
 | `pedroklein__plan__plan__wait` | shows a person what came out and answers `{ go, said, by }` |
 
 ```js
@@ -142,6 +171,9 @@ step can't start before the steps it comes after, and there is no "finish": a pl
   reaches the subagents that start on it later. To change course at once, press Stop.
 - After its worker crashed, a script goes on once somebody opens the session.
 - Subagents at work side by side share the folder unless the script gives each its own.
+- A saved template keeps no subagents: the agent does its steps itself. A template can't be edited, only saved again from
+  a plan of the same name, and its steps don't branch.
+- When a subagent of a template fails, the agent gets its task back to try again. The template doesn't start over.
 - No phases, time estimates or reordering by drag.
 
 It takes the ideas of the pi CLI extensions

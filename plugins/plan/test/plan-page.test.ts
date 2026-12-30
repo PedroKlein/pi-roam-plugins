@@ -143,6 +143,43 @@ it("goes on when I continue a stopped plan", { skip: BROWSER_SKIP }, async () =>
 	assert.deepEqual(server.errors, []);
 });
 
+it("keeps a finished plan as a template, and starts one from the list", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await sessionSaying([
+		MADE,
+		"The chip tests pass.",
+		script(
+			...["editor", "skill", "version", "verify", "open"].map((step) =>
+				call("step", { step, status: "done", note: "It passes" }),
+			),
+		),
+		"All done.",
+		"I follow it.",
+	]);
+
+	await say(browser, "Finish it.", "All done.");
+	await browser.click("[data-plan-line] button");
+	await browser.click("[data-plan-save] button");
+	await reads(browser, "[data-plan-save]", "Saved as a template");
+	await browser.click("[data-plan-save] a");
+	await reads(browser, "[data-plan-templates]", "Review a big change");
+	await reads(browser, `[data-plan-template="${TITLE}"]`, "7 steps");
+	await browser.click(`[data-plan-template="${TITLE}"] [data-plan-template-use]`);
+	await browser.click("[data-plan-template-about]");
+	await browser.call("Input.insertText", { text: "Roam 1.13" });
+	await browser.click("[data-plan-template-start]");
+	await browser.wait(`document.querySelector("[data-plan-templates]") === null`);
+	await reads(browser, "body", `Follow the plan template “${TITLE}” for: Roam 1.13`);
+	await reads(browser, "body", "I follow it.");
+
+	await browser.click('[contenteditable="true"]');
+	await browser.type('[contenteditable="true"]', "/simpl");
+	await reads(browser, "[role=option]", "simplify-a-folder");
+	await browser.evaluate(`document.querySelector("[role=option]").click()`);
+	await reads(browser, '[contenteditable="true"]', "Follow the plan template “Simplify a folder” for:");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
 it("says in one line where the plan stands", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await sessionSaying([
 		MADE,

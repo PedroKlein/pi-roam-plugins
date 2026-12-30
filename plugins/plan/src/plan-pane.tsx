@@ -21,9 +21,10 @@ import { type HeldPlan, type PLAN_READ, send, skipped } from "./acts.ts";
 import { AddStep } from "./add-step.tsx";
 import { useMeHere } from "./me.ts";
 import styles from "./plan.module.css";
+import { SaveTemplate } from "./save-template.tsx";
 import { SeeScript } from "./script-view.tsx";
 import { StepRow } from "./step-row.tsx";
-import { freeSteps, isClosed, isSplit } from "./steps.ts";
+import { freeSteps, isClosed, isFinished, isSplit } from "./steps.ts";
 import { useWords } from "./words.ts";
 
 export function PlanPane({ workspace, thing, held }: ThingViewProps<typeof PlanKind, typeof PLAN_READ>): ReactNode {
@@ -93,6 +94,9 @@ export function PlanPane({ workspace, thing, held }: ThingViewProps<typeof PlanK
 			<Group folded={closed.length > FOLD_FROM} title={t("done")}>
 				{closed.map(row)}
 			</Group>
+			{session !== undefined && isFinished(steps) ? (
+				<SaveTemplate session={session} steps={steps} title={name} />
+			) : null}
 			{held.can.edit === undefined ? null : <AddStep held={held} workspace={workspace} />}
 		</div>
 	);
