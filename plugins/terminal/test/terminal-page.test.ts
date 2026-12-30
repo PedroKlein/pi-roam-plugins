@@ -182,6 +182,30 @@ describe("the list to open from", { timeout: 60_000 }, () => {
 	});
 });
 
+describe("in the desktop app, which draws its buttons over the page's top", { timeout: 60_000 }, () => {
+	for (const [size, viewport] of Object.entries({ DESKTOP, PHONE })) {
+		it(`keeps everything below them (${size})`, async () => {
+			p = await page(viewport);
+			await p.goTo((await p.session()).session);
+
+			await p.browser.evaluate(
+				`document.documentElement.style.cssText += "--titlebar-area-y: 0px; --titlebar-area-height: 60px"`,
+			);
+
+			await openList("");
+			assert.ok((await p.browser.box(LIST)).y >= 60);
+			await p.browser.click("[data-terminal-edit]");
+			assert.ok((await p.browser.box("[data-terminal-apps]")).y >= 60);
+			await p.browser.click("[data-terminal-apps] [aria-label='Close']");
+			await gone("[data-terminal-apps]");
+			await openList("sleep 60");
+			await choose("Run");
+			await shows(WINDOW, "sleep 60");
+			assert.ok((await p.browser.box(WINDOW)).y >= 60);
+		});
+	}
+});
+
 describe("beside the chat", { timeout: 60_000 }, () => {
 	it("moves out of the window, and lines go to the message", async () => {
 		p = await page(DESKTOP);
