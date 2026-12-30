@@ -19,3 +19,4 @@
 - Parts of Pi Roam plugins are also drawn as a card in the chat, below the message box, in the sidebar and as a dialog.
 - Play carries what people type to the next screens, and long screens scroll.
 - The agent reads how to draw before its first screen, and every drawing answers what is wrong with it: cut off, squeezed to nothing, too wide, hard to read, or an icon, part or CSS variable that doesn't exist.
+- The canvas zooms from the keyboard: + and - zoom, 0 shows everything. Holding ⌘ or Ctrl, a dragged box zooms onto that part and a click zooms in (with Alt, out). A tap of ⌘ or Ctrl alone keeps zooming on until Esc or another tap.
