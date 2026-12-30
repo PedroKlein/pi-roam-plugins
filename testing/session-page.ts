@@ -1,6 +1,7 @@
 // A session on a full page of a real Pi Roam whose agent answers from a script, and what tests do on that page.
 import assert from "node:assert/strict";
 import { BACKGROUND_CONTEXT as context, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -12,10 +13,11 @@ import {
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
 
-/** Opens a session whose agent answers in turn, and says the first thing in it. */
+/** Opens a session whose agent answers in turn and works in `folder`, if there is one, and says the first thing in it. */
 export async function sessionSaying(
 	page: OpenedPage,
 	answers: readonly string[],
+	folder?: string,
 ): Promise<{ readonly browser: Browser; readonly path: string; readonly home: WorkspaceId }> {
 	const { server, as, browser } = page;
 	const by = { kind: "person", person: as.person } as const;
@@ -23,7 +25,12 @@ export async function sessionSaying(
 	const { pi, home } = await server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
 		const workspace = await things.pi({}, ctx);
-		const made = await makeWorkspace(things, Place, { workspace, name: "Trailhead", input: {}, by }, ctx);
+		const at = { workspace, name: "Trailhead", by };
+
+		const made =
+			folder === undefined
+				? await makeWorkspace(things, Place, { ...at, input: {} }, ctx)
+				: await makeWorkspace(things, Project, { ...at, input: { folder: ids.folder(folder) } }, ctx);
 
 		return { pi: workspace, home: made.workspace };
 	}, context);

@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.explainers",
+	"version": "0.1.0",
+	"title": "Explainers",
+	"description": "Ask how something works and get pages you can press instead of a wall of text. Point at any part for more on it right there, and see what each part was recorded or read from.",
+	"requires": ["pedroklein.artifacts", "pi.coding", "pi.sessions", "pi.transcript"]
+}

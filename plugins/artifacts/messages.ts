@@ -18,6 +18,7 @@ export const messages = artifactsPlugin.messages({
 		yourComment: "Your comment",
 		yourAnswer: "Your answer",
 		add: "Add",
+		comment: "Comment",
 		cancel: "Cancel",
 		reply: "Reply",
 		resolve: "Resolve",

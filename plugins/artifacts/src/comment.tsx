@@ -59,11 +59,12 @@ export function Comment({ line, isGone = false }: CommentProps): ReactNode {
 	);
 }
 
-export function NewComment({ draft: { on, part, box, size }, onClose }: NewCommentProps): ReactNode {
+export function NewComment({ draft: { on, part, box, size }, onClose, now }: NewCommentProps): ReactNode {
 	const { t } = useMessages(messages);
 	const { talk, people, pi, setOpen } = useRoom();
 	const action = useAction(talk);
 	const isHere = useRef(false);
+	const first = pi === undefined ? undefined : now;
 
 	useEffect(() => {
 		isHere.current = true;
@@ -93,7 +94,10 @@ export function NewComment({ draft: { on, part, box, size }, onClose }: NewComme
 		// Who closed it meanwhile, or began another comment, is not brought back to this one.
 		if (isHere.current) {
 			onClose();
-			setOpen({ comment: id });
+
+			if (first === undefined || !toPi) {
+				setOpen({ comment: id });
+			}
 		}
 
 		if (toPi) {
@@ -107,15 +111,16 @@ export function NewComment({ draft: { on, part, box, size }, onClose }: NewComme
 		<Aside on={on} onClose={onClose} part={part}>
 			<ErrorLine text={action.error} />
 			<Write
-				action={t("add")}
+				action={t(first === undefined ? "add" : "comment")}
 				hint={people.isShared ? t("onlyYou") : undefined}
 				isPending={action.pending}
 				isPiHere={pi !== undefined}
 				label={t("yourComment")}
-				onCancel={onClose}
+				now={first}
+				onCancel={first === undefined ? onClose : undefined}
 				onWritten={add}
 				people={people}
-				placeholder={t("commentHint")}
+				placeholder={first?.hint ?? t("commentHint")}
 			/>
 		</Aside>
 	);

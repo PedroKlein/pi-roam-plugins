@@ -63,7 +63,7 @@ function Layer({
 	...props
 }: FrameProps & { readonly isBehind: boolean; readonly onSettled: () => void }): ReactNode {
 	const { title, values = NO_VALUES, isPressed = false, canPrint = false, parts, ref } = props;
-	const { onBoxes, onDrawn, onGo, onKey } = props;
+	const { onBoxes, onDrawn, onHeight, onPoint, onGo, onKey } = props;
 	const frame = useRef<HTMLIFrameElement>(null);
 	const asked = useRef(new Map<number, (found: FoundPart | null) => void>());
 	const stills = useRef<((html: string) => void)[]>([]);
@@ -121,6 +121,18 @@ function Layer({
 				setDrawn(true);
 				onSettled();
 				onDrawn?.({ height: message.height, faults: [...faults.current, ...message.faults].slice(0, 20) });
+
+				break;
+			}
+
+			case "height": {
+				onHeight?.(message.height);
+
+				break;
+			}
+
+			case "point": {
+				onPoint?.(message.found);
 
 				break;
 			}

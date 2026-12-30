@@ -178,6 +178,8 @@ export interface CommentProps {
 export interface NewCommentProps {
 	readonly draft: Draft;
 	readonly onClose: () => void;
+	/** Another way to add it, which sends it to Pi at once: `otherwise` is what it says when nothing was written. */
+	readonly now?: { readonly action: string; readonly hint: string; readonly otherwise: string };
 }
 
 export interface CardProps {

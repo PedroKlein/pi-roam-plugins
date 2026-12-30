@@ -1,0 +1,118 @@
+.block {
+	min-inline-size: 0;
+	scroll-margin-block-start: 24px;
+}
+
+.paper {
+	position: relative;
+}
+
+.ask {
+	position: absolute;
+	z-index: 3;
+	display: flex;
+	min-inline-size: 36px;
+	min-block-size: 36px;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: 0;
+	border-radius: 18px;
+	background: var(--semantic-color-background-fill-primary);
+	box-shadow: 0 1px 5px rgb(0 0 0 / 30%);
+	color: var(--semantic-color-background-canvas);
+	font-size: 26px;
+	cursor: pointer;
+}
+
+/* The same for all of a part: always there, for touch and the keyboard, and quiet until one is near. */
+.ask[data-whole] {
+	background: none;
+	box-shadow: none;
+	color: var(--semantic-color-text-secondary);
+	inset: 0 0 auto auto;
+}
+
+.ask[data-whole] > span {
+	position: absolute;
+	overflow: hidden;
+	inline-size: 1px;
+	block-size: 1px;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.ask[data-whole]:hover {
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-background-canvas);
+}
+
+.ask:focus-visible,
+.more > button:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.below {
+	position: absolute;
+	z-index: 5;
+	color: var(--semantic-color-text-primary);
+}
+
+.more {
+	position: relative;
+	margin-block-start: 18px;
+}
+
+/* From what somebody pointed at to what it opened. */
+.more > i {
+	position: absolute;
+	block-size: 18px;
+	border-inline-start: 2px solid var(--semantic-color-border-edge);
+	inset-block-start: -18px;
+}
+
+.more > button {
+	position: absolute;
+	z-index: 4;
+	display: grid;
+	min-inline-size: 44px;
+	min-block-size: 44px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+	inset: 4px 4px auto auto;
+	place-items: center;
+	cursor: pointer;
+}
+
+.more:not([data-folded]) > section > .paper > [data-whole] {
+	inset-inline-end: 48px;
+	inset-block-start: 8px;
+}
+
+.more[data-folded] > button {
+	position: static;
+	padding-inline: 14px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 4px;
+	color: var(--semantic-color-text-primary);
+	text-align: start;
+}
+
+.busy {
+	display: block;
+	margin-block-start: 14px;
+	padding: 12px 16px;
+	border: 1px dashed var(--semantic-color-border-edge);
+	border-radius: 4px;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.more [data-sources],
+.more p {
+	margin-inline-start: 24px;
+}
