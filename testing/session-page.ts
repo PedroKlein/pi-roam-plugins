@@ -70,3 +70,16 @@ export function noErrors({ server }: OpenedPage, browser: Browser): void {
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 }
+
+/** As in Pi Roam's Mac app, whose window has its buttons over the first 52 pixels of the page. */
+export async function inMacWindow(browser: Browser): Promise<void> {
+	await browser.evaluate(`document.documentElement.style.setProperty("--titlebar-area-height", "52px")`);
+}
+
+/** Whether all that is in `selector` begins below the window's buttons. */
+export async function isClearOfWindow(browser: Browser, selector: string): Promise<boolean> {
+	return browser.evaluate<boolean>(`(() => {
+		const all = [...document.querySelectorAll(${JSON.stringify(selector)})];
+		return all.length > 0 && all.every((each) => each.getBoundingClientRect().top >= 52);
+	})()`);
+}

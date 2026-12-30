@@ -19,7 +19,7 @@ import {
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 } from "@earendil-works/pi-roam/v1/testing";
-import { noErrors, press, reads, sessionSaying } from "../../../testing/session-page.ts";
+import { inMacWindow, isClearOfWindow, noErrors, press, reads, sessionSaying } from "../../../testing/session-page.ts";
 import { STARTERS } from "../../../testing/starters.ts";
 import { howToDraw } from "../src/guide.ts";
 
@@ -115,6 +115,12 @@ it("carries what people type from screen to screen in Play", { skip: BROWSER_SKI
 	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
 	await press(browser, "Play");
 	await browser.wait(`document.querySelector("[data-player=name] iframe[data-drawn=true]")`);
+	await inMacWindow(browser);
+	await browser.size({ width: 1440, height: 560, phone: false });
+	await browser.settled("[data-player] iframe");
+	assert.ok(await isClearOfWindow(browser, "[data-player] iframe"), "the window's buttons cover the screen");
+	await browser.size(VIEW);
+	await browser.settled("[data-player] iframe");
 
 	const { x, y } = await browser.evaluate<{ readonly x: number; readonly y: number }>(`(() => {
 		const { x, y, width, height } = document.querySelector("[data-player] iframe").getBoundingClientRect();

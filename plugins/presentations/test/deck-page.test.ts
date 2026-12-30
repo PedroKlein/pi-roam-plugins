@@ -25,7 +25,7 @@ import {
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 } from "@earendil-works/pi-roam/v1/testing";
-import { noErrors, press, reads, sessionSaying } from "../../../testing/session-page.ts";
+import { inMacWindow, isClearOfWindow, noErrors, press, reads, sessionSaying } from "../../../testing/session-page.ts";
 import { LATE_BUS } from "./late-bus.ts";
 
 const ARTIFACTS = fileURLToPath(new URL("../../artifacts/", import.meta.url));
@@ -121,12 +121,17 @@ it("shows others the presenter's slide, and lets them look around", { skip: BROW
 	await ana.open(`${opened().origin}${path}`);
 	await reads(ana, CARD, NAME);
 
+	await inMacWindow(browser);
+	await inMacWindow(ana);
 	await press(browser, "Present", LARGE);
 	await browser.wait(`document.querySelector("[data-presenter=cover] ${DRAWN}")`);
+	assert.ok(await isClearOfWindow(browser, "[data-presenter] > *"), "the window's buttons cover the notes");
 	await reads(ana, "output", "is presenting");
 	await press(ana, "Watch");
 	await browser.wait(`document.querySelector("[data-presenter]").innerText.includes("Ana is watching")`);
 	await ana.wait(`document.querySelector('[data-watch=following] [data-slide=cover] ${DRAWN}')`);
+
+	assert.ok(await isClearOfWindow(ana, "[data-watch] > *"), "the window's buttons cover the slide");
 
 	await key(browser, "PageDown");
 	await key(browser, "PageDown");
