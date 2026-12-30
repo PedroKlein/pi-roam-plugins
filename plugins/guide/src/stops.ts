@@ -4,7 +4,15 @@
 import type { Step } from "../contract.ts";
 import type { PluginId } from "./catalog.ts";
 
-export const TOUR = ["ask", "plan", "guard", "annotate", "adhd", "tree"] as const satisfies readonly PluginId[];
+export const TOUR = [
+	"ask",
+	"plan",
+	"mockups",
+	"guard",
+	"annotate",
+	"adhd",
+	"tree",
+] as const satisfies readonly PluginId[];
 
 export type TourPlugin = (typeof TOUR)[number];
 
@@ -52,6 +60,15 @@ export const STOPS = [
 			{ at: "[data-plan-note]", say: "leaveNote", side: "above" },
 			{ at: '[data-plan-step="old"] [aria-expanded="false"]', say: "openStep", side: "above" },
 			{ at: "[data-plan-line] button", say: "openPlan", side: "above" },
+		],
+	},
+	{
+		id: "draw",
+		plugin: "mockups",
+		points: [
+			{ at: '[data-mockup-pick="link"][aria-pressed="false"]', say: "pickPage", side: "above" },
+			{ at: '[data-large] [data-screen="link"]', say: "pressPart", side: "below" },
+			{ at: "[data-mockup-card] button", say: "openMockup", side: "above" },
 		],
 	},
 	{
@@ -135,6 +152,7 @@ const ORDER: readonly Step[] = ["begin", "ask", "guard", "end"];
 const NEEDED: Readonly<Record<TourPlugin, Step>> = {
 	ask: "ask",
 	plan: "guard",
+	mockups: "guard",
 	guard: "guard",
 	annotate: "end",
 	adhd: "end",

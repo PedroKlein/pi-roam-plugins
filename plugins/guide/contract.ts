@@ -72,7 +72,7 @@ export const Home = guidePlugin.workspace("home", {
 });
 
 /** The parts of the demo, by the plugin each shows. */
-export const CHAPTERS = ["ask", "plan", "guard"] as const;
+export const CHAPTERS = ["ask", "plan", "mockups", "guard"] as const;
 
 export const Chapter = oneOf(...CHAPTERS);
 
@@ -98,7 +98,7 @@ export type Tour = Static<typeof Tour>;
 
 /** Makes a session one of Guide's: what it is for, and how far its agent is. */
 export const Run = guidePlugin.thing("run", {
-	version: 2,
+	version: 3,
 	input: obj({ tour: Tour, folder: str() }),
 	state: { tour: Tour, step: Step },
 	methods: { reach: method(obj({ step: Step })) },

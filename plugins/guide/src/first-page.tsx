@@ -49,7 +49,7 @@ export function FirstPage({ standings }: { readonly standings: Standings }): Rea
 function Demo({ standings }: { readonly standings: Standings }): ReactNode {
 	const { t } = useMessages(messages);
 	const demo = useDemo();
-	const stops = TOUR.filter((id) => standings.of(id) === "on");
+	const stops = TOUR.filter((id) => !standings.absent.includes(id));
 	const isPlayable = stops.length > 0;
 
 	return (

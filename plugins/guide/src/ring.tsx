@@ -20,8 +20,8 @@ interface Marked {
 
 const AROUND = 5;
 const LABEL_ROOM = 160;
-/** How often it is brought into sight, as the chat itself scrolls too. After that, scrolling is the person's. */
-const TRIES = 60;
+/** For how many frames it is kept in sight, as the chat itself scrolls too. After that, scrolling is the person's. */
+const TRIES = 120;
 
 export function Ring({ points }: { readonly points: readonly Point[] }): ReactNode {
 	const { t } = useMessages(messages);
@@ -75,11 +75,12 @@ function useMarked(points: readonly Point[]): Marked | undefined {
 				tries = TRIES;
 			}
 
+			tries -= 1;
+
 			const { left, top, width, height } = element.getBoundingClientRect();
 
 			if (!isUncovered(element, left + width / 2, top + height / 2)) {
 				if (tries > 0) {
-					tries -= 1;
 					// The chat at its end undoes a scroll to where its last one came from, so two places take turns.
 					element.scrollIntoView({ block: tries % 2 === 0 ? "nearest" : "center", inline: "nearest" });
 				}
@@ -88,8 +89,6 @@ function useMarked(points: readonly Point[]): Marked | undefined {
 
 				return;
 			}
-
-			tries = 0;
 
 			const box = {
 				left: left - AROUND,

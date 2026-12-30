@@ -41,7 +41,7 @@ import {
 	Tour,
 } from "../contract.ts";
 import { guidePlugin } from "../plugin.ts";
-import { nameOf, type PluginId } from "./catalog.ts";
+import { MOCKUP, nameOf, type PluginId } from "./catalog.ts";
 import { makePractice, removePractice } from "./device.ts";
 import { isThere } from "./shelf.ts";
 import { TOUR } from "./stops.ts";
@@ -61,7 +61,7 @@ const PromptCacheValue = guidePlugin.thingValue(Stage, "prompt-cache", {
 });
 
 const TourValue = guidePlugin.thingValue(Run, "tour", {
-	version: 2,
+	version: 3,
 	schema: Tour,
 	empty: { kind: "demo", chapters: [] },
 	migrate: (old) => old as Tour,
@@ -166,8 +166,23 @@ export function serveStage(host: FacetHost<PiRoamPrincipal>): void {
 
 						try {
 							const model: ModelChoice = { provider: thing, model: SCRIPTED.id, thinking: "off" };
+							const session = await make({ kind: "demo", chapters }, model, folder, ctx);
 
-							return await make({ kind: "demo", chapters }, model, folder, ctx);
+							// One the agent makes would open over the tour by itself.
+							if (chapters.includes("mockups")) {
+								await (await ctx.get(Things, {})).make(
+									{
+										kind: MOCKUP,
+										workspace: session as string as WorkspaceId,
+										name: "Sign-in page",
+										input: {},
+										by: { kind: "person", person: person() },
+									},
+									ctx,
+								);
+							}
+
+							return session;
 						} catch (error) {
 							await removePractice(folder);
 							throw error;

@@ -9,7 +9,7 @@ need it.
 
 - **You just cloned this repository.** Twenty-one folders say little. Guide says what each plugin is for and adds it with
   one button.
-- **You want to see it before you read about it.** The tour is a real session where six of them do their work,
+- **You want to see it before you read about it.** The tour is a real session where seven of them do their work,
   and it marks what you would miss.
 - **A plugin needs setting up.** Guide says which ones and what is missing, and an agent can set up
   [Gateway](../gateway/README.md) and [Places](../places/README.md) with you.
@@ -41,6 +41,7 @@ message box says what to try, and a ring marks where. It goes to what is easy to
 | -------- | ----------------------------------------------------------------------------------------------------------- |
 | Ask      | Have an option explained, see it drawn beside the chat, add a note to your choice, or let the agent decide. |
 | Plan     | Open a step and leave a note there. The agent reads it before its next step.                                |
+| Mockups  | Open the drawn page, pick one of two, and press any part to say what to change.                             |
 | Guard    | Allow something for a while, or say no and what to do instead.                                              |
 | Annotate | Select words of an answer to correct them, or pinpoint a whole block.                                       |
 | ADHD     | Ask on the side, keep a message for later, find it all on the Desk, and focus on one goal, also in rounds.  |
@@ -56,14 +57,14 @@ Do what the card says, or press **Next** to only look. The names on the card jum
 ![Guard holds a delete, and the tour marks Deny](images/demo.webp)
 
 The agent's lines are fixed, so it uses no model and costs nothing. The question, the plan and the held command are the
-real plugins'. The session works in a new folder under the machine's temporary files. The tour shows those of the six
+real plugins'. The session works in a new folder under the machine's temporary files. The tour shows those of the seven
 plugins that are on.
 
 ### Set up the plugins that need it
 
 **Set up**, on Guide's first page, lists your plugins that need something before they work, and stays there once they
 do. It looks for what is missing on the machine Pi runs on: Docker for Sandboxes, a key for Web, the `themes` command
-for Themes. Only owners see this.
+for Themes, agent-browser for Browser and Mockups. Only owners see this.
 
 Each has a page with its steps in order. **Check again** looks once more after you installed something.
 

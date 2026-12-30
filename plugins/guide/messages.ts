@@ -1,7 +1,7 @@
 // Every text a person reads. A plugin that isn't installed can't bring its own words, so they are all here.
 import { guidePlugin } from "./plugin.ts";
 
-const COUNTS = ["none", "one", "two", "three", "four", "five", "six"];
+const COUNTS = ["none", "one", "two", "three", "four", "five", "six", "seven"];
 
 export const messages = guidePlugin.messages({
 	en: {
@@ -24,7 +24,7 @@ export const messages = guidePlugin.messages({
 		demoTitle: "Learn your plugins by using them",
 		demoText:
 			"A practice session with a scripted agent. The tour marks what to press and shows what is easy to miss. It uses no model and costs nothing.",
-		noDemo: "The tour goes through Ask, Plan, Guard, Annotate, ADHD and Tree. Add one of them to take it.",
+		noDemo: "The tour goes through Ask, Plan, Mockups, Guard, Annotate, ADHD and Tree. Add one of them to take it.",
 		webUnset:
 			"Agents can read pages, but searching needs a key from a search service. You type it in settings, never in a chat.",
 		setUp: "Set up",
@@ -44,11 +44,13 @@ export const messages = guidePlugin.messages({
 		setupCount: (count: number) =>
 			count === 0
 				? "Everything your plugins need is here."
-				: `${String(count)} of your plugins ${count === 1 ? "needs" : "need"} something before ${count === 1 ? "it works" : "they work"}.`,
+				: `${String(count)} of your plugins ${count === 1 ? "needs" : "need"} something before ${count === 1 ? "it does all it can" : "they do all they can"}.`,
 		openSettings: "Open its settings",
 		sandboxesSetup: "Each session can get a container of its own, with a copy of your code.",
 		webSetup: "Agents search the web with a search service you choose.",
 		browserSetup: "Each session gets a browser of its own, which you can watch.",
+		mockupsSetup:
+			"Agents can draw without agent-browser. With it, they also see what they drew and check the page they built.",
 		gatewaySetup: "When one provider hits its limit, the next one goes on.",
 		placesSetup: "Each kind of work gets a place, with its own instructions, repos and memory.",
 		awaySetup: "Your Mac tells you when an agent waits, and stays awake while one works.",
@@ -75,6 +77,9 @@ export const messages = guidePlugin.messages({
 			"The readme goes through it, with what to register at your provider. Take your time: a mistake here can lock people out.",
 		browserUse: "Ask an agent to open a page",
 		browserUseText: "Its browser opens beside the chat. You can take over at any time, for example to sign in.",
+		mockupsUse: "Ask for a mockup",
+		mockupsUseText:
+			"Name the screen, or say what you want to do on it. It opens by itself, and you comment on any part.",
 		placesUse: "Make your places",
 		placesUseText: "An agent can make them with you, below. By hand: New in the sidebar, then Profile.",
 		awayUse: "Allow its notifications",
@@ -151,6 +156,7 @@ export const messages = guidePlugin.messages({
 		tourAgain: "Take the tour again",
 		askStop: "Have a choice explained, see it drawn, then answer",
 		planStop: "Leave the agent a note on a step",
+		mockupsStop: "See the page before it’s built, and point at what to change",
 		guardStop: "Stop a delete, and say what to do instead",
 		annotateStop: "Correct a few words of its answer",
 		adhdStop: "Ask on the side, keep a thought for later, focus on one thing",
@@ -177,6 +183,12 @@ export const messages = guidePlugin.messages({
 		openPlan: "Open the plan",
 		openStep: "Open this step",
 		leaveNote: "Leave a note",
+		drawTitle: "See the page before it’s built.",
+		drawText:
+			"Open the mockup, pick one of the two, and press any part to say what to change. Close it to go on here.",
+		openMockup: "Open it",
+		pickPage: "Pick one",
+		pressPart: "Press any part",
 		allowTitle: "It wants to delete a folder. Guard holds it.",
 		allowText:
 			"Tired of the same question? Allow it in this session, for as long as you say. You can take that back.",

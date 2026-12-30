@@ -35,7 +35,7 @@ function InSession({ session, conversation }: Where): ReactNode {
 function Tour({ session, step }: { readonly session: SessionId; readonly step: Step }): ReactNode {
 	const standings = useStandings();
 	const { top, ref } = useTopOfDock();
-	const plugins = standings === undefined ? [] : TOUR.filter((id) => standings.of(id) === "on");
+	const plugins = standings === undefined ? [] : TOUR.filter((id) => !standings.absent.includes(id));
 
 	return (
 		<>

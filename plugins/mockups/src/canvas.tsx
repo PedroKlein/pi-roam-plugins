@@ -471,7 +471,7 @@ function PickPill({
 			aria-label={t("pickOption", screen.option ?? "")}
 			aria-pressed={isMine}
 			className={styles["pill"]}
-			data-quiet={(!people.isShared && on.length === 0) || undefined}
+			data-mockup-pick={screen.id}
 			disabled={pick === undefined}
 			onClick={pick}
 			type="button"
@@ -504,6 +504,7 @@ function PickButton({
 		<div className={styles["pickBelow"]}>
 			<Button
 				aria-pressed={isMine}
+				data-mockup-pick={screen.id}
 				hierarchy={isMine ? "primary" : "secondary"}
 				iconStart={isMine ? <CheckIcon /> : undefined}
 				onClick={pick}
