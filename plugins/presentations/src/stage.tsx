@@ -1,6 +1,6 @@
 // The slides at the side, the one shown, what to say on it, and the tools at its foot.
 import { ChevronLeftIcon, ChevronRightIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Style } from "../artifacts/looks.ts";
 import { Following, type Room, Tools } from "../artifacts/web.tsx";
 import { SLIDE } from "../contract.ts";
@@ -42,10 +42,9 @@ export function Stage({
 	readonly onAlone: () => void;
 }): ReactNode {
 	const { t } = useMessages(messages);
-	const space = useRef<HTMLDivElement>(null);
 	const [isCommenting, setCommenting] = useState(true);
 	const [isAll, setAll] = useState(false);
-	const { w, h } = useSize(space);
+	const { w, h, ref: space } = useSize();
 	const { people, comments } = room;
 	const followed = people.here.find(({ by }) => by.key === following)?.by;
 

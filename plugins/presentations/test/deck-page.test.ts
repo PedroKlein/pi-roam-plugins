@@ -68,7 +68,7 @@ afterEach(async () => {
 });
 
 it("opens by itself with its slides, and leaves a card", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), TALK);
+	const { browser, path } = await sessionSaying(opened(), TALK);
 
 	await browser.wait(`document.querySelectorAll("${LARGE} nav ${DRAWN}").length === 6`);
 	await reads(browser, `${LARGE} [data-chat]`, "Six slides");
@@ -87,6 +87,9 @@ it("opens by itself with its slides, and leaves a card", { skip: BROWSER_SKIP },
 	await browser.click(`${LARGE} button[aria-label="Close"]`);
 	await reads(browser, CARD, "6 slides, about 10 minutes");
 	await browser.wait(`document.querySelectorAll("${CARD} ${DRAWN}").length === 6`);
+
+	await opened().open(path);
+	await browser.wait(`document.querySelector("${CARD} ${DRAWN}")?.getBoundingClientRect().height > 100`);
 	await browser.screenshot(join(SHOTS, "deck-card.png"));
 	noErrors(opened(), browser);
 });

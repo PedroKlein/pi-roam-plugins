@@ -53,6 +53,10 @@ const IS_BESIDE = `(() => {
 	return mark.bottom <= ring.top + 10 || mark.top >= ring.bottom - 10;
 })()`;
 
+/** Whether a card's picture has a size: after a reload the card is there before what it shows. */
+const pictureOf = (card: string): string =>
+	`document.querySelector("${card} ${DRAWN}")?.getBoundingClientRect().height > 100`;
+
 let page: OpenedPage | undefined;
 let folder: string;
 
@@ -75,7 +79,7 @@ afterEach(async () => {
 });
 
 it("opens by itself with its parts, and leaves a card", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), EXPLAINED, folder);
+	const { browser, path } = await sessionSaying(opened(), EXPLAINED, folder);
 	await browser.wait(`document.querySelectorAll("${COLUMN} ${DRAWN}").length === 2`);
 	await reads(browser, `${LARGE} [data-chat]`, "Two parts.");
 	await reads(browser, `${LARGE} nav`, "Pull the plug");
@@ -86,7 +90,9 @@ it("opens by itself with its parts, and leaves a card", { skip: BROWSER_SKIP }, 
 
 	await browser.click(`${LARGE} button[aria-label="Close"]`);
 	await reads(browser, CARD, "2 parts, 1 of them recorded");
-	await browser.wait(`document.querySelector("${CARD} ${DRAWN}")`);
+	await browser.wait(pictureOf(CARD));
+	await opened().open(path);
+	await browser.wait(pictureOf(CARD));
 	await browser.screenshot(join(SHOTS, "explainer-card.png"));
 	noErrors(opened(), browser);
 });

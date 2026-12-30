@@ -1,7 +1,7 @@
 // A part on the page: what is said about it, a mark on what one points at, where it comes from, and below it the parts
 // that say more.
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Style } from "../artifacts/looks.ts";
 import {
 	type Box,
@@ -45,8 +45,7 @@ export function Block({ piece, ...all }: BlockProps & { readonly piece: Piece })
 	const { t } = useMessages(messages);
 	const { held, room, style, isOther, changed, onDraft } = all;
 	const { open, setOpen, talk, comments } = room;
-	const paper = useRef<HTMLDivElement>(null);
-	const { w, h } = useSize(paper);
+	const { w, h, ref: paper } = useSize();
 	const [boxes, setBoxes] = useState<readonly (Box | null)[]>([]);
 	const [pointed, setPointed] = useState<FoundPart>();
 	const [folded, setFolded] = useState<readonly string[]>([]);
