@@ -41,6 +41,7 @@ export function ParkedPage({ close }: ModalRouteProps): ReactNode {
 						<NotePaper
 							key={session}
 							name={row?.name ?? name}
+							session={session}
 							onWords={(own) => void saying.run(async (context) => send?.say({ session, words: own }, context))}
 							standing={standing}
 							stands={stands(row, asks)}

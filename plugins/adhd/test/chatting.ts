@@ -30,8 +30,8 @@ export interface Chatting extends OpenedPage {
 }
 
 /** A person at a session whose agent has said `first`, as every conversation there does; `second` and SECOND come next. */
-export async function chatting(viewport: Viewport, first = ANSWER, second = SECOND): Promise<Chatting> {
-	const opened = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport }, context);
+export async function chatting(viewport: Viewport, first = ANSWER, second = SECOND, plugin = ROOT): Promise<Chatting> {
+	const opened = await openPage({ plugins: [plugin, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport }, context);
 	const { browser, server } = opened;
 	const by = { kind: "person", person: opened.as.person } as const;
 

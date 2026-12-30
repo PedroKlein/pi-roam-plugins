@@ -1,15 +1,9 @@
 // The notes about sessions, written by the model of each: few at a time, and once for every answer or question.
-import {
-	BACKGROUND_CONTEXT,
-	type EpochMs,
-	epochOf,
-	type SelectionRow,
-	type SessionId,
-	withTicks,
-} from "@earendil-works/pi-roam/v1";
+import { type EpochMs, epochOf, type SelectionRow, type SessionId } from "@earendil-works/pi-roam/v1";
 import { useAction, useHost } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { Helper, type Parked, type Standing } from "../contract.ts";
+import type { Parked, Standing } from "../contract.ts";
+import { askHelper } from "./ask-helper.ts";
 import { idOfRow, momentOf, useAsked, useParking, useSessions } from "./focus-here.ts";
 
 const AT_ONCE = 3;
@@ -18,6 +12,8 @@ const AT_ONCE = 3;
 export interface Noted {
 	readonly upTo: EpochMs;
 	readonly standing: Standing | null;
+	/** Whether the session answered at all. */
+	readonly isReached: boolean;
 }
 
 type Host = ReturnType<typeof useHost>;
@@ -119,15 +115,22 @@ function next(): void {
 }
 
 async function write(host: Host, session: SessionId, upTo: number): Promise<void> {
-	const standing = await host
-		.root(async (ctx) => {
-			const helper = withTicks(await ctx.get(Helper, { session }), "send");
+	const found = await askHelper(host, session, async (helper, ctx) => helper.stand({}, ctx)).then(
+		(standing) => ({ standing: standing ?? null, isReached: true }),
+		() => ({ standing: null, isReached: false }),
+	);
 
-			return (await helper?.stand({}, ctx)) ?? null;
-		}, BACKGROUND_CONTEXT)
-		.catch(() => null);
+	setNoted(new Map(noted).set(session, { upTo: epochOf(upTo), ...found }));
+}
 
-	noted = new Map(noted).set(session, { upTo: epochOf(upTo), standing });
+/** Has a note written again that could not be. */
+export function writeAgain(session: SessionId): void {
+	asked.delete(session);
+	setNoted(new Map([...noted].filter(([each]) => each !== session)));
+}
+
+function setNoted(all: ReadonlyMap<SessionId, Noted>): void {
+	noted = all;
 
 	for (const listener of listeners) {
 		listener();

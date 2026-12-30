@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1]
+
+- A session that never answers no longer leaves the notes at "Writing down where you were…", nor holds up those of the
+  others. After 20 seconds its note says so and offers another try.
+- A note a model couldn't write says so too, with another try.
+- Something you write down stops looking for its place when the session doesn't answer.
+
 ## [0.4.0]
 
 - Focus on up to three sessions at once, or as many as you choose, from one to six. They are on the paper with what Pi

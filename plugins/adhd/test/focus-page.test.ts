@@ -1,6 +1,7 @@
 // Focus as a person meets it: one goal in place of the sidebar, the other sessions parked with a note each, a rest while
 // Pi works, and a way back into every session afterwards.
 import assert from "node:assert/strict";
+import { cp, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -441,6 +442,43 @@ it("switches to a parked session and parks the one before", { skip: BROWSER_SKIP
 	await browser.click("[data-focus-stack]");
 	await reads("[data-parked-note]", "Login sessions");
 	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-parked-note]").length`), 1);
+	assert.deepEqual(server.errors, []);
+});
+
+it("says when a session doesn't answer, and tries again", { skip: BROWSER_SKIP }, async (test) => {
+	const silent = await mkdtemp(join(import.meta.dirname, "../../../silent-"));
+	test.after(async () => rm(silent, { recursive: true }));
+
+	await cp(join(import.meta.dirname, ".."), silent, {
+		recursive: true,
+		filter: (path) => !/worker\.ts$|\/(test|images)$/.test(path),
+	});
+
+	page = await chatting(DESKTOP, NOTE, undefined, silent);
+	const { browser } = page;
+	await sessionCalled("Backup job");
+	await begin(GOAL);
+	await reads("[data-to-park]", "Writing down where you were…");
+	await sleep(15_000);
+	await reads("[data-no-note]", "This session doesn't answer, so there is no note.");
+	await browser.screenshot(join(SHOTS, "focus-silent.png"));
+	await press("Try again", "[data-to-park]");
+	await reads("[data-to-park]", "Writing down where you were…");
+	await browser.click("[data-begin-start]");
+	await reads("[data-focus-stack]", "1 session parked");
+});
+
+it("says when the model writes no note, and tries again", { skip: BROWSER_SKIP }, async () => {
+	page = await chatting(DESKTOP, "I can't tell.");
+	const { browser, server } = page;
+	await sessionCalled("Backup job");
+	await begin(GOAL);
+	await reads("[data-no-note]", "Pi couldn't write a note here.");
+	await browser.click("[data-begin-start]");
+	await browser.click("[data-focus-stack]");
+	await reads("[data-parked-note]", "Pi couldn't write a note here.");
+	await browser.screenshot(join(SHOTS, "focus-no-note.png"));
+	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
 
