@@ -284,6 +284,17 @@ export const messages = guidePlugin.messages({
 		mockupsLimit:
 			"The agent sees its screens, and checks a built page, only where agent-browser is installed. The check compares looks, not what the page does.",
 		mockupsAlt: "A mockup in the large view, with three options for a screen and the chat beside it",
+		findingsName: "Findings",
+		findingsWhy: "Agents fix every edge case they can think of. Choose the ones worth the code.",
+		findingsHead: "A review finds nine things. Three of them matter.",
+		findingsDoes:
+			"Each finding says who hits it, what breaks and how many lines the fix adds. You choose what to fix, and what you leave is remembered for the repo.",
+		findingsGood1: "Reviews that find too much",
+		findingsGood2: "Fixes that grow far past what the agent said",
+		findingsGood3: "Finding code that can go",
+		findingsLimit:
+			"The agent counts the lines itself. It is told to fix only what you chose, but nothing stops it from changing other code.",
+		findingsAlt: "The findings of a review beside the chat, three to fix and four to leave",
 		treeName: "Tree",
 		treeWhy: "When an answer goes the wrong way, go back, ask differently and keep both.",
 		treeHead: "One bad answer, and the rest of the chat is about it.",

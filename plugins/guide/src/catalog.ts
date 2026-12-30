@@ -6,6 +6,7 @@ export const PluginId = oneOf(
 	"ask",
 	"plan",
 	"mockups",
+	"findings",
 	"tree",
 	"annotate",
 	"adhd",
@@ -29,7 +30,7 @@ export const PluginId = oneOf(
 export type PluginId = Static<typeof PluginId>;
 
 export const GROUPS = [
-	{ group: "decide", plugins: ["ask", "plan", "mockups", "tree", "annotate", "adhd"] },
+	{ group: "decide", plugins: ["ask", "plan", "mockups", "findings", "tree", "annotate", "adhd"] },
 	{
 		group: "work",
 		plugins: ["guard", "sandboxes", "coordinator", "routines", "web", "browser", "away", "pets"],
@@ -86,6 +87,7 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 	ask: "ask/form",
 	plan: "plan/plan",
 	mockups: "mockups/large",
+	findings: "findings/findings",
 	tree: "tree/tree",
 	annotate: "annotate/notes",
 	adhd: "adhd/side",
