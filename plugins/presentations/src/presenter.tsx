@@ -47,13 +47,12 @@ export function Presenter({
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const window = useRef<HTMLDialogElement>(null);
-	const column = useRef<HTMLDivElement>(null);
 	const [size, setSize] = useState<number>(SIZE.first);
 	const { name } = held.data;
 	const { slides, slide, step } = at;
 	const next = slides[at.at + 1];
 	const watching = people.here.filter(({ by }) => by.key !== people.me).map(({ by }) => by);
-	const { w } = useSize(column);
+	const { w, ref: column } = useSize();
 	const shown = slide?.id;
 
 	const show = useEffectEvent((now: string | null) => {

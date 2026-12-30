@@ -1,17 +1,20 @@
-import { type RefObject, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 interface Size {
 	readonly w: number;
 	readonly h: number;
 }
 
-/** How large an element is now. */
-export function useSize(of: RefObject<HTMLElement | null>): Size {
+interface Measured extends Size {
+	readonly ref: (element: HTMLElement | null) => void;
+}
+
+/** How large an element is now. It may come later than the component that asks: `ref` hears of it. */
+export function useSize(): Measured {
+	const [element, ref] = useState<HTMLElement | null>(null);
 	const [size, setSize] = useState<Size>({ w: 0, h: 0 });
 
 	useEffect(() => {
-		const element = of.current;
-
 		if (element === null) {
 			return undefined;
 		}
@@ -25,7 +28,7 @@ export function useSize(of: RefObject<HTMLElement | null>): Size {
 		return () => {
 			watch.disconnect();
 		};
-	}, [of]);
+	}, [element]);
 
-	return size;
+	return { ...size, ref };
 }

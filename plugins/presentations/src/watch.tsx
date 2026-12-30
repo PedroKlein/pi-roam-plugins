@@ -29,10 +29,9 @@ export function Watch({
 	const { t } = useMessages(messages);
 	const { presenting } = held.data;
 	const window = useRef<HTMLDialogElement>(null);
-	const stage = useRef<HTMLDivElement>(null);
 	const [isAround, setAround] = useState(false);
 	const [isCommenting, setCommenting] = useState(false);
-	const size = useSize(stage);
+	const { w, h, ref: stage } = useSize();
 	const isFollowing = presenting !== null && !isAround;
 	const at = isFollowing ? placeIn(own.slides, presenting.slide, own.go) : own;
 	const { slide, slides, step } = at;
@@ -75,7 +74,7 @@ export function Watch({
 					room={room}
 					slide={slide}
 					style={style}
-					width={widthIn(size)}
+					width={widthIn({ w, h })}
 				/>
 			</div>
 			<footer className={styles["bar"]}>

@@ -1,5 +1,5 @@
 // Where one is in a deck, and what moves one through it.
-import { type RefObject, useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { SLIDE, type Slide } from "../contract.ts";
 
 export interface At {
@@ -67,12 +67,17 @@ export interface Room {
 	readonly h: number;
 }
 
-export function useSize(of: RefObject<HTMLElement | null>): Room {
+interface Measured extends Room {
+	readonly element: HTMLElement | null;
+	readonly ref: (element: HTMLElement | null) => void;
+}
+
+/** How large an element is now. It may come later than the component that asks: `ref` hears of it. */
+export function useSize(): Measured {
+	const [element, ref] = useState<HTMLElement | null>(null);
 	const [size, setSize] = useState<Room>({ w: 0, h: 0 });
 
 	useEffect(() => {
-		const element = of.current;
-
 		if (element === null) {
 			return undefined;
 		}
@@ -86,9 +91,9 @@ export function useSize(of: RefObject<HTMLElement | null>): Room {
 		return () => {
 			watch.disconnect();
 		};
-	}, [of]);
+	}, [element]);
 
-	return size;
+	return { ...size, element, ref };
 }
 
 /** How wide a slide is that fits. */

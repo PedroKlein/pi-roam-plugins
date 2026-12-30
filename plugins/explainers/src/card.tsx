@@ -1,7 +1,7 @@
 // An explainer in the conversation: the top of its first part, or of what a later round added, and the way into it.
 import { useMessages, useThing } from "@earendil-works/pi-roam/v1/web";
 import type { ItemCall } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import { useLook } from "../artifacts/drawing.tsx";
 import { Card } from "../artifacts/web.tsx";
 import { type ExplainerId, ExplainerKind } from "../contract.ts";
@@ -39,8 +39,7 @@ function OfRound({
 	const { t } = useMessages(messages);
 	const hold = useThing(ExplainerKind, session, explainer, READ);
 	const look = useLook(session, explainer);
-	const paper = useRef<HTMLDivElement>(null);
-	const { w } = useSize(paper);
+	const { w, ref: paper } = useSize();
 
 	if (hold.kind !== "ready" || look === undefined) {
 		return null;

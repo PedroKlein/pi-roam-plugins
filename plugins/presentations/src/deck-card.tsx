@@ -2,7 +2,7 @@
 import { Button } from "@earendil-works/elanor-react";
 import { useMessages, useThing } from "@earendil-works/pi-roam/v1/web";
 import type { ItemCall } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import { useLook } from "../artifacts/drawing.tsx";
 import { type DeckId, DeckKind } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -36,8 +36,7 @@ function OfRound({
 	const { t } = useMessages(messages);
 	const hold = useThing(DeckKind, session, deck, READ);
 	const look = useLook(session, deck);
-	const paper = useRef<HTMLButtonElement>(null);
-	const { w } = useSize(paper);
+	const { w, ref: paper } = useSize();
 
 	if (hold.kind !== "ready" || look === undefined) {
 		return null;

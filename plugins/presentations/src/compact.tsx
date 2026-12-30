@@ -1,7 +1,7 @@
 // A deck where there is little room: on a phone, and in a tab beside the chat.
 import { Button } from "@earendil-works/elanor-react";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Line } from "../artifacts/contract.ts";
 import type { Style } from "../artifacts/looks.ts";
 import type { Room } from "../artifacts/web.tsx";
@@ -30,9 +30,8 @@ export function Compact({
 	readonly at: At;
 }): ReactNode {
 	const { t } = useMessages(messages);
-	const top = useRef<HTMLDivElement>(null);
 	const [isCommenting, setCommenting] = useState(false);
-	const { w } = useSize(top);
+	const { w, element, ref: top } = useSize();
 	const { comments, people, pi, open, setOpen } = room;
 	const { slide } = at;
 	const here = comments.filter(({ on, resolved }) => on === slide?.id && !resolved);
@@ -71,7 +70,7 @@ export function Compact({
 										aria-pressed={open?.comment === id}
 										onClick={() => {
 											setOpen(open?.comment === id ? undefined : { comment: id });
-											top.current?.scrollIntoView({ block: "nearest" });
+											element?.scrollIntoView({ block: "nearest" });
 										}}
 										type="button"
 									>
