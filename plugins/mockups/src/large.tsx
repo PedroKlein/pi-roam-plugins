@@ -19,6 +19,7 @@ import { type MockupId, MockupKind, type Page, type Style, ViewerRemote } from "
 import { messages } from "../messages.ts";
 import { mockupsPlugin } from "../plugin.ts";
 import { openBeside } from "./beside.ts";
+import { BesideChat } from "./beside-chat.tsx";
 import { BuiltPage } from "./built-page.tsx";
 import { createCamera } from "./camera.ts";
 import { Canvas, type Tool } from "./canvas.tsx";
@@ -222,9 +223,11 @@ function Whole({
 				</div>
 			</div>
 			{hasChat ? (
-				<Chat session={session} title={place.kind === "ready" ? place.held.data.info.name : ""}>
-					<Close />
-				</Chat>
+				<BesideChat camera={camera}>
+					<Chat session={session} title={place.kind === "ready" ? place.held.data.info.name : ""}>
+						<Close />
+					</Chat>
+				</BesideChat>
 			) : null}
 			{isPlaying && page !== undefined ? (
 				<Player

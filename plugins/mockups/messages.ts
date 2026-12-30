@@ -13,6 +13,7 @@ export const messages = mockupsPlugin.messages({
 		pages: "Pages",
 		canvas: "Canvas",
 		makeSmall: "Make small",
+		resizeChat: "Resize the chat",
 		openLarge: "Open large",
 		open: "Open",
 		openMockup: (name: string) => `Open ${name}`,
