@@ -2,7 +2,7 @@
 	position: relative;
 	margin: 0;
 	padding-block: 6px;
-	color: var(--semantic-color-text-secondary);
+	color: var(--on-ground-quiet);
 	font: var(--semantic-typography-ui-secondary);
 }
 
@@ -24,7 +24,7 @@
 }
 
 .line > button:hover {
-	color: var(--semantic-color-text-primary);
+	color: var(--on-ground);
 }
 
 .line svg {
@@ -110,6 +110,7 @@
 }
 
 .whole .changed {
+	color: var(--semantic-color-text-warning);
 	display: block;
 }
 

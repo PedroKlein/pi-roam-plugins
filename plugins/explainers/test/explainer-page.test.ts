@@ -135,6 +135,13 @@ it("says where a part comes from, and when that changed", { skip: BROWSER_SKIP }
 	await reads(browser, '[data-sources="saves"] pre', "generation");
 	await press(browser, "Hide the recording", '[data-sources="saves"]');
 	await browser.screenshot(join(SHOTS, "explainer-sources.png"));
+
+	const inkOn = `getComputedStyle(document.querySelector('[data-sources="saves"] > button')).color`;
+	const ink = await browser.evaluate<string>(inkOn);
+	await browser.colorScheme("dark");
+	await browser.screenshot(join(SHOTS, "explainer-light-in-dark.png"));
+	assert.equal(await browser.evaluate(inkOn), ink, "the page stays light, and so does what is on it");
+	await browser.colorScheme("light");
 	await press(browser, "Check it again", '[data-sources="saves"]');
 	await reads(browser, `${COLUMN} output`, "Pi is explaining");
 	noErrors(opened(), browser);

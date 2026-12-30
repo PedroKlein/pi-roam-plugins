@@ -27,7 +27,7 @@ const WHOLE = { name: "", path: "", text: "" } as const;
 const ASIDE = 326;
 const GAP = 12;
 const ASK = 36;
-const SMALL = 72;
+const SMALL = { w: 160, h: 72 };
 /** So that the pointer gets from one to the other without leaving both. */
 const TOUCH = 3;
 
@@ -186,7 +186,7 @@ export function Block({ piece, ...all }: BlockProps & { readonly piece: Piece })
 function beside({ x, y, w, h }: Box, width: number): { readonly left: number; readonly top: number } {
 	const right = Math.min(x + w, width);
 
-	if (w > SMALL && h > SMALL) {
+	if (w > SMALL.w || h > SMALL.h) {
 		return { left: right - ASK / 2, top: Math.max(0, y - ASK / 2) };
 	}
 
