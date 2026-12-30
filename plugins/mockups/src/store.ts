@@ -381,12 +381,13 @@ async function drawn(tx: Tx, rows: Rows, mockup: MockupId, drawing: Drawing): Pr
 	const isFirstThisRound = old !== undefined && html !== undefined && old.round < round;
 	const earlier = isFirstThisRound ? old.version : old?.earlier;
 	const letter = option ?? old?.option;
+	const isDrawnAnew = [html, width, height, look].some((each) => each !== undefined);
 
 	const screen: Screen = {
 		id,
 		page: on,
 		section: row,
-		title: title ?? old?.title ?? id,
+		title: titleOf(title ?? old?.title ?? id, letter),
 		...(letter === undefined ? {} : { option: letter }),
 		width: width ?? old?.width ?? PHONE.width,
 		height: height ?? old?.height ?? PHONE.height,
@@ -399,7 +400,7 @@ async function drawn(tx: Tx, rows: Rows, mockup: MockupId, drawing: Drawing): Pr
 			others.map(({ data }) => data).filter((each) => each.id !== id),
 			{ page: on, section: row, before, old },
 		),
-		faults: html === undefined ? (old?.faults ?? []) : [],
+		faults: isDrawnAnew ? [] : (old?.faults ?? []),
 	};
 
 	tx.put(rows.screens, { mockup, id, data: screen });
@@ -413,6 +414,14 @@ async function drawn(tx: Tx, rows: Rows, mockup: MockupId, drawing: Drawing): Pr
 	}
 
 	return screen;
+}
+
+/** The title without the option's letter in front, which the page shows itself. */
+function titleOf(title: string, option = ""): string {
+	const [letter = "", ...rest] = title.replace(/^option\s+/iu, "").split(/\s*[·:.)|–—-]\s+/u);
+	const start = title.indexOf(rest[0] ?? "", letter.length + 1);
+
+	return letter.toLowerCase() === option.toLowerCase() && rest.length > 0 ? title.slice(start) : title;
 }
 
 /** The HTML to keep as a new version; none when only the screen's words or size change. */

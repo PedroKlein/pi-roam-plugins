@@ -5,24 +5,33 @@ import type { Page } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { sizeOn } from "./drawn.ts";
 import { useEscape } from "./escape.ts";
+import type { Values } from "./frame-talk.ts";
 import styles from "./player.module.css";
 import { type HeldMockup, ScreenFrame } from "./screen-frame.tsx";
 
 const ROOM = { w: 400, h: 80 } as const;
 
+/** A longer screen scrolls as on the device it is for. */
+const PHONE_WIDE = 700;
+const PHONE_HIGH = 844;
+const DESKTOP_HIGH = 860;
+
 export function Player({
 	held,
 	page,
+	isOther = false,
 	onStop,
 }: {
 	readonly held: HeldMockup;
 	readonly page: Page;
+	readonly isOther?: boolean;
 	readonly onStop: () => void;
 }): ReactNode {
 	const { t } = useMessages(messages);
 	const { screens } = held.data;
 	const here = screens.filter((screen) => screen.page === page.id);
 	const [at, setAt] = useState<string>();
+	const [values, setValues] = useState<Values>({});
 	const [room, setRoom] = useState({ w: 0, h: 0 });
 	const player = useRef<HTMLDialogElement>(null);
 	useEscape(onStop);
@@ -57,7 +66,8 @@ export function Player({
 		return null;
 	}
 
-	const { w, h } = sizeOn(screen, "session");
+	const { w, h: whole } = sizeOn(screen, "session");
+	const h = Math.min(whole, w < PHONE_WIDE ? PHONE_HIGH : DESKTOP_HIGH);
 	const k = Math.min(1, (room.w - Math.min(ROOM.w, room.w / 3)) / w, (room.h - ROOM.h) / h);
 
 	const step = (by: number): void => {
@@ -112,9 +122,12 @@ export function Player({
 				<div className={styles["paper"]} style={{ width: w, height: h, transform: `scale(${String(k)})` }}>
 					<ScreenFrame
 						held={held}
+						isOther={isOther}
 						isPressed
 						onEscape={onStop}
-						onGo={(to) => {
+						onGo={(to, typed) => {
+							setValues(typed);
+
 							if (screens.some(({ id }) => id === to)) {
 								setAt(to);
 							}
@@ -122,6 +135,7 @@ export function Player({
 						screen={screen}
 						stage="session"
 						title={screen.title}
+						values={values}
 						version={screen.version}
 					/>
 				</div>

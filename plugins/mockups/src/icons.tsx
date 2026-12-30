@@ -36,3 +36,7 @@ export function NoteIcon(): ReactNode {
 export function PlayIcon(): ReactNode {
 	return <Line d="M8 5v14l11-7z" />;
 }
+
+export function SystemIcon(): ReactNode {
+	return <Line d="M4 4h7v7H4zM13 13h7v7h-7zM16.5 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM7.5 13l3.5 7H4z" />;
+}

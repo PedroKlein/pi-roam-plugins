@@ -106,6 +106,11 @@ export const STOPS = [
 		points: [{ at: "[data-desk-row]", say: "openDesk", side: "right" }],
 	},
 	{
+		id: "focus",
+		plugin: "adhd",
+		points: [{ at: "[data-focus-row]", say: "startFocus", side: "right" }],
+	},
+	{
 		id: "tree",
 		plugin: "tree",
 		points: [

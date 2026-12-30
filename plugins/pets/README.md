@@ -145,6 +145,7 @@ looked after. It keeps its look, memory, tricks and settings until you press **B
   something else.
 - **Quiet hours**: it sleeps then and brings nothing, and questions wait in the Inbox. "Wake up" in its chat wakes it until
   they end. The times go by the clock of the computer you look at.
+- **A focus in [ADHD](../adhd/README.md#focus-on-one-thing)**: all pets are off the page until it is over.
 - **Tricks**: look at what it learned, give it another name, or make the pet forget it.
 - **Let go for good** deletes the pet, with all of this.
 

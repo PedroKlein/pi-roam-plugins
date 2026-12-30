@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0]
+
+- Starting a focus asks where you work on it: in one of your sessions, or in a new one in a place, which opens with the
+  goal in its message box.
+- Pomodoro: rounds of work with a break after each, in minutes you choose. The next round waits for you to start it.
+- The goal has a button back to your session while another page is open.
+- See which sessions stay out of the parked ones and why, and park them too.
+- Remove the note of a parked session, or all of them at once.
+- A focus started from the Inbox no longer stays on the Inbox.
+
+## [0.2.0]
+
+- Focus on one goal: it takes the place of the sidebar, with small steps and a time if you want one.
+- The other sessions are parked with a note each, of what you wanted there and where it stands. Afterwards you pick them
+  up one at a time.
+- While Pi works, a line offers something to do for the same goal, or a rest with a sound at the end.
+
 ## [0.1.0]
 
 - Ask about a session in a tab beside it while its agent works, from ⌘J, ⌘K, selected text or the + menu.

@@ -10,6 +10,7 @@ import { type MyPets, useAsked, useEnded, useMine, usePlaces, useSessions, useSh
 import type { Someone } from "./brain-here.ts";
 import { keeperOf } from "./care.ts";
 import { CallOver, SendHome } from "./commands.ts";
+import { Focusing, focusEnds } from "./focusing.ts";
 import { useMeeting, Visitors } from "./meeting.tsx";
 import { useMemories } from "./memory.ts";
 import { isSame, TRICKS_MAX, type Trick } from "./pet.ts";
@@ -35,6 +36,8 @@ export function PetsHere(): ReactNode {
 	const mine = useMine();
 	const [asleepUntil] = usePreference(AsleepUntil);
 	const isAsleep = useBefore(asleepUntil);
+	const [focus] = usePreference(Focusing);
+	const isFocusing = useBefore(focusEnds(focus));
 
 	const grounds = useGrounds();
 
@@ -47,7 +50,7 @@ export function PetsHere(): ReactNode {
 		setPlaced(true);
 	}
 
-	return mine === undefined || grounds === undefined || !wasPlaced ? null : (
+	return mine === undefined || grounds === undefined || !wasPlaced || isFocusing ? null : (
 		<Residents grounds={grounds} isAsleep={isAsleep} mine={mine.send} pets={mine.pets} posts={posts} />
 	);
 }

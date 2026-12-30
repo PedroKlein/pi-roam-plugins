@@ -1,7 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.1]
 
+- During a break from a focus in ADHD nothing alerts.
+
+## [0.2.0]
+
+- During a focus in ADHD it alerts only for the sessions in that focus.
 - Guests no longer see its settings, which only ever counted for the owner.
 - The button in the title bar looks like Pi's own: grey line icons, and only the cup is filled while the Mac stays awake.
 

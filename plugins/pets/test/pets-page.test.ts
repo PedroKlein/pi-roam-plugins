@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import {
 	BACKGROUND_CONTEXT as context,
+	epochNow,
 	RequestInbox,
+	type Static,
 	sessionOf,
 	until,
 	uuidv7,
@@ -13,6 +16,7 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, ROOT_MAIN, SessionPresence } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -27,9 +31,12 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { Meeting, Mine } from "../contract.ts";
+import { Focusing } from "../src/focusing.ts";
 import type { Drawn, Pet } from "../src/pet.ts";
 import { FIRST, STARTERS } from "../src/starters.ts";
 import { type Living, living } from "./living.ts";
+
+const ADHD = fileURLToPath(new URL("../../adhd/", import.meta.url));
 
 /** An answer the test model can't read, so its request fails. */
 const BROKEN = callAnswer("codemode", { code: "return 1;" }).slice(0, -1);
@@ -58,6 +65,22 @@ it("brings a question to the message box, where one press answers it", { skip: B
 	await browser.wait(`document.querySelector("[data-pet=Pip]").dataset.doing === "free"`);
 	assert.equal(await waiting(), 0);
 	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("stays away while the person focuses in ADHD", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server, as, session } = await at(DESKTOP, undefined, [ADHD]);
+	await browser.wait(`document.querySelector("[data-pet=Pip]")`);
+
+	const focus = async (value: Static<typeof Focusing.schema>) =>
+		(await server.client(as, context)).root(async (ctx) => {
+			await (await ctx.get(MyPreferences, { key: Focusing.name })).set({ version: Focusing.version, value }, ctx);
+		}, context);
+
+	await focus({ todo: "login", sessions: [session], since: epochNow(), until: null });
+	await browser.wait(`document.querySelector("[data-pet]") === null`);
+	await focus(null);
+	await browser.wait(`document.querySelector("[data-pet=Pip]")`);
 	assert.deepEqual(server.errors, []);
 });
 
@@ -1082,8 +1105,8 @@ const LOSES_UNICORNS = `{
 	};
 }`;
 
-async function at(viewport: Parameters<typeof living>[0], script?: readonly string[]): Promise<Living> {
-	here = await living(viewport, script);
+async function at(...how: Parameters<typeof living>): Promise<Living> {
+	here = await living(...how);
 	page = here;
 
 	return here;

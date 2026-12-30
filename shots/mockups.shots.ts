@@ -1,10 +1,17 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context, participant, SIGN_IN_STORAGE, viewer } from "@earendil-works/pi-roam/v1";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { Browser, person } from "@earendil-works/pi-roam/v1/testing";
-import { HUTS, NEXT } from "../plugins/mockups/test/huts.ts";
+import type { Style } from "../plugins/mockups/contract.ts";
+import { documentOf, dressFor } from "../plugins/mockups/src/dress.ts";
+import { FONTS, ICON_ALIASES, ICONS } from "../plugins/mockups/src/kit-files.generated.ts";
+import { STARTERS } from "../plugins/mockups/src/starters.ts";
+import { HUT_SCREENS, NEXT_SCREENS } from "./hut-screens.ts";
 import { type Home, homeWith, type Stage, script, stage } from "./stage.ts";
 
+const KIT = { icons: ICONS, aliases: ICON_ALIASES, fonts: FONTS };
 const VIEW = { width: 1440, height: 900, phone: false };
 const LARGE = "[data-large]";
 const DRAWN = "[data-canvas] iframe[data-drawn=true]";
@@ -16,13 +23,35 @@ const NOTE = "I left search out. A route has 3 to 6 huts, so people can see them
 const TAKE_B = "I drew three first screens, and the two that follow. I’d take B: people pick huts along a route.";
 const CHANGED = "The button on B now says the price, and there is a new screen, Choose beds.";
 
+const PINE = [{ name: "main", value: "#0b6b50" }];
+
 const HUT_BOOKING = [
-	script(call("make", { title: "Hut booking" })),
-	...HUTS.map((hut) => script(call("screen", { ...hut, page: "First ideas" }))),
-	script(call("screen", { ...HUTS[0], screen: "winter", option: undefined, page: "Winter version" })),
+	script(call("make", { title: "Hut booking", style: "phone", values: PINE }), call("look", {})),
+	...HUT_SCREENS.map((hut) => script(call("screen", { ...hut, page: "First ideas" }))),
+	script(call("screen", { ...HUT_SCREENS[0], screen: "winter", option: undefined, page: "Winter version" })),
 	script(call("note", { screen: "map-first", text: NOTE })),
 	TAKE_B,
 ];
+
+const FOLLOWS = "Both follow the Work look, in your green. Try another main colour in the Design system tab.";
+const CHECKED = "It’s built, and I checked it against the mockup. Two things are left. Shall I fix the button too?";
+
+/** The payment as built, with two things that differ from its mockup. */
+function builtPage(html: string): string {
+	const style: Style = {
+		from: { kind: "starter", starter: "phone" },
+		name: "phone",
+		look: STARTERS.phone,
+		tuned: PINE,
+	};
+
+	const page = html
+		.replaceAll(/ data-name="[^"]*"/gu, "")
+		.replace('class="btn main"', 'class="btn main" style="height:42px"')
+		.replace("<span>€126.40</span>", '<span style="color:var(--ink-2);font-weight:400">€126.40</span>');
+
+	return documentOf(page, dressFor(style, page, "light", KIT), "()=>{}");
+}
 
 const large = async ({ browser, choose }: Stage, screens: number): Promise<void> => {
 	await choose("Open large");
@@ -74,7 +103,7 @@ it("a mockup beside the chat, large, with a comment, and changed", async (t) => 
 
 	const { session, open } = await homeWith(at, "Trailhead", [
 		...HUT_BOOKING,
-		...NEXT.map((next) => script(call("screen", next))),
+		...NEXT_SCREENS.map((next) => script(call("screen", next))),
 		CHANGED,
 	]);
 
@@ -135,6 +164,92 @@ it("three people on one mockup", async (t) => {
 	await shot("people");
 });
 
+it("a design system, and what was built beside its mockup", async (t) => {
+	const at = await stage(t, "mockups", { viewport: VIEW });
+	const { browser, choose, shot, say } = at;
+	const [overview, , invoice] = STARTERS.work.screens;
+	const pay = STARTERS.phone.screens[1];
+
+	if (overview === undefined || invoice === undefined || pay === undefined) {
+		throw new Error("The looks have no such screens.");
+	}
+
+	const built = createServer((_request, response) => {
+		response.setHeader("Content-Type", "text/html; charset=utf-8").end(builtPage(pay.html));
+	});
+
+	await new Promise<void>((done) => {
+		built.listen(0, "127.0.0.1", done);
+	});
+
+	t.after(() => built.close());
+	const url = `http://127.0.0.1:${String((built.address() as AddressInfo).port)}/`;
+
+	const { session, open } = await homeWith(at, "Tally", [
+		script(call("make", { title: "Tally", style: "work", values: PINE }), call("look", {})),
+		script(call("screen", { screen: "overview", ...overview })),
+		script(call("screen", { screen: "invoice", ...invoice })),
+		FOLLOWS,
+		script(call("make", { title: "Trailhead", style: "phone", values: PINE }), call("look", {})),
+		script(call("screen", { screen: "pay", ...pay })),
+		script(call("check", { screen: "pay", url })),
+		CHECKED,
+	]);
+
+	await open(await session("First screens"));
+	await say("Draw the overview and an invoice.", FOLLOWS);
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 2`);
+	await shot("work");
+	await choose("Design system");
+	await browser.wait(`document.querySelectorAll("[data-system] iframe[data-drawn=true]").length > 8`);
+	await shot("system");
+	await browser.click(`${LARGE} button[aria-label="Close"]`);
+	await say("B it is. Build the payment, and check it.", CHECKED);
+	await choose("Built");
+	await browser.wait(`document.querySelector("[data-built] img")?.complete`);
+	await browser.wait(`document.querySelector("[data-built] iframe[data-drawn=true]")`);
+	await shot("built");
+});
+
+/** What the wall's 40 tiles have in common: a scripted answer holds 10,000 characters at most. */
+const AGAIN = [
+	'</b><span class="spacer"></span><span></span></span><span class="num v">',
+	'<small> MW</small></span><span class="progress"><span style="display:block;width:',
+	'%"></span></span></button><button data-name="',
+	'" class="t "><span class="row"><b>',
+];
+
+const shorter = (html: string): string =>
+	AGAIN.reduce((text, part, at) => text.replaceAll(part, `{{${String(at)}}}`), html);
+
+it("a control room's wall", async (t) => {
+	const at = await stage(t, "mockups", { viewport: VIEW });
+	const wall = STARTERS.console.screens[2];
+
+	if (wall === undefined) {
+		throw new Error("The look has no such screen.");
+	}
+
+	const said = "The wall shows all 40 at once, and the turbine that stopped is open on the right.";
+
+	const { session, open } = await homeWith(at, "Kattegat North", [
+		script(
+			call("make", { title: "Control room", style: "console" }),
+			call("look", {}),
+			`const again = ${JSON.stringify(AGAIN)};`,
+			`const { html, ...wall } = ${JSON.stringify({ ...wall, html: shorter(wall.html) })};`,
+			'const whole = again.reduce((text, part, at) => text.replaceAll("{{" + at + "}}", part), html);',
+			'await tools.pedroklein__mockups__mockup__screen({ ...wall, html: whole, screen: "wall", title: "Night shift" });',
+		),
+		said,
+	]);
+
+	await open(await session("Control room"));
+	await at.say("Mock up the wall our night shift watches 40 wind turbines on.", said);
+	await at.browser.wait(`document.querySelector("${LARGE} ${DRAWN}")`);
+	await at.shot("wall");
+});
+
 it("a plugin's part on Pi Roam's own page", async (t) => {
 	const at = await stage(t, "mockups", { viewport: VIEW });
 	const { shot, say } = at;
@@ -143,6 +258,7 @@ it("a plugin's part on Pi Roam's own page", async (t) => {
 	const { session, open } = await homeWith(at, "Pi plugins", [
 		script(
 			call("make", { title: "Routines" }),
+			call("parts", {}),
 			call("screen", {
 				screen: "notice",
 				title: "Routines, with a notice on top",
@@ -164,7 +280,7 @@ const row = (name: string, when: string, isOn: boolean): string =>
 
 const ROUTINES = `<style>
 .list { display: flex; flex-direction: column; gap: var(--semantic-dimension-space-gap-large) }
-.row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--semantic-color-border-edge) }
+.row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--semantic-color-border-secondary) }
 .acts { display: flex; gap: var(--semantic-dimension-space-gap-small) }
 .row small { display: block; color: var(--semantic-color-text-secondary) }
 </style>

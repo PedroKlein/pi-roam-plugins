@@ -9,3 +9,9 @@
 - Several people see each other's cursors, picks and comments live, and can follow each other.
 - Parts of Pi Roam plugins are drawn with Pi Roam's own parts, on its own pages.
 - A mockup opens large by itself with its first screen, and leaves a card with its screens in the chat. **Make small** puts it beside the chat.
+- Mockups draw with a look: Work, Phone, Website or Console, each with finished parts, icons, fonts, charts and a dark version. Their good screens include a board, a tablet on a counter and a control room.
+- Design systems: one for a session or a whole project, shown in a tab of the mockup, where other colours and corners can be tried.
+- The agent looks at its screens itself, and checks a built page against its mockup. The **Built** tab shows what differs.
+- Parts of Pi Roam plugins are also drawn as a card in the chat, below the message box, in the sidebar and as a dialog.
+- Play carries what people type to the next screens, and long screens scroll.
+- The agent reads how to draw before its first screen, and every drawing answers what is wrong with it: cut off, squeezed to nothing, too wide, hard to read, or an icon, part or CSS variable that doesn't exist.

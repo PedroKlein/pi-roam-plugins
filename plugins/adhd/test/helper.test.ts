@@ -77,6 +77,31 @@ it("tells what happened after they left", async () => {
 	assert.match(after ?? "", /42 tests/);
 });
 
+it("tells where the session stands", async () => {
+	answer("WANTED: Sessions that survive a restart.\nSTANDS: They go to Postgres. Pi asks how long to keep them.");
+
+	assert.deepEqual(await stand(), {
+		wanted: "Sessions that survive a restart.",
+		stands: "They go to Postgres. Pi asks how long to keep them.",
+	});
+
+	assert.match(asked, /Where do login sessions go\?/);
+	assert.match(asked, /They go to Postgres\./);
+
+	assert.match(asked, /LANGUAGE: the language of the person's own messages/);
+
+	answer("I can't tell.");
+	assert.equal(await stand(), null);
+});
+
+it("gives up on a note that never comes, and tries once more", async (test) => {
+	const timeout = AbortSignal.timeout.bind(AbortSignal);
+	test.mock.method(AbortSignal, "timeout", () => timeout(50));
+	h.respond([async () => new Promise<never>(() => undefined)]);
+	answer("LANGUAGE: English\nWANTED: Sessions that survive a restart.\nSTANDS: They go to Postgres.");
+	assert.equal((await stand())?.stands, "They go to Postgres.");
+});
+
 it("tells of nothing that waits, and nothing at all when the model says something else", async () => {
 	answer("WANTED: Sessions that survive.\nSINCE: All tests pass.\nWAITS: NOTHING");
 	assert.equal((await recap(epochNow()))?.waits, null);
@@ -100,6 +125,10 @@ async function sort(text: string) {
 
 async function recap(left: EpochMs) {
 	return as(async (helper, ctx) => helper.recap({ left }, ctx));
+}
+
+async function stand() {
+	return as(async (helper, ctx) => helper.stand({}, ctx));
 }
 
 async function as<T>(

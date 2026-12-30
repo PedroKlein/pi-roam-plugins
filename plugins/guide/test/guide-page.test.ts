@@ -119,11 +119,13 @@ it("goes on for whoever presses Next, and deletes the session at the end", { ski
 	await press("[data-guide-next]");
 	await wait(rings("openDesk"));
 	await press("[data-guide-next]");
+	await wait(rings("startFocus"));
+	await press("[data-guide-next]");
 	await wait(rings("openTree"));
 	await press("[data-tree-open]");
 	await wait(rings("pressMessage"));
 	await press("[data-guide-back]");
-	await wait(rings("openDesk"));
+	await wait(rings("startFocus"));
 	await press("[data-guide-next]");
 	await press("[data-tree-row]");
 	await wait(rings("sendAgain"));
