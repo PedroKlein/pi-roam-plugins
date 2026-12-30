@@ -4,7 +4,9 @@
 	"license": "MIT",
 	"type": "module",
 	"chord": {
-		"plugins": ["plugins/*"]
+		"plugins": [
+			"plugins/*"
+		]
 	},
 	"engines": {
 		"node": ">=26.15.1"
