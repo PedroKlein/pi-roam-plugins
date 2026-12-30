@@ -1,51 +1,77 @@
-// Which session a focus is on: one the person has, or a new one in a place.
+// Which sessions a focus is on: those the person has, and a new one in a place.
 import { Button } from "@earendil-works/elanor-react";
 import type { SelectionRow, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { ExpandMoreIcon, FolderIcon, Menu, useMessages, usePopup } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, ExpandMoreIcon, FolderIcon, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { type ReactNode, useId, useState } from "react";
+import { Most } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { Choose } from "./choose.tsx";
 import styles from "./focus.module.css";
 import { idOfRow } from "./focus-here.ts";
 import type { PlaceHere } from "./places-here.ts";
 import { useNoted } from "./standings.ts";
 
+/** The session a focus makes when it starts. */
+export const NEW = "new";
+
+export type Pick = SessionId | typeof NEW;
+
 const OFFERED = 2;
 const LISTED = 30;
+const CHOICES = [1, 2, 3, 4, 5, 6] as const;
 
 export function Where(props: {
 	/** The one to offer before the others. */
 	readonly first: SessionId | undefined;
 	readonly rows: readonly SelectionRow[];
 	readonly places: readonly PlaceHere[];
-	/** `undefined` for a new one in `place`. */
-	readonly session: SessionId | undefined;
+	readonly picks: readonly Pick[];
+	/** Where a new one is made. */
 	readonly place: PlaceHere | undefined;
-	readonly onPick: (session: SessionId | undefined) => void;
+	readonly most: number;
+	readonly onPick: (picks: readonly Pick[]) => void;
 	readonly onPlace: (place: WorkspaceId) => void;
 }): ReactNode {
-	const { first, rows, places, session, place, onPick, onPlace } = props;
+	const { first, rows, places, picks, place, most, onPick, onPlace } = props;
 	const { t } = useMessages(messages);
-	const name = useId();
+	const title = useId();
 	const noted = useNoted();
 	const [offered, setOffered] = useState(() => offer(first, rows.map(idOfRow)));
 	const others = rows.filter((row) => !offered.includes(idOfRow(row))).slice(0, LISTED);
+	const isFull = picks.length >= most;
+
+	const add = (pick: Pick) => {
+		if (most === 1) {
+			onPick([pick]);
+		} else if (!isFull && !picks.includes(pick)) {
+			onPick([...picks, pick]);
+		}
+	};
+
+	const tick = (pick: Pick) => ({
+		isPicked: picks.includes(pick),
+		isPossible: !isFull || most === 1 || picks.includes(pick),
+		onTick: () => {
+			if (picks.includes(pick)) {
+				onPick(picks.filter((each) => each !== pick));
+			} else {
+				add(pick);
+			}
+		},
+	});
 
 	return (
-		<fieldset className={styles["where"]}>
-			<legend>{t("whereToWork")}</legend>
+		<fieldset aria-labelledby={title} className={styles["where"]}>
+			<div className={styles["whereHead"]}>
+				<b id={title}>{t("whereToWork")}</b>
+				<span>{t("picked", picks.length)}</span>
+				<HowMany most={most} />
+			</div>
 			<div className={styles["choice"]}>
-				<label>
-					<input
-						checked={session === undefined}
-						disabled={place === undefined}
-						name={name}
-						onChange={() => {
-							onPick(undefined);
-						}}
-						type="radio"
-					/>
+				<Tick {...tick(NEW)}>
 					<span>{t("aNewSession")}</span>
-				</label>
+				</Tick>
 				{place === undefined ? null : (
 					<Choose
 						items={places.map((each) => ({ id: each.place, name: each.name }))}
@@ -58,9 +84,10 @@ export function Where(props: {
 						}
 						onChoose={(id) => {
 							onPlace(id);
-							onPick(undefined);
+							add(NEW);
 						}}
 						title={t("inWhichPlace", place.name)}
+						trigger={<Button className={styles["choose"]} hierarchy="secondary" />}
 					/>
 				)}
 			</div>
@@ -68,29 +95,23 @@ export function Where(props: {
 				const row = rows.find((each) => idOfRow(each) === id);
 
 				return row === undefined ? null : (
-					<label className={styles["choice"]} data-offered="" key={id}>
-						<input
-							checked={session === id}
-							name={name}
-							onChange={() => {
-								onPick(id);
-							}}
-							type="radio"
-						/>
-						<span>
-							{row.name}
-							<small>{noted.get(id)?.standing?.wanted}</small>
-						</span>
-					</label>
+					<div className={styles["choice"]} data-offered="" key={id}>
+						<Tick {...tick(id)}>
+							<span>
+								{row.name}
+								<small>{noted.get(id)?.standing?.wanted}</small>
+							</span>
+						</Tick>
+					</div>
 				);
 			})}
-			{others.length === 0 ? null : (
+			{others.length === 0 || (isFull && most > 1) ? null : (
 				<Choose
 					items={others.map((row) => ({ id: idOfRow(row), name: row.name }))}
 					label={t("anotherSession")}
 					onChoose={(id) => {
-						setOffered(offer(id, offered));
-						onPick(id);
+						setOffered([id, ...offered]);
+						add(id);
 					}}
 				/>
 			)}
@@ -98,48 +119,45 @@ export function Where(props: {
 	);
 }
 
-function offer(first: SessionId | undefined, then: readonly SessionId[]): readonly SessionId[] {
-	return [...(first === undefined ? [] : [first]), ...then.filter((each) => each !== first)].slice(0, OFFERED);
-}
-
-function Choose<Id extends string>(props: {
-	readonly label: ReactNode;
-	readonly title?: string;
-	readonly items: readonly { readonly id: Id; readonly name: string }[];
-	readonly onChoose: (id: Id) => void;
+function Tick(props: {
+	readonly isPicked: boolean;
+	readonly isPossible: boolean;
+	readonly onTick: () => void;
+	readonly children: ReactNode;
 }): ReactNode {
-	const { label, title, items, onChoose } = props;
-	const menu = usePopup();
+	const { isPicked, isPossible, onTick, children } = props;
 
 	return (
-		<Menu.Root popup={menu}>
-			<Menu.Trigger
-				render={
-					<Button
-						aria-label={title}
-						className={styles["choose"]}
-						hierarchy={title === undefined ? "tertiary" : "secondary"}
-					/>
-				}
-			>
-				{label}
-			</Menu.Trigger>
-			<Menu.Portal>
-				<Menu.Positioner align="start" sideOffset={4}>
-					<Menu.Popup className={styles["chooseFrom"]}>
-						{items.map(({ id, name }) => (
-							<Menu.Item
-								key={id}
-								onClick={() => {
-									onChoose(id);
-								}}
-							>
-								{name}
-							</Menu.Item>
-						))}
-					</Menu.Popup>
-				</Menu.Positioner>
-			</Menu.Portal>
-		</Menu.Root>
+		<label>
+			<input checked={isPicked} disabled={!isPossible} onChange={onTick} type="checkbox" />
+			{children}
+		</label>
 	);
+}
+
+function HowMany({ most }: { readonly most: number }): ReactNode {
+	const { t } = useMessages(messages);
+	const [, set] = usePreference(Most);
+	const setting = useAction();
+
+	return (
+		<>
+			<ErrorLine text={setting.error} />
+			<Choose
+				items={CHOICES.map((count) => ({ id: count, name: t("upTo", count) }))}
+				label={
+					<>
+						{t("upTo", most)}
+						<ExpandMoreIcon />
+					</>
+				}
+				onChoose={(count) => void setting.run(async (context) => set(count, context))}
+				title={t("mostAtOnce", most)}
+			/>
+		</>
+	);
+}
+
+function offer(first: SessionId | undefined, then: readonly SessionId[]): readonly SessionId[] {
+	return [...(first === undefined ? [] : [first]), ...then.filter((each) => each !== first)].slice(0, OFFERED);
 }

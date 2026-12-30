@@ -15,7 +15,17 @@ import { type Held, useAction, useHeld, useMe } from "@earendil-works/pi-roam/v1
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { markOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
-import { type Focus, Focusing, type Kept, Pacing, type Parked, Parking, type Pomodoro, Sessions } from "../contract.ts";
+import {
+	type Focus,
+	Focusing,
+	type Kept,
+	Pacing,
+	type Parked,
+	Parking,
+	Pausing,
+	type Pomodoro,
+	Sessions,
+} from "../contract.ts";
 import { useDesk } from "./desk-here.ts";
 
 const LIST = ["list"] as const;
@@ -37,6 +47,16 @@ export interface FocusHere {
 	readonly focus: Focus;
 	readonly goal: Kept;
 	readonly pomodoro: Pomodoro | undefined;
+	/** The time of the focus, or of its round or break. */
+	readonly clock: Clock;
+}
+
+interface Clock {
+	readonly since: number;
+	/** `null` without an end. */
+	readonly until: number | null;
+	/** When the person stopped it, if it stands still. */
+	readonly pausedAt: number | undefined;
 }
 
 export type SetFocus = (focus: Focus | null, context: Context) => Promise<void>;
@@ -47,9 +67,19 @@ export function useFocus(): readonly [FocusHere | undefined, SetFocus] {
 	const [pacing] = usePreference(Pacing);
 	const desk = useDesk();
 	const pomodoro = pacing !== null && pacing.focusedAt === focus?.since ? pacing : undefined;
+	const [pausing] = usePreference(Pausing);
 	const goal = focus === null ? undefined : desk?.all.find(({ id }) => id === focus.todo);
 
-	return [focus === null || goal?.doneAt !== null ? undefined : { focus, goal, pomodoro }, set];
+	if (focus === null || goal?.doneAt !== null) {
+		return [undefined, set];
+	}
+
+	const { since, until } = pomodoro ?? focus;
+	const pause = pausing?.since === since ? pausing : undefined;
+	// A paused focus has no end meanwhile, so that Away and Pets don't take it for one that is over.
+	const clock = { since, until: until ?? pause?.until ?? null, pausedAt: pause?.at };
+
+	return [{ focus, goal, pomodoro, clock }, set];
 }
 
 /** Forgets a focus whose goal was finished or removed on the Desk. */
@@ -81,13 +111,14 @@ export function useForgetReached(): void {
 export function useTimeLeft(
 	here: FocusHere | undefined,
 ): { readonly minutes: number; readonly gone: number } | undefined {
-	const now = useSyncExternalStore(everyTick, tick, tick);
+	const ticked = useSyncExternalStore(everyTick, tick, tick);
 
-	const { since = 0, until = null } = here?.pomodoro ?? here?.focus ?? {};
-
-	if (until === null) {
+	if (here === undefined || here.clock.until === null) {
 		return undefined;
 	}
+
+	const { since, until, pausedAt } = here.clock;
+	const now = pausedAt ?? ticked;
 
 	return {
 		minutes: Math.max(0, Math.ceil((until - Math.max(now, since)) / MINUTE_MS)),

@@ -206,7 +206,7 @@ export const messages = guidePlugin.messages({
 		openDesk: "It’s all here",
 		focusTitle: "Too many sessions at once? Focus on one goal.",
 		focusText:
-			"Say what you want done and in which session, for a time or as a pomodoro. The other sessions wait, each with a note, and come back one at a time.",
+			"Say what you want done and in which sessions, for a time or as a pomodoro. The other sessions wait, each with a note, and come back one at a time.",
 		startFocus: "Start here",
 		treeTitle: "Go back to a message and send it differently.",
 		treeText: "Open the tree, press your first message, then Edit and send again. Both ways stay.",
