@@ -158,23 +158,6 @@
 	cursor: default;
 }
 
-.pill[data-quiet] {
-	position: absolute;
-	inset-inline-end: 0;
-	opacity: 0;
-}
-
-.screen:hover .pill,
-.pill:focus-visible {
-	opacity: 1;
-}
-
-@media (hover: none) {
-	.pill[data-quiet] {
-		opacity: 1;
-	}
-}
-
 .pill .faces {
 	display: flex;
 	font-size: 0.72em;

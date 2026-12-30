@@ -22,7 +22,7 @@ const GUIDE = `/?app=${GuideApp}`;
 
 const GATEWAY = "pedroklein.gateway.gateway" as KindName;
 
-const TOUR = ["ask", "plan", "guard", "annotate", "adhd", "tree"];
+const TOUR = ["ask", "plan", "mockups", "guard", "annotate", "adhd", "tree"];
 
 const temporary = await mkdtemp(join(tmpdir(), "guide-page-"));
 process.env["TMPDIR"] = temporary;
@@ -92,6 +92,16 @@ it("marks what each stop is about, on the plugins' own controls", { skip: BROWSE
 	await wait(rings("openStep"));
 	await press('[data-plan-step="old"] [aria-expanded="false"]');
 	await wait(rings("leaveNote"));
+	await press("[data-guide-next]");
+	await wait("[data-guard-deny]");
+	await wait(rings("openMockup"));
+	assert.equal(await at.browser.evaluate(`document.querySelector("[data-large]")`), null);
+	await press("[data-mockup-card] button");
+	await wait(rings("pickPage"));
+	await press('[data-mockup-pick="link"]');
+	await wait(rings("pressPart"));
+	await at.browser.escape();
+	await wait(rings("openMockup"));
 	await press("[data-guide-next]");
 	await wait(rings("forAWhile"));
 	await press("[data-guide-next]");

@@ -2,6 +2,7 @@
 // the conversation, so a message of the person's own or a plugin that is off doesn't put it out of step.
 import { agentTool, type JsonObject } from "@earendil-works/pi-roam/v1";
 import { type Chapter, Run, type Step } from "../contract.ts";
+import { MOCKUP } from "./catalog.ts";
 
 /** A message of the conversation, as far as the story reads it. */
 export interface Heard {
@@ -55,6 +56,38 @@ const STEPS: JsonObject[] = [
 
 const CLEAR_OUT: JsonObject = { id: "old", title: "Clear out the old login", after: ["page"] };
 
+const signIn = (heading: string, lead: string, fields: string, action: string): string =>
+	`<main style="display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box;background:var(--sunken)"><section class="card" style="display:grid;gap:18px;width:100%;max-width:340px;padding:28px"><div class="stack"><h1 style="font-size:var(--text-xl)">${heading}</h1><p class="muted">${lead}</p></div>${fields}<button class="btn main wide" data-name="Main button">${action}</button></section></main>`;
+
+const EMAIL = '<label class="field stack" data-name="Email">Email<input value="ines@example.com"></label>';
+
+const PASSWORD =
+	'<label class="field stack" data-name="Password">Password<input type="password" value="practice"></label>';
+
+const PAGES: JsonObject[] = [
+	{
+		screen: "password",
+		option: "A",
+		title: "With a password",
+		html: signIn("Sign in", "To see your orders and addresses.", EMAIL + PASSWORD, "Sign in"),
+	},
+	{
+		screen: "link",
+		option: "B",
+		title: "With a link by email",
+		html: signIn("Sign in", "We email you a link. There is no password to remember.", EMAIL, "Send me a link"),
+	},
+];
+
+const mockup = (verb: string, args: JsonObject = {}): string => call(toolOf(MOCKUP, verb), args);
+
+const DRAWING: readonly string[] = [
+	mockup("style", { style: "work" }),
+	mockup("look"),
+	...PAGES.map((page) => mockup("screen", { ...page, section: "Sign-in page", width: 420, height: 480 })),
+	mockup("show"),
+];
+
 type Beat =
 	| { readonly kind: "act"; readonly said: Said }
 	/** Says something and stops until the form is answered. */
@@ -69,6 +102,7 @@ function beats(chapters: readonly Chapter[], denied: boolean): readonly Beat[] {
 	const plans = chapters.includes("plan");
 	const asks = chapters.includes("ask");
 	const guards = chapters.includes("guard");
+	const draws = chapters.includes("mockups");
 
 	return [
 		...(plans || asks
@@ -90,13 +124,14 @@ function beats(chapters: readonly Chapter[], denied: boolean): readonly Beat[] {
 				]
 			: []),
 		...(asks ? [{ kind: "wait", said: "I asked you one thing. Meanwhile I'm writing the tests." } as const] : []),
-		...(plans || guards
+		...(plans || guards || draws
 			? [
 					script(
 						...(guards ? [step("guard")] : []),
 						...(plans
 							? [mark("store", "done"), mark("page", "done"), ...(guards ? [mark("old", "doing")] : [])]
 							: []),
+						...(draws ? DRAWING : []),
 					),
 				]
 			: []),

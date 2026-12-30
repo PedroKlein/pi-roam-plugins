@@ -4,7 +4,7 @@ Plugins for [Pi Roam](https://pi.dev), by Pedro Klein. Each folder in `plugins/`
 for, how to use it, and pictures of it.
 
 **New here? [Install](#install-a-plugin) [Guide](plugins/guide/README.md) first.** It shows what each of the others is for,
-lets you try six of them in a practice session, and adds the ones you want.
+lets you try seven of them in a practice session, and adds the ones you want.
 
 ![An agent asks with a form and keeps working](plugins/ask/images/form.webp)
 
@@ -12,7 +12,7 @@ lets you try six of them in a practice session, and adds the ones you want.
 
 | Plugin | What it does |
 | --- | --- |
-| [Guide](plugins/guide/README.md) | Shows what the other plugins are for, takes you through six of them in a practice session, adds the ones you miss and helps set them up. |
+| [Guide](plugins/guide/README.md) | Shows what the other plugins are for, takes you through seven of them in a practice session, adds the ones you miss and helps set them up. |
 
 **Decide and steer**
 

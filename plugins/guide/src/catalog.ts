@@ -51,6 +51,7 @@ export type Need = Static<typeof Need>;
 
 export const NEEDS: Readonly<Partial<Record<PluginId, readonly Need[]>>> = {
 	sandboxes: ["docker"],
+	mockups: ["agentBrowser"],
 	browser: ["agentBrowser"],
 	away: ["mac", "swift"],
 	themes: ["themesCli"],
@@ -64,6 +65,7 @@ export const SETUPS = [
 	"sandboxes",
 	"web",
 	"browser",
+	"mockups",
 	"gateway",
 	"places",
 	"away",
@@ -113,6 +115,7 @@ export const WORKSTREAM = "pedroklein.places.workstream" as KindName;
 export const GATEWAY = "pedroklein.gateway.gateway" as KindName;
 export const WEB = "pedroklein.web.web" as KindName;
 export const GUARD = "pedroklein.guard.guard" as KindName;
+export const MOCKUP = "pedroklein.mockups.mockup" as KindName;
 export const SANDBOX = "pedroklein.sandboxes.sandbox" as KindName;
 
 /** The page of the plugin's readme on the web. */

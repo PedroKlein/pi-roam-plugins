@@ -11,7 +11,7 @@ titleTemplate: false
 Twenty-two plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others.
 
 **New here? [Install](/install#install-a-plugin) [Guide](/guide) first.** It shows what each of the others is for, lets you
-try six of them in a practice session, and adds the ones you want.
+try seven of them in a practice session, and adds the ones you want.
 
 ## Start here
 
