@@ -237,7 +237,12 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 							await ref.hear({ run }, ctx);
 						}
 
-						return { mockup: id, name: title, did: "made", told: { mockup: id, round: 1 } };
+						return {
+							mockup: id,
+							name: title,
+							did: "made",
+							told: { mockup: id, ...(await ref.leaveCard({}, ctx)) },
+						};
 					}, context),
 				),
 		}),
@@ -430,8 +435,10 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				answered(
 					await on(
 						mockup,
-						async (ref, _ctx, id) =>
-							Promise.resolve({ ...did(id, ref, "shown"), told: { mockup: id, round: ref.round.value } }),
+						async (ref, ctx, id) => ({
+							...did(id, ref, "shown"),
+							told: { mockup: id, ...(await ref.leaveCard({}, ctx)) },
+						}),
 						context,
 					),
 				),

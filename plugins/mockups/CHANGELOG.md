@@ -8,7 +8,8 @@
 - Play presses through the screens as in the app.
 - Several people see each other's cursors, picks and comments live, and can follow each other.
 - Parts of Pi Roam plugins are drawn with Pi Roam's own parts, on its own pages.
-- A mockup opens large by itself with its first screen, and leaves a card with its screens in the chat. **Make small** puts it beside the chat.
+- A mockup opens large by itself with its first screen, and leaves a card with its screens in the chat, one for
+  each round. **Make small** puts it beside the chat.
 - The chat beside a mockup in the large view can be made wider or narrower, and stays that way.
 - Mockups draw with a look: Work, Phone, Website or Console, each with finished parts, icons, fonts, charts and a dark version. Their good screens include a board, a tablet on a counter and a control room.
 - Design systems: one for a session or a whole project, shown in a tab of the mockup, where other colours and corners can be tried.
