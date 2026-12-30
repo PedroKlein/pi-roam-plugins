@@ -4,18 +4,18 @@ import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { plugin, type RouteShape, useMessages, useNarrowViewport, useThing } from "@earendil-works/pi-roam/v1/web";
 import { type ModalRouteProps, openModalRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import { type ReactNode, useMemo, useState } from "react";
+import { LookPage, OtherScheme, useLook } from "../artifacts/drawing.tsx";
+import type { Style } from "../artifacts/looks.ts";
 import { ArtifactRoom, Following, type KindWords, Large, type RoomProps, Tabs, Window } from "../artifacts/web.tsx";
-import { type MockupId, MockupKind, type Page, type Style } from "../contract.ts";
+import { type MockupId, MockupKind, type Page } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { mockupsPlugin } from "../plugin.ts";
 import { BuiltPage } from "./built-page.tsx";
 import { createCamera } from "./camera.ts";
 import { Canvas, type Tool } from "./canvas.tsx";
-import { hasOther, schemeOf } from "./dress.ts";
 import styles from "./large.module.css";
 import { Player } from "./player.tsx";
 import { type HeldMockup, MOCKUP_READ } from "./screen-frame.tsx";
-import { MockupSystem } from "./system-page.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
 export const LargeView = plugin(mockupsPlugin.name).modalRoute("large");
@@ -39,21 +39,26 @@ export function openLarge(workspace: WorkspaceId, mockup: MockupId): void {
 }
 
 export function LargePage({ route, close }: ModalRouteProps<LargePiece>): ReactNode {
-	const hold = useThing(MockupKind, route.value.workspace, route.value.mockup, MOCKUP_READ);
+	const { workspace, mockup } = route.value;
+	const hold = useThing(MockupKind, workspace, mockup, MOCKUP_READ);
+	const look = useLook(workspace, mockup);
 
 	return (
 		<Window close={close}>
-			{hold.kind === "ready" ? <Whole {...route.value} close={close} held={hold.held} /> : null}
+			{hold.kind === "ready" && look !== undefined ? (
+				<Whole {...route.value} close={close} held={hold.held} style={look.data.style} />
+			) : null}
 		</Window>
 	);
 }
 
 function Whole({
 	held,
+	style,
 	workspace,
 	mockup,
 	close,
-}: LargePiece & { readonly held: HeldMockup; readonly close: () => void }): ReactNode {
+}: LargePiece & { readonly held: HeldMockup; readonly style: Style; readonly close: () => void }): ReactNode {
 	const { t } = useMessages(messages);
 	const isNarrow = useNarrowViewport();
 	const [camera] = useState(createCamera);
@@ -64,9 +69,9 @@ function Whole({
 	const [isPlaying, setPlaying] = useState(false);
 	const [following, setFollowing] = useState<string>();
 	const [isOther, setOther] = useState(false);
-	const { name, pages, screens, round, style } = held.data;
+	const { name, pages, screens, round } = held.data;
 	const page = pages.find(({ id }) => id === chosen) ?? pages[0];
-	const shown = shownOf(held, chosen);
+	const shown = shownOf(held, style, chosen);
 
 	const isRedrawn =
 		shown === "canvas" && screens.some((each) => each.page === page?.id && each.round === round && round > 1);
@@ -103,7 +108,9 @@ function Whole({
 											{t("showBefore")}
 										</Button>
 									) : null}
-									<OtherScheme isOther={isOther} onChange={setOther} shown={shown} style={style} />
+									{shown === "built" ? null : (
+										<OtherScheme isOther={isOther} onChange={setOther} style={style} />
+									)}
 								</>
 							}
 							close={close}
@@ -117,13 +124,16 @@ function Whole({
 									}}
 									page={page}
 									shown={shown}
+									style={style}
 								/>
 							}
 							onFollow={setFollowing}
 							onResize={camera.hold}
 						>
-							{shown === "system" ? <MockupSystem held={held} isOther={isOther} session={workspace} /> : null}
-							{shown === "built" ? <BuiltPage held={held} /> : null}
+							{shown === "system" ? (
+								<LookPage artifact={mockup} isOther={isOther} workspace={workspace} />
+							) : null}
+							{shown === "built" ? <BuiltPage held={held} style={style} /> : null}
 							<div className={styles["stage"]} hidden={shown !== "canvas"}>
 								<Canvas
 									camera={camera}
@@ -143,6 +153,7 @@ function Whole({
 									}}
 									page={page}
 									room={room}
+									style={style}
 									tool={tool}
 								/>
 								{followed === undefined ? null : (
@@ -184,6 +195,7 @@ function Whole({
 									setPlaying(false);
 								}}
 								page={page}
+								style={style}
 							/>
 						) : null}
 					</>
@@ -234,56 +246,30 @@ const BUILT = "built";
 const SYSTEM = "system";
 
 /** What the tab `chosen` shows; the canvas where there is nothing else to. */
-export function shownOf({ data: { checks, style } }: HeldMockup, chosen: string | undefined): Shown {
+export function shownOf({ data: { checks } }: HeldMockup, { look }: Style, chosen: string | undefined): Shown {
 	if (chosen === BUILT && checks.length > 0) {
 		return "built";
 	}
 
-	return chosen === SYSTEM && style.look !== null ? "system" : "canvas";
-}
-
-/** Shows the look's other version; nothing where it has only one. */
-export function OtherScheme({
-	style,
-	shown,
-	isOther,
-	onChange,
-}: {
-	readonly style: Style;
-	readonly shown: Shown;
-	readonly isOther: boolean;
-	readonly onChange: (isOther: boolean) => void;
-}): ReactNode {
-	const { t } = useMessages(messages);
-
-	return shown === "built" || !hasOther(style) ? null : (
-		<Button
-			aria-pressed={isOther}
-			className={styles["toggle"]}
-			hierarchy="secondary"
-			onClick={() => {
-				onChange(!isOther);
-			}}
-		>
-			{t(schemeOf(style, true))}
-		</Button>
-	);
+	return chosen === SYSTEM && look !== null ? "system" : "canvas";
 }
 
 /** The pages by name, then what was built and the design system; nothing while there is only one of all these. */
 export function PageTabs({
 	held,
+	style,
 	page,
 	shown,
 	onChoose,
 }: {
 	readonly held: HeldMockup;
+	readonly style: Style;
 	readonly page: Page | undefined;
 	readonly shown: Shown;
 	readonly onChoose: (page: string) => void;
 }): ReactNode {
 	const { t } = useMessages(messages);
-	const { pages, checks, style } = held.data;
+	const { pages, checks } = held.data;
 	const only = pages.length === 1 ? pages[0] : undefined;
 
 	const tabs = [

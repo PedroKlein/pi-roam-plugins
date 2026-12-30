@@ -26,8 +26,8 @@ import {
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 } from "@earendil-works/pi-roam/v1/testing";
+import { noErrors, press, reads, sessionSaying } from "../../../testing/session-page.ts";
 import { HUTS, NEXT } from "./huts.ts";
-import { noErrors, press, reads, sessionSaying } from "./session-page.ts";
 
 const ARTIFACTS = fileURLToPath(new URL("../../artifacts/", import.meta.url));
 const ROOT = fileURLToPath(new URL("../", import.meta.url));

@@ -1,25 +1,25 @@
-// Keeps a mockup's look for every session of its project. An agent can't: it only takes part in what is above its
+// Keeps an artifact's look for every session of its project. An agent can't: it only takes part in what is above its
 // session. So the person does, with one button.
 import { Button } from "@earendil-works/elanor-react";
 import { PI_WORKSPACE, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction, useHost, useMessages, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
-import { type SystemId, SystemKind } from "../contract.ts";
+import { SystemKind } from "../contract.ts";
 import { messages } from "../messages.ts";
+import type { HeldLook } from "../share/drawing.tsx";
 import { keptLook } from "./dress.ts";
-import type { HeldMockup } from "./screen-frame.tsx";
 import styles from "./system-page.module.css";
 
 const INFO = ["info"] as const;
 
-export function KeepLook({ held, session }: { readonly held: HeldMockup; readonly session: WorkspaceId }): ReactNode {
+export function KeepLook({ held, session }: { readonly held: HeldLook; readonly session: WorkspaceId }): ReactNode {
 	const own = useWorkspace(session, INFO);
 	const parent = own.kind === "ready" ? (own.held.data.info.parent ?? undefined) : undefined;
 
 	return parent === undefined || parent === PI_WORKSPACE ? null : <KeepIn held={held} parent={parent} />;
 }
 
-function KeepIn({ held, parent }: { readonly held: HeldMockup; readonly parent: WorkspaceId }): ReactNode {
+function KeepIn({ held, parent }: { readonly held: HeldLook; readonly parent: WorkspaceId }): ReactNode {
 	const { t } = useMessages(messages);
 	const host = useHost();
 	const keeping = useAction();
@@ -70,7 +70,7 @@ function KeepIn({ held, parent }: { readonly held: HeldMockup; readonly parent: 
 				}, context);
 			}
 
-			await edit.restyle({ from: { kind: "system", system: thing as SystemId } }, context);
+			await edit.restyle({ from: { kind: "system", system: thing } }, context);
 		});
 	};
 

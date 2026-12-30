@@ -217,7 +217,8 @@ const TOKENS = {
 /** The parts' names, for the plugin that draws them. */
 export const PARTS = TOKENS;
 
-function drawn<P extends object>(token: Parameters<typeof useComponent<P>>[0]): (props: P) => ReactNode {
+/** A part drawn by whoever has the token's component. */
+export function drawn<P extends object>(token: Parameters<typeof useComponent<P>>[0]): (props: P) => ReactNode {
 	return function Drawn(props: P): ReactNode {
 		const Part = useComponent<P>(token);
 

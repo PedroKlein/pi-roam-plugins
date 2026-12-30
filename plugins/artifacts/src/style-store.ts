@@ -1,5 +1,5 @@
-// Design systems, the look each mockup draws with, and how built pages compared with it. A mockup keeps its look whole,
-// so it stays as it is when its system is deleted or a starter changes; writing a system writes it to its mockups too.
+// Design systems, and the look each artifact draws with. An artifact keeps its look whole, so it stays as it is when its
+// system is deleted or a starter changes; writing a system writes it to its artifacts too.
 import {
 	type Context,
 	eq,
@@ -12,73 +12,57 @@ import {
 	queries,
 	query,
 	str,
+	type ThingId,
 	type Tx,
 } from "@earendil-works/pi-roam/v1";
-import {
-	Changes,
-	Check,
-	MockupId,
-	Picture,
-	ScreenId,
-	Style,
-	System,
-	type SystemChanges,
-	SystemId,
-} from "../contract.ts";
-import { mockupsPlugin } from "../plugin.ts";
+import { Changes, type SystemChanges, SystemId } from "../contract.ts";
+import { Style, System } from "../share/looks.ts";
+import { artifactsPlugin } from "../share/plugin.ts";
 
-const MOCKUPS_MAX = 1000;
+const ARTIFACTS_MAX = 1000;
 
-const Systems = mockupsPlugin.table("systems", {
+const Artifact = str<ThingId>();
+
+const Systems = artifactsPlugin.table("systems", {
 	version: 1,
 	columns: { system: SystemId, data: json(System, { version: 1 }) },
 	key: ["system"],
 });
 
-const Styles = mockupsPlugin.table("styles", {
+const Styles = artifactsPlugin.table("styles", {
 	version: 1,
-	columns: { mockup: MockupId, system: str(), data: json(Style, { version: 1 }) },
-	key: ["mockup"],
+	columns: { artifact: Artifact, system: str(), data: json(Style, { version: 1 }) },
+	key: ["artifact"],
 });
 
-const Checks = mockupsPlugin.table("checks", {
-	version: 1,
-	columns: { mockup: MockupId, screen: str(), data: json(Check, { version: 1 }), picture: str() },
-	key: ["mockup", "screen"],
-});
-
-const OfMockup = obj({ mockup: MockupId });
+const OfArtifact = obj({ artifact: Artifact });
 const OfSystem = obj({ system: SystemId });
 
-/** The look of a mockup made before there were any, or that wants none. */
+/** The look of an artifact that has none. */
 export const NO_STYLE: Style = { from: { kind: "none" }, name: "", look: null, tuned: [] };
 
-export const StyleStore = mockupsPlugin.local("styles", {
+export const StyleStore = artifactsPlugin.local("styles", {
 	version: 1,
 	params: {},
 	members: {
 		systems: queries(obj({ data: System }), { of: OfSystem }),
-		styles: queries(obj({ data: Style }), { of: OfMockup }),
-		checks: queries(obj({ data: Check }), { of: OfMockup }),
+		styles: queries(obj({ data: Style }), { of: OfArtifact }),
 		makeSystem: method(obj({ system: SystemId, data: System })),
 		writeSystem: method(obj({ system: SystemId, changes: Changes })),
 		replaceSystem: method(obj({ system: SystemId, data: System })),
 		dropSystem: method(OfSystem),
 		system: method(OfSystem, System),
-		style: method(OfMockup, Style),
-		restyle: method(obj({ mockup: MockupId, style: Style })),
-		check: method(obj({ mockup: MockupId, check: Check, picture: Picture })),
-		picture: method(obj({ mockup: MockupId, screen: ScreenId }), Picture),
-		drop: method(OfMockup),
+		style: method(OfArtifact, Style),
+		restyle: method(obj({ artifact: Artifact, style: Style })),
+		drop: method(OfArtifact),
 	},
 });
 
-/** Serves every design system and every mockup's look. */
+/** Serves every design system and every artifact's look. */
 export function serveStyles(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(StyleStore, (_params, self) => {
 		const systems = self.table(Systems);
 		const styles = self.table(Styles);
-		const checks = self.table(Checks);
 
 		const write = async (change: (tx: Tx) => void | Promise<void>, ctx: Context): Promise<null> =>
 			self.tx(async (tx) => {
@@ -101,8 +85,8 @@ export function serveStyles(host: FacetHost<PiRoamPrincipal>): void {
 			tx.update(systems, { system }, { data });
 			const drawn = query(Styles).where((row) => eq(row.system, system));
 
-			for (const { mockup, data: style } of (await tx.page(styles, drawn, MOCKUPS_MAX)).items) {
-				tx.update(styles, { mockup }, { data: { ...style, look: data } });
+			for (const { artifact, data: style } of (await tx.page(styles, drawn, ARTIFACTS_MAX)).items) {
+				tx.update(styles, { artifact }, { data: { ...style, look: data } });
 			}
 		};
 
@@ -115,12 +99,7 @@ export function serveStyles(host: FacetHost<PiRoamPrincipal>): void {
 			styles: self.queries(
 				styles,
 				{ map: ({ data }) => ({ data }), reads: ["data"] },
-				{ of: ({ mockup }: { mockup: MockupId }) => query(Styles).where((row) => eq(row.mockup, mockup)) },
-			),
-			checks: self.queries(
-				checks,
-				{ map: ({ data }) => ({ data }), reads: ["data"] },
-				{ of: ({ mockup }: { mockup: MockupId }) => query(Checks).where((row) => eq(row.mockup, mockup)) },
+				{ of: ({ artifact }: { artifact: ThingId }) => query(Styles).where((row) => eq(row.artifact, artifact)) },
 			),
 			makeSystem: async ({ system, data }, ctx) =>
 				write((tx) => {
@@ -136,31 +115,16 @@ export function serveStyles(host: FacetHost<PiRoamPrincipal>): void {
 					tx.delete(systems, { system });
 				}, ctx),
 			system: async ({ system }, ctx) => self.tx(async (tx) => systemIn(tx, system), ctx),
-			style: async ({ mockup }, ctx) =>
-				self.tx(async (tx) => (await tx.get(styles, { mockup }))?.data ?? NO_STYLE, ctx),
-			restyle: async ({ mockup, style }, ctx) =>
+			style: async ({ artifact }, ctx) =>
+				self.tx(async (tx) => (await tx.get(styles, { artifact }))?.data ?? NO_STYLE, ctx),
+			restyle: async ({ artifact, style }, ctx) =>
 				write((tx) => {
 					const system = style.from.kind === "system" ? style.from.system : "";
-					tx.put(styles, { mockup, system, data: style });
+					tx.put(styles, { artifact, system, data: style });
 				}, ctx),
-			check: async ({ mockup, check, picture }, ctx) =>
+			drop: async ({ artifact }, ctx) =>
 				write((tx) => {
-					tx.put(checks, { mockup, screen: check.screen, data: check, picture });
-				}, ctx),
-			picture: async ({ mockup, screen }, ctx) =>
-				self.tx(async (tx) => {
-					const row = await tx.get(checks, { mockup, screen });
-
-					if (row === undefined) {
-						throw invalid("args", `"${screen}" wasn't compared with a built page yet.`);
-					}
-
-					return row.picture;
-				}, ctx),
-			drop: async ({ mockup }, ctx) =>
-				write((tx) => {
-					tx.delete(styles, { mockup });
-					tx.deleteWhere(checks, (row) => eq(row.mockup, mockup));
+					tx.delete(styles, { artifact });
 				}, ctx),
 		};
 	});

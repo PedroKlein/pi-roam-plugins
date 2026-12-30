@@ -1,8 +1,9 @@
-// What runs in a screen's frame. The server puts this function's own text into the frame's page, so it uses nothing from
+// What runs in a piece's frame. The server puts this function's own text into the frame's page, so it uses nothing from
 // outside itself.
-import type { Part } from "../artifacts/contract.ts";
-import type { Box } from "../artifacts/web.tsx";
-import type { FromFrame, ToFrame, Values } from "./frame-talk.ts";
+import type { Part } from "../share/contract.ts";
+import type { Values } from "../share/drawing.tsx";
+import type { Box } from "../share/web.tsx";
+import type { FromFrame, ToFrame } from "./frame-talk.ts";
 
 declare global {
 	interface Window {
@@ -10,16 +11,16 @@ declare global {
 	}
 }
 
-/** The frame's script: draws the screen it gets, finds its parts, and tells of presses that lead on. */
+/** The frame's script: draws the piece it gets, finds its parts, and tells of presses that lead on. */
 export function frameScript(): void {
-	const channel = "pedroklein.mockups";
+	const channel = "pedroklein.artifacts";
 	const whole = "button, a, input, select, textarea, label, h1, h2, h3, h4, h5, h6, p, li, img, svg, td, th";
 	const faults = new Set<string>();
 	let isDrawn = false;
 	let given: Values = {};
 
-	// A plugin's own part on Pi Roam's page, or the whole screen.
-	const own = (): Element => document.querySelector("#mockup-slot") ?? document.body;
+	// What the page marks as the piece, or all of it.
+	const own = (): Element => document.querySelector('[data-piece="own"]') ?? document.body;
 
 	const say = (message: FromFrame): void => {
 		window.parent.postMessage({ channel, ...message }, "*");
@@ -93,8 +94,8 @@ export function frameScript(): void {
 		const over = [isLong ? 0 : scrollHeight - window.innerHeight, scrollWidth - window.innerWidth] as const;
 
 		const sizes = [
-			...(over[0] > 1 ? [`its content is ${String(over[0])} px taller than the screen`] : []),
-			...(over[1] > 1 ? [`its content is ${String(over[1])} px wider than the screen`] : []),
+			...(over[0] > 1 ? [`its content is ${String(over[0])} px taller than its frame`] : []),
+			...(over[1] > 1 ? [`its content is ${String(over[1])} px wider than its frame`] : []),
 		];
 
 		say({
@@ -239,9 +240,9 @@ export function frameScript(): void {
 		note(`it may not load ${blockedURI}`);
 	});
 
-	window.addEventListener("keydown", ({ key }) => {
-		if (key === "Escape") {
-			say({ kind: "escape" });
+	window.addEventListener("keydown", ({ key, defaultPrevented, target }) => {
+		if (!defaultPrevented && (key === "Escape" || !(target as Element).matches("input, select, textarea"))) {
+			say({ kind: "key", key });
 		}
 	});
 

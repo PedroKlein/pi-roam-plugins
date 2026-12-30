@@ -1,11 +1,12 @@
 // Presses through a page's screens as in the app itself: what carries `data-to` leads to that screen.
 import { ChevronLeftIcon, ChevronRightIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { Values } from "../artifacts/drawing.tsx";
 import { useEscape } from "../artifacts/escape.ts";
+import type { Style } from "../artifacts/looks.ts";
 import type { Page } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { sizeOn } from "./drawn.ts";
-import type { Values } from "./frame-talk.ts";
 import styles from "./player.module.css";
 import { type HeldMockup, ScreenFrame } from "./screen-frame.tsx";
 
@@ -18,12 +19,14 @@ const DESKTOP_HIGH = 860;
 
 export function Player({
 	held,
+	style,
 	me,
 	page,
 	isOther = false,
 	onStop,
 }: {
 	readonly held: HeldMockup;
+	readonly style: Style;
 	/** Whose picks it starts from. */
 	readonly me: string;
 	readonly page: Page;
@@ -135,6 +138,7 @@ export function Player({
 						}}
 						screen={screen}
 						stage="session"
+						style={style}
 						title={screen.title}
 						values={values}
 						version={screen.version}

@@ -3,6 +3,8 @@ import { Button } from "@earendil-works/elanor-react";
 import type { ThingViewProps } from "@earendil-works/pi-roam/v1/web";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
+import { LookPage, useLook } from "../artifacts/drawing.tsx";
+import type { Style } from "../artifacts/looks.ts";
 import { Small } from "../artifacts/web.tsx";
 import type { MockupKind } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -14,13 +16,16 @@ import { MockupRoom, openLarge, PageTabs, pageOf, shownOf } from "./large.tsx";
 import { Player } from "./player.tsx";
 import type { MOCKUP_READ } from "./screen-frame.tsx";
 import styles from "./small.module.css";
-import { MockupSystem } from "./system-page.tsx";
 
-export function SmallView({
-	held,
-	workspace,
-	thing,
-}: ThingViewProps<typeof MockupKind, typeof MOCKUP_READ>): ReactNode {
+type Props = ThingViewProps<typeof MockupKind, typeof MOCKUP_READ>;
+
+export function SmallView(props: Props): ReactNode {
+	const look = useLook(props.workspace, props.thing);
+
+	return look === undefined ? null : <Shown {...props} style={look.data.style} />;
+}
+
+function Shown({ held, workspace, thing, style }: Props & { readonly style: Style }): ReactNode {
 	const { t } = useMessages(messages);
 	const [camera] = useState(createCamera);
 	const [chosen, setChosen] = useState<string>();
@@ -28,7 +33,7 @@ export function SmallView({
 	const [isPlaying, setPlaying] = useState(false);
 	const { name, pages } = held.data;
 	const page = pages.find(({ id }) => id === chosen) ?? pages[0];
-	const shown = shownOf(held, chosen);
+	const shown = shownOf(held, style, chosen);
 
 	return (
 		<MockupRoom
@@ -71,13 +76,13 @@ export function SmallView({
 							</>
 						}
 						name={name}
-						nav={<PageTabs held={held} onChoose={setChosen} page={page} shown={shown} />}
+						nav={<PageTabs held={held} onChoose={setChosen} page={page} shown={shown} style={style} />}
 						onLarge={() => {
 							openLarge(workspace, thing);
 						}}
 					>
-						{shown === "system" ? <MockupSystem held={held} isOther={false} session={workspace} /> : null}
-						{shown === "built" ? <BuiltPage held={held} /> : null}
+						{shown === "system" ? <LookPage artifact={thing} workspace={workspace} /> : null}
+						{shown === "built" ? <BuiltPage held={held} style={style} /> : null}
 						<div className={styles["stage"]} hidden={shown !== "canvas"}>
 							<Canvas
 								camera={camera}
@@ -89,6 +94,7 @@ export function SmallView({
 								onNoted={() => undefined}
 								page={page}
 								room={room}
+								style={style}
 								tool={isCommenting ? "comment" : "move"}
 							/>
 						</div>
@@ -101,6 +107,7 @@ export function SmallView({
 								setPlaying(false);
 							}}
 							page={page}
+							style={style}
 						/>
 					) : null}
 				</>

@@ -19,9 +19,9 @@ import {
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 } from "@earendil-works/pi-roam/v1/testing";
+import { noErrors, press, reads, sessionSaying } from "../../../testing/session-page.ts";
+import { STARTERS } from "../../../testing/starters.ts";
 import { howToDraw } from "../src/guide.ts";
-import { STARTERS } from "../src/starters.ts";
-import { noErrors, press, reads, sessionSaying } from "./session-page.ts";
 
 const ARTIFACTS = fileURLToPath(new URL("../../artifacts/", import.meta.url));
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -32,6 +32,9 @@ const EYES_SKIP = BROWSER_SKIP === false && !hasAgentBrowser() ? "agent-browser 
 
 const tool = (path: string, args: object): string =>
 	`await tools.pedroklein__mockups__${path}(${JSON.stringify(args)})`;
+
+const systemTool = (verb: string, args: object): string =>
+	`await tools.pedroklein__artifacts__system__${verb}(${JSON.stringify(args)})`;
 
 const GUIDE_VALUES = howToDraw("roam").match(/--semantic(-\w+)+/gu) ?? [];
 
@@ -228,7 +231,7 @@ it("keeps a look for a whole project, and changes it there", { skip: BROWSER_SKI
 
 	const { browser } = await sessionSaying(opened(), [
 		script(
-			tool("system__make", {
+			systemTool("make", {
 				name: "Trail look",
 				from: "work",
 				rules: [{ kind: "never", text: "Two main buttons." }],

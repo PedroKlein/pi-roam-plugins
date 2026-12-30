@@ -12,7 +12,6 @@ import {
 	idOf,
 	int,
 	invalid,
-	lit,
 	obj,
 	opt,
 	type PiRoamPrincipal,
@@ -34,56 +33,29 @@ import {
 	type SessionObjects,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { RowId, THREAD_MAX, Words } from "../artifacts/contract.ts";
-import { commentsText, talkAbout, threadText } from "../artifacts/worker.ts";
 import {
-	type Difference,
-	MockupId,
-	MockupKind,
-	type Screen,
-	ScreenDraft,
-	ScreenId,
-	type StyleFrom,
-	type SystemId,
-	Title,
-	Tuned,
-} from "../contract.ts";
-import { brief } from "./brief.ts";
-import { drawCharts } from "./chart-script.ts";
+	Image,
+	imageOf,
+	LOOK_ARGS,
+	lookOf,
+	type Seen,
+	type Sight,
+	STYLE_ARGS,
+	type Studio,
+	studioFrom,
+	Wrong,
+	wantedLook,
+} from "../artifacts/studio.ts";
+import { commentsText, talkAbout, threadText } from "../artifacts/worker.ts";
+import { type Difference, MockupId, MockupKind, type Screen, ScreenDraft, ScreenId, Title } from "../contract.ts";
 import { compare } from "./compare.ts";
-import { documentOf, dressFor, schemeOf } from "./dress.ts";
-import { Eyes, type Seen, type Sight } from "./eyes.ts";
 import { howToDraw } from "./guide.ts";
-import { FONTS, ICON_ALIASES, ICONS } from "./kit-files.generated.ts";
-import { ASKED } from "./look-args.ts";
 import { partsText, unknownParts } from "./roam-parts.ts";
 import type { RunOf } from "./section.ts";
-import { isStarter } from "./starters.ts";
-import { systemsIn } from "./styling.ts";
 import { subjectOf, Told } from "./told.ts";
 
 /** Which mockup a tool means: the newest here, unless it is given. */
 const Which = opt(MockupId);
-
-const LOOKS =
-	"`work` (apps with tables, forms and numbers), `phone` (a phone app), `site` (public pages, shops), `console` " +
-	"(dark, for machines, logs and code), or a design system's id. `none` only to copy a product that has its own styles";
-
-const Style = str({ min: 1, max: 80 });
-
-const StyleArgs = {
-	style: opt(described(Style, `Its look: ${LOOKS}.`)),
-	values: opt(
-		described(
-			Tuned,
-			'Its own values for tokens: `[{ name: "main", value: "#7a1f3d" }]`. Its subject wants its own main colour.',
-		),
-	),
-};
-
-const KIT = { icons: ICONS, aliases: ICON_ALIASES, fonts: FONTS };
-const Image = obj({ type: lit("image"), data: str(), mimeType: str() });
-
-const Wrong = described(arr(str()), "What is wrong to the eye. Fix all of it.");
 
 /** Pi Roam's own page, as a plugin's part is shown on it. */
 const ROAM_SIZE = { width: 1280, height: 860 };
@@ -96,7 +68,11 @@ async function open(mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) {
 	return { mockup, ref: await getThingWith(MockupKind, mockup, "edit", ctx) };
 }
 
-export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly CodeModeTool[] {
+export function mockupTools(
+	{ here }: SessionObjects,
+	runOf: RunOf,
+	studioOf: () => Studio | undefined,
+): readonly CodeModeTool[] {
 	const on = async <T>(
 		mockup: MockupId | undefined,
 		act: (ref: Edit, ctx: Ctx<PiRoamPrincipal>, id: MockupId) => Promise<T>,
@@ -119,10 +95,15 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 		return talk;
 	};
 
-	const eyesOf = ({ env, conversationId }: ToolApi, context: Context): Eyes =>
-		new Eyes(env, `mockups-${here.info.value.workspace}-${conversationKey(conversationId)}`, context);
+	const lookAt = async (mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) =>
+		lookOf({ workspace: here.info.value.workspace, artifact: mockup }, ctx);
 
-	const sightOf = async (ref: Edit, screen: Screen, isOther: boolean, ctx: Ctx<PiRoamPrincipal>) => {
+	const studio = (): Studio => studioFrom(studioOf());
+
+	const eyesOf = ({ env, conversationId }: ToolApi, context: Context) =>
+		studio().eyes(env, `${here.info.value.workspace}-${conversationKey(conversationId)}`, context);
+
+	const sightOf = async (ref: Edit, id: MockupId, screen: Screen, isOther: boolean, ctx: Ctx<PiRoamPrincipal>) => {
 		if (screen.look === "roam") {
 			const { packed, faults } = await ref.drawing({ screen: screen.id }, ctx);
 
@@ -130,10 +111,8 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 		}
 
 		const { html } = await ref.source({ screen: screen.id }, ctx);
-		const style = ref.style.value;
-		const dress = dressFor(style, html, schemeOf(style, isOther), KIT);
 
-		return { html: documentOf(html, dress, drawCharts.toString()), faults: dress.faults };
+		return studio().draw(html, (await lookAt(id, ctx)).style.value, isOther);
 	};
 
 	const seeing = async (
@@ -145,17 +124,17 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 	) => {
 		const { screen, html, faults } = await on(
 			mockup,
-			async (ref, ctx) => {
+			async (ref, ctx, at) => {
 				const wanted = found(ref.screens.value, id);
 
-				return { screen: wanted, ...(await sightOf(ref, wanted, isOther, ctx)) };
+				return { screen: wanted, ...(await sightOf(ref, at, wanted, isOther, ctx)) };
 			},
 			context,
 		);
 
-		const { picture, page } = await eyesOf(api, context).look({ kind: "document", html }, sizeOf(screen), []);
+		const seen = await eyesOf(api, context).look({ kind: "document", html }, sizeOf(screen));
 
-		return { picture, wrong: [...faults, ...page.flaws] };
+		return { seen, wrong: [...faults, ...seen.page.flaws] };
 	};
 
 	// Waiting for a page that never opens takes a while, so it is done once.
@@ -167,14 +146,13 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 			mockup,
 			async (ref, ctx, id) => ({
 				html: (await ref.source({ screen: screen.id }, ctx)).html,
-				style: ref.style.value,
+				style: (await lookAt(id, ctx)).style.value,
 				isOpen: (await talkOf(id, ctx)).here.value.length > 0,
 			}),
 			context,
 		);
 
-		const known =
-			screen.look === "roam" ? unknownParts(html) : dressFor(style, html, schemeOf(style, false), KIT).faults;
+		const known = screen.look === "roam" ? unknownParts(html) : studio().draw(html, style).faults;
 
 		if (screen.look === "roam" && isAlone && !isOpen) {
 			return [...known];
@@ -227,7 +205,7 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				MAKER_NOTE,
 			parameters: obj({
 				title: described(Title, 'What it is of, in a few words, such as "Hut booking".'),
-				...StyleArgs,
+				...STYLE_ARGS,
 			}),
 			structuredOutputSchema: obj({ mockup: MockupId, name: str(), did: str(), told: Told }),
 			subject: subjectOf,
@@ -238,10 +216,12 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 						const run = await runOf(conversationId, context);
 
 						const { ref } = await open(id, ctx);
-						const nearest = (await systemsIn(here.info.value.workspace, ctx)).at(-1);
-						const from = styleNamed(style ?? nearest?.id ?? "work");
+						const from = wantedLook(style, "work");
 
-						await ref.restyle({ from, ...(values === undefined ? {} : { tuned: values }) }, ctx);
+						await (await lookAt(id, ctx)).restyle(
+							{ from, ...(values === undefined ? {} : { tuned: values }) },
+							ctx,
+						);
 
 						// Its first round is this run's: what is drawn later in it isn't new to anyone.
 						if (run !== undefined) {
@@ -299,16 +279,16 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 			description:
 				"Changes the look of all plain screens at once: another `style`, or other `values`. `values` replaces the " +
 				"ones tried before. To keep values for the whole project, write them to its design system.",
-			parameters: obj({ ...StyleArgs, style: opt(described(Style, "As for `make`.")), mockup: Which }),
+			parameters: obj({ ...STYLE_ARGS, mockup: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, style, values }, _api, context) =>
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx) => {
-							await ref.restyle(
+						async (_ref, ctx, id) => {
+							await (await lookAt(id, ctx)).restyle(
 								{
-									...(style === undefined ? {} : { from: styleNamed(style) }),
+									...(style === undefined ? {} : { from: wantedLook(style, "work") }),
 									...(values === undefined ? {} : { tuned: values }),
 								},
 								ctx,
@@ -325,23 +305,17 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 			description:
 				"How to draw well, and what with: tokens, parts, rules, good screens. The first `screen` waits for it. Then " +
 				"read the good screen nearest to yours whole with `screen`, and draw from that.",
-			parameters: obj({ mockup: Which, ...ASKED }),
+			parameters: obj({ mockup: Which, ...LOOK_ARGS }),
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, ...asked }, { conversationId }, context) =>
 				answered(
 					await on(
 						mockup,
-						async (ref) => {
-							const { look, name, tuned } = ref.style.value;
-							const isWhole = Object.keys(asked).length === 0;
-							const how = isWhole ? howTo(conversationId, "plain") : "";
+						async (_ref, ctx, id) => {
+							const { style } = await lookAt(id, ctx);
+							const how = Object.keys(asked).length === 0 ? howTo(conversationId, "plain") : "";
 
-							return Promise.resolve(
-								how +
-									(look === null
-										? "This mockup has no look: each screen brings its own styles."
-										: brief(look, name, tuned, asked)),
-							);
+							return how + studio().brief(style.value, asked);
 						},
 						context,
 					),
@@ -359,9 +333,9 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 			}),
 			structuredOutputSchema: obj({ image: Image, wrong: Wrong }),
 			execute: async ({ mockup, screen: id, other }, api, context) => {
-				const { picture, wrong } = await seeing(mockup, id, other === true, api, context);
+				const { seen, wrong } = await seeing(mockup, id, other === true, api, context);
 
-				return answered({ image: { type: "image", data: picture, mimeType: "image/png" }, wrong });
+				return answered({ image: imageOf(seen), wrong });
 			},
 		}),
 		defineTool({
@@ -382,16 +356,16 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 
 				const { screen, html, labels } = await on(
 					mockup,
-					async (ref, ctx) => {
+					async (ref, ctx, at) => {
 						const wanted = found(ref.screens.value, id);
-						const tokens = ref.style.value.look?.tokens ?? [];
+						const tokens = (await lookAt(at, ctx)).style.value.look?.tokens ?? [];
 
 						return {
 							screen: wanted,
 							labels: new Map(
 								tokens.filter(({ kind }) => kind === "colour").map(({ name, label }) => [name, label]),
 							),
-							...(await sightOf(ref, wanted, false, ctx)),
+							...(await sightOf(ref, at, wanted, false, ctx)),
 						};
 					},
 					context,
@@ -404,7 +378,7 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 
 				const size = sizeOf(screen);
 				const drawn = await eyes.look({ kind: "document", html }, size, [...labels.keys()]);
-				const built: Seen = await eyes.look(sight, size, []);
+				const built: Seen = await eyes.look(sight, size);
 				const { parts, differences } = compare(drawn.page, built.page, labels);
 
 				await on(
@@ -431,7 +405,7 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				return answered({
 					parts,
 					differ: differences.map(differenceText),
-					image: { type: "image", data: built.picture, mimeType: "image/png" },
+					image: imageOf(built),
 				});
 			},
 		}),
@@ -668,14 +642,6 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				Promise.resolve(answered((parts === undefined ? howTo(conversationId, "roam") : "") + partsText(parts))),
 		}),
 	];
-}
-
-function styleNamed(style: string): StyleFrom {
-	if (isStarter(style)) {
-		return { kind: "starter", starter: style };
-	}
-
-	return style === "none" ? { kind: "none" } : { kind: "system", system: style as SystemId };
 }
 
 function sizeOf({ look, width, height }: Screen): { readonly width: number; readonly height: number } {

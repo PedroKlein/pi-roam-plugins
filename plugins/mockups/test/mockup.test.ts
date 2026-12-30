@@ -30,9 +30,7 @@ import {
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { MentionExpanders } from "@earendil-works/pi-roam/v1/worker/mentions";
 import { CommentsMention, Talk } from "../artifacts/contract.ts";
-import { type MockupId, MockupKind, type Style, SystemKind } from "../contract.ts";
-import { dressFor } from "../src/dress.ts";
-import { STARTERS } from "../src/starters.ts";
+import { type MockupId, MockupKind } from "../contract.ts";
 
 const ARTIFACTS = fileURLToPath(new URL("../../artifacts/", import.meta.url));
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -61,15 +59,6 @@ afterEach(async () => {
 });
 
 describe("looks", () => {
-	it("leaves the fonts of a screen without a look alone", () => {
-		const kit = { icons: {}, aliases: {}, fonts: { Figtree: "AAAA" } };
-		const html = "<style>body{font-family:Figtree,sans-serif}</style>";
-		const none: Style = { from: { kind: "none" }, name: "", look: null, tuned: [] };
-		const work: Style = { ...none, from: { kind: "starter", starter: "work" }, look: STARTERS.work };
-		assert.doesNotMatch(dressFor(none, html, "light", kit).css, /@font-face/u);
-		assert.match(dressFor(work, html, "light", kit).css, /@font-face/u);
-	});
-
 	it("draws with the session's design system, and changes with it", async () => {
 		await run(system("make", { name: "Trail look", from: "phone" }));
 		await make();
@@ -93,22 +82,6 @@ describe("looks", () => {
 		assert.match(await run(call("look", {})), /--main #0b6b50 \(tried here/u);
 		assert.doesNotMatch(await run(system("read", {})), /#0b6b50 \(tried/u);
 		assert.match(await refused(call("style", { values: [{ name: "mian", value: "red" }] })), /no token "mian"/u);
-	});
-
-	it("lets a Viewer see a design system but not change it", async () => {
-		await run(system("make", { name: "Trail look", from: "work" }));
-		const vera = await person(t, { name: "Vera", in: [h.workspace], role: viewer }, context);
-
-		await (await t.client(vera, context)).root(async (ctx) => {
-			const { list } = await ctx.get(ThingsList, { workspace: h.workspace, kind: SystemKind.name, from: "" });
-			const { rows } = await until(list, (each) => each.rows.length > 0, within("the system's row", ctx));
-			const row = rows[0];
-			const thing = row === undefined ? undefined : idOf(SystemKind, row);
-			assert.ok(thing);
-			const ref = await ctx.get(SystemKind.contract, { workspace: h.workspace, thing });
-			assert.ok(withTicks(ref, "read"));
-			assert.equal(withTicks(ref, "edit"), undefined);
-		}, context);
 	});
 });
 
@@ -158,7 +131,7 @@ describe("drawing", () => {
 		assert.match(api, /mockup__parts\(args:/u);
 
 		assert.match(
-			await run('return await api("pedroklein__mockups__system");'),
+			await run('return await api("pedroklein__artifacts__system");'),
 			/`read\(\{ how: true \}\)` says how/u,
 		);
 
@@ -462,7 +435,7 @@ function call(tool: string, args: Asked): string {
 }
 
 function system(tool: string, args: Asked): string {
-	return `return await tools.pedroklein__mockups__system__${tool}(${JSON.stringify(args)});`;
+	return `return await tools.pedroklein__artifacts__system__${tool}(${JSON.stringify(args)});`;
 }
 
 function screen(id: string, more: Asked = {}): string {

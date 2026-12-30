@@ -2,7 +2,7 @@
 // other call.
 import { agentTool, type FacetSelf } from "@earendil-works/pi-roam/v1";
 import { toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
-import { MockupKind, SystemKind } from "../contract.ts";
+import { MockupKind } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { MockupCard } from "./mockup-card.tsx";
 
@@ -17,16 +17,10 @@ const WORDS = {
 	note: ["callWrote", "callWriting"],
 	page: ["callDrew", "callDrawing"],
 	remove: ["callDrew", "callDrawing"],
-	look: ["callSystemRead", "callSystemReading"],
+	look: ["callLookRead", "callLookReading"],
 	style: ["callStyled", "callStyling"],
 	see: ["callLooked", "callLooking"],
 	check: ["callChecked", "callChecking"],
-} as const;
-
-const SYSTEM_WORDS = {
-	make: ["callSystem", "callSystemWriting"],
-	write: ["callSystem", "callSystemWriting"],
-	read: ["callSystemRead", "callSystemReading"],
 } as const;
 
 export function mockupToolCards(self: FacetSelf): void {
@@ -39,15 +33,10 @@ export function mockupToolCards(self: FacetSelf): void {
 		});
 	}
 
-	for (const [Kind, words] of [
-		[MockupKind, WORDS],
-		[SystemKind, SYSTEM_WORDS],
-	] as const) {
-		for (const [verb, [done, running]] of Object.entries(words)) {
-			toolCard(self, agentTool(Kind.name, verb), {
-				describe: () => ({ kind: "tool", verb: messages.message(done) }),
-				running: () => ({ kind: "tool", verb: messages.message(running) }),
-			});
-		}
+	for (const [verb, [done, running]] of Object.entries(WORDS)) {
+		toolCard(self, agentTool(MockupKind.name, verb), {
+			describe: () => ({ kind: "tool", verb: messages.message(done) }),
+			running: () => ({ kind: "tool", verb: messages.message(running) }),
+		});
 	}
 }

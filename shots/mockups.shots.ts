@@ -7,7 +7,7 @@ import { Browser, person } from "@earendil-works/pi-roam/v1/testing";
 import type { Style } from "../plugins/mockups/contract.ts";
 import { documentOf, dressFor } from "../plugins/mockups/src/dress.ts";
 import { FONTS, ICON_ALIASES, ICONS } from "../plugins/mockups/src/kit-files.generated.ts";
-import { STARTERS } from "../plugins/mockups/src/starters.ts";
+import { STARTERS } from "../testing/starters.ts";
 import { HUT_SCREENS, NEXT_SCREENS } from "./hut-screens.ts";
 import { type Home, homeWith, type Stage, script, stage } from "./stage.ts";
 

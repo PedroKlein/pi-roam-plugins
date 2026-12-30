@@ -55,7 +55,7 @@ const fonts = Object.fromEntries(
 );
 
 writeFileSync(
-	new URL("../../plugins/mockups/src/kit-files.generated.ts", import.meta.url),
+	new URL("../../plugins/artifacts/src/kit-files.generated.ts", import.meta.url),
 	`// Made by scripts/mockups/kit.ts from Lucide ${version} and Fontsource. Don't change it by hand.
 export const ICONS: Readonly<Record<string, string>> = ${JSON.stringify(icons, null, "\t")};
 

@@ -8,7 +8,6 @@ import {
 	editor,
 	type IdOf,
 	int,
-	lit,
 	method,
 	nul,
 	num,
@@ -126,122 +125,8 @@ export const Heard = obj({ picks: arr(Pick) });
 /** What people picked, as Pi hears it with a message. */
 export type Heard = Static<typeof Heard>;
 
-const Token = obj({
-	name: str({ min: 1, max: 40, pattern: "^[a-z][a-z0-9-]*$" }),
-	kind: oneOf("colour", "type", "font", "space", "corner", "shadow", "motion", "other"),
-	label: str({ min: 1, max: 60 }),
-	value: str({ min: 1, max: 1000 }),
-	dark: opt(str({ min: 1, max: 1000 })),
-	about: opt(str({ max: 300 })),
-	choices: opt(
-		arr(
-			obj({
-				label: str({ min: 1, max: 40 }),
-				value: str({ min: 1, max: 1000 }),
-				dark: opt(str({ min: 1, max: 1000 })),
-			}),
-			{ max: 12 },
-		),
-	),
-});
-
-/** A named value of a design system, `--name` in a screen's styles; `choices` are others worth trying. */
-export type Token = Static<typeof Token>;
-
-const SystemPart = obj({
-	name: str({ min: 1, max: 80 }),
-	about: opt(str({ max: 1000 })),
-	states: arr(obj({ label: str({ min: 1, max: 60 }), html: str({ min: 1, max: 20_000 }) }), { max: 12 }),
-});
-
-const Rule = obj({ kind: oneOf("words", "always", "never"), text: str({ min: 1, max: 400 }) });
-
-const GoodScreen = obj({ title: Title, width: Side, height: Side, html: str({ min: 1, max: 60_000 }) });
-
-export const System = obj({
-	about: str({ max: 1000 }),
-	scheme: oneOf("light", "dark"),
-	tokens: arr(Token, { max: 200 }),
-	css: str({ max: 200_000 }),
-	parts: arr(SystemPart, { max: 80 }),
-	rules: arr(Rule, { max: 60 }),
-	screens: arr(GoodScreen, { max: 6 }),
-});
-
-/**
- * How everything of a product looks and speaks: `about` its feel and its people, `tokens` its values, `css` the classes
- * its `parts` are made of, and finished `screens` to copy.
- */
-export type System = Static<typeof System>;
-
-export const SystemChange = {
-	about: opt(described(str({ min: 1, max: 1000 }), "How it feels and who uses it, in two sentences.")),
-	scheme: opt(described(oneOf("light", "dark"), "What it is by default.")),
-	tokens: opt(
-		described(
-			arr(Token, { max: 200 }),
-			"Values with a job, by name: added, or changed where the name exists. `main` in place of a colour's name, `dark` " +
-				"for its dark version, `choices` for others worth trying.",
-		),
-	),
-	css: opt(described(str({ max: 200_000 }), "The classes the parts are made of. Replaces what was there.")),
-	parts: opt(described(arr(SystemPart, { max: 80 }), "Added, or changed where the name exists.")),
-	rules: opt(described(arr(Rule, { max: 60 }), "All of them: replaces what was there.")),
-	screens: opt(described(arr(GoodScreen, { max: 6 }), "Good screens to copy. Added, or changed by title.")),
-	remove: opt(
-		described(arr(str({ min: 1, max: 120 }), { max: 100 }), "Tokens, parts and good screens to take out, by name."),
-	),
-};
-
-export const Changes = obj(SystemChange);
-
-/** What to change in a design system; what is left out stays. */
-export type SystemChanges = Static<typeof Changes>;
-
 /** A whole page an open page drew, as gzip in Base64 because a link closes on more than 1 MiB, and what is wrong in it. */
 export const Handed = obj({ packed: str({ max: 900_000 }), faults: arr(str({ max: 300 }), { max: 40 }) });
-
-/** A design system: how a product looks and speaks. Kept in a project, it is there for every session below. */
-export const SystemKind = mockupsPlugin.thing("system", {
-	version: 1,
-	make: { atLeast: editor },
-	input: obj({ system: System }),
-	state: { system: System },
-	methods: { write: method(Changes), replace: method(obj({ system: System })) },
-	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["system"], atLeast: viewer },
-		edit: { label: messages.message("tickEdit"), gives: ["read", "write", "replace"], atLeast: editor },
-	},
-});
-
-/** A design system's id. */
-export type SystemId = IdOf<typeof SystemKind>;
-
-export const SystemId = str<SystemId>();
-
-/** The looks that come with the plugin. */
-export const Starter = oneOf("work", "phone", "site", "console");
-
-export type Starter = Static<typeof Starter>;
-
-export const Tuned = arr(obj({ name: str({ min: 1, max: 40 }), value: str({ min: 1, max: 1000 }) }), { max: 60 });
-
-export const StyleFrom = union([
-	obj({ kind: lit("starter"), starter: Starter }),
-	obj({ kind: lit("system"), system: SystemId }),
-	obj({ kind: lit("none") }),
-]);
-
-/** Where a mockup's look comes from: a design system, a look that comes with the plugin, or its screens themselves. */
-export type StyleFrom = Static<typeof StyleFrom>;
-
-export const Style = obj({ from: StyleFrom, name: str(), look: union([System, nul()]), tuned: Tuned });
-
-/**
- * A mockup's look, as a page draws with it: none for screens that bring their own. `tuned` are tokens with another
- * value on this mockup only.
- */
-export type Style = Static<typeof Style>;
 
 /** The most a picture of a built page takes, as Base64. */
 const PICTURE_MAX = 4_000_000;
@@ -290,7 +175,6 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 		notes: arr(Note),
 		picks: arr(Pick),
 		busy: arr(Busy),
-		style: Style,
 		checks: arr(Check),
 		asked: arr(ScreenId),
 		cards: arr(RoundCard),
@@ -314,8 +198,6 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 		/** What a page found wrong when it drew a version. */
 		faults: method(obj({ screen: ScreenId, version: int(), faults: arr(str({ max: 300 }), { max: 20 }) })),
 		draw: method(Drawing, Screen),
-		/** Changes where the look comes from, or tries other values for some of its tokens. */
-		restyle: method(obj({ from: opt(StyleFrom), tuned: opt(Tuned) })),
 		/** A screen of Pi Roam's own parts as an open page draws it. */
 		drawing: method(obj({ screen: ScreenId }), Handed),
 		/** A page hands over the drawing that was asked for. */
@@ -343,7 +225,6 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 				"notes",
 				"picks",
 				"busy",
-				"style",
 				"checks",
 				"asked",
 				"cards",
@@ -362,7 +243,6 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 			gives: [
 				"join",
 				"draw",
-				"restyle",
 				"drawing",
 				"check",
 				"removeScreen",
@@ -383,12 +263,6 @@ export type MockupId = IdOf<typeof MockupKind>;
 export const MockupId = str<MockupId>();
 
 export const CanvasView = mockupsPlugin.view("canvas");
-export const SystemView = mockupsPlugin.view("system");
-
-export const FRAME = mockupsPlugin.route("frame");
-
-/** The icons and fonts of the looks. */
-export const KIT = mockupsPlugin.route("kit");
 
 /** Pi Roam's own pages, as a plugin's part is drawn on them. */
 export const ROAM = mockupsPlugin.route("roam");

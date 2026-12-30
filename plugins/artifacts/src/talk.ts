@@ -21,17 +21,17 @@ import {
 	type Watchable,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { callerKey, Gives, raiseAsServer, Things } from "@earendil-works/pi-roam/v1/server";
+import { callerKey, raiseAsServer, Things } from "@earendil-works/pi-roam/v1/server";
 import { Asked } from "../contract.ts";
-import { type Ask, type Author, type Here, Keeping, Motion, Talk, Viewer } from "../share/contract.ts";
+import { type Ask, type Author, type Here, Motion, Talk, Viewer } from "../share/contract.ts";
 import { artifactsPlugin } from "../share/plugin.ts";
+import { ticksOn, withOwnTicks } from "./access.ts";
 import { TalkStore } from "./talk-store.ts";
 import { lineOf } from "./threads.ts";
 
 const ROWS = { first: 1000 };
 /** A page sends about 30 a second. */
 const MOTION_PER_SECOND = 60;
-const TICKS = ["read", "join", "edit"] as const;
 
 /** One artifact's motion, for everyone who has it open in a place. */
 const Moves = artifactsPlugin.local("moves", {
@@ -169,32 +169,9 @@ export function serveTalk(host: FacetHost<PiRoamPrincipal>): void {
 				drop: async ({ on }, ctx) => settle(await store.drop({ ...of, on }, ctx), ctx),
 			};
 		},
-		{ admit: mayTalk },
-	);
-
-	host.serve(
-		Keeping,
-		({ artifact }, _principal, _admitted, self) => {
-			const store = self.get(TalkStore, {});
-
-			return {
-				end: async (_args, ctx) => settle(await store.drop({ artifact }, ctx), ctx),
-				adopt: async (args, ctx) => store.adopt({ artifact, ...args }, ctx),
-			};
-		},
-		{
-			admit: (_params, principal) =>
-				constant(principal.kind === "server" ? allow({}) : deny("only a kind's own server code does this")),
-		},
+		{ admit: withOwnTicks },
 	);
 }
-
-/** Gives the ticks someone has on the thing itself. */
-const mayTalk: Admit<typeof Talk, PiRoamPrincipal> = ({ workspace, artifact }, principal, self) => {
-	return self.derive([ticksOn(workspace, artifact, principal, self)], ([ticks]) =>
-		ticks.length === 0 ? deny("no access to this artifact") : allow({ granted: ticks }),
-	);
-};
 
 /** Lets someone in who may do what their page says they can. */
 const mayView: Admit<typeof Viewer, PiRoamPrincipal> = ({ workspace, artifact, can }, principal, self) => {
@@ -208,21 +185,6 @@ const mayView: Admit<typeof Viewer, PiRoamPrincipal> = ({ workspace, artifact, c
 			: deny("no access to this artifact"),
 	);
 };
-
-function ticksOn(
-	workspace: WorkspaceId,
-	artifact: ThingId,
-	principal: PiRoamPrincipal,
-	self: Pick<Self<PiRoamPrincipal>, "get" | "derive">,
-): Watchable<(typeof TICKS)[number][]> {
-	const { answers } = self.get(Gives, { workspace, callerKey: callerKey(principal) });
-
-	return self.derive([answers], ([given]) => {
-		const has: readonly string[] = Object.hasOwn(given, artifact) ? (given[artifact]?.ticks ?? []) : [];
-
-		return TICKS.filter((tick) => has.includes(tick));
-	});
-}
 
 /** Everyone who has `artifact` open, once for each tab. */
 function hereOn(host: FacetHost<PiRoamPrincipal>, self: Self<PiRoamPrincipal>, artifact: ThingId): Watchable<Here[]> {
@@ -257,7 +219,7 @@ async function kindOf(
  * Takes needless questions out of the Inbox, as far as the caller may: the one who asked takes theirs back, and the one
  * asked has answered with `text`. Nobody may do it for others: their form says that it is over.
  */
-async function settle(requests: readonly RequestId[], ctx: Ctx<PiRoamPrincipal>, text?: string): Promise<null> {
+export async function settle(requests: readonly RequestId[], ctx: Ctx<PiRoamPrincipal>, text?: string): Promise<null> {
 	for (const request of requests) {
 		try {
 			const question = await ctx.get(Request, { request });

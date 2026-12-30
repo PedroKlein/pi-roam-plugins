@@ -2,6 +2,7 @@
 import { useMessages, useThing } from "@earendil-works/pi-roam/v1/web";
 import type { ItemCall } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { ReactNode } from "react";
+import { useLook } from "../artifacts/drawing.tsx";
 import { Card } from "../artifacts/web.tsx";
 import { type MockupId, MockupKind } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -12,7 +13,7 @@ import styles from "./mockup-card.module.css";
 import { ScreenFrame } from "./screen-frame.tsx";
 import { toldBy } from "./told.ts";
 
-const READ = ["name", "screens", "style", "cards"] as const;
+const READ = ["name", "screens", "cards"] as const;
 const SHOWN = 3;
 const HEIGHT = 150;
 
@@ -36,7 +37,9 @@ function OfRound({
 	const { t } = useMessages(messages);
 	const hold = useThing(MockupKind, session, mockup, READ);
 
-	if (hold.kind !== "ready") {
+	const look = useLook(session, mockup);
+
+	if (hold.kind !== "ready" || look === undefined) {
 		return null;
 	}
 
@@ -73,6 +76,7 @@ function OfRound({
 											held={hold.held}
 											screen={screen}
 											stage="session"
+											style={look.data.style}
 											title={screen.title}
 											version={screen.version}
 										/>

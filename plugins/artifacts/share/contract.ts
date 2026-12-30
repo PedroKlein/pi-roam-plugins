@@ -21,6 +21,7 @@ import {
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { defineMentionType } from "@earendil-works/pi-roam/v1/mentions";
+import { Style } from "./looks.ts";
 import { artifactsPlugin } from "./plugin.ts";
 
 /** The most comments an artifact holds. */
@@ -173,17 +174,19 @@ export const Talk = artifactsPlugin.remote("talk", {
 	},
 });
 
-/** What is said about an artifact, for its kind's own server code. */
+/** What this plugin keeps of an artifact, for its kind's own server code. */
 export const Keeping = artifactsPlugin.remote("keeping", {
 	version: 1,
 	params: { artifact: Artifact },
 	hostAddress: () => Server(),
 	admission: obj({}),
 	methods: {
-		/** The artifact is gone, and what was said about it with it. */
+		/** The artifact is gone, and with it what was said about it and its look. */
 		end: method(obj({})),
 		/** Takes over the comments a kind kept itself before. */
 		adopt: method(obj({ comments: arr(Comment) })),
+		/** Takes over the look a kind kept itself before. */
+		adoptLook: method(obj({ style: Style })),
 	},
 });
 

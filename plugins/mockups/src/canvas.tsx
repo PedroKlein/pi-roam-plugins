@@ -14,6 +14,8 @@ import {
 	useState,
 } from "react";
 import type { Line } from "../artifacts/contract.ts";
+import type { FrameHandle } from "../artifacts/drawing.tsx";
+import type { Style } from "../artifacts/looks.ts";
 import {
 	type Box,
 	boxOf,
@@ -35,7 +37,7 @@ import styles from "./canvas.module.css";
 import { STAGES, type Stage, sizeOn } from "./drawn.ts";
 import { layOut, type Placed, type PlacedScreen, type PlacedSection, screenAt, stack } from "./layout.ts";
 import { DRAGGED, NoteText, SectionNotes } from "./notes.tsx";
-import { type FrameHandle, type HeldMockup, ScreenFrame } from "./screen-frame.tsx";
+import { type HeldMockup, ScreenFrame } from "./screen-frame.tsx";
 
 /** What a press on the canvas does. */
 export type Tool = "move" | "comment";
@@ -63,6 +65,7 @@ const THREAD_ROOM = 390;
 
 interface CanvasProps {
 	readonly held: HeldMockup;
+	readonly style: Style;
 	readonly room: Room;
 	readonly page: Page | undefined;
 	readonly camera: Camera;
@@ -88,7 +91,20 @@ interface Hover {
 }
 
 export function Canvas(props: CanvasProps): ReactNode {
-	const { held, room, page, camera, tool, isBefore, isOther = false, isSmall = false, isNoting, onNoted } = props;
+	const {
+		held,
+		style,
+		room,
+		page,
+		camera,
+		tool,
+		isBefore,
+		isOther = false,
+		isSmall = false,
+		isNoting,
+		onNoted,
+	} = props;
+
 	const { comments, people, open, setOpen } = room;
 	const { t } = useMessages(messages);
 	const { screens, notes, round, busy } = held.data;
@@ -203,7 +219,7 @@ export function Canvas(props: CanvasProps): ReactNode {
 						</div>
 						{section.screens.map((each) => (
 							<OneScreen
-								{...{ held, people, camera, stage, isOther, isSmall }}
+								{...{ held, style, people, camera, stage, isOther, isSmall }}
 								comments={comments.filter(
 									({ id, on, resolved }) => on === each.screen.id && (!resolved || id === open?.comment),
 								)}
@@ -284,6 +300,7 @@ function OneScreen({
 	open,
 	hover,
 	frames,
+	style,
 	isBefore,
 	isOther,
 	isBusy,
@@ -293,6 +310,7 @@ function OneScreen({
 }: {
 	readonly placed: PlacedScreen;
 	readonly held: HeldMockup;
+	readonly style: Style;
 	readonly people: People;
 	readonly camera: Camera;
 	readonly stage: Stage;
@@ -351,6 +369,7 @@ function OneScreen({
 			>
 				<ScreenFrame
 					held={held}
+					style={style}
 					isOther={isOther}
 					onBoxes={setBoxes}
 					parts={comments.map(({ part }) => part)}

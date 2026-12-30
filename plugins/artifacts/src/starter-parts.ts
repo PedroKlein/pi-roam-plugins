@@ -1,5 +1,5 @@
 // The parts of the starters as a mockup's design system shows them, each with its states.
-import type { System } from "../contract.ts";
+import type { System } from "../share/looks.ts";
 
 type Parts = System["parts"];
 

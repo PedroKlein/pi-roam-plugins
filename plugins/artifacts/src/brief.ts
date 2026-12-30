@@ -1,14 +1,14 @@
 // A look in words, as an agent reads it before it draws: short by default, a part or a good screen whole when asked.
 import { invalid } from "@earendil-works/pi-roam/v1";
-import type { Style, System, Token } from "../contract.ts";
+import type { Style, System, Token } from "../share/looks.ts";
+import type { AskedOfLook } from "../share/studio.ts";
 
-export interface Asked {
-	readonly parts?: readonly string[] | undefined;
-	readonly screen?: string | undefined;
-	readonly css?: boolean | undefined;
-}
-
-export function brief(system: System, name: string, tuned: Style["tuned"], { parts, screen, css }: Asked): string {
+export function brief(
+	system: System,
+	name: string,
+	tuned: Style["tuned"],
+	{ parts, screen, css }: AskedOfLook,
+): string {
 	if (screen !== undefined) {
 		const found = system.screens.find(({ title }) => title === screen);
 

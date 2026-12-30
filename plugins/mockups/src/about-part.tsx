@@ -2,6 +2,8 @@
 import { type Held, useMessages, useThing } from "@earendil-works/pi-roam/v1/web";
 import { type ComponentProps, type CSSProperties, type ReactNode, useState } from "react";
 import type { Line } from "../artifacts/contract.ts";
+import { useLook } from "../artifacts/drawing.tsx";
+import type { Style } from "../artifacts/looks.ts";
 import { type ArtifactKind, type Box, boxOf, Ring } from "../artifacts/web.tsx";
 import { type MockupId, MockupKind, type Screen } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -9,7 +11,7 @@ import styles from "./about-part.module.css";
 import { sizeOn } from "./drawn.ts";
 import { ScreenFrame } from "./screen-frame.tsx";
 
-const READ = ["name", "screens", "style"] as const;
+const READ = ["name", "screens"] as const;
 const CROP = { w: 300, h: 250 } as const;
 const LARGEST = 0.77;
 
@@ -18,13 +20,15 @@ export function AboutPart({ workspace, artifact, line, children }: ComponentProp
 	const hold = useThing(MockupKind, workspace, artifact as MockupId, READ);
 	const screen = hold.kind === "ready" ? hold.held.data.screens.find(({ id }) => id === line.on) : undefined;
 
-	return hold.kind !== "ready" || screen === undefined
+	const look = useLook(workspace, artifact);
+
+	return hold.kind !== "ready" || screen === undefined || look === undefined
 		? null
 		: children({
 				name: hold.held.data.name,
 				piece: screen.option ?? screen.title,
 				whole: t("wholeScreen"),
-				picture: <Crop held={hold.held} line={line} screen={screen} />,
+				picture: <Crop held={hold.held} line={line} screen={screen} style={look.data.style} />,
 			});
 }
 
@@ -33,10 +37,12 @@ function Crop({
 	held,
 	line,
 	screen,
+	style,
 }: {
 	readonly held: Held<(typeof MockupKind)["contract"], typeof READ>;
 	readonly line: Line;
 	readonly screen: Screen;
+	readonly style: Style;
 }): ReactNode {
 	const [boxes, setBoxes] = useState<readonly (Box | null)[]>([]);
 	const [parts] = useState([line.part]);
@@ -69,6 +75,7 @@ function Crop({
 					parts={parts}
 					screen={screen}
 					stage="session"
+					style={style}
 					title={screen.title}
 					version={screen.version}
 				/>

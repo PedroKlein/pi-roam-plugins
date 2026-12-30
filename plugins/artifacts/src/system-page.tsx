@@ -1,33 +1,42 @@
 // A design system as people read it: what its values are for, its parts in every state, its rules and good screens. In
-// a mockup its choices can be tried, which changes that mockup's screens at once.
+// an artifact its choices can be tried, which changes what is drawn there at once.
 
+import { Button } from "@earendil-works/elanor-react";
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CheckIcon, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
-import type { Style, System, SystemKind, Token } from "../contract.ts";
+import type { SystemKind } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { schemeOf, valuesOf } from "./dress.ts";
+import { type HeldLook, type LookPageProps, type OtherSchemeProps, useLook } from "../share/drawing.tsx";
+import { hasOther, schemeOf } from "../share/dress.ts";
+import type { Style, System, Token } from "../share/looks.ts";
+import { valuesOf } from "./dress.ts";
 import { KeepLook } from "./keep-look.tsx";
 import { PieceFrame } from "./piece-frame.tsx";
-import type { HeldMockup } from "./screen-frame.tsx";
 import styles from "./system-page.module.css";
 
 const SHOWN_HIGH = 200;
 
-const STATES = `<style>.mockup-states{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 12px;align-items:start;padding:3px}
-.mockup-states>*{min-width:0}.mockup-states[data-wide]{grid-template-columns:1fr}
-.mockup-label{margin-bottom:5px;opacity:.68;font:13px/1.4 system-ui,sans-serif}</style>`;
+const STATES = `<style>.system-states{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 12px;align-items:start;padding:3px}
+.system-states>*{min-width:0}.system-states[data-wide]{grid-template-columns:1fr}
+.system-label{margin-bottom:5px;opacity:.68;font:13px/1.4 system-ui,sans-serif}</style>`;
 
 type Part = System["parts"][number];
 
-/** The design system of a mockup, as a page of it. */
-export function MockupSystem({
+/** An artifact's look, as a page of it. */
+export function LookPage({ workspace, artifact, isOther = false }: LookPageProps): ReactNode {
+	const held = useLook(workspace, artifact);
+
+	return held === undefined ? null : <OfArtifact held={held} isOther={isOther} workspace={workspace} />;
+}
+
+function OfArtifact({
 	held,
-	session,
+	workspace,
 	isOther,
 }: {
-	readonly held: HeldMockup;
-	readonly session: WorkspaceId;
+	readonly held: HeldLook;
+	readonly workspace: WorkspaceId;
 	readonly isOther: boolean;
 }): ReactNode {
 	const { style } = held.data;
@@ -45,7 +54,24 @@ export function MockupSystem({
 				};
 
 	return (
-		<SystemPage isOther={isOther} keep={<KeepLook held={held} session={session} />} onTry={onTry} style={style} />
+		<SystemPage isOther={isOther} keep={<KeepLook held={held} session={workspace} />} onTry={onTry} style={style} />
+	);
+}
+
+export function OtherScheme({ style, isOther, onChange }: OtherSchemeProps): ReactNode {
+	const { t } = useMessages(messages);
+
+	return !hasOther(style) ? null : (
+		<Button
+			aria-pressed={isOther}
+			className={styles["toggle"]}
+			hierarchy="secondary"
+			onClick={() => {
+				onChange(!isOther);
+			}}
+		>
+			{t(schemeOf(style, true))}
+		</Button>
 	);
 }
 
@@ -91,7 +117,7 @@ function SystemPage({
 					<header>
 						<h2 className={styles["name"]}>{from.kind === "starter" ? t(STARTER[from.starter]) : style.name}</h2>
 						<p>{look.about}</p>
-						{from.kind === "starter" ? <p className={styles["quiet"]}>{t("comesWithMockups")}</p> : null}
+						{from.kind === "starter" ? <p className={styles["quiet"]}>{t("comesWithPi")}</p> : null}
 						{tuned.length > 0 ? <p className={styles["quiet"]}>{t("triedHere")}</p> : null}
 						{keep}
 					</header>
@@ -249,8 +275,8 @@ const escaped = (text: string): string =>
 function statesHtml({ states }: Part): string {
 	const isWide = states.some(({ html }) => /<table|<section/u.test(html));
 
-	return `${STATES}<div class="mockup-states"${isWide ? " data-wide" : ""}>${states
-		.map(({ label, html }) => `<div><div class="mockup-label">${escaped(label)}</div>${html}</div>`)
+	return `${STATES}<div class="system-states"${isWide ? " data-wide" : ""}>${states
+		.map(({ label, html }) => `<div><div class="system-label">${escaped(label)}</div>${html}</div>`)
 		.join("")}</div>`;
 }
 

@@ -1,30 +1,14 @@
 // The agent's own look at a page: agent-browser, run where the session works, in a browser of this plugin's own.
 import { type Context, PluginError } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
-import { mockupsPlugin } from "../plugin.ts";
-import { type ReadPage, readPage } from "./read-page.ts";
-
-export interface Size {
-	readonly width: number;
-	readonly height: number;
-}
-
-export interface Seen {
-	/** A PNG, as Base64. */
-	readonly picture: string;
-	readonly page: ReadPage;
-}
-
-/** What to look at: a page written here, one at an address, or the one another agent's browser is at. */
-export type Sight =
-	| { readonly kind: "document"; readonly html: string }
-	| { readonly kind: "url"; readonly url: string }
-	| { readonly kind: "browser"; readonly name: string };
+import { artifactsPlugin } from "../share/plugin.ts";
+import type { Eyes, ReadPage, Seen, Sight, Size } from "../share/studio.ts";
+import { readPage } from "./read-page.ts";
 
 /** Looks under way, by browser: each waits for the one before it. */
 const looking = new Map<string, Promise<unknown>>();
 
-export class Eyes {
+export class AgentEyes implements Eyes {
 	readonly #env: ExecutionEnv;
 	readonly #name: string;
 	readonly #context: Context;
@@ -39,8 +23,7 @@ export class Eyes {
 		this.#context = context;
 	}
 
-	/** Looks at `sight` at `size`: its picture, its parts, and the colours of its variables `names`. */
-	async look(sight: Sight, size: Size, names: readonly string[]): Promise<Seen> {
+	async look(sight: Sight, size: Size, names: readonly string[] = []): Promise<Seen> {
 		const before = looking.get(this.#name) ?? Promise.resolve();
 		const seen = before.then(async () => this.#look(sight, size, names));
 
@@ -58,7 +41,7 @@ export class Eyes {
 	}
 
 	async #look(sight: Sight, { width, height }: Size, names: readonly string[]): Promise<Seen> {
-		const folder = ok(await this.#env.createTempDir("mockup-", this.#context));
+		const folder = ok(await this.#env.createTempDir("artifact-", this.#context));
 		const at = async (name: string): Promise<string> => ok(await this.#env.joinPath([folder, name], this.#context));
 		const browser = sight.kind === "browser" ? sight.name : this.#name;
 
@@ -67,7 +50,7 @@ export class Eyes {
 			await this.#run(browser, ["set", "viewport", String(width), String(height)]);
 
 			if (sight.kind === "document") {
-				const page = await at("screen.html");
+				const page = await at("piece.html");
 				ok(await this.#env.writeFile(page, sight.html, this.#context));
 				await this.#run(browser, ["open", new URL(`file://${page}`).href]);
 			} else if (sight.kind === "url") {
@@ -75,7 +58,7 @@ export class Eyes {
 			}
 
 			const read = await this.#run(browser, ["eval", `(${readPage.toString()})(${JSON.stringify(names)})`]);
-			const picture = await at("screen.png");
+			const picture = await at("piece.png");
 			await this.#run(browser, ["screenshot", picture]);
 			const file = ok(await this.#env.readBinaryFile(picture, this.#context));
 
@@ -135,5 +118,5 @@ function ok<T>(result: { readonly ok: true; readonly value: T } | { readonly ok:
 }
 
 function failure(code: string, text: string): PluginError {
-	return new PluginError(mockupsPlugin.id(code), text);
+	return new PluginError(artifactsPlugin.id(code), text);
 }

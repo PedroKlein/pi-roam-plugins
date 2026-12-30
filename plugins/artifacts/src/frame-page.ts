@@ -1,5 +1,5 @@
-// The empty page a screen is drawn in: a frame with an origin of its own, which reaches nothing of Pi's. The canvas
-// hands it the screen's HTML, so it holds nothing by itself.
+// The empty page a piece is drawn in: a frame with an origin of its own, which reaches nothing of Pi's. The page
+// hands it the piece's HTML, so it holds nothing by itself.
 import { drawCharts } from "./chart-script.ts";
 import { frameScript } from "./frame-script.ts";
 

@@ -1,5 +1,5 @@
 // Finished screens of each starter: what a drawing should come up to, and the markup to begin from.
-import type { System } from "../contract.ts";
+import type { System } from "../share/looks.ts";
 
 type Screens = System["screens"];
 

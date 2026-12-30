@@ -1,33 +1,7 @@
 // What the agent's browser reads of a page. These functions' own text runs there, so they use nothing from outside
 // themselves.
 
-/** How a part looks; colours as `#rrggbb`, sizes in pixels. */
-export interface Look {
-	readonly colour: string;
-	readonly background: string;
-	readonly size: number;
-	readonly weight: number;
-	readonly corners: number;
-	readonly border: string;
-}
-
-export interface ReadPart {
-	readonly name: string;
-	readonly role: string;
-	/** Its own text, without that of the parts in it. */
-	readonly text: string;
-	/** All the text in it. */
-	readonly full: string;
-	readonly box: readonly [number, number, number, number];
-	readonly look: Look;
-}
-
-export interface ReadPage {
-	readonly parts: readonly ReadPart[];
-	readonly flaws: readonly string[];
-	/** Colours of the page's `--name` variables, by name. */
-	readonly colours: Readonly<Record<string, string>>;
-}
+import type { ReadPage, ReadPart } from "../share/studio.ts";
 
 /** Reads every part of the page, what is wrong with it to the eye, and the colours of the variables `names`. */
 export async function readPage(names: readonly string[]): Promise<ReadPage> {
@@ -104,8 +78,8 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 	};
 
-	// On one of Pi Roam's own pages only what the plugin puts there counts.
-	const OWN = "#mockup-slot, [data-spot]";
+	// Where the page marks what of it is the piece, only that counts.
+	const OWN = "[data-piece]";
 
 	/** Where the box ends that `element` may fill to the right. */
 	const roomFor = (element: Element): number => {
@@ -288,13 +262,13 @@ export async function readPage(names: readonly string[]): Promise<ReadPage> {
 	const { scrollWidth } = document.documentElement;
 
 	if (scrollWidth > window.innerWidth + 1) {
-		flaws.add(`the content is ${String(scrollWidth - window.innerWidth)} px wider than the screen`);
+		flaws.add(`the content is ${String(scrollWidth - window.innerWidth)} px wider than its frame`);
 	}
 
 	const over16 = document.documentElement.scrollHeight - window.innerHeight;
 
 	if (over16 > 1 && !document.body.hasAttribute("data-scroll")) {
-		flaws.add(`the content is ${String(over16)} px taller than the screen`);
+		flaws.add(`the content is ${String(over16)} px taller than its frame`);
 	}
 
 	const probe = document.body.appendChild(document.createElement("i"));

@@ -1,6 +1,6 @@
 // The looks a mockup starts from when the project has no design system of its own: finished parts and sizes for four
 // kinds of product, so that a first drawing already looks like one. A subject changes the main colour and the fonts.
-import type { Starter, System, Token } from "../contract.ts";
+import type { Starter, System, Token } from "../share/looks.ts";
 import { KIT_CSS } from "./kit-css.ts";
 import { PARTS, PHONE_PARTS, SITE_PARTS } from "./starter-parts.ts";
 import { CONSOLE_SCREENS, PHONE_SCREENS, SITE_SCREENS, WORK_SCREENS } from "./starter-screens.ts";

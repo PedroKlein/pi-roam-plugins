@@ -146,3 +146,7 @@ h3 + .choices {
 		padding: 18px 16px 40px;
 	}
 }
+
+.toggle[aria-pressed="true"] {
+	background: color-mix(in oklab, var(--semantic-color-background-fill-primary) 20%, transparent);
+}

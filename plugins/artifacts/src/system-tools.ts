@@ -22,17 +22,17 @@ import {
 	type SessionObjects,
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { Starter, type System, SystemChange, SystemId, SystemKind, Title } from "../contract.ts";
-import { type Asked, brief } from "./brief.ts";
+import { SystemChange, SystemId, SystemKind } from "../contract.ts";
+import { Starter, type System } from "../share/looks.ts";
+import { LOOK_ARGS } from "../share/studio.ts";
+import { brief } from "./brief.ts";
+import { EMPTY } from "./empty.ts";
 import { HOW_TO_MAKE } from "./guide.ts";
-import { ASKED } from "./look-args.ts";
 import { isStarter, STARTERS } from "./starters.ts";
 import { systemsIn } from "./styling.ts";
 
 const Which = opt(described(SystemId, "The design system's id. Omit for the session's nearest."));
 const Did = obj({ system: SystemId, name: str(), did: str() });
-
-const EMPTY: System = { about: "", scheme: "light", tokens: [], css: "", parts: [], rules: [], screens: [] };
 
 export function systemTools({ here }: SessionObjects): readonly CodeModeTool[] {
 	const idOr = async (system: SystemId | undefined, ctx: Ctx<PiRoamPrincipal>): Promise<SystemId> => {
@@ -62,11 +62,11 @@ export function systemTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				"Makes a design system in this session, or in `workspace` if you may make things there. " +
 				`${WORKSPACE_FROM}. ${MAKER_NOTE}`,
 			parameters: obj({
-				name: described(Title, 'The product\'s name for it, such as "Trail look".'),
+				name: described(str({ min: 1, max: 120 }), 'The product\'s name for it, such as "Trail look".'),
 				from: opt(
 					described(
 						union([Starter, SystemId]),
-						"One of the looks that come with Mockups, or a design system's id.",
+						"One of the looks that come with Artifacts, or a design system's id.",
 					),
 				),
 				workspace: opt(WorkspaceId),
@@ -87,7 +87,7 @@ export function systemTools({ here }: SessionObjects): readonly CodeModeTool[] {
 		defineTool({
 			name: "write",
 			description:
-				"Changes a design system: every mockup that draws with it changes at once. Give only what changes; tokens, " +
+				"Changes a design system: everything that draws with it changes at once. Give only what changes; tokens, " +
 				"parts and good screens are matched by name.",
 			parameters: obj({ system: Which, ...SystemChange }),
 			structuredOutputSchema: Did,
@@ -108,7 +108,7 @@ export function systemTools({ here }: SessionObjects): readonly CodeModeTool[] {
 			parameters: obj({
 				system: Which,
 				how: opt(described(bool(), "How to make a good one, instead.")),
-				...ASKED,
+				...LOOK_ARGS,
 			}),
 			structuredOutputSchema: str(),
 			execute: async ({ system, how, ...asked }, _api, context) =>
@@ -119,7 +119,7 @@ export function systemTools({ here }: SessionObjects): readonly CodeModeTool[] {
 								const id = await idOr(system, ctx);
 								const ref = await getThingWith(SystemKind, id, "read", ctx);
 
-								return brief(ref.system.value, ref.name.value, [], asked satisfies Asked);
+								return brief(ref.system.value, ref.name.value, [], asked);
 							}, context),
 						),
 		}),
