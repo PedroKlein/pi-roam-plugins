@@ -5,6 +5,13 @@
 	border-radius: var(--semantic-dimension-radius-medium);
 }
 
+/* Pi Roam's page is not selectable: what a person reads here opts in, to be copied. */
+.form,
+.answers {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
 .answered {
 	display: flex;
 	align-items: center;
