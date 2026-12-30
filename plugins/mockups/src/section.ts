@@ -1,10 +1,10 @@
-// The mockups in the main agent's prompt, short: which comments it was sent and hasn't answered, what people picked, and
-// what a page found wrong. The comments' words came with the message that brought them.
+// The mockups in the main agent's prompt, short: how to answer comments, what people picked, and what a page found wrong.
+// The comments themselves come with messages.
 import { withTicks } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing, SessionObjects } from "@earendil-works/pi-roam/v1/worker/harness";
-import { heardText, type RunOf, talkAbout } from "../artifacts/worker.ts";
+import { answeringText, type RunOf } from "../artifacts/worker.ts";
 import { MockupKind, type Pick, type Screen } from "../contract.ts";
 
 type Held = HeldThing<typeof MockupKind>;
@@ -33,17 +33,12 @@ export function mockupSection(mockups: readonly Held[], { here, agent }: Session
 					const piece = (id: string): string => titleOf(screens, id);
 					const wrong = screens.filter(({ faults }) => faults.length > 0);
 
-					const { comments, picks } = await chord(async (ctx) => {
-						const talk = await talkAbout({ workspace: session, artifact: mockup.thing }, ctx);
-
-						return run === undefined || talk === undefined
-							? { comments: [], picks: [] }
-							: { comments: await talk.hear({ run }, ctx), ...(await can.hear({ run }, ctx)) };
-					}, context);
+					const { picks } =
+						run === undefined ? { picks: [] } : await chord(async (ctx) => can.hear({ run }, ctx), context);
 
 					return [
-						`Mockup "${mockup.ref.name.value}" (${mockup.thing}), ${String(screens.length)} screens.`,
-						...heardText(MockupKind.name, comments, piece),
+						`Mockup "${mockup.ref.name.value}" (${mockup.thing}).`,
+						answeringText(MockupKind.name),
 						...pickTexts(picks, piece),
 						...wrong.map(({ id, faults }) => `- wrong on ${id}: ${faults.join("; ")}`),
 					];

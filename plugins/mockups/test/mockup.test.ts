@@ -233,7 +233,7 @@ describe("a round", () => {
 });
 
 describe("comments", () => {
-	it("wait until they are sent, then stay with the agent until it answers", async () => {
+	it("wait until they are sent, and then come with a message, not in the prompt", async () => {
 		await make();
 		await run(screen("map", { option: "B" }));
 		const ana = await participantNamed("Ana");
@@ -243,19 +243,18 @@ describe("comments", () => {
 			await talk.comment({ id: "c2", ...on("map"), text: "And when" }, ctx);
 		});
 
-		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1|what it costs/);
+		const before = await promptAfter();
+		assert.doesNotMatch(before ?? "", /c1|what it costs/);
 		assert.equal((await now(owner)).comments[0]?.heard, false);
 
 		const first = await bring("c1");
 		assert.match(first, /Comment c1 on the part "Book button" of map \(B\):\nAna: Say what it costs/);
 		assert.doesNotMatch(first, /And when/);
-		assert.match((await promptAfter()) ?? "", /- comment c1 on the part "Book button" of map \(B\)/);
-		assert.doesNotMatch((await promptAfter()) ?? "", /comment c2/);
+		assert.equal(await promptAfter(), before);
+		assert.match(await run(call("read", {})), /Comment c1 (?!.*not sent).*\nComment c2 .*not sent to you yet/);
 		await run(call("reply", { comment: "c1", text: "Done." }));
-		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1/);
 
 		await said(ana, async (talk, ctx) => talk.reply({ comment: "c1", text: "With the euro sign" }, ctx));
-		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1/);
 		const both = await bring("c1", "c2", "gone");
 		assert.match(both, /Ana: Say what it costs\nyou: Done\.\nAna: With the euro sign\nComment c2 .*\nAna: And when$/);
 		assert.match(await bring("c1", "c2"), /^Nothing new/);
