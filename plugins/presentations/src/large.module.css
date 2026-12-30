@@ -1,0 +1,31 @@
+.body {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+}
+
+.body[hidden] {
+	display: none;
+}
+
+.link {
+	min-block-size: 44px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-link);
+	font: inherit;
+	text-decoration: underline;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.link:disabled {
+	color: var(--semantic-color-text-secondary);
+	cursor: default;
+}
+
+.who {
+	white-space: nowrap;
+}

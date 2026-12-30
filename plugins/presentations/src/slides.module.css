@@ -1,0 +1,124 @@
+.side,
+.foot,
+.all {
+	--here: var(--semantic-color-background-fill-primary);
+
+	color: var(--semantic-color-text-primary);
+}
+
+.side ol,
+.foot ol,
+.all ol {
+	display: flex;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.side li,
+.foot li,
+.all li {
+	display: flex;
+	gap: 8px;
+}
+
+.side button,
+.foot button,
+.all button {
+	position: relative;
+	display: block;
+	flex: none;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	outline: 1px solid var(--semantic-color-border-secondary);
+	outline-offset: 2px;
+}
+
+.side button[aria-current],
+.foot button[aria-current],
+.all button[aria-current] {
+	outline: 3px solid var(--here);
+}
+
+.side button:focus-visible,
+.foot button:focus-visible,
+.all button:focus-visible {
+	outline: 3px solid var(--semantic-color-focus-ring);
+	outline-offset: 4px;
+}
+
+.number {
+	inline-size: 16px;
+	flex: none;
+	padding-block-start: 2px;
+	color: var(--semantic-color-text-secondary);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+	text-align: end;
+}
+
+.count {
+	position: absolute;
+	display: block;
+	box-sizing: border-box;
+	min-inline-size: 20px;
+	block-size: 20px;
+	padding: 0 5px;
+	border: 2px solid var(--semantic-color-background-canvas);
+	border-radius: 10px;
+	background: var(--here);
+	color: var(--semantic-color-background-canvas);
+	font-size: 12px;
+	font-weight: 700;
+	inset-block-start: -8px;
+	inset-inline-end: -8px;
+	line-height: 16px;
+	text-align: center;
+}
+
+.side {
+	box-sizing: border-box;
+	inline-size: 190px;
+	flex: none;
+	overflow-y: auto;
+	border-inline-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+.side ol {
+	flex-direction: column;
+	gap: 14px;
+	padding: 14px 12px 14px 10px;
+}
+
+.foot {
+	flex: none;
+	overflow-x: auto;
+}
+
+.foot ol {
+	gap: 10px;
+	padding: 12px 16px;
+}
+
+.foot .number,
+.foot .count {
+	display: none;
+}
+
+.all {
+	position: absolute;
+	z-index: 7;
+	overflow-y: auto;
+	background: light-dark(#efefef, #1b1b1b);
+	inset: 0;
+}
+
+.all ol {
+	flex-wrap: wrap;
+	gap: 28px 22px;
+	padding: 28px;
+}

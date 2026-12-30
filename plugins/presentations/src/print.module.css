@@ -1,0 +1,43 @@
+.print {
+	position: fixed;
+	inline-size: 1280px;
+	inset: 0 auto auto 0;
+	pointer-events: none;
+	visibility: hidden;
+}
+
+@page deck {
+	margin: 0;
+	size: 1280px 720px;
+}
+
+@media print {
+	body:has(> [data-print]) > :not([data-print]) {
+		display: none;
+	}
+
+	html:has([data-print]),
+	body:has(> [data-print]) {
+		/* biome-ignore lint/complexity/noImportantStyles: an open dialog locks scrolling with an inline style */
+		overflow: visible !important;
+		block-size: auto;
+		margin: 0;
+	}
+
+	.print {
+		position: static;
+		page: deck;
+		visibility: visible;
+	}
+
+	.print > div {
+		border-radius: 0;
+		break-after: page;
+		break-inside: avoid;
+		print-color-adjust: exact;
+	}
+
+	.print > div:last-child {
+		break-after: auto;
+	}
+}
