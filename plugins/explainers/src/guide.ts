@@ -41,7 +41,7 @@ const WORK = [
 		"long. Then draw from it: real steps, real times, real ids. A library or a server can be run too: a script of twenty " +
 		"lines that uses it and prints what happens is nearly always possible. Only read where running would do harm.",
 	"Every part says where it comes from: `recordings` for what you ran, `sources` for what you only read, with the lines. " +
-		"Name every file it rests on, also for a recorded part. The person sees them below it and is told when they change, so " +
+		"Name every file and line it rests on, also for a recorded part and above all where its numbers stand. The person sees them below it and is told when they change, so " +
 		"don't write there how you know it. If a part rests on what you know by yourself, say so in it.",
 	'Give everything one may point at a `data-name` in plain words: `data-name="Save 5"`. That is what they ask about, also ' +
 		"for the parts of an SVG. Keep the names when you change a part.",
@@ -61,7 +61,7 @@ const TASTE = [
 		"see the effect. A row of cards with a title and a sentence is a list in disguise: at most one part may be that. Ask " +
 		"what one would draw on a whiteboard, and draw it, in SVG where boxes don't do.",
 	"Make it do something when pressing teaches something: step through a run, pull the plug, change the load. It is right " +
-		"before anyone presses, too. Never hide the point behind a press. What is drawn is what one presses: no row of " +
+		"before anyone presses, too. Never hide the point behind a press: a part that says only “press a box” until then shows nothing, so one of them is chosen from the start. What is drawn is what one presses: no row of " +
 		"numbers beside four cards. Buttons say what they show, never only a number.",
 	"Follow one example through all parts, with the same names and colours. Say the plain word first and the code's own " +
 		"word after it, once: “a list of what to do next (the queue)”.",

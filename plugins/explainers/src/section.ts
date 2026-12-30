@@ -1,11 +1,22 @@
-// The explainers in the main agent's prompt, short: what people pointed at and it hasn't answered, and what a page found
-// wrong. The comments' words came with the message that brought them.
-import { withTicks } from "@earendil-works/pi-roam/v1";
+// The explainers in the main agent's prompt: when to make one, how to answer on one, and what a page found wrong. It
+// stands before the conversation, so each change of it makes the next request pay for all of that again: what comes and
+// goes, such as comments, is in the messages instead.
+import { agentTool, withTicks } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing, SessionObjects } from "@earendil-works/pi-roam/v1/worker/harness";
-import { heardText, type RunOf, talkAbout } from "../artifacts/worker.ts";
+import type { RunOf } from "../artifacts/worker.ts";
 import { ExplainerKind, type Piece } from "../contract.ts";
+
+const TOOL = (verb: string): string => agentTool(ExplainerKind.name, verb);
+
+const WHEN =
+	"Asked how something works, or to show or explain it, make an explainer instead of an answer with headings, lists or " +
+	`tables in the chat: first ${TOOL("make")}, then ${TOOL("look")}. What fits in three sentences needs none.`;
+
+const ANSWERING =
+	`Do what comments on it ask. A question for more gets a new ${TOOL("part")} that \`answers\` it, anything else a ` +
+	`${TOOL("reply")}. ${TOOL("read")} lists the open ones.`;
 
 export function explainerSection(
 	explainers: readonly HeldThing<typeof ExplainerKind>[],
@@ -32,34 +43,24 @@ export function explainerSection(
 							return [];
 						}
 
+						if (run !== undefined) {
+							await chord(async (ctx) => can.hear({ run }, ctx), context);
+						}
+
 						const pieces = can.pieces.value;
 
-						const comments = await chord(async (ctx) => {
-							const talk = await talkAbout({ workspace: session, artifact: thing }, ctx);
-
-							if (run === undefined || talk === undefined) {
-								return [];
-							}
-
-							await can.hear({ run }, ctx);
-
-							return talk.hear({ run }, ctx);
-						}, context);
-
 						return [
-							`Explainer "${ref.name.value}" (${thing}), ${String(pieces.length)} parts.`,
-							...heardText(ExplainerKind.name, comments, (id) => titleOf(pieces, id)),
-							...(comments.length === 0
-								? []
-								: ["A question for more is answered with a new part that `answers` it, and needs no reply."]),
+							`Explainer "${ref.name.value}" (${thing}).`,
 							...pieces
 								.filter(({ faults }) => faults.length > 0)
-								.map(({ id, faults }) => `- wrong on ${id}: ${faults.join("; ")}`),
+								.map(({ id, faults }) => `- wrong on ${titleOf(pieces, id)}: ${faults.join("; ")}`),
 						];
 					}),
 			);
 
-			return texts.flat().join("\n") || undefined;
+			const there = texts.flat();
+
+			return [WHEN, ...(there.length === 0 ? [] : [ANSWERING, ...there])].join("\n");
 		},
 	};
 }

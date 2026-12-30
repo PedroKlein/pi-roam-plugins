@@ -106,6 +106,20 @@ describe("an explainer", () => {
 	});
 });
 
+describe("what stands in the agent's prompt", () => {
+	it("stays the same while parts are made and comments come and go", async () => {
+		await learn();
+		await run(part("saves"));
+		const before = h.sections().get("pedroklein-explainers");
+		assert.match(before ?? "", /Explainer "Kept work"/u);
+
+		await run(part("plug"));
+		await ask("c1", "saves", "Save 5");
+		await run(part("save-5", { answers: "c1" }));
+		assert.equal(h.sections().get("pedroklein-explainers"), before);
+	});
+});
+
 describe("where a part comes from", () => {
 	it("keeps a recording as the program wrote it, for the parts that draw it", async () => {
 		await learn();

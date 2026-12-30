@@ -109,7 +109,7 @@
 	cursor: pointer;
 }
 
-.whole summary .changed {
+.whole .changed {
 	display: block;
 }
 

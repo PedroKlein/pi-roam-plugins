@@ -10,8 +10,8 @@ body.under{padding:22px 24px 24px;background:var(--main-soft,#e9eef7)}
 body>h2:first-of-type{margin:0 44px 8px 0;font:650 30px/1.15 var(--font-display,var(--font,system-ui));letter-spacing:-.02em;text-wrap:balance}
 body.under>h2:first-of-type{font-size:22px}
 :where(p){max-width:66ch;margin-block:0}
-:where(body>*+*){margin-top:16px}
-:where(body>h2:first-of-type+*,body>h2:first-of-type+style+*){margin-top:0}
+body>*+*{margin-top:16px}
+body>:where(h2:first-of-type)+*,body>:where(h2:first-of-type+style)+*{margin-top:0}
 p+p{margin-top:10px}
 small{display:block;font-size:14px;line-height:1.4}
 code,pre{font-family:var(--font-mono,ui-monospace,monospace);font-size:.9em}
