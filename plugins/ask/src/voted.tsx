@@ -1,10 +1,12 @@
 // A vote that goes on: its line over the form, and what everyone picked so far, shown once one has voted.
 import { Button, Stack } from "@earendil-works/elanor-react";
-import { PersonIcon, type RequestFormProps, useMe, useMessages, useRequest } from "@earendil-works/pi-roam/v1/web";
+import { PersonIcon, type RequestFormProps, useMessages, useRequest } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 import type { AskAnswer, AskInput } from "../contract.ts";
 import { messages } from "../messages.ts";
 import styles from "./ask.module.css";
+import { DetailsButton, useDetails } from "./use-details.tsx";
+import { useVoters } from "./voters.ts";
 import { votedRows, voteOf } from "./votes.ts";
 
 type Props = RequestFormProps<AskInput, AskAnswer>;
@@ -28,22 +30,9 @@ export function VoteLine({ decide, progress: { answered, declined, of } }: VoteL
 export function Voted(props: Props & { readonly onChange: () => void }): ReactNode {
 	const { request, input, progress, mine, canAnswer, pending, onChange } = props;
 	const { t } = useMessages(messages);
-	const me = useMe();
 	const { shown } = useRequest(request);
-
-	const voters = (shown?.answers ?? []).flatMap(({ person, name = "", answer }) =>
-		// The server checked each against the request type's answer.
-		answer === null
-			? []
-			: [
-					{
-						name: me?.kind === "person" && me.person === person ? t("votedYou") : name,
-						answer: answer as AskAnswer,
-					},
-				],
-	);
-
-	const rows = votedRows(input, voters);
+	const rows = votedRows(input, useVoters(shown?.answers));
+	const details = useDetails(props);
 
 	return (
 		<Stack align="stretch" className={styles["form"]} data-ask-voted="" gap="medium">
@@ -62,10 +51,11 @@ export function Voted(props: Props & { readonly onChange: () => void }): ReactNo
 								data-picked={mine?.answers[index]?.picked.includes(name) ?? false}
 								key={name}
 							>
-								<span>{name}</span>
+								<span className={styles["votedName"]}>{name}</span>
 								<span className={styles["quiet"]}>
 									{picks.find((pick) => pick.answer === name)?.by.join(", ") ?? t("noVotes")}
 								</span>
+								<DetailsButton details={details} label={name} question={index} />
 							</div>
 						))}
 					</Stack>
@@ -77,6 +67,7 @@ export function Voted(props: Props & { readonly onChange: () => void }): ReactNo
 					{t("changeVote")}
 				</Button>
 			</div>
+			{details.sheet}
 		</Stack>
 	);
 }

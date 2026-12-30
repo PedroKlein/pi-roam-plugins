@@ -5,7 +5,7 @@ import { open } from "node:fs/promises";
 
 const MARK = "pi-sandboxes:";
 const SHELL_SECONDS = 20;
-const SAID_MAX = 16 * 1024 * 1024;
+export const SAID_MAX = 16 * 1024 * 1024;
 
 export interface RunOptions {
 	readonly cwd?: string;
@@ -85,4 +85,4 @@ export async function run(
 }
 
 /** The end of what a program said, for a person: a build's last lines tell more than its first. */
-const told = (said: string): string => said.trim().slice(-4000) || "It failed and didn't say why";
+export const told = (said: string): string => said.trim().slice(-4000) || "It failed and didn't say why";

@@ -1,6 +1,7 @@
 // One message of the tree: the lines of the branches beside its words, and its menu.
 import { ErrorLine, Menu, useAction, usePopup } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
+import type { Excerpt, Found } from "../contract.ts";
 import { type ChatTree, isSent } from "./chat-tree.ts";
 import { NameForm } from "./name-form.tsx";
 import { SessionForm } from "./session-form.tsx";
@@ -16,11 +17,14 @@ interface TreeRowProps {
 	readonly lines: number | undefined;
 	/** Whether to say how many branches are folded away here. */
 	readonly showsOthers: boolean;
+	/** What was found in the message and its answer. */
+	readonly found: Found | undefined;
+	readonly onCompare: () => void;
 	/** The chat is about to leave where it stands, or stays after all. */
 	readonly onLeave: (leaves: boolean) => void;
 }
 
-export function TreeRow({ chat, row, lines, showsOthers, onLeave }: TreeRowProps): ReactNode {
+export function TreeRow({ chat, row, lines, showsOthers, found, onCompare, onLeave }: TreeRowProps): ReactNode {
 	const t = useWords();
 	const popup = usePopup();
 	const action = useAction(chat.held);
@@ -31,6 +35,8 @@ export function TreeRow({ chat, row, lines, showsOthers, onLeave }: TreeRowProps
 	const here = chat.tree.path.at(-1) === node;
 	const said = saidBy(node, t);
 	const isLast = branch.turns.at(-1) === turn;
+
+	const excerpt = found?.answer ?? found?.message;
 
 	const line = (
 		<>
@@ -45,10 +51,21 @@ export function TreeRow({ chat, row, lines, showsOthers, onLeave }: TreeRowProps
 			{branch.working && isLast && !here ? <span className={styles["tag"]}>{t("stillWorking")}</span> : null}
 			{here ? <span className={styles["tag"]}>{t("youAreHere")}</span> : null}
 			{turn === undefined ? null : <span className={styles["time"]}>{sentAt(turn.at, t)}</span>}
+			{excerpt === undefined ? null : (
+				<span className={styles["excerpt"]} data-tree-found="">
+					{found?.answer === undefined ? null : <span className={styles["quiet"]}>{t("answered")} </span>}
+					<Marked excerpt={excerpt} />
+				</span>
+			)}
 		</>
 	);
 
-	const state = { "data-tree-row": turn?.entry ?? "new", "data-path": onPath, "data-here": here };
+	const state = {
+		"data-tree-row": turn?.entry ?? "new",
+		"data-path": onPath,
+		"data-here": here,
+		"data-found": excerpt !== undefined,
+	};
 
 	if (!isSent(node) || move === undefined) {
 		return (
@@ -63,6 +80,20 @@ export function TreeRow({ chat, row, lines, showsOthers, onLeave }: TreeRowProps
 	const act = async (chosen: TurnAct) => {
 		if (chosen === "name" || chosen === "session") {
 			setForm(chosen);
+
+			return;
+		}
+
+		if (chosen === "compare") {
+			onCompare();
+
+			return;
+		}
+
+		if (chosen === "hide") {
+			await action.run(async (context) =>
+				chat.held.can.configure?.hide({ conversation: branch.conversation, hidden: true }, context),
+			);
 
 			return;
 		}
@@ -100,7 +131,12 @@ export function TreeRow({ chat, row, lines, showsOthers, onLeave }: TreeRowProps
 					}
 				/>
 				<TurnMenu
-					acts={actsOf({ byPerson: node.turn.byPerson, onBranch: branch.conversation === chat.main, isLast })}
+					acts={actsOf({
+						byPerson: node.turn.byPerson,
+						onBranch: branch.conversation === chat.main,
+						onPath,
+						isLast,
+					})}
 					onPick={(chosen) => void act(chosen)}
 				/>
 			</Menu.Root>
@@ -115,19 +151,33 @@ export function TreeRow({ chat, row, lines, showsOthers, onLeave }: TreeRowProps
 function actsOf({
 	byPerson,
 	onBranch,
+	onPath,
 	isLast,
 }: {
 	readonly byPerson: boolean;
 	readonly onBranch: boolean;
+	readonly onPath: boolean;
 	readonly isLast: boolean;
 }): readonly TurnAct[] {
 	return [
 		...(onBranch ? [] : (["switch"] as const)),
 		...(byPerson ? (["before"] as const) : []),
 		...(isLast ? [] : (["after"] as const)),
+		...(onPath ? [] : (["compare"] as const)),
 		"session",
 		"name",
+		...(onPath ? [] : (["hide"] as const)),
 	];
+}
+
+function Marked({ excerpt: { before, match, after } }: { readonly excerpt: Excerpt }): ReactNode {
+	return (
+		<span>
+			{before}
+			<mark>{match}</mark>
+			{after}
+		</span>
+	);
 }
 
 const LANE = 18;

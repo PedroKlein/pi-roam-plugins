@@ -13,6 +13,9 @@ export interface Mailbox<T> {
 /** Text for the main chat's message box. */
 export const toChat = mailbox<{ readonly id: string; readonly markdown: string }>();
 
+/** What a new session's message box starts with. */
+export const toDraft = mailbox<string>();
+
 /** What the side chat's message box starts with: a passage to ask about, or nothing but the focus. */
 export const toSide = mailbox<{ readonly passage?: string }>();
 

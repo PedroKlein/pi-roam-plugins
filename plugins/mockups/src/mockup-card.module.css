@@ -1,0 +1,60 @@
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 12px 14px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.head svg {
+	flex: none;
+}
+
+.words {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.words span {
+	color: var(--semantic-color-text-secondary);
+}
+
+.row {
+	display: flex;
+	overflow: hidden;
+	gap: 12px;
+	padding: 12px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-secondary);
+	cursor: pointer;
+}
+
+.paper {
+	position: relative;
+	display: block;
+	overflow: hidden;
+	flex: none;
+	border-radius: 4px;
+}
+
+.paper > span {
+	position: absolute;
+	display: block;
+	inset: 0 auto auto 0;
+	pointer-events: none;
+	transform-origin: 0 0;
+}

@@ -5,6 +5,8 @@ import { type KindName, lit, oneOf, type Static, union } from "@earendil-works/p
 export const PluginId = oneOf(
 	"ask",
 	"plan",
+	"mockups",
+	"findings",
 	"tree",
 	"annotate",
 	"adhd",
@@ -28,7 +30,7 @@ export const PluginId = oneOf(
 export type PluginId = Static<typeof PluginId>;
 
 export const GROUPS = [
-	{ group: "decide", plugins: ["ask", "plan", "tree", "annotate", "adhd"] },
+	{ group: "decide", plugins: ["ask", "plan", "mockups", "findings", "tree", "annotate", "adhd"] },
 	{
 		group: "work",
 		plugins: ["guard", "sandboxes", "coordinator", "routines", "web", "browser", "away", "pets"],
@@ -57,15 +59,35 @@ export const NEEDS: Readonly<Partial<Record<PluginId, readonly Need[]>>> = {
 	oidc: ["oidcLibrary"],
 };
 
-/** What has a picture on the page: each plugin, and the demo. */
-export const Pictured = union([PluginId, lit("demo")]);
+/** The plugins that need something of the person before they are of use, as Guide lists them. */
+export const SETUPS = [
+	"sandboxes",
+	"web",
+	"browser",
+	"gateway",
+	"places",
+	"away",
+	"themes",
+	"repos",
+	"oidc",
+] as const satisfies readonly PluginId[];
+
+export type SetupId = (typeof SETUPS)[number];
+
+export const hasSetup = (id: PluginId): id is SetupId => (SETUPS as readonly PluginId[]).includes(id);
+
+/** What has a picture on the page: each plugin, and the tour, also as a dark Pi shows it. */
+export const Pictured = union([PluginId, lit("demo"), lit("demoDark")]);
 export type Pictured = Static<typeof Pictured>;
 
 /** The picture of its readme that shows what it does best, or one of Guide's own. */
 export const PICTURES: Readonly<Record<Pictured, string>> = {
 	demo: "guide/demo",
+	demoDark: "guide/demo-dark",
 	ask: "ask/form",
 	plan: "plan/plan",
+	mockups: "mockups/large",
+	findings: "findings/findings",
 	tree: "tree/tree",
 	annotate: "annotate/notes",
 	adhd: "adhd/side",
@@ -86,9 +108,12 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 };
 
 /** The things of other plugins that Guide sets up or opens. */
+export const PROFILE = "pedroklein.places.profile" as KindName;
+export const WORKSTREAM = "pedroklein.places.workstream" as KindName;
 export const GATEWAY = "pedroklein.gateway.gateway" as KindName;
 export const WEB = "pedroklein.web.web" as KindName;
 export const GUARD = "pedroklein.guard.guard" as KindName;
+export const SANDBOX = "pedroklein.sandboxes.sandbox" as KindName;
 
 /** The page of the plugin's readme on the web. */
 export const readmeOf = (id: PluginId): string => `https://pedroklein.github.io/pi-roam-plugins/${id}`;

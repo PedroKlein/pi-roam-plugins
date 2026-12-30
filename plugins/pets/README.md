@@ -77,8 +77,9 @@ you there.
 
 A pet keeps up to 24 short notes about you, itself and the other pets: what to call you, what you like, a joke you share.
 The model writes them when you tell the pet something worth keeping, or say "remember that I like green tea". What looks like
-a password or a key isn't kept. "Forget everything" clears them. In **Pets** you see all notes of a pet and can delete each. Only you see them, they aren't part
-of the pet you share, and they go to the session's model along with what you tell your pet. Letting a pet go deletes them.
+a password or a key isn't kept. "Forget everything" clears them. In a pet's settings you see all its notes and can delete
+each. Only you see them, they aren't part of the pet you share, and they go to its model along with what you tell your
+pet. Letting a pet go deletes them.
 
 ### It has a mind of its own
 
@@ -87,16 +88,17 @@ agents work, whether you type, whether it is night. It sees where the messages, 
 and climbs them, but by itself never sits on words or buttons. When the agent on your screen answers it cheers, and when
 a run fails it sighs.
 
-Now and then it says something about the work on your screen. The session's own model writes three such lines at a time,
-from the end of the chat, at most every six minutes, only after the agent answered and only while you are at the page.
-That is a short request, around two thousand tokens, and counts towards the session's usage. Turn off **Talk about the
+Now and then it says something about the work on your screen. The session's own model, or the one you chose for the pet,
+writes three such lines at a time from the end of the chat: at most every six minutes (two for a pet you made chatty),
+only after the agent answered and only while you are at the page. That is a short request, around two thousand tokens,
+and counts towards the session's usage. Turn off **Talk about the
 work** and it only says the lines in its own file.
 
 ### They know each other
 
 With two or more pets on the same ground, one walks over to another now and then and they talk: four short lines in turn,
-each in its own voice, about what they see on your screen. The session's model writes a whole talk in one request, at
-most every ten minutes unless you send a pet yourself. In between, or with **Talk about the work** turned off, they
+each in its own voice, about what they see on your screen. The model of the one that came writes a whole talk in one
+request, at most every ten minutes unless you send a pet yourself. In between, or with **Talk about the work** turned off, they
 say lines from their own files. A pet remembers its last talk, so you can ask what the other said.
 
 ![Three pets: a teapot holds up a question from Shop, a robot has one from My setup, an axolotl stays in the sidebar](images/several.webp)
@@ -109,8 +111,9 @@ On a phone the pet comes out only when it has something for you, wherever you to
 
 In **Pets**, describe any creature or thing: a nervous toaster, a moth in a raincoat. A new session starts in which an
 agent draws it, looks at its own drawing, and shows it to you moving. **Keep** makes it yours. Say in that session what
-should be different, or press **Change it** on a pet you have. It uses your default model, and a good one draws clearly
-better pets.
+should be different, or press **Change it** on a pet you have. Each change turns the card to the new look, and its arrows
+bring back the earlier ones, to keep one of those instead. It uses your default model, and a good one draws clearly better
+pets.
 
 ![A red toaster on a card, in six moods](images/hatch.webp)
 
@@ -119,9 +122,34 @@ Six are ready to keep: a cat, an axolotl, a robot, a ghost, a teapot and a cactu
 ## Have several
 
 One pet looks after everything. Each further one can look after a place, with every place and session below it, and the
-closest pet brings the question. You can have eight. The four with the most to do show at once.
+closest pet brings the question. You can have eight around. The four with the most to do show at once.
 
-![The Pets page, with three pets and the place each looks after](images/pets.webp)
+**Put away** in **Pets** gives a pet a rest: it is off the page and uses no model, and another pet takes over what it
+looked after. It keeps its look, memory, tricks and settings until you press **Bring back**. Up to twelve can be away.
+
+![The Pets page, with two pets here and one put away](images/pets.webp)
+
+## Set up each one
+
+**Settings** next to a pet:
+
+- **Personality**: its name, what it is, and in your own words how it talks and behaves, such as "Grumpy before noon. Few
+  words, dry jokes." Four sliders say how lively, curious, friendly and sleepy it is. This is part of the pet you share.
+- **Models**: one to talk and play with, for example a small and cheap one, and one for the agent that changes its look.
+  The first gets what you tell your pet and the end of the chat on your screen, so choose one you would show that to. In
+  a session that isn't offered it, the pet uses the session's own.
+- **Language**: always the same one, or up to the pet, which mostly speaks yours or the one its own lines are in. Those
+  lines, and short replies such as "On it.", stay as they are.
+- **What it does**: the place it looks after, whether it brings questions, finished and failed runs, what it does when
+  nothing waits, how much it talks, its size and where it lives. Each follows the settings for all pets until you choose
+  something else.
+- **Quiet hours**: it sleeps then and brings nothing, and questions wait in the Inbox. "Wake up" in its chat wakes it until
+  they end. The times go by the clock of the computer you look at.
+- **A focus in [ADHD](../adhd/README.md#focus-on-one-thing)**: all pets are off the page until it is over.
+- **Tricks**: look at what it learned, give it another name, or make the pet forget it.
+- **Let go for good** deletes the pet, with all of this.
+
+![The settings of a teapot named Brew](images/settings.webp)
 
 ## Share one
 
@@ -133,7 +161,7 @@ check their licence before you pass one on.
 
 ## Settings
 
-At the end of **Pets**, and under your name in **Preferences**: whether questions, finished runs and failed runs come
+For all pets, at the end of **Pets** and under your name in **Preferences**: whether questions, finished runs and failed runs come
 over to you, are told from the sidebar, or stay silent; what pets do when nothing waits (explore the page, wander on
 their own spot, sit still or hide); whether they talk about the work; their size; and whether they meet
 others. Only runs over a minute that finish in a session you aren't looking at are told.

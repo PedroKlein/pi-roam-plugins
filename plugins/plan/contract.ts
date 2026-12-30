@@ -14,11 +14,13 @@ import {
 	PersonId,
 	participant,
 	type RequestId,
+	Server,
 	SessionId,
 	type Static,
 	str,
 	union,
 	viewer,
+	whileFollowed,
 } from "@earendil-works/pi-roam/v1";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { messages } from "./messages.ts";
@@ -284,3 +286,50 @@ export const Answered = obj({ title: str(), did: bool(), said: opt(str()), by: o
 export type Answered = Static<typeof Answered>;
 
 export const AnsweredEntry = planPlugin.entry<Answered>("answered");
+
+const TemplatePart = obj({ name: str({ min: 1, max: 120 }), task: Note });
+
+const TemplateStep = obj({
+	id: StepId,
+	title: Title,
+	detail: opt(Note),
+	doneWhen: opt(Note),
+	after: opt(After),
+	yours: opt(bool()),
+	agents: opt(obj({ parts: opt(arr(TemplatePart, { min: 1, max: 20 })), from: opt(StepId) })),
+});
+
+/**
+ * A step of a template. `agents` gives it to subagents: one for the step, one for each of its `parts`, or one for each
+ * name that step `from` answered. A step without them is its agent's own, or a person's when it is `yours`.
+ */
+export type TemplateStep = Static<typeof TemplateStep>;
+
+export const Template = obj({
+	title: Title,
+	about: str({ max: 300 }),
+	steps: arr(TemplateStep, { min: 1, max: STEPS_MAX }),
+});
+
+/** Steps to follow again and again. */
+export type Template = Static<typeof Template>;
+
+const KeptTemplate = obj({ id: str({ min: 1, max: 100 }), template: Template, mine: bool() });
+
+/** A template somebody saved in this Pi; `mine` for who reads it. */
+export type KeptTemplate = Static<typeof KeptTemplate>;
+
+/** The templates people saved, for everyone in this Pi and their agents. */
+export const Templates = planPlugin.remote("templates", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({ person: opt(PersonId) }),
+	state: { kept: whileFollowed(arr(KeptTemplate)) },
+	methods: {
+		/** People only: saves a template; one of theirs with the same title is replaced. */
+		keep: method(Template, nul()),
+		/** Only who saved it can remove it. */
+		remove: method(obj({ id: str() }), nul()),
+	},
+});

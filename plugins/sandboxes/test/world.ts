@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
+	editor,
 	idOf,
 	type PiRoamPrincipal,
 	type SessionId,
@@ -34,6 +35,7 @@ import {
 	ids,
 	owner as machineOwner,
 	type PagePerson,
+	person,
 	TEST_MODEL_PROVIDER,
 	type TestServer,
 	testModelProvider,
@@ -41,11 +43,16 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
+import { SessionContainers } from "../contract.server.ts";
 import { Box, FIRST_MAKING, type Making, Sandbox, type SandboxId } from "../contract.ts";
 import { Boxes } from "../src/kept.ts";
 import { thisDevice } from "../src/this-device.ts";
 
-export const PLUGINS = [fileURLToPath(new URL("../", import.meta.url)), TEST_MODEL_PROVIDER];
+export const PLUGINS = [
+	fileURLToPath(new URL("../", import.meta.url)),
+	fileURLToPath(new URL("../../../testing/container-parts/", import.meta.url)),
+	TEST_MODEL_PROVIDER,
+];
 
 /** Small, with a shell and git. */
 export const IMAGE = "alpine/git:latest";
@@ -178,7 +185,7 @@ export const startByDefault = async (w: World): Promise<SessionId> => {
 	}, context);
 };
 
-/** A session the owner starts in `folder` at the sandbox, or in a new one. */
+/** A session `w.owner` starts in `folder` at the sandbox, or in a new one. */
 export const startAt = async (
 	w: World,
 	folder: string | undefined,
@@ -262,6 +269,12 @@ export const withBox = async <T>(
 	work: (box: Held, ctx: Client) => Promise<T>,
 ): Promise<T> => as(w, async (ctx) => work(must(bringing(await boxOf(session, ctx))), ctx));
 
+/** Another person who may work in the place; what they do is done with the answer. */
+export const withEditor = async (w: World): Promise<World> => ({
+	...w,
+	owner: await person(w.server, { name: "Ben", in: [w.place], role: editor }, context),
+});
+
 /** This device goes from the place: "Disable here". */
 export const disableDevice = async (w: World): Promise<unknown> =>
 	as(w, async (ctx) =>
@@ -277,6 +290,10 @@ export const later = async (w: World, minutes: number): Promise<unknown> =>
 		async (ctx) => (await ctx.get(Boxes, {})).tend({ at: Date.now() + minutes * 60_000 }, ctx),
 		context,
 	);
+
+/** Another plugin asks for every part to be updated now. */
+export const updateNow = async (w: World, session: SessionId): Promise<unknown> =>
+	w.server.host.root(async (ctx) => (await ctx.get(SessionContainers, {})).update({ session }, ctx), context);
 
 export const removeSession = async (w: World, session: SessionId): Promise<unknown> =>
 	w.server.host.root(async (ctx) => {

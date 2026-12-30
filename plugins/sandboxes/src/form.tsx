@@ -10,14 +10,15 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { MachineSettingsExtras } from "@earendil-works/pi-roam/v1/web/environments";
 import { type ReactNode, useState } from "react";
-import { FIRST_MAKING, type Making, type Sandbox } from "../contract.ts";
+import { FIRST_MAKING, type Making, type RunnerNow, type Sandbox } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { RunsOn } from "./runs-on.tsx";
 import styles from "./sandboxes.module.css";
 
-export const READ = ["making"] as const;
+export const READ = ["making", "runners"] as const;
 
 /** A making as it is typed. */
-interface Draft extends Pick<Making, "image" | "setup" | "start" | "copies" | "returns" | "anyone"> {
+interface Draft extends Pick<Making, "image" | "setup" | "start" | "copies" | "returns" | "anyone" | "runner"> {
 	readonly also: string;
 	readonly cpus: string;
 	readonly memoryGb: string;
@@ -61,7 +62,7 @@ export function MakeSandbox({ onState, blocked, prefill }: MakeProps<Making>): R
 	return (
 		<div className={styles["settings"]}>
 			<p className={styles["quiet"]}>{t("about")}</p>
-			<Fields draft={draft} onChange={blocked ? undefined : setDraft} />
+			<Fields draft={draft} known={undefined} onChange={blocked ? undefined : setDraft} />
 		</div>
 	);
 }
@@ -85,7 +86,7 @@ export function SandboxSettings({
 	return (
 		<div className={styles["settings"]} data-sandbox-settings="">
 			<p className={styles["quiet"]}>{t("about")}</p>
-			<Fields draft={draft} onChange={edit === undefined ? undefined : setTyped} />
+			<Fields draft={draft} known={held.data.runners} onChange={edit === undefined ? undefined : setTyped} />
 			<ErrorLine text={saving.error ?? trying.error} />
 			{edit === undefined ? null : (
 				<div className={styles["actions"]}>
@@ -139,9 +140,11 @@ export function SandboxSettings({
 
 function Fields({
 	draft,
+	known,
 	onChange,
 }: {
 	readonly draft: Draft;
+	readonly known: readonly RunnerNow[] | undefined;
 	readonly onChange: ((draft: Draft) => void) | undefined;
 }): ReactNode {
 	const { t } = useMessages(messages);
@@ -233,8 +236,17 @@ function Fields({
 					{check("anyone", t("anyone"))}
 				</div>
 			</Field>
-			<Field hint={undefined} label={t("runsOn")}>
-				<span>{t("runsOnDocker")}</span>
+			<Field hint={t("runsOnHint")} label={t("runsOn")}>
+				<RunsOn
+					known={known}
+					onChange={
+						onChange &&
+						((runner) => {
+							change({ runner });
+						})
+					}
+					value={draft.runner}
+				/>
 			</Field>
 		</div>
 	);
@@ -246,14 +258,14 @@ function Field({
 	children,
 }: {
 	readonly label: string;
-	readonly hint: string | undefined;
+	readonly hint: string;
 	readonly children: ReactNode;
 }): ReactNode {
 	return (
 		<div className={styles["field"]}>
 			<div>
 				<strong>{label}</strong>
-				{hint === undefined ? null : <p className={styles["quiet"]}>{hint}</p>}
+				<p className={styles["quiet"]}>{hint}</p>
 			</div>
 			{children}
 		</div>

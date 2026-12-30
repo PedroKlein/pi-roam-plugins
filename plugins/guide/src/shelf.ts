@@ -8,6 +8,8 @@ import {
 	type FacetHost,
 	isChordError,
 	type PiRoamPrincipal,
+	type Static,
+	type ThingId,
 	until,
 	Workspace,
 	type WorkspaceId,
@@ -20,11 +22,13 @@ import {
 	ThingKinds,
 	Things,
 } from "@earendil-works/pi-roam/v1/server";
-import { Bench, Shelf } from "../contract.ts";
+import { Bench, type GatewayName, Shelf } from "../contract.ts";
 import { guidePlugin } from "../plugin.ts";
-import { NEEDS, nameOf, PLUGINS, WEB } from "./catalog.ts";
+import { GATEWAY, NEEDS, nameOf, PLUGINS, WEB } from "./catalog.ts";
 import { folderOf, isHere, pictureOf } from "./device.ts";
 import { Store } from "./store.ts";
+
+type Name = Static<typeof GatewayName>;
 
 const guideFolder = (runtime: ServerRuntime): string => {
 	const row = runtime.plugins.rows().all.find(({ manifest }) => manifest?.name === guidePlugin.name);
@@ -81,6 +85,7 @@ export function serveBench(host: FacetHost<PiRoamPrincipal>): void {
 		Bench,
 		(_params, _principal, _admitted, self) => {
 			const runtime = self.registry(ServerRuntime);
+			const kinds = self.registry(ThingKinds);
 
 			return {
 				folder: async ({ id }) => folderOf(id, guideFolder(runtime.value)),
@@ -88,6 +93,13 @@ export function serveBench(host: FacetHost<PiRoamPrincipal>): void {
 					const folder = await folderOf(id, guideFolder(runtime.value));
 
 					return Promise.all((NEEDS[id] ?? []).map(async (need) => ({ need, here: await isHere(need, folder) })));
+				},
+				names: async ({ thing }, given) => {
+					const contract = kinds.value.get(GATEWAY)?.value.contract;
+
+					return contract === undefined
+						? []
+						: runtime.value.host.root(async (ctx) => namesOf(contract, thing, ctx), given);
 				},
 			};
 		},
@@ -109,6 +121,31 @@ async function canSearch(contract: Contract, ctx: Ctx<PiRoamPrincipal>): Promise
 	const providers = web.settings?.value.providers ?? [];
 
 	return keys.length > 0 || providers.some(({ use }) => use === "searxng");
+}
+
+interface GatewayRef {
+	readonly setup?: {
+		readonly value: {
+			readonly providers: readonly { readonly provider: string }[];
+			readonly aliases: readonly {
+				readonly alias: string;
+				readonly models: readonly { readonly provider: string }[];
+			}[];
+		};
+	};
+}
+
+async function namesOf(contract: Contract, thing: ThingId, ctx: Ctx<PiRoamPrincipal>): Promise<Name[]> {
+	const workspace = await (await ctx.get(Things, {})).pi({}, ctx);
+	const gateway = (await ctx.get(contract, { workspace, thing })) as GatewayRef;
+	const { providers, aliases } = gateway.setup?.value ?? { providers: [], aliases: [] };
+
+	return aliases.map(({ alias, models }) => ({
+		alias,
+		providers: providers.flatMap(({ provider }) =>
+			models.some((model) => model.provider === provider) ? [provider] : [],
+		),
+	}));
 }
 
 /** Whether `workspace` is neither deleted nor in the archive. */

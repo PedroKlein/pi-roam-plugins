@@ -1,0 +1,849 @@
+// The canvas: a page's screens in their sections, with notes, comments, picks and the others' cursors. People move over
+// it freely; a screen's own content never gets the pointer, it is asked which part is under it.
+import { Button } from "@earendil-works/elanor-react";
+import { CheckIcon, useAction, useEvents, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	type CSSProperties,
+	type ReactNode,
+	type RefObject,
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import type { Comment, Moving, Page, Screen } from "../contract.ts";
+import { messages } from "../messages.ts";
+import type { Camera } from "./camera.ts";
+import styles from "./canvas.module.css";
+import { boxOf, type Draft, NewComment, Pin, Ring, Thread } from "./comments.tsx";
+import { STAGES, type Stage, sizeOn } from "./drawn.ts";
+import type { Box } from "./frame-talk.ts";
+import { layOut, type Placed, type PlacedScreen, type PlacedSection, screenAt, stack } from "./layout.ts";
+import { DRAGGED, NoteText, SectionNotes } from "./notes.tsx";
+import { Cursors, Face, type People } from "./people.tsx";
+import { type FrameHandle, type HeldMockup, ScreenFrame } from "./screen-frame.tsx";
+
+/** What a press on the canvas does. */
+export type Tool = "move" | "comment";
+
+const STAGE_NAME = {
+	session: "onSession",
+	sessionDark: "onSessionDark",
+	list: "onList",
+	phone: "onPhone",
+} as const satisfies Record<Stage, string>;
+
+const CURSOR_MS = 33;
+const SEES_MS = 60;
+const SEES_AGAIN_MS = 1000;
+const WHEEL_ZOOM = 300;
+const ARROW = 80;
+const SMALL_MARGIN = 24;
+const SMALL_COLUMN = 185;
+/** Wider than a phone or a small tablet: such screens stand below each other in the tab. */
+const WIDE = 700;
+
+interface CanvasProps {
+	readonly held: HeldMockup;
+	readonly people: People;
+	readonly page: Page | undefined;
+	readonly tab: string;
+	readonly camera: Camera;
+	readonly tool: Tool;
+	/** Shows the screens as they were before this round. */
+	readonly isBefore: boolean;
+	/** Shows the look's other scheme: dark where it is light. */
+	readonly isOther?: boolean;
+	/** The side tab's way: picks below the options. */
+	readonly isSmall?: boolean;
+	readonly isNoting: boolean;
+	readonly onNoted: () => void;
+	/** Whose view this one follows. */
+	readonly following?: string | undefined;
+	readonly onFollowed?: (page: string) => void;
+	/** The person moved the view themselves. */
+	readonly onMoved?: () => void;
+}
+
+interface Hover {
+	readonly screen: string;
+	readonly box: Box;
+}
+
+export function Canvas(props: CanvasProps): ReactNode {
+	const { held, people, page, camera, tool, isBefore, isOther = false, isSmall = false, isNoting, onNoted } = props;
+	const { t } = useMessages(messages);
+	const { screens, notes, comments, round, busy } = held.data;
+	const pageId = page?.id ?? "";
+	const [stage, setStage] = useState<Stage>("session");
+	const [open, setOpen] = useState<string>();
+	const [draft, setDraft] = useState<Draft>();
+	const [hover, setHover] = useState<Hover>();
+	const frame = useRef<HTMLDivElement>(null);
+	const frames = useRef(new Map<string, FrameHandle>());
+
+	const columns = useColumns(frame, isSmall);
+
+	const placed = useMemo(() => {
+		const shown = screens.filter((screen) => screen.page === pageId && !(isBefore && isNew(screen, round)));
+		const beside = notes.filter((note) => note.page === pageId);
+		const sizeOf = (screen: Screen) => sizeOn(screen, stage);
+		const isWide = shown.some((screen) => sizeOf(screen).w > WIDE);
+
+		return isSmall ? stack(shown, beside, sizeOf, isWide ? 1 : columns) : layOut(shown, beside, sizeOf);
+	}, [screens, notes, pageId, isBefore, round, stage, isSmall, columns]);
+
+	const mine = comments.filter(({ said, resolved }) => !resolved && said[0]?.by.key === people.me);
+
+	const comment = useCallback(
+		async (point: { readonly x: number; readonly y: number }): Promise<void> => {
+			const on = screenAt(placed, point);
+			const handle = on === undefined ? undefined : frames.current.get(on.screen.id);
+			setOpen(undefined);
+
+			if (on === undefined || handle === undefined) {
+				setDraft(undefined);
+
+				return;
+			}
+
+			const found = await handle.at(point.x - on.x, point.y - on.y);
+			const whole = { part: { name: "", path: "", text: "" }, box: { x: 0, y: 0, w: on.w, h: on.h } };
+			setDraft({ screen: on.screen.id, ...(found ?? whole) });
+		},
+		[placed],
+	);
+
+	const hint = useCallback(
+		async (point: { readonly x: number; readonly y: number } | undefined): Promise<void> => {
+			const on = point === undefined ? undefined : screenAt(placed, point);
+			const handle = on === undefined ? undefined : frames.current.get(on.screen.id);
+
+			if (point === undefined || on === undefined || handle === undefined) {
+				setHover(undefined);
+
+				return;
+			}
+
+			const found = await handle.at(point.x - on.x, point.y - on.y);
+			setHover(found === null ? undefined : { screen: on.screen.id, box: found.box });
+		},
+		[placed],
+	);
+
+	const canComment = tool === "comment" && held.can.join !== undefined;
+	const world = useCanvas({ ...props, frame, placed, pageId, comment, hint, canComment });
+
+	useEffect(() => {
+		camera.fit(placed, isSmall ? SMALL_MARGIN : undefined);
+	}, [camera, placed, isSmall]);
+
+	const noteSection = isNoting ? nearest(placed, camera) : undefined;
+
+	return (
+		<div
+			aria-label={t("canvas")}
+			className={styles["canvas"]}
+			data-canvas={pageId}
+			data-tool={canComment ? "comment" : "move"}
+			ref={frame}
+			role="application"
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move the canvas
+			tabIndex={0}
+		>
+			<div className={styles["world"]} ref={world} style={{ "--u": placed.unit } as CSSProperties}>
+				{placed.sections.map((section) => (
+					<div data-section={section.title} key={section.title}>
+						<div
+							className={styles["heading"]}
+							style={{ left: section.x, top: section.y, width: section.w === 0 ? undefined : section.w }}
+						>
+							<h2>{section.title}</h2>
+						</div>
+						{section.screens.map((each) => (
+							<OneScreen
+								{...{ held, people, camera, stage, isOther, isSmall }}
+								comments={comments.filter(({ screen, resolved }) => screen === each.screen.id && !resolved)}
+								draft={draft?.screen === each.screen.id ? draft : undefined}
+								frames={frames}
+								hover={
+									canComment && draft === undefined && hover?.screen === each.screen.id ? hover.box : undefined
+								}
+								isBefore={isBefore}
+								isBusy={busy.some(({ screen }) => screen === each.screen.id)}
+								isNamed={section.isNamed}
+								key={each.screen.id}
+								mine={mine}
+								onDraft={setDraft}
+								onOpen={(id) => {
+									setDraft(undefined);
+									setOpen(id);
+								}}
+								open={open}
+								placed={each}
+								round={round}
+							/>
+						))}
+						<SectionNotes {...{ held, people, camera, section }} unit={placed.unit}>
+							{noteSection?.title === section.title && held.can.join !== undefined ? (
+								<NewNote held={held} onDone={onNoted} page={pageId} section={section.title} />
+							) : null}
+						</SectionNotes>
+					</div>
+				))}
+				{isSmall ? null : <Cursors held={held} page={pageId} people={people} />}
+			</div>
+			{!isSmall && placed.sections.some(({ screens: row }) => row.some(({ screen }) => screen.look === "roam")) ? (
+				<Stages onStage={setStage} stage={stage} />
+			) : null}
+			{placed.sections.length === 0 ? (
+				<div className={styles["empty"]}>
+					<strong>{t("nothingYet")}</strong>
+					{t("nothingYetAbout")}
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+/** Which of Pi Roam's pages the plugin's parts are shown on. */
+function Stages({ stage, onStage }: { readonly stage: Stage; readonly onStage: (stage: Stage) => void }): ReactNode {
+	const { t } = useMessages(messages);
+
+	return (
+		<fieldset
+			className={styles["stages"]}
+			onPointerDown={(event) => {
+				event.stopPropagation();
+			}}
+		>
+			<legend>{t("showItOn")}</legend>
+			{STAGES.map((each) => (
+				<button
+					aria-pressed={each === stage}
+					key={each}
+					onClick={() => {
+						onStage(each);
+					}}
+					type="button"
+				>
+					{t(STAGE_NAME[each])}
+				</button>
+			))}
+		</fieldset>
+	);
+}
+
+function OneScreen({
+	placed,
+	held,
+	people,
+	camera,
+	stage,
+	round,
+	comments,
+	mine,
+	draft,
+	open,
+	hover,
+	frames,
+	isBefore,
+	isOther,
+	isBusy,
+	isNamed,
+	isSmall,
+	onOpen,
+	onDraft,
+}: {
+	readonly placed: PlacedScreen;
+	readonly held: HeldMockup;
+	readonly people: People;
+	readonly camera: Camera;
+	readonly stage: Stage;
+	readonly round: number;
+	readonly comments: readonly Comment[];
+	readonly mine: readonly Comment[];
+	readonly draft: Draft | undefined;
+	readonly open: string | undefined;
+	readonly hover: Box | undefined;
+	readonly frames: RefObject<Map<string, FrameHandle>>;
+	readonly isBefore: boolean;
+	readonly isOther: boolean;
+	readonly isBusy: boolean;
+	readonly isNamed: boolean;
+	readonly isSmall: boolean;
+	readonly onOpen: (comment: string | undefined) => void;
+	readonly onDraft: (draft: Draft | undefined) => void;
+}): ReactNode {
+	const { screen, x, y, w, h } = placed;
+	const [boxes, setBoxes] = useState<readonly (Box | null)[]>([]);
+	const version = isBefore && screen.round === round ? (screen.earlier ?? screen.version) : screen.version;
+	const shown = comments.find(({ id }) => id === open);
+	const isPicked = held.data.picks.some(({ by, ...pick }) => by.key === people.me && pick.screen === screen.id);
+	const name = screen.option === undefined ? screen.title : `${screen.option} ${screen.title}`;
+
+	const hold = useCallback(
+		(handle: FrameHandle | null) => {
+			if (handle !== null) {
+				frames.current.set(screen.id, handle);
+			}
+		},
+		[frames, screen.id],
+	);
+
+	return (
+		<section
+			aria-label={name}
+			className={styles["screen"]}
+			data-screen={screen.id}
+			style={{ left: x, top: y, width: w, height: h }}
+		>
+			{isNamed ? (
+				<header className={styles["label"]}>
+					<span className={styles["name"]}>
+						{screen.option === undefined ? null : <strong>{screen.option}</strong>} {screen.title}
+					</span>
+					<Badge isBefore={isBefore} round={round} screen={screen} />
+					{screen.option === undefined || isSmall ? null : (
+						<PickPill held={held} people={people} screen={screen} />
+					)}
+				</header>
+			) : null}
+			<div
+				className={styles["paper"]}
+				data-chosen={shown !== undefined || draft !== undefined || (isSmall && isPicked) || undefined}
+			>
+				<ScreenFrame
+					held={held}
+					isOther={isOther}
+					onBoxes={setBoxes}
+					parts={comments.map(({ part }) => part)}
+					ref={hold}
+					screen={screen}
+					stage={stage}
+					title={name}
+					version={version}
+				/>
+				{isBusy ? <Changing comments={comments} people={people} /> : null}
+			</div>
+			{hover === undefined ? null : <Ring box={hover} isHint />}
+			{comments.map((comment, at) => (
+				<Pin
+					box={boxOf(comment, placed, boxes[at])}
+					comment={comment}
+					isOpen={comment.id === open}
+					key={comment.id}
+					number={mine.findIndex(({ id }) => id === comment.id) + 1}
+					onPress={() => {
+						onOpen(comment.id === open ? undefined : comment.id);
+					}}
+					people={people}
+				/>
+			))}
+			{shown === undefined ? null : (
+				<>
+					<Ring box={boxOf(shown, placed, boxes[comments.indexOf(shown)])} />
+					<Thread
+						box={boxOf(shown, placed, boxes[comments.indexOf(shown)])}
+						camera={camera}
+						comment={shown}
+						held={held}
+						isGone={shown.part.path !== "" && boxes[comments.indexOf(shown)] === null}
+						key={shown.id}
+						onClose={() => {
+							onOpen(undefined);
+						}}
+						people={people}
+						placed={placed}
+					/>
+				</>
+			)}
+			{draft === undefined ? null : (
+				<>
+					<Ring box={draft.box} />
+					<NewComment
+						camera={camera}
+						draft={draft}
+						held={held}
+						key={draft.part.path}
+						onAdded={onOpen}
+						onClose={() => {
+							onDraft(undefined);
+						}}
+						people={people}
+						placed={placed}
+					/>
+				</>
+			)}
+			{isSmall && screen.option !== undefined ? <PickButton held={held} people={people} screen={screen} /> : null}
+		</section>
+	);
+}
+
+function Badge({
+	screen,
+	round,
+	isBefore,
+}: {
+	readonly screen: Screen;
+	readonly round: number;
+	readonly isBefore: boolean;
+}): ReactNode {
+	const { t } = useMessages(messages);
+
+	if (round === 1 || isBefore || screen.round !== round) {
+		return null;
+	}
+
+	return <span className={styles["badge"]}>{t(isNew(screen, round) ? "isNew" : "changed")}</span>;
+}
+
+function isNew({ madeRound }: Screen, round: number): boolean {
+	return round > 1 && madeRound === round;
+}
+
+function Changing({ comments, people }: { readonly comments: readonly Comment[]; readonly people: People }): ReactNode {
+	const { t } = useMessages(messages);
+
+	const names = [
+		...new Set(
+			comments
+				.flatMap(({ said }) => said)
+				.filter(({ by }) => !by.agent)
+				.toSorted((a, b) => Number(b.by.key === people.me) - Number(a.by.key === people.me))
+				.map(({ by }) => (by.key === people.me ? t("you").toLowerCase() : by.name)),
+		),
+	];
+
+	const last = names.at(-1);
+	const all = last === undefined || names.length === 1 ? last : t("listed", names.slice(0, -1), last);
+
+	return (
+		<output className={styles["changing"]}>
+			<strong>{t("changing")}</strong>
+			{people.isShared && all !== undefined ? t("changingFor", all) : null}
+		</output>
+	);
+}
+
+function usePick(held: HeldMockup, screen: Screen, people: People) {
+	const action = useAction(held);
+	const on = held.data.picks.filter((pick) => pick.screen === screen.id).map(({ by }) => by);
+	const isMine = on.some(({ key }) => key === people.me);
+	const join = held.can.join;
+
+	return {
+		on,
+		isMine,
+		pick:
+			join === undefined
+				? undefined
+				: () =>
+						void action.overlap(async (context) =>
+							join.pick(
+								{ page: screen.page, section: screen.section, screen: isMine ? null : screen.id },
+								context,
+							),
+						),
+	};
+}
+
+function PickPill({
+	held,
+	screen,
+	people,
+}: {
+	readonly held: HeldMockup;
+	readonly screen: Screen;
+	readonly people: People;
+}): ReactNode {
+	const { t } = useMessages(messages);
+	const { on, isMine, pick } = usePick(held, screen, people);
+
+	if (pick === undefined && on.length === 0) {
+		return null;
+	}
+
+	return (
+		<button
+			aria-label={t("pickOption", screen.option ?? "")}
+			aria-pressed={isMine}
+			className={styles["pill"]}
+			data-quiet={(!people.isShared && on.length === 0) || undefined}
+			disabled={pick === undefined}
+			onClick={pick}
+			type="button"
+		>
+			{pick === undefined ? null : t("pick")}
+			{on.length === 0 ? null : (
+				<span className={styles["faces"]}>
+					{on.map((who) => (
+						<Face key={who.key} people={people} who={who} />
+					))}
+				</span>
+			)}
+		</button>
+	);
+}
+
+function PickButton({
+	held,
+	screen,
+	people,
+}: {
+	readonly held: HeldMockup;
+	readonly screen: Screen;
+	readonly people: People;
+}): ReactNode {
+	const { t } = useMessages(messages);
+	const { isMine, pick } = usePick(held, screen, people);
+
+	return pick === undefined ? null : (
+		<div className={styles["pickBelow"]}>
+			<Button
+				aria-pressed={isMine}
+				hierarchy={isMine ? "primary" : "secondary"}
+				iconStart={isMine ? <CheckIcon /> : undefined}
+				onClick={pick}
+			>
+				{isMine ? t("picked") : t("pickOption", screen.option ?? "")}
+			</Button>
+		</div>
+	);
+}
+
+function NewNote({
+	held,
+	page,
+	section,
+	onDone,
+}: {
+	readonly held: HeldMockup;
+	readonly page: string;
+	readonly section: string;
+	readonly onDone: () => void;
+}): ReactNode {
+	const action = useAction(held);
+
+	return (
+		<NoteText
+			onDone={(text) => {
+				const join = held.can.join;
+				onDone();
+
+				if (text !== "" && join !== undefined) {
+					void action.overlap(async (context) =>
+						join.note({ id: crypto.randomUUID(), page, section, text }, context),
+					);
+				}
+			}}
+		/>
+	);
+}
+
+/** The section nearest to the middle of what the person sees. */
+function nearest({ sections }: Placed, camera: Camera): PlacedSection | undefined {
+	const { y, h } = camera.area();
+	const middle = y + h / 2;
+
+	const far = (section: PlacedSection): number => {
+		const under = section.column.y + Math.max(section.column.h, ...section.screens.map((each) => each.h));
+
+		return middle < section.y ? section.y - middle : Math.max(0, middle - under);
+	};
+
+	return sections.toSorted((a, b) => far(a) - far(b))[0];
+}
+
+/** How many screens stand side by side in the tab. */
+function useColumns(frame: RefObject<HTMLElement | null>, isSmall: boolean): number {
+	const [columns, setColumns] = useState(2);
+
+	useEffect(() => {
+		const element = frame.current;
+
+		if (element === null || !isSmall) {
+			return undefined;
+		}
+
+		const watch = new ResizeObserver(() => {
+			setColumns(Math.max(1, Math.floor((element.clientWidth - 2 * SMALL_MARGIN) / SMALL_COLUMN)));
+		});
+
+		watch.observe(element);
+
+		return () => {
+			watch.disconnect();
+		};
+	}, [frame, isSmall]);
+
+	return columns;
+}
+
+interface Point {
+	readonly x: number;
+	readonly y: number;
+}
+
+/** Moves the canvas by pointer, wheel, touch and keys, and tells the others what this person does on it. */
+function useCanvas({
+	held,
+	people,
+	camera,
+	tab,
+	frame,
+	placed,
+	pageId,
+	canComment,
+	following,
+	comment,
+	hint,
+	onMoved,
+	onFollowed,
+	isSmall = false,
+}: CanvasProps & {
+	readonly frame: RefObject<HTMLDivElement | null>;
+	readonly placed: Placed;
+	readonly pageId: string;
+	readonly canComment: boolean;
+	readonly comment: (point: Point) => Promise<void>;
+	readonly hint: (point: Point | undefined) => Promise<void>;
+}): RefObject<HTMLDivElement | null> {
+	const world = useRef<HTMLDivElement>(null);
+	const action = useAction(held);
+
+	const tell = useEffectEvent((moving: Moving): void => {
+		const read = held.can.read;
+
+		if (people.isShared && !isSmall && read !== undefined) {
+			void action.overlap(async (context) => read.move({ tab, moving }, context));
+		}
+	});
+
+	const press = useEffectEvent((point: Point) => {
+		if (canComment) {
+			void hint(undefined);
+			void comment(camera.toWorld(point));
+		}
+	});
+
+	const point = useEffectEvent((at: Point | undefined) => {
+		if (canComment) {
+			void hint(at === undefined ? undefined : camera.toWorld(at));
+		}
+	});
+
+	const moved = useEffectEvent(() => {
+		onMoved?.();
+	});
+
+	const showAll = useEffectEvent(() => {
+		camera.fit(placed, isSmall ? SMALL_MARGIN : undefined);
+	});
+
+	useEffect(() => {
+		const element = frame.current;
+		const inner = world.current;
+
+		if (element === null || inner === null) {
+			return undefined;
+		}
+
+		const detach = camera.attach(element, inner);
+		const resized = new ResizeObserver(showAll);
+		resized.observe(element);
+
+		const undo = listenOn(element, camera, {
+			press,
+			moved,
+			point: throttled(CURSOR_MS, (at) => {
+				point(at);
+				tell(at === undefined ? { kind: "away" } : { kind: "cursor", page: pageId, ...camera.toWorld(at) });
+			}),
+		});
+
+		return () => {
+			undo();
+			resized.disconnect();
+			detach();
+			tell({ kind: "away" });
+		};
+	}, [camera, frame, pageId]);
+
+	useEffect(() => {
+		if (!people.isShared) {
+			return undefined;
+		}
+
+		const sees = (): void => {
+			tell({ kind: "sees", page: pageId, area: camera.area() });
+		};
+
+		sees();
+		const again = setInterval(sees, SEES_AGAIN_MS);
+		const unlisten = camera.listen(throttled(SEES_MS, sees));
+
+		return () => {
+			clearInterval(again);
+			unlisten();
+		};
+	}, [camera, pageId, people.isShared]);
+
+	useEvents(held.can.read?.motion, ({ value: { key, moving } }) => {
+		if (key === following && moving.kind === "sees") {
+			if (moving.page === pageId) {
+				camera.show(moving.area);
+			} else {
+				onFollowed?.(moving.page);
+			}
+		}
+	});
+
+	return world;
+}
+
+function listenOn(
+	element: HTMLElement,
+	camera: Camera,
+	on: {
+		readonly press: (point: Point) => void;
+		readonly point: (point: Point | undefined) => void;
+		readonly moved: () => void;
+	},
+): () => void {
+	const pointers = new Map<number, Point>();
+	let started: Point | undefined;
+	let isDragging = false;
+
+	const at = (event: { readonly clientX: number; readonly clientY: number }): Point => {
+		const { left, top } = element.getBoundingClientRect();
+
+		return { x: event.clientX - left, y: event.clientY - top };
+	};
+
+	const isOwn = (target: EventTarget | null): boolean =>
+		target instanceof Element && target.closest("button, fieldset, textarea, input, [role=note]") !== null;
+
+	const down = (event: globalThis.PointerEvent): void => {
+		if (isOwn(event.target) || event.button > 1) {
+			return;
+		}
+
+		element.setPointerCapture(event.pointerId);
+		pointers.set(event.pointerId, at(event));
+		started = pointers.size === 1 ? at(event) : undefined;
+	};
+
+	const move = (event: globalThis.PointerEvent): void => {
+		const now = at(event);
+		const before = pointers.get(event.pointerId);
+
+		if (before === undefined) {
+			on.point(isOwn(event.target) ? undefined : now);
+
+			return;
+		}
+
+		const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
+
+		if (other !== undefined) {
+			const middle = { x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 };
+			camera.pan((now.x - before.x) / 2, (now.y - before.y) / 2);
+			camera.zoom(distance(now, other) / Math.max(1, distance(before, other)), middle);
+			isDragging = true;
+			on.moved();
+		} else if (isDragging || (started !== undefined && distance(started, now) > DRAGGED)) {
+			const from = isDragging ? before : (started ?? before);
+			camera.pan(now.x - from.x, now.y - from.y);
+			isDragging = true;
+			element.dataset["dragging"] = "";
+			on.moved();
+		}
+
+		if (isDragging || started === undefined) {
+			pointers.set(event.pointerId, now);
+		}
+	};
+
+	const up = (event: globalThis.PointerEvent): void => {
+		if (!pointers.delete(event.pointerId) || pointers.size > 0) {
+			return;
+		}
+
+		if (!isDragging && event.type === "pointerup" && event.button === 0) {
+			on.press(at(event));
+		}
+
+		isDragging = false;
+		delete element.dataset["dragging"];
+	};
+
+	const wheel = (event: WheelEvent): void => {
+		event.preventDefault();
+		const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+
+		if (event.ctrlKey || event.metaKey) {
+			camera.zoom(Math.exp((-event.deltaY * lines) / WHEEL_ZOOM), at(event));
+		} else {
+			const isSideways = event.shiftKey && event.deltaX === 0;
+			camera.pan(-(isSideways ? event.deltaY : event.deltaX) * lines, isSideways ? 0 : -event.deltaY * lines);
+		}
+
+		on.moved();
+	};
+
+	const key = (event: KeyboardEvent): void => {
+		const by = { ArrowLeft: [ARROW, 0], ArrowRight: [-ARROW, 0], ArrowUp: [0, ARROW], ArrowDown: [0, -ARROW] }[
+			event.key
+		];
+
+		if (event.target === element && by !== undefined) {
+			event.preventDefault();
+			camera.pan(by[0] ?? 0, by[1] ?? 0);
+			on.moved();
+		}
+	};
+
+	const leave = (): void => {
+		on.point(undefined);
+	};
+
+	const undo = new AbortController();
+	const { signal } = undo;
+	element.addEventListener("pointerdown", down, { signal });
+	element.addEventListener("pointermove", move, { signal });
+	element.addEventListener("pointerup", up, { signal });
+	element.addEventListener("pointercancel", up, { signal });
+	element.addEventListener("pointerleave", leave, { signal });
+	element.addEventListener("wheel", wheel, { signal, passive: false });
+	element.addEventListener("keydown", key, { signal });
+
+	return () => {
+		undo.abort();
+	};
+}
+
+function distance(a: Point, b: Point): number {
+	return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+/** Calls at most once in `ms`, and always with the last. */
+function throttled<A extends readonly unknown[]>(ms: number, call: (...args: A) => void): (...args: A) => void {
+	let isDue = false;
+	let last: A;
+
+	return (...args) => {
+		last = args;
+
+		if (!isDue) {
+			isDue = true;
+
+			setTimeout(() => {
+				isDue = false;
+				call(...last);
+			}, ms);
+		}
+	};
+}

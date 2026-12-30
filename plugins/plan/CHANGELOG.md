@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Plan templates: review a big change, simplify a folder, or make the same change in many files. An agent follows one
+  without writing a script, and stops where I choose.
+- A finished plan can be saved as a template, for everyone in this Pi.
 - An agent's script can run a plan: subagents do a step's parts, four at a time, and the plan shows who is at work, what
   failed and the script itself.
 - A script can wait at a step of mine until I go on or send the work back with what should change.

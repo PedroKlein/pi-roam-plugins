@@ -34,8 +34,13 @@ import { Box, type BoxId, FIRST_MAKING, type Now } from "../contract.ts";
 import { sandboxesPlugin } from "../plugin.ts";
 import { besideOf, insideOf, WORK } from "./docker.ts";
 import { emptyEnv } from "./empty-env.ts";
+import { commandHere } from "./engine.ts";
+import type { RunnerHub } from "./hub.ts";
 import { filesOf, UPLOADS } from "./inside.ts";
 import { Boxes, type Kept } from "./kept.ts";
+import type { Relay } from "./relay.ts";
+import { HELD_MS } from "./runner/link.ts";
+import { RunnerNames } from "./runners.ts";
 import { checkThisDevice } from "./this-device.ts";
 
 const Home = sandboxesPlugin.thingValue(Box, "home", {
@@ -50,7 +55,7 @@ const HomeOf = sandboxesPlugin.local("home-of", {
 	members: { session: str<SessionId>() },
 });
 
-export function serveBox(host: FacetHost<PiRoamPrincipal>): void {
+export function serveBox(host: FacetHost<PiRoamPrincipal>, hub: RunnerHub, relay: Relay): void {
 	thingServer(host, Box, {
 		values: [Home],
 		making: async ({ thing, workspace }, ctx) => {
@@ -59,18 +64,27 @@ export function serveBox(host: FacetHost<PiRoamPrincipal>): void {
 		implement: ({ thing, workspace, caller, self }) => {
 			const session = sessionOf(workspace);
 			const boxes = self.get(Boxes, {});
+			const runners = self.get(RunnerNames, {});
 
 			return {
 				status: machineStatus(self, thing),
 				now: () =>
-					self.derive([boxes.kept.at(session), boxes.running], ([box, running]) => ({
-						name: box.name,
-						making: box.making,
-						state: stateOf(box, running.includes(session)),
-						problem: box.problem,
-						source: box.source,
-						branch: box.branch,
-					})),
+					self.derive([boxes.kept.at(session), boxes.running, runners.list], ([box, running, all]) => {
+						const runner = all.find(({ name }) => name === box.making.runner);
+						const isAway = box.making.runner !== "" && runner?.isConnected !== true;
+
+						return {
+							name: box.name,
+							making: box.making,
+							state: isAway ? "away" : stateOf(box, running.includes(session)),
+							problem: isAway ? "" : box.problem,
+							source: box.source,
+							branch: box.branch,
+							seenAt: runner?.seenAt ?? 0,
+							backBy: (runner?.seenAt ?? 0) + HELD_MS,
+						};
+					}),
+				parts: () => self.derive([boxes.parts], ([all]) => all.find((one) => one.session === session)?.all ?? []),
 				look: async (_args, ctx) => boxes.look({ session }, ctx).catch(inWords),
 				bringBack: async (_args, ctx) => {
 					if ((await boxes.kept.get(session, ctx))?.making.anyone !== true) {
@@ -88,7 +102,18 @@ export function serveBox(host: FacetHost<PiRoamPrincipal>): void {
 						await reconnectMachine(thing, ctx);
 					}
 
-					return { inside: [...(await insideOf({ pi: await (await ctx.get(Things, {})).pi({}, ctx), session }))] };
+					const { runner } = (await boxes.kept.get(session, ctx))?.making ?? FIRST_MAKING;
+					const pi = await (await ctx.get(Things, {})).pi({}, ctx);
+					const engine = hub.engineOf(runner);
+					const inside = insideOf({ engine, pi, session });
+
+					return runner === ""
+						? { inside: [...(await commandHere(inside))] }
+						: {
+								relay: relay.ticketFor(session, async (token, events) =>
+									hub.open(runner, inside, token, events),
+								),
+							};
 				},
 			};
 		},
@@ -118,7 +143,7 @@ export function serveBox(host: FacetHost<PiRoamPrincipal>): void {
 					const pi = await (await ctx.get(Things, {})).pi({}, ctx);
 
 					return {
-						name: { pi, session: session.value },
+						name: { engine: hub.engineOf(kept?.making.runner ?? ""), pi, session: session.value },
 						making: kept?.making ?? FIRST_MAKING,
 						filled: kept?.filled === true,
 					};
@@ -128,27 +153,34 @@ export function serveBox(host: FacetHost<PiRoamPrincipal>): void {
 					return { host: unmade(machine), close: () => undefined };
 				}
 
-				const session = name.session;
+				const { engine, session } = name;
 
 				const isRunning = async (): Promise<boolean> =>
 					asServer(async (ctx) => (await ctx.get(Boxes, {})).running.value.includes(session));
 
-				const files = new Connection({ command: async () => besideOf(name, making) });
+				const files = new Connection(engine.reaching(async () => besideOf(name, making)));
 
-				const box = new Connection({
-					command: async () => {
+				const box = new Connection(
+					engine.reaching(async () => {
 						if (!(await isRunning())) {
 							throw new Error("The sandbox is stopped. A message to the agent starts it.");
 						}
 
 						return insideOf(name);
-					},
-				});
+					}),
+				);
 
 				try {
 					await files.info(context.abortSignal);
 				} catch (error) {
 					void files.close();
+
+					if (engine.runner !== "") {
+						void hub
+							.back(engine.runner)
+							.then(async () => asServer(async (ctx) => reconnectMachine(machine, ctx)));
+					}
+
 					throw error;
 				}
 

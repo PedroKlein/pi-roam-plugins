@@ -4,6 +4,7 @@ import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { CommandLine, type Followed, Printed } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
+import { blockOf } from "./block.ts";
 import { CUT_OFF, commandRuns } from "./command-run.ts";
 
 /** More than can run at the same time. */
@@ -107,6 +108,6 @@ export function serveCommands(host: FacetHost<PiRoamPrincipal>): void {
 const followed = ({ state, note, text }: Printed): Followed => ({
 	state: state === "none" ? "running" : state,
 	note,
-	...(text === note ? {} : { report: text }),
+	...(text === note ? {} : { report: blockOf(text) }),
 	cost: 0,
 });

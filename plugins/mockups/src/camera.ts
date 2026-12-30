@@ -1,0 +1,151 @@
+// Where a canvas looks: moved straight on the element, so a pan draws nothing again; only what follows the zoom does.
+import { useSyncExternalStore } from "react";
+import type { Area } from "../contract.ts";
+
+const NEAREST = 3;
+const FARTHEST = 0.04;
+const HOME = { left: 34, top: 28, right: 34, bottom: 96 } as const;
+/** The first look shows everything, but never so small that no heading can be read. */
+const FIRST_FARTHEST = 0.16;
+
+/** The canvas's corner on the screen, and how large its units are drawn. */
+interface View {
+	readonly x: number;
+	readonly y: number;
+	readonly k: number;
+}
+
+interface Point {
+	readonly x: number;
+	readonly y: number;
+}
+
+interface Size {
+	readonly w: number;
+	readonly h: number;
+}
+
+/** A canvas's view, drawn on `world`. */
+export interface Camera {
+	readonly now: () => View;
+	/** Holds the elements: the window onto the canvas, and what is moved in it. */
+	readonly attach: (frame: HTMLElement, world: HTMLElement) => () => void;
+	readonly size: () => Size;
+	readonly pan: (dx: number, dy: number) => void;
+	readonly zoom: (factor: number, at?: Point) => void;
+	/** Shows a canvas of this size, or its whole width with this `margin` however long it is, until someone moves it. */
+	readonly fit: (content: Size, margin?: number) => void;
+	/** Shows everything again after someone moved it. */
+	readonly showAll: () => void;
+	readonly show: (area: Area) => void;
+	readonly area: () => Area;
+	/** A point of the window in the canvas's units. */
+	readonly toWorld: (point: Point) => Point;
+	readonly listen: (hear: () => void) => () => void;
+}
+
+export function createCamera(): Camera {
+	const listeners = new Set<() => void>();
+	let view: View = { x: HOME.left, y: HOME.top, k: 1 };
+	let frame: HTMLElement | undefined;
+	let world: HTMLElement | undefined;
+	let isMoved = false;
+	let everything: { readonly content: Size; readonly margin: number | undefined } | undefined;
+
+	const draw = (): void => {
+		if (world !== undefined) {
+			world.style.transform = `translate(${String(view.x)}px, ${String(view.y)}px) scale(${String(view.k)})`;
+			world.style.setProperty("--k", String(view.k));
+		}
+	};
+
+	const set = (next: View): void => {
+		view = next;
+		draw();
+
+		for (const hear of listeners) {
+			hear();
+		}
+	};
+
+	const size = () => ({ w: frame?.clientWidth ?? 0, h: frame?.clientHeight ?? 0 });
+
+	const fitted = (farthest: number): void => {
+		const { w, h } = size();
+
+		if (everything === undefined || w === 0 || everything.content.w === 0) {
+			return;
+		}
+
+		const { content, margin } = everything;
+
+		if (margin === undefined) {
+			const { left, top, right, bottom } = HOME;
+			const whole = Math.min(1, (w - left - right) / content.w, (h - top - bottom) / content.h);
+			set({ x: left, y: top, k: Math.max(farthest, whole) });
+		} else {
+			set({ x: margin, y: margin, k: (w - 2 * margin) / content.w });
+		}
+	};
+
+	return {
+		now: () => view,
+		size,
+		attach: (inFrame, inWorld) => {
+			frame = inFrame;
+			world = inWorld;
+			draw();
+
+			return () => {
+				frame = undefined;
+				world = undefined;
+			};
+		},
+		pan: (dx, dy) => {
+			isMoved = true;
+			set({ ...view, x: view.x + dx, y: view.y + dy });
+		},
+		zoom: (factor, at) => {
+			const { w, h } = size();
+			const { x, y } = at ?? { x: w / 2, y: h / 2 };
+			const k = Math.min(NEAREST, Math.max(FARTHEST, view.k * factor));
+			isMoved = true;
+			set({ k, x: x - ((x - view.x) * k) / view.k, y: y - ((y - view.y) * k) / view.k });
+		},
+		fit: (content, margin) => {
+			everything = { content, margin };
+
+			if (!isMoved) {
+				fitted(FIRST_FARTHEST);
+			}
+		},
+		showAll: () => {
+			isMoved = false;
+			fitted(FARTHEST);
+		},
+		show: (area) => {
+			const { w, h } = size();
+			const k = Math.min(NEAREST, Math.max(FARTHEST, Math.min(w / area.w, h / area.h)));
+			isMoved = true;
+			set({ k, x: w / 2 - (area.x + area.w / 2) * k, y: h / 2 - (area.y + area.h / 2) * k });
+		},
+		area: () => {
+			const { w, h } = size();
+
+			return { x: -view.x / view.k, y: -view.y / view.k, w: w / view.k, h: h / view.k };
+		},
+		toWorld: ({ x, y }) => ({ x: (x - view.x) / view.k, y: (y - view.y) / view.k }),
+		listen: (hear) => {
+			listeners.add(hear);
+
+			return () => {
+				listeners.delete(hear);
+			};
+		},
+	};
+}
+
+/** How large the canvas is drawn, for what follows it. */
+export function useZoom({ listen, now }: Camera): number {
+	return useSyncExternalStore(listen, () => now().k);
+}

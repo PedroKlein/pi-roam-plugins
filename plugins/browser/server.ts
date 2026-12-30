@@ -18,6 +18,7 @@ import {
 	type Host,
 	type PiRoamPrincipal,
 	type Reference,
+	type RequestId,
 	SessionId,
 	type Watchable,
 } from "@earendil-works/pi-roam/v1";
@@ -28,6 +29,8 @@ import {
 	givesTo,
 	Http,
 	OneThing,
+	People,
+	RequestOutcomeOf,
 	ServerRuntime,
 	SessionAccess,
 	serveRequestTypes,
@@ -36,10 +39,11 @@ import {
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { BrowserView, HandOff, PageOpener, SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
+import { BrowserView, CopySignIns, HandOff, PageOpener, SWITCHES, ToolsKind, VIEW_PATH } from "./contract.ts";
 import { browserPlugin } from "./plugin.ts";
-import { actIn, resize } from "./src/acting.ts";
-import { type BrowserOwner, browserName } from "./src/agent-browser.ts";
+import { actIn, addCookies, appOf, resize } from "./src/acting.ts";
+import { type BrowserOwner, browserName, type Launch } from "./src/agent-browser.ts";
+import { ChosenApp, serveBrowserApp } from "./src/browser-app.ts";
 import {
 	addStep,
 	answerAsker,
@@ -56,13 +60,14 @@ import {
 import { answerDialog, isRunning } from "./src/local-browser.ts";
 import { shownToViewers, signInsOf } from "./src/session-switches.ts";
 import { CLOSE_GONE, type PageSocket, relay } from "./src/stream.ts";
+import { cookiesFor } from "./src/their-browser.ts";
 
 // Version 2 added the tab switch, version 3 the dialog switch, version 4 the hand-off switch, version 5 the
-// switches to inspect and to use more of a page, version 6 `signout`, version 7 `viewers`: a stored list of switches off keeps
-// the ones still known.
+// switches to inspect and to use more of a page, version 6 `signout`, version 7 `viewers`, version 8 `signins`: a stored list
+// of switches off keeps the ones still known.
 const ToolSwitches = browserPlugin.thingValue(ToolsKind, "switches", {
 	...switchesValue(SWITCHES),
-	version: 7,
+	version: 8,
 	migrate: (old) =>
 		Array.isArray(old)
 			? old.filter(
@@ -76,10 +81,11 @@ const HIDDEN_CHECK_MS = 5000;
 
 export default defineFacet((host, self) => {
 	serveToolSwitches(host, ToolsKind, SWITCHES, ToolSwitches);
-	serveRequestTypes(self, [HandOff]);
+	serveRequestTypes(self, [HandOff, CopySignIns]);
 	serveView(host);
 	servePageOpener(host);
 	serveViewSocket(host);
+	serveBrowserApp(host);
 });
 
 function serveView(host: FacetHost<PiRoamPrincipal>): void {
@@ -93,6 +99,8 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 			const signIns = self.get(SignIns, {});
 			const runtime = self.registry(ServerRuntime);
 			const browser = self.writable(browserState(name));
+			const chosen = self.get(ChosenApp, {});
+			const launch = async (ctx: Ctx<PiRoamPrincipal>) => launchOf(session, name, chosen.path.value, ctx);
 
 			self.open(
 				async () =>
@@ -190,7 +198,11 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 						throw forbidden("browser: take control first");
 					}
 
-					await actIn(name, act, await signInsOf(session, ctx));
+					await actIn(name, act, {
+						...(await launch(ctx)),
+						// The window is a browser started anew.
+						...(act.action === "window" ? { app: chosen.path.value } : {}),
+					});
 
 					return null;
 				},
@@ -214,7 +226,26 @@ function serveView(host: FacetHost<PiRoamPrincipal>): void {
 				free: async (_args, ctx) => {
 					await untilFree(name, ctx.abortSignal);
 
-					return { size: browserState(name).size, signIns: await signInsOf(session, ctx) };
+					return { size: browserState(name).size, ...(await launch(ctx)) };
+				},
+				owner: async (_args, ctx) => {
+					const { person } = await (await ctx.get(People, {})).owner({}, ctx);
+
+					return { person };
+				},
+				copySignIns: async ({ request, sites }, ctx) => {
+					if (ctx.principal?.kind !== "worker") {
+						throw forbidden("browser: only the agents' task copies sign-ins");
+					}
+
+					if (!(await ownerAllowed(request as RequestId, ctx))) {
+						throw forbidden("browser: the device's owner didn't allow copying their sign-ins");
+					}
+
+					const { from, cookies } = await cookiesFor(sites);
+					const copied = await addCookies(name, cookies, await launch(ctx));
+
+					return { copied, from };
 				},
 				did: async (step, ctx) => {
 					if (ctx.principal?.kind !== "worker") {
@@ -251,6 +282,7 @@ function servePageOpener(host: FacetHost<PiRoamPrincipal>): void {
 			const name = browserName({ session, conversation });
 			const things = self.get(Things, {});
 			const device = self.get(OneThing, { kind: ThisDevice.name });
+			const chosen = self.get(ChosenApp, {});
 
 			return {
 				open: async ({ url }, ctx) => {
@@ -267,13 +299,34 @@ function servePageOpener(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					drive(name, { person: person.person, name: person.name });
-					await actIn(name, { action: "open", url }, await signInsOf(session, ctx));
+					await actIn(name, { action: "open", url }, await launchOf(session, name, chosen.path.value, ctx));
 
 					return null;
 				},
 			};
 		},
 		{ admit: admitPresent },
+	);
+}
+
+/** How browser `browser` of session `session` starts: with its sign-ins, in the app `chosen` when it started. */
+async function launchOf(
+	session: SessionId,
+	browser: string,
+	chosen: string | null,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<Launch> {
+	return { signIns: await signInsOf(session, ctx), app: await appOf(browser, chosen) };
+}
+
+/** Whether This device's owner said yes to `request`. */
+async function ownerAllowed(request: RequestId, ctx: Ctx<PiRoamPrincipal>): Promise<boolean> {
+	const outcome = (await ctx.get(RequestOutcomeOf, { request })).outcome.value;
+	const { person: owner } = await (await ctx.get(People, {})).owner({}, ctx);
+
+	return (
+		outcome.kind === "resolved" &&
+		outcome.answers.some(({ person, answer }) => person === owner && (answer as { allow?: unknown }).allow === true)
 	);
 }
 

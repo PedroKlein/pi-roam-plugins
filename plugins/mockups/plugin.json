@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.mockups",
+	"version": "0.1.0",
+	"title": "Mockups",
+	"description": "Screens the agent draws before building them, on a canvas you look at together: comment on any part, pick between options, leave notes, and press through them. They follow your design system, and what was built is checked against them.",
+	"requires": ["pi.coding", "pi.sessions", "pi.transcript"]
+}

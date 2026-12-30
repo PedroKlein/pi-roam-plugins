@@ -121,6 +121,21 @@ it("starts no browser by itself, and says when the browser closed", { skip: PAGE
 	);
 });
 
+it("doesn't start a browser again that closed while the pane looked at it", { skip: PAGE_SKIP }, async () => {
+	await using at = await browsing([]);
+	const { browser, look, openPane } = at;
+	await openPane();
+	await browser.wait(`document.querySelector("[data-browser-empty=none]")`);
+
+	for (const looked of [0, 100, 200, 300, 400]) {
+		look("open", "data:text/html,<title>Shop</title>");
+		await new Promise((resolve) => setTimeout(resolve, looked));
+		look("close");
+		await new Promise((resolve) => setTimeout(resolve, 2500));
+		assert.equal(look("stream", "status")["connected"], false);
+	}
+});
+
 it("says how to install agent-browser when it is missing", { skip: BROWSER_SKIP }, async () => {
 	const folder = await mkdtemp(join(tmpdir(), "no-agent-browser-"));
 	const shell = join(folder, "shell");

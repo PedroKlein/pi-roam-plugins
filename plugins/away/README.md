@@ -38,6 +38,8 @@ crossed out while no alert can come. It opens:
   runs over a minute. Several within a few seconds come as one alert, which opens the first you haven't read.
 
 Nothing alerts for what you are looking at in a focused window. A session left on screen behind another app does alert.
+During a focus in [ADHD](../adhd/README.md#focus-on-one-thing) only the sessions in that focus alert,
+and during its breaks none do.
 An alert goes away by itself once you look at the session or the request is settled, wherever you did it. It works with
 no page open.
 

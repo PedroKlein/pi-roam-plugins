@@ -1,13 +1,5 @@
 import type { ReactNode } from "react";
 
-export function PlayIcon(): ReactNode {
-	return (
-		<svg aria-hidden="true" fill="currentColor" height="34" viewBox="0 0 24 24" width="34">
-			<path d="M8 5v14l11-7z" />
-		</svg>
-	);
-}
-
 export function DashIcon(): ReactNode {
 	return (
 		<svg

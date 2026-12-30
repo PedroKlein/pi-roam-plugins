@@ -10,6 +10,7 @@ import { adhdPlugin } from "../plugin.ts";
 import styles from "./desk.module.css";
 import { useDesk } from "./desk-here.ts";
 import { DeskModalRoute, DeskPage } from "./desk-page.tsx";
+import { FocusRow } from "./focus.tsx";
 import paper from "./notes.module.css";
 import { textOf } from "./parts.ts";
 
@@ -19,10 +20,15 @@ const OpenDesk: Command = {
 	icon: TaskAltIcon,
 };
 
-/** Puts the Desk on the page, with its row and its command. */
+/** Puts the Desk on the page, with its row and its command, and the row of Focus. */
 export function deskOverPage(self: FacetSelf): void {
 	modalRouteView(self, { id: DeskModalRoute, component: DeskPage });
-	self.contribute(CodingRailSections, [{ slot: "header", part: adhdPlugin.id("desk"), order: 3, component: DeskRow }]);
+
+	self.contribute(CodingRailSections, [
+		{ slot: "header", part: adhdPlugin.id("desk"), order: 3, component: DeskRow },
+		{ slot: "header", part: adhdPlugin.id("focus"), order: 4, component: FocusRow },
+	]);
+
 	command(self, OpenDesk);
 	pageHold(self, DeskCommand);
 }

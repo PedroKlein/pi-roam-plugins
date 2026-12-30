@@ -1,6 +1,6 @@
 // A session open in a browser, for the plugin's page tests.
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, sessionOf } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, type SessionId, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -22,8 +22,15 @@ export const ANSWER = "They go to Postgres, in a table with an expiry.";
 export const SECOND = "Index the expiry column first.";
 export const MAIN_BOX = '[contenteditable="true"]:not([data-side-chat] *)';
 
-/** A person at a session whose agent has said `first`, as every conversation there does; SECOND comes next. */
-export async function chatting(viewport: Viewport, first = ANSWER): Promise<OpenedPage> {
+export interface Chatting extends OpenedPage {
+	readonly home: WorkspaceId;
+	readonly session: SessionId;
+	/** Opens a session in the same place. */
+	readonly goTo: (session: SessionId) => Promise<void>;
+}
+
+/** A person at a session whose agent has said `first`, as every conversation there does; `second` and SECOND come next. */
+export async function chatting(viewport: Viewport, first = ANSWER, second = SECOND): Promise<Chatting> {
 	const opened = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport }, context);
 	const { browser, server } = opened;
 	const by = { kind: "person", person: opened.as.person } as const;
@@ -38,7 +45,7 @@ export async function chatting(viewport: Viewport, first = ANSWER): Promise<Open
 
 	const provider = await testModelProvider(
 		server,
-		{ workspace: home, by: opened.as, script: [first, SECOND], name: "Demo" },
+		{ workspace: home, by: opened.as, script: [first, second, SECOND], name: "Demo" },
 		context,
 	);
 
@@ -52,7 +59,9 @@ export async function chatting(viewport: Viewport, first = ANSWER): Promise<Open
 		return sessionOf((await makeWorkspace(things, SessionWorkspace, at, ctx)).workspace);
 	}, context);
 
-	await opened.open(targetPath([pi, home, session], { kind: "workspace", workspace: session }));
+	const goTo = async (to: SessionId) => opened.open(targetPath([pi, home, to], { kind: "workspace", workspace: to }));
+
+	await goTo(session);
 	await browser.type(MAIN_BOX, "Where do login sessions go?");
 	await browser.click('button[aria-label="Send"]');
 
@@ -60,5 +69,5 @@ export async function chatting(viewport: Viewport, first = ANSWER): Promise<Open
 		`document.querySelector("[data-transcript-answer]")?.innerText.includes(${JSON.stringify(first.split("\n")[0])})`,
 	);
 
-	return opened;
+	return { ...opened, home, session, goTo };
 }

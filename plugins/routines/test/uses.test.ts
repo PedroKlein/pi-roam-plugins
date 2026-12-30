@@ -200,7 +200,7 @@ it("puts what came out in the Inbox of the person it runs as, when there is some
 			name: "Release check",
 			state: "done",
 			note: "Start with 41.",
-			report: "Two wait.\nStart with 41.",
+			report: "```\nTwo wait.\nStart with 41.\n```",
 			values: [{ label: "Repository", value: "acme/shop" }],
 			session: null,
 			workedMs: 0,

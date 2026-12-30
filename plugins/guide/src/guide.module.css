@@ -118,7 +118,8 @@
 	block-size: 16px;
 }
 
-.plugin:is([data-standing="needsKey"], [data-standing="notSetUp"]) .standing {
+.plugin:not([data-standing="on"], [data-standing="off"], [data-standing="missing"]) .standing,
+.setup:not([data-standing="on"]) .standing {
 	color: var(--semantic-color-text-on-secondary-fill-warning);
 }
 
@@ -194,21 +195,16 @@
 	inline-size: 100%;
 }
 
-.play {
-	position: absolute;
-	inset: 0;
-	display: grid;
-	place-items: center;
+/* Only the card and what it marks: the whole picture is too small to read here. */
+.poster .picture {
+	aspect-ratio: 820 / 500;
 }
 
-.playMark {
-	display: grid;
-	place-items: center;
-	inline-size: 76px;
-	block-size: 76px;
-	border-radius: 50%;
-	background: var(--semantic-color-background-fill-primary);
-	color: var(--semantic-color-text-on-primary-fill);
+.poster .picture img {
+	inline-size: 175.6%;
+	max-inline-size: none;
+	margin-block-start: -7.3%;
+	margin-inline-start: -57.3%;
 }
 
 .chapters {
@@ -222,13 +218,20 @@
 .chapters ol {
 	display: flex;
 	flex-direction: column;
-	gap: 14px;
+	gap: 10px;
 	margin: 0;
-	padding-inline-start: 20px;
+	padding: 0;
+	list-style: none;
 }
 
-.chapters :is(strong, span) {
-	display: block;
+.chapters li {
+	display: flex;
+	gap: 12px;
+}
+
+.chapters strong {
+	flex: none;
+	inline-size: 78px;
 }
 
 .rest {
@@ -293,6 +296,241 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 12px;
+}
+
+.rest > .quiet {
+	margin-block: 4px 14px;
+}
+
+.setup {
+	display: grid;
+	grid-template-columns: 130px minmax(0, 1fr) 160px 80px;
+	align-items: center;
+	gap: 16px;
+	min-block-size: 58px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.setup p,
+.steps p {
+	color: var(--semantic-color-text-secondary);
+}
+
+.setup a:not([class]) {
+	color: inherit;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.setup .setupGo {
+	justify-self: end;
+	color: var(--semantic-color-text-information);
+}
+
+.setup:not([data-standing="on"]) .standing {
+	font-weight: 600;
+}
+
+.steps {
+	max-inline-size: 860px;
+	margin: 0 0 24px;
+	padding: 0;
+	list-style: none;
+	border-block-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+.steps > li {
+	display: flex;
+	gap: 16px;
+	padding-block: 18px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.steps p {
+	max-inline-size: 620px;
+	overflow-wrap: anywhere;
+}
+
+.stepMark {
+	box-sizing: border-box;
+	display: grid;
+	flex: none;
+	place-items: center;
+	inline-size: 28px;
+	block-size: 28px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 50%;
+	color: var(--semantic-color-text-secondary);
+	font-weight: 600;
+}
+
+.steps [data-done="true"] > .stepMark {
+	border-color: transparent;
+	background: var(--semantic-color-background-fill-secondary-information);
+	color: var(--semantic-color-text-information);
+}
+
+.steps [data-now="true"] > .stepMark {
+	border-color: transparent;
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+
+.detail .steps h2 {
+	margin: 0;
+}
+
+.stepAction {
+	margin-block-start: 12px;
+}
+
+.names {
+	max-inline-size: 620px;
+	margin: 0;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 4px;
+}
+
+.names > div {
+	display: flex;
+	gap: 16px;
+	padding: 10px 14px;
+}
+
+.names > div + div {
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.names dt {
+	min-inline-size: 90px;
+	font-weight: 600;
+}
+
+.names dd {
+	margin: 0;
+}
+
+.detail .hint {
+	max-inline-size: 640px;
+	margin-block-start: 12px;
+}
+
+.about {
+	margin-block-start: 28px;
+}
+
+.about summary {
+	color: var(--semantic-color-text-information);
+	cursor: pointer;
+}
+
+.moreEnd {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-block-start: 24px;
+}
+
+.tour {
+	box-sizing: border-box;
+	margin-block-end: 10px;
+	padding: 12px 16px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 4px;
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.tour :is(h2, p) {
+	margin: 0;
+}
+
+.tour h2 {
+	margin-block-start: 10px;
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.tour p {
+	margin-block-start: 3px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.chips button {
+	padding: 2px 9px;
+	border: 0;
+	border-radius: 3px;
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	color: var(--semantic-color-text-secondary);
+	font: inherit;
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.chips button[data-seen="true"] {
+	background: var(--semantic-color-background-fill-secondary-information);
+	color: inherit;
+}
+
+.chips button[aria-current="step"] {
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+	font-weight: 600;
+}
+
+.tourEnd {
+	display: flex;
+	justify-content: flex-end;
+	gap: 4px;
+	margin-block-start: 8px;
+}
+
+.ring {
+	position: fixed;
+	z-index: 2000;
+	box-sizing: border-box;
+	border: 3px solid var(--semantic-color-background-fill-primary);
+	border-radius: 7px;
+	font: var(--semantic-typography-ui-primary);
+	pointer-events: none;
+}
+
+.ringLabel {
+	position: absolute;
+	inset-block-end: calc(100% + 6px);
+	inset-inline-end: -3px;
+	padding: 4px 10px;
+	border-radius: 3px;
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+	font-size: 14px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.ring[data-side="below"] .ringLabel {
+	inset-block: calc(100% + 6px) auto;
+}
+
+.ring[data-side="left"] .ringLabel {
+	inset-block: calc(50% - 14px) auto;
+	inset-inline-end: calc(100% + 8px);
+}
+
+.ring[data-side="right"] .ringLabel {
+	inset-block: calc(50% - 14px) auto;
+	inset-inline: calc(100% + 8px) auto;
 }
 
 .detail .picture {
@@ -454,9 +692,7 @@
 		font-size: inherit;
 	}
 
-	.chapters ol,
-	.play,
-	.onWide {
+	.chapters ol {
 		display: none;
 	}
 
@@ -470,5 +706,15 @@
 
 	.detail .problem {
 		font-size: 26px;
+	}
+
+	.setup {
+		grid-template-columns: minmax(0, 1fr) auto;
+		padding-block: 10px;
+	}
+
+	.setup p,
+	.setup .setupGo {
+		display: none;
 	}
 }

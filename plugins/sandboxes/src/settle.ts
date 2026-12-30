@@ -31,7 +31,7 @@ import { Box, type BoxId, Sandbox, type SandboxId } from "../contract.ts";
 import { sandboxesPlugin } from "../plugin.ts";
 import { Boxes } from "./kept.ts";
 import { isNowhere } from "./sandbox.ts";
-import { thisDevice } from "./this-device.ts";
+import { mayUseThisDevice, thisDevice } from "./this-device.ts";
 
 /**
  * How long a session waits for its box before it starts without it. Then it has the instructions of the code from its
@@ -107,8 +107,10 @@ async function settle(session: SessionId, ready: (box: BoxId) => Promise<void>, 
 	}
 
 	const sandbox = await ctx.get(Sandbox.contract, { workspace, thing: at.machine as string as SandboxId });
-	const making = must(withTicks(sandbox, "see")).making.value;
+	const given = must(withTicks(sandbox, "see")).making.value;
 	const source = isNowhere(at.folder) ? "" : at.folder;
+	const copies = given.copies && (source === "" || given.anyone || (await mayUseThisDevice(workspace, ctx)));
+	const making = { ...given, copies };
 
 	const boxes = await ctx.get(Boxes, {});
 	const folder = await boxes.make({ session, name: picked.name, making, source }, ctx);

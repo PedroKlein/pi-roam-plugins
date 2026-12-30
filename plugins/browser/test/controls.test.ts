@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { it } from "node:test";
 import { SHOTS } from "@earendil-works/pi-roam/v1/testing";
-import { browsing, PAGE_SKIP, site, TOOLS, until } from "./browsing.ts";
+import { browsing, hangingSite, PAGE_SKIP, site, TOOLS, until } from "./browsing.ts";
 
 const PAGES = {
 	"/": `<title>Products</title><h1>Products</h1>`,
@@ -84,3 +84,61 @@ it("lets a person open a page, go back, use tabs and size the window", { skip: P
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(at.page.server.errors, []);
 });
+
+it(
+	"opens the browser as a window, at its page and still signed in, for the person who has control",
+	{ skip: PAGE_SKIP },
+	async () => {
+		await using pages = await site({
+			"/": `<title>Sign in</title><script>document.cookie = "who=ann; path=/"</script><h1>Signed in</h1>`,
+			"/account": `<title>Account</title><h1>Account</h1>`,
+		});
+		await using at = await browsing([]);
+		const { browser, look, openPane, press, address, tabs } = at;
+		const host = pages.url.replace("http://", "");
+		await openPane();
+		await browser.wait(`document.querySelector("[data-browser-empty=none]")`);
+		await address(`${host}/`);
+		await until(async () => (await tabs()).join() === "Sign in");
+		assert.match(String(look("eval", "navigator.userAgent")["result"]), /Headless/);
+
+		await press("Take control");
+		await address(`${host}/account`);
+		await until(async () => (await tabs()).join() === "Account");
+		await browser.screenshot(join(SHOTS, "browser-window-button.png"));
+		await press("Open in a window");
+
+		// Asked while it starts again, agent-browser would start a headless one: wait until the pane's call is done.
+		const back = `document.querySelector('[data-browser-pane] button[aria-label="Back"]')`;
+		await browser.wait(`${back}?.disabled`);
+		await browser.wait(`${back} && !${back}.disabled`);
+		assert.doesNotMatch(String(look("eval", "navigator.userAgent")["result"]), /Headless/);
+		await until(async () => (await tabs()).join() === "Account");
+		assert.equal(look("get", "url")["url"], `${pages.url}/account`);
+		assert.equal(look("eval", "document.cookie")["result"], "who=ann");
+		await browser.wait(`document.querySelector("[data-browser-pane] img")?.naturalWidth === 1280`);
+
+		await browser.wait(
+			`[...document.querySelectorAll("[data-browser-pane] button")].some((b) => b.textContent === "Hand back")`,
+		);
+
+		{
+			await using hanging = await hangingSite();
+			// A page that hangs may wait for the person at the window, to pick a certificate.
+			await address(`${hanging.url}/`);
+
+			await until(
+				async () =>
+					browser.evaluate<boolean>(
+						`document.querySelector("[data-browser-pane]").innerText.includes("didn't answer in time")`,
+					),
+				40,
+			);
+		}
+
+		assert.doesNotMatch(String(look("eval", "navigator.userAgent")["result"]), /Headless/);
+
+		assert.deepEqual(browser.errors, []);
+		assert.deepEqual(at.page.server.errors, []);
+	},
+);

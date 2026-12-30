@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Agents can ask to copy your sign-ins for a few sites from the browser you use (`signins`, a new switch; the stored
+  switches go to version 8). A card asks the device's owner and nobody else; nothing is read
+  before they say yes, and their browser asks again.
+- **Open in a window** in the pane, for whoever has control: the browser starts again as a window on the machine it runs
+  on, at the same page and with the same sign-ins, for passkeys, certificates to pick and password managers.
+- **Agents’ browser app** in This Pi's settings (owners): agent-browser's Chrome for Testing, or a Chromium browser
+  installed on This device, such as Microsoft Edge. Browsers that run keep theirs until they close. A managed
+  browser brings the device's policies, so a site that asks for a client certificate opens instead of hanging.
+- A browser whose page doesn't answer within 30 seconds is closed, so the next call starts a new one instead of waiting
+  behind it. One opened in a window stays open for the person at it.
+- The pane no longer starts a browser again that closed while the pane looked at it.
 - Other plugins can open a page in a session's browser for a person, who then has control (`PageOpener`). Web uses it for
   pages that need a sign-in.
 - **Ask for control** while someone else drives the browser: they give it or keep it, and **Take over now** doesn't wait.

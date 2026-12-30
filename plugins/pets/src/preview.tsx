@@ -4,7 +4,7 @@ import { uuidv7 } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
 import type { Owned } from "../contract.ts";
-import { useMine } from "./around.ts";
+import { useAway, useMine } from "./around.ts";
 import type { Mood, Pet } from "./pet.ts";
 import styles from "./pets-page.module.css";
 import { Sprite } from "./sprite.tsx";
@@ -19,16 +19,17 @@ const SHOWN = [
 	["sleep", "moodSleep"],
 ] as const satisfies readonly (readonly [Mood, string])[];
 
-export function Preview({ pet }: { readonly pet: Pet }): ReactNode {
+export function Preview({ pet, children }: { readonly pet: Pet; readonly children?: ReactNode }): ReactNode {
 	const t = useWords();
 	const mine = useMine();
 	const keeping = useAction();
-	const [isKept, setKept] = useState(false);
-	const own = mine === undefined || mine.isNew ? [] : mine.pets;
+	const [kept, setKept] = useState<Pet>();
+	const away = useAway();
+	const own = mine === undefined || mine.isNew ? [] : [...mine.pets, ...away];
 	const before = own.length === 1 ? own[0] : own.find((one) => one.pet.name === pet.name);
 
 	const keep = async (inPlaceOf?: Owned) => {
-		const kept = await keeping.run(async (context) => {
+		const done = await keeping.run(async (context) => {
 			if (mine === undefined) {
 				throw new Error(t("cantKeep"));
 			}
@@ -36,7 +37,9 @@ export function Preview({ pet }: { readonly pet: Pet }): ReactNode {
 			await mine.send.keep({ id: inPlaceOf?.id ?? uuidv7(), pet, place: inPlaceOf?.place ?? null }, context);
 		});
 
-		setKept(kept.kind === "done");
+		if (done.kind === "done") {
+			setKept(pet);
+		}
 	};
 
 	return (
@@ -46,7 +49,7 @@ export function Preview({ pet }: { readonly pet: Pet }): ReactNode {
 					<b>{pet.name}</b>
 					<small>{pet.about}</small>
 				</span>
-				{isKept ? (
+				{kept === pet ? (
 					<output>{t("kept", pet.name)}</output>
 				) : (
 					<>
@@ -75,6 +78,7 @@ export function Preview({ pet }: { readonly pet: Pet }): ReactNode {
 					</li>
 				))}
 			</ul>
+			{children}
 		</div>
 	);
 }

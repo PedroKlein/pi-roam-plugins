@@ -105,6 +105,34 @@
 	white-space: nowrap;
 }
 
+.parts {
+	display: grid;
+	gap: 8px;
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+.parts li {
+	display: flex;
+	gap: 8px;
+	overflow-wrap: anywhere;
+}
+
+.parts svg {
+	flex: none;
+	margin-block-start: 3px;
+	color: var(--semantic-color-text-positive);
+}
+
+.parts [data-failing="true"] svg {
+	color: var(--semantic-color-text-negative);
+}
+
+.parts li > div {
+	min-inline-size: 0;
+}
+
 .added,
 .removed {
 	flex: none;
@@ -181,4 +209,73 @@
 	.field {
 		grid-template-columns: 220px minmax(0, 1fr);
 	}
+}
+
+.runners {
+	display: grid;
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+.runners li {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding-block: 14px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.runners li > svg {
+	flex: none;
+	font-size: 22px;
+}
+
+.runners li > div {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.runners [data-connected="true"] > span {
+	color: var(--semantic-color-text-positive);
+}
+
+.join {
+	display: grid;
+	gap: 12px;
+	padding-block-start: 16px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.commands {
+	display: grid;
+	gap: 8px;
+	justify-items: start;
+}
+
+.commands > :first-child {
+	box-sizing: border-box;
+	inline-size: 100%;
+}
+
+.commands > :first-child,
+.commands > :first-child * {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.runner {
+	display: grid;
+}
+
+.runsOn {
+	align-self: start;
+	justify-self: start;
+}
+
+.away {
+	padding: 12px 14px;
+	border-radius: 4px;
+	background: var(--semantic-color-background-fill-secondary-warning);
 }

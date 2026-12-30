@@ -65,9 +65,9 @@ it("goes from the question over the held delete to the end, whatever is written 
 	await reached("guard");
 	await answerFirst(world, null);
 	await reached("end");
-	await talkWith(world, session, "the old login stays because you said no");
+	await talkWith(world, session, "The old login stays, because you said no");
 	await write(world, session, "And now?");
-	await talkWith(world, session, "a real agent answers");
+	await talkWith(world, session, "a real one does it");
 	assert.deepEqual(world.server.errors, []);
 });
 
@@ -79,7 +79,7 @@ it("plays only the plugins that are on", async () => {
 	await reached("end");
 
 	assert.doesNotMatch(
-		await talkWith(world, session, "That was the whole demo"),
+		await talkWith(world, session, "The sign-in page is in"),
 		/^(?!pi\.system).*(?:failed|old login)/mu,
 	);
 
@@ -107,6 +107,13 @@ it("deletes the practice folder with the demo", async () => {
 	assert.deepEqual(await practiceFolders(), []);
 });
 
-it("has no demo without any of its plugins", async () => {
-	await assert.rejects(play("titles"), /needs Ask, Plan or Guard/);
+it("runs its small part for a plugin the agent has nothing to do with", async () => {
+	const { world, session, reached } = await play("tree");
+	await reached("end");
+	await talkWith(world, session, "The sign-in page is in");
+	assert.deepEqual(world.server.errors, []);
+});
+
+it("has no tour without any of its plugins", async () => {
+	await assert.rejects(play("titles"), /needs one of the plugins it shows/);
 });

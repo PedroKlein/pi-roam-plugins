@@ -1,9 +1,9 @@
 // What the agent of a setup session is told.
-import { agentTool, type ThingId, withTicks } from "@earendil-works/pi-roam/v1";
+import { agentTool, type ThingId, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
 import type { PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Run } from "../contract.ts";
-import { GATEWAY } from "./catalog.ts";
+import { GATEWAY, WORKSTREAM } from "./catalog.ts";
 
 function gatewayInstructions(gateway: ThingId): string {
 	const step = agentTool(Run.name, "step");
@@ -32,6 +32,32 @@ function gatewayInstructions(gateway: ThingId): string {
 	].join("\n");
 }
 
+function placesInstructions(place: WorkspaceId): string {
+	const step = agentTool(Run.name, "step");
+	const makeOne = agentTool(WORKSTREAM, "make");
+
+	return [
+		"In this session you help a person who is new to it set up places for their work: workstreams, each with its own",
+		`repos, instructions and memory. They go in the new, empty profile \`${place}\`. You may add to that profile and`,
+		"change nothing else outside this session. Don't write files and don't clone anything.",
+		"",
+		"1. Look first, before you write anything: the readme of the plugin `pedroklein.places` in Pi's docs, and which",
+		"   repos this machine has (`repos list`). Without that command, go on and ask for the repos by name.",
+		`2. Call \`${step}({ step: "choose" })\`. Say in two or three short sentences what a place does for them. Then ask`,
+		"   what they work on, and which repos belong together. Propose groups from what you found, by owner and name, and",
+		"   say that you only guess from the names. With `pedroklein__ask__tools__ask`, put it in a form with several",
+		"   choices; without that tool, ask in the chat. Propose three at most: more can come later.",
+		`3. Once they answered, call \`${step}({ step: "name" })\`. Make a workstream for each group they want with`,
+		`   \`${makeOne}\`: a short name, its \`repos\` as host/owner/repo, and \`instructions\` only if they told you a`,
+		"   rule that every session there should follow.",
+		`4. Only if they are all made, call \`${step}({ step: "end" })\`. Say what each holds, and that a session started on`,
+		"   its page knows all of it.",
+		"",
+		"Answer their questions on the way, from the readme. Never ask for a key, a token or a password, and don't take one.",
+		"If something is refused, say what, and stop.",
+	].join("\n");
+}
+
 /** The setup's instructions, for a session that is one. */
 export function runSection(run: HeldThing<typeof Run>["ref"]): PromptSection {
 	return {
@@ -39,7 +65,15 @@ export function runSection(run: HeldThing<typeof Run>["ref"]): PromptSection {
 		render: () => {
 			const tour = withTicks(run, "see")?.tour.value;
 
-			return tour?.kind === "gateway" ? gatewayInstructions(tour.thing) : undefined;
+			switch (tour?.kind) {
+				case "gateway":
+					return gatewayInstructions(tour.thing);
+				case "places":
+					return placesInstructions(tour.place);
+				case "demo":
+				case undefined:
+					return undefined;
+			}
 		},
 	};
 }
