@@ -161,11 +161,6 @@ export function serveTalk(host: FacetHost<PiRoamPrincipal>): void {
 
 					return store.send({ ...of, ...args }, ctx);
 				},
-				hear: async (args, ctx) => {
-					mustBeAgent(principal);
-
-					return store.hear({ ...of, ...args }, ctx);
-				},
 				drop: async ({ on }, ctx) => settle(await store.drop({ ...of, on }, ctx), ctx),
 			};
 		},

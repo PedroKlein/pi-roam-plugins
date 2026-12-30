@@ -1,10 +1,10 @@
-// The decks in the main agent's prompt, short: which comments it was sent and hasn't answered, and what a page found
-// wrong. The comments' words came with the message that brought them.
+// The decks in the main agent's prompt, short: how to answer comments, and what a page found wrong. The comments
+// themselves come with messages.
 import { withTicks } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing, SessionObjects } from "@earendil-works/pi-roam/v1/worker/harness";
-import { heardText, type RunOf, talkAbout } from "../artifacts/worker.ts";
+import { answeringText, type RunOf } from "../artifacts/worker.ts";
 import { DeckKind, type Slide } from "../contract.ts";
 
 export function deckSection(
@@ -34,21 +34,13 @@ export function deckSection(
 
 						const slides = can.slides.value;
 
-						const comments = await chord(async (ctx) => {
-							const talk = await talkAbout({ workspace: session, artifact: thing }, ctx);
-
-							if (run === undefined || talk === undefined) {
-								return [];
-							}
-
-							await can.hear({ run }, ctx);
-
-							return talk.hear({ run }, ctx);
-						}, context);
+						if (run !== undefined) {
+							await chord(async (ctx) => can.hear({ run }, ctx), context);
+						}
 
 						return [
-							`Presentation "${ref.name.value}" (${thing}), ${String(slides.length)} slides.`,
-							...heardText(DeckKind.name, comments, (id) => titleOf(slides, id)),
+							`Presentation "${ref.name.value}" (${thing}).`,
+							answeringText(DeckKind.name),
 							...slides
 								.filter(({ faults }) => faults.length > 0)
 								.map(({ id, faults }) => `- wrong on ${id}: ${faults.join("; ")}`),

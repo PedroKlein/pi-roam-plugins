@@ -62,15 +62,6 @@ const Asks = artifactsPlugin.table("asks", {
 	key: ["artifact", "comment", "person"],
 });
 
-const HeardComments = arr(obj({ id: RowId, on: RowId, part: Part, spot: Spot }));
-
-/** What the run an agent is in heard first. */
-const Runs = artifactsPlugin.table("runs", {
-	version: 1,
-	columns: { artifact: Artifact, run: str(), heard: json(HeardComments, { version: 1 }) },
-	key: ["artifact"],
-});
-
 /** The questions a change made needless. */
 const Closed = arr(str<RequestId>());
 
@@ -99,7 +90,6 @@ export const TalkStore = artifactsPlugin.local("talk-store", {
 		stopWaiting: method(obj({ ...Row, request: opt(str<RequestId>()) }), Closed),
 		resolve: method(obj({ ...Row, resolved: bool() }), Closed),
 		send: method(obj({ artifact: Artifact, comments: arr(RowId) }), arr(Sent)),
-		hear: method(obj({ artifact: Artifact, run: str() }), HeardComments),
 		/** Without `on`, all of them. */
 		drop: method(obj({ artifact: Artifact, on: opt(arr(RowId)) }), Closed),
 		adopt: method(obj({ artifact: Artifact, comments: arr(Comment) })),
@@ -109,7 +99,6 @@ export const TalkStore = artifactsPlugin.local("talk-store", {
 const tablesOf = (self: Pick<StoreSelf<PiRoamPrincipal>, "table">) => ({
 	comments: self.table(Comments),
 	asks: self.table(Asks),
-	runs: self.table(Runs),
 });
 
 type Rows = ReturnType<typeof tablesOf>;
@@ -222,22 +211,6 @@ export function serveTalkStore(host: FacetHost<PiRoamPrincipal>): void {
 
 					return sent;
 				}, ctx),
-			hear: async ({ artifact, run }, ctx) =>
-				self.tx(async (tx) => {
-					const row = await tx.get(rows.runs, { artifact });
-
-					if (row?.run === run) {
-						return row.heard;
-					}
-
-					const heard = (await allComments(tx, rows, artifact))
-						.filter((each) => each.heard && !each.resolved && each.said.at(-1)?.by.agent !== true)
-						.map(({ id, on, part, spot }) => ({ id, on, part, spot }));
-
-					tx.put(rows.runs, { artifact, run, heard });
-
-					return heard;
-				}, ctx),
 			drop: async ({ artifact, on }, ctx) =>
 				self.tx(async (tx) => {
 					const gone = new Set<string>();
@@ -247,10 +220,6 @@ export function serveTalkStore(host: FacetHost<PiRoamPrincipal>): void {
 							gone.add(comment.id);
 							tx.delete(rows.comments, { artifact, id: comment.id });
 						}
-					}
-
-					if (on === undefined) {
-						tx.delete(rows.runs, { artifact });
 					}
 
 					return closeAsks(tx, rows, artifact, ({ comment }) => gone.has(comment));

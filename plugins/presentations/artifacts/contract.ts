@@ -162,15 +162,13 @@ export const Talk = artifactsPlugin.remote("talk", {
 		resolve: method(obj({ comment: RowId, resolved: bool() })),
 		/** Agents only: a message brings these comments. Answers those that weren't sent yet. */
 		send: method(obj({ comments: arr(RowId, { max: COMMENTS_MAX }) }), arr(Sent)),
-		/** Agents only: a run of the agent starts, and hears what wasn't answered yet; the same run gets the same. */
-		hear: method(obj({ run: str({ min: 1, max: 200 }) }), arr(obj(About))),
 		/** Pieces are gone, and what was said about them with them. */
 		drop: method(obj({ on: arr(RowId) })),
 	},
 	ticks: {
 		read: { gives: ["comments", "here", "me", "motion", "thread", "move"] },
 		join: { gives: ["read", "comment", "reply", "stopWaiting", "resolve"] },
-		edit: { gives: ["join", "send", "hear", "drop"] },
+		edit: { gives: ["join", "send", "drop"] },
 	},
 });
 

@@ -83,19 +83,15 @@ export async function talkAbout(
 	}
 }
 
-/** The comments Pi was sent and hasn't answered, for its prompt: their words came with the message that brought them. */
-export function heardText(
-	kind: string,
-	heard: readonly Pick<Line, "id" | "on" | "part">[],
-	piece: Described["piece"],
-): string[] {
-	return heard.length === 0
-		? []
-		: [
-				`People sent you these comments. Do them, then answer each with ${agentTool(kind, "reply")}. ` +
-					`${agentTool(kind, "read")} with \`comment\` shows one again:`,
-				...heard.map(({ id, on, part }) => `- comment ${id} on ${whereOf(part, piece(on))}`),
-			];
+/**
+ * How to answer comments, for the prompt of an agent whose artifact may get some. It names none: the prompt stands before
+ * the conversation, so each change of it makes the next request pay for all of that again.
+ */
+export function answeringText(kind: string): string {
+	return (
+		`What people's comments ask comes with their messages. Do it, then answer each with ${agentTool(kind, "reply")}. ` +
+		`${agentTool(kind, "read")} lists the open ones.`
+	);
 }
 
 /** Every comment in a line, for an outline of the artifact. */
