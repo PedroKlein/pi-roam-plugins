@@ -18,7 +18,7 @@ import {
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 } from "@earendil-works/pi-roam/v1/testing";
-import { noErrors, press, reads, sessionSaying } from "../../../testing/session-page.ts";
+import { inMacWindow, isClearOfWindow, noErrors, press, reads, sessionSaying } from "../../../testing/session-page.ts";
 import { MORE, NOTES, PARTS, SAVES } from "./kept-work.ts";
 import { pointAt } from "./point-at.ts";
 
@@ -80,6 +80,9 @@ it("opens by itself with its parts, and leaves a card", { skip: BROWSER_SKIP }, 
 	await reads(browser, `${LARGE} [data-chat]`, "Two parts.");
 	await reads(browser, `${LARGE} nav`, "Pull the plug");
 	await browser.screenshot(join(SHOTS, "explainer-large.png"));
+	await inMacWindow(browser);
+	assert.ok(await isClearOfWindow(browser, LARGE), "the window's buttons cover it");
+	await browser.screenshot(join(SHOTS, "explainer-mac.png"));
 
 	await browser.click(`${LARGE} button[aria-label="Close"]`);
 	await reads(browser, CARD, "2 parts, 1 of them recorded");
