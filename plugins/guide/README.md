@@ -7,7 +7,7 @@ need it.
 
 ## When it helps
 
-- **You just cloned this repository.** Twenty-four folders say little. Guide says what each plugin is for and adds it with
+- **You just cloned this repository.** Twenty-five folders say little. Guide says what each plugin is for and adds it with
   one button.
 - **You want to see it before you read about it.** The tour is a real session where seven of them do their work,
   and it marks what you would miss.

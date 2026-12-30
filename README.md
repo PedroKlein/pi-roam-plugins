@@ -48,6 +48,7 @@ lets you try seven of them in a practice session, and adds the ones you want.
 | --- | --- |
 | [Places](plugins/places/README.md) | Profiles and Workstreams: places for work that spans repos, with a memory and shared settings. Sessions start in the repo your message names. |
 | [Repos](plugins/repos/README.md) | The code your repos depend on, at the version they use, for agents to read and take notes on. |
+| [Terminal](plugins/terminal/README.md) | lazygit, nvim or your dev server one key away, in the folder where Pi works. Pi can go on when a command ends. |
 | [Gateway](plugins/gateway/README.md) | Stable model names that run on whichever of your providers can answer. |
 | [Titles](plugins/titles/README.md) | Short written session titles, always in sight above the chat. |
 | [OIDC sign-in](plugins/oidc/README.md) | People sign in to a shared Pi at one or more OIDC providers, and their groups there give them their roles. |

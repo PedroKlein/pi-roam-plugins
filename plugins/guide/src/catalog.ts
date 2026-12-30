@@ -23,6 +23,7 @@ export const PluginId = oneOf(
 	"pets",
 	"places",
 	"repos",
+	"terminal",
 	"gateway",
 	"titles",
 	"oidc",
@@ -52,7 +53,7 @@ export const GROUPS = [
 		group: "work",
 		plugins: ["guard", "sandboxes", "coordinator", "routines", "web", "browser", "away", "pets"],
 	},
-	{ group: "own", plugins: ["places", "repos", "gateway", "titles", "oidc", "themes"] },
+	{ group: "own", plugins: ["places", "repos", "terminal", "gateway", "titles", "oidc", "themes"] },
 ] as const satisfies readonly { readonly group: string; readonly plugins: readonly PluginId[] }[];
 
 export const PLUGINS: readonly PluginId[] = GROUPS.flatMap(({ plugins }) => plugins);
@@ -134,6 +135,7 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 	pets: "pets/ask",
 	places: "places/workstream",
 	repos: "repos/page",
+	terminal: "terminal/window",
 	gateway: "guide/setup",
 	titles: "titles/title",
 	oidc: "oidc/sign-in",

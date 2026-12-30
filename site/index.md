@@ -8,7 +8,7 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Twenty-five plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others, except
+Twenty-six plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others, except
 Mockups, Presentations and Explainers, which need Artifacts.
 
 **New here? [Install](/install#install-a-plugin) [Guide](/guide) first.** It shows what each of the others is for, lets you
@@ -53,6 +53,7 @@ try seven of them in a practice session, and adds the ones you want.
 <div class="plugins">
 <a href="./places"><img src="../plugins/places/images/workstream.webp" alt=""><strong>Places</strong><span>Places for work that spans repos, with a memory and shared settings. Sessions start in the repo you name.</span></a>
 <a href="./repos"><img src="../plugins/repos/images/page.webp" alt=""><strong>Repos</strong><span>The code your repos depend on, for agents to read and take notes on.</span></a>
+<a href="./terminal"><img src="../plugins/terminal/images/window.webp" alt=""><strong>Terminal</strong><span>lazygit, nvim or your dev server one key away, in the folder where Pi works.</span></a>
 <a href="./gateway"><img src="../plugins/gateway/images/aliases.webp" alt=""><strong>Gateway</strong><span>Model names that run on whichever provider can answer.</span></a>
 <a href="./titles"><img src="../plugins/titles/images/title.webp" alt=""><strong>Titles</strong><span>Short written session titles, always in sight.</span></a>
 <a href="./oidc"><img src="../plugins/oidc/images/sign-in.webp" alt=""><strong>OIDC sign-in</strong><span>People sign in to a shared Pi at your OIDC providers, with roles from their groups.</span></a>
