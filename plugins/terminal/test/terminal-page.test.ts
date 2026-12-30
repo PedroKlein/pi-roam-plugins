@@ -8,8 +8,9 @@ import { type Page, page } from "./world.ts";
 const WINDOW = "[data-terminal-window]";
 const SIDE = "[data-terminal-side]";
 const LIST = "[data-terminal-list]";
+const CTRL = 2;
 /** What Pi Roam reads as `mod`: Cmd on a Mac, Ctrl elsewhere. */
-const MOD = process.platform === "darwin" ? 4 : 2;
+const MOD = process.platform === "darwin" ? 4 : CTRL;
 const SHIFT = 8;
 
 /** Says which key it got, and ends with "q". */
@@ -17,7 +18,7 @@ const KEYS: App = {
 	id: "keys",
 	name: "Keys",
 	command: `pwd; while read -rsn1 k; do [ "$k" = q ] && break; printf 'got %q\\n' "$k"; done`,
-	key: "mod+shift+x",
+	key: "ctrl+shift+x",
 	shows: "window",
 	tells: false,
 	agents: false,
@@ -38,7 +39,7 @@ describe("an app's key", { timeout: 60_000 }, () => {
 		await p.goTo((await p.session()).session);
 		await commandReady("Keys");
 
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await shows(WINDOW, p.machine.storefront);
 		await shows(WINDOW, "storefront, branch main");
 
@@ -46,35 +47,43 @@ describe("an app's key", { timeout: 60_000 }, () => {
 		await press("Escape");
 		await shows(WINDOW, "got $'\\E'");
 
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await gone(WINDOW);
 
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await shows(WINDOW, "got $'\\E'");
 	});
 
 	it("puts the keys into another app that its key shows instead", async () => {
 		p = await page(DESKTOP);
 		await p.save(KEYS);
-		await p.save({ ...KEYS, id: "more", name: "More", key: "mod+shift+y" });
+		await p.save({ ...KEYS, id: "more", name: "More", key: "ctrl+shift+y" });
 		await p.goTo((await p.session()).session);
 		await commandReady("More");
 
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await shows(WINDOW, p.machine.storefront);
 		await keysInside();
-		await press("Y", MOD | SHIFT);
+		await press("Y", CTRL | SHIFT);
 		await p.browser.wait(`document.querySelector('${WINDOW} [aria-selected="true"]')?.innerText.includes("More")`);
 		await shows(WINDOW, p.machine.storefront);
 		await keysInside();
 		await press("m");
 		await shows(WINDOW, "got m");
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await p.browser.wait(`document.querySelector('${WINDOW} [aria-selected="true"]')?.innerText.includes("Keys")`);
 		await shows(WINDOW, p.machine.storefront);
 		await keysInside();
 		await press("k");
 		await shows(WINDOW, "got k");
+	});
+
+	it("is Ctrl+Shift for the list and the apps that come with the plugin", async () => {
+		p = await page(DESKTOP);
+		await p.goTo((await p.session()).session);
+		await commandReady("nvim");
+		await press("A", CTRL | SHIFT);
+		await shows(LIST, "Everywhere");
 	});
 
 	it("starts nothing twice, and closes the window when the person quits the app", async () => {
@@ -83,7 +92,7 @@ describe("an app's key", { timeout: 60_000 }, () => {
 		await p.goTo((await p.session()).session);
 		await commandReady("Keys");
 
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await shows(WINDOW, p.machine.storefront);
 		assert.equal(await count(`${WINDOW} [role="tab"]`), 1);
 
@@ -99,9 +108,9 @@ describe("the list to open from", { timeout: 60_000 }, () => {
 		await p.save(KEYS);
 		await p.goTo((await p.session()).session);
 		await commandReady("Keys");
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await shows(WINDOW, p.machine.storefront);
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await gone(WINDOW);
 
 		await openList("Keys");
@@ -123,9 +132,9 @@ describe("the list to open from", { timeout: 60_000 }, () => {
 		await openList("Side");
 		await choose("Side");
 		await shows(SIDE, p.machine.storefront);
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await shows(WINDOW, p.machine.storefront);
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await gone(WINDOW);
 		await p.browser.click(`${SIDE} [role="tab"]`);
 
@@ -213,7 +222,7 @@ describe("beside the chat", { timeout: 60_000 }, () => {
 		const { session, hears } = await p.session({ answers: ["Read."] });
 		await p.goTo(session);
 		await commandReady("Keys");
-		await press("X", MOD | SHIFT);
+		await press("X", CTRL | SHIFT);
 		await shows(WINDOW, p.machine.storefront);
 
 		await p.browser.click("[data-terminal-beside]");
@@ -242,7 +251,7 @@ describe("the saved apps", { timeout: 60_000 }, () => {
 		await p.browser.type('[name="name"]', "Where");
 		await p.browser.type('[name="command"]', "pwd; sleep 60");
 		await p.browser.click("[data-app-key]");
-		await press("Y", MOD | SHIFT);
+		await press("Y", CTRL | SHIFT);
 		await p.browser.click("[data-app-repo]");
 		await clickText('[role="option"]', "orders-api");
 		await clickText("[data-terminal-apps] button", "Save");
@@ -250,7 +259,7 @@ describe("the saved apps", { timeout: 60_000 }, () => {
 		await p.browser.click("[data-terminal-apps] [aria-label='Close']");
 		await commandReady("Where");
 
-		await press("Y", MOD | SHIFT);
+		await press("Y", CTRL | SHIFT);
 		await shows(WINDOW, p.machine.orders);
 	});
 });

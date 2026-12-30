@@ -3,7 +3,7 @@ import { allow, arr, constant, defineFacet, deny, invalid } from "@earendil-work
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { App, AppsKind, WorkstreamOf } from "./contract.ts";
 import { terminalPlugin } from "./plugin.ts";
-import { STARTERS } from "./src/apps.ts";
+import { STARTERS, withCtrlKeys } from "./src/apps.ts";
 import { WorkstreamRepos } from "./src/places.ts";
 
 const APPS_MAX = 100;
@@ -11,7 +11,12 @@ const APPS_MAX = 100;
 /** Without Places nobody serves them, and a request would wait for it. */
 const PLACES_ANSWERS_IN = { readyTimeout: 500 };
 
-const AppsValue = terminalPlugin.thingValue(AppsKind, "saved", { version: 1, schema: arr(App), empty: [] });
+const AppsValue = terminalPlugin.thingValue(AppsKind, "saved", {
+	version: 2,
+	schema: arr(App),
+	empty: [],
+	migrate: (old) => withCtrlKeys(old as App[]),
+});
 
 export default defineFacet((host) => {
 	thingServer(host, AppsKind, {

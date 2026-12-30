@@ -22,13 +22,13 @@ The apps themselves (lazygit, nvim and so on) must be installed on the machine P
 
 ## Open something
 
-**⌘⇧A** (Ctrl+Shift+A), or the terminal button under the message box, opens the list. Pick an app, or type any command
+**Ctrl+Shift+A**, or the terminal button under the message box, opens the list. Pick an app, or type any command
 and run it.
 
 ![The list: what runs in this session, the apps of this place, and the ones for everywhere](images/open.webp)
 
-Four apps are there from the start: lazygit (⌘⇧G), lazydocker (⌘⇧D), k9s (⌘⇧U) and nvim (⌘⇧E). An app's key opens it,
-hides it and shows it again. It is never started twice in the same folder. ⌘K finds the apps by name too.
+Four apps are there from the start: lazygit (Ctrl+Shift+G), lazydocker (Ctrl+Shift+D), k9s (Ctrl+Shift+U) and
+nvim (Ctrl+Shift+E). The keys are the same on a Mac. An app's key opens it, hides it and shows it again. It is never started twice in the same folder. ⌘K finds the apps by name too.
 
 Escape goes to the app in the terminal, since lazygit and nvim need it. When you quit an app that opened in the window,
 its terminal closes. After an error it stays, so you can read it.
