@@ -22,7 +22,7 @@ const GUIDE = `/?app=${GuideApp}`;
 
 const GATEWAY = "pedroklein.gateway.gateway" as KindName;
 
-const TOUR = ["ask", "plan", "mockups", "guard", "annotate", "adhd", "tree"];
+const TOUR = ["ask", "plan", "artifacts", "mockups", "guard", "annotate", "adhd", "tree"];
 
 const temporary = await mkdtemp(join(tmpdir(), "guide-page-"));
 process.env["TMPDIR"] = temporary;
@@ -61,6 +61,16 @@ it("adds a plugin from the folder beside it", { skip: BROWSER_SKIP }, async () =
 	await wait('[data-plugin="tree"][data-standing="missing"]');
 	await press('[data-add="tree"]');
 	await wait('[data-plugin="tree"][data-standing="on"]');
+});
+
+it("adds what a plugin stands on with it", { skip: BROWSER_SKIP }, async () => {
+	const { page: at, wait, press } = await opened([]);
+	await at.open(GUIDE);
+	await press('[data-add="presentations"]');
+	await press('button[data-add="presentations"]');
+	await wait('[data-plugin="presentations"][data-standing="on"]');
+	await wait('[data-plugin="artifacts"][data-standing="on"]');
+	assert.deepEqual(at.server.errors, []);
 });
 
 const stop = (id: string): string => `[data-guide-stop="${id}"]`;

@@ -51,6 +51,8 @@ export const messages = guidePlugin.messages({
 		browserSetup: "Each session gets a browser of its own, which you can watch.",
 		mockupsSetup:
 			"Agents can draw without agent-browser. With it, they also see what they drew and check the page they built.",
+		presentationsSetup:
+			"Agents can make slides without agent-browser. With it, they also see them, and fix what doesn’t fit.",
 		gatewaySetup: "When one provider hits its limit, the next one goes on.",
 		placesSetup: "Each kind of work gets a place, with its own instructions, repos and memory.",
 		awaySetup: "Your Mac tells you when an agent waits, and stays awake while one works.",
@@ -80,6 +82,9 @@ export const messages = guidePlugin.messages({
 		mockupsUse: "Ask for a mockup",
 		mockupsUseText:
 			"Name the screen, or say what you want to do on it. It opens by itself, and you comment on any part.",
+		presentationsUse: "Ask for a presentation",
+		presentationsUseText:
+			"Say what it is about, who listens and how long you have. It opens by itself, and you comment on any part.",
 		placesUse: "Make your places",
 		placesUseText: "An agent can make them with you, below. By hand: New in the sidebar, then Profile.",
 		awayUse: "Allow its notifications",
@@ -104,6 +109,7 @@ export const messages = guidePlugin.messages({
 		tryIt: "Try it",
 		tryNote: "In a practice session, with a scripted agent",
 		changeRules: "Change its rules",
+		addedWithIt: "Guide adds it with this one.",
 		whatItNeeds: "What it needs",
 		goodFor: "Good for",
 		whatItWont: "What it won’t do",
@@ -296,6 +302,27 @@ export const messages = guidePlugin.messages({
 		mockupsLimit:
 			"The agent sees its screens, and checks a built page, only where agent-browser is installed. The check compares looks, not what the page does.",
 		mockupsAlt: "A mockup in the large view, with three options for a screen and the chat beside it",
+		presentationsName: "Presentations",
+		presentationsWhy: "Slides you make by talking. Point at what to change, then present them from the same page.",
+		presentationsHead: "You know what to say. The slides take the evening.",
+		presentationsDoes:
+			"The agent makes the slides and writes what you say beside each one. You comment on any part. When you present, others follow in their own Pi Roam, and you see your notes and the next slide.",
+		presentationsGood1: "Ten minutes for people who have to decide",
+		presentationsGood2: "Showing a team what changed, with everyone on the same slide",
+		presentationsGood3: "A PDF to send to those who weren’t there",
+		presentationsLimit:
+			"It doesn’t open or make PowerPoint files. The agent sees its slides only where agent-browser is installed.",
+		presentationsAlt: "Six slides in the large view, with what to say below and the chat beside them",
+		artifactsName: "Artifacts",
+		artifactsWhy: "What Mockups and Presentations share: comments, looks and who is here.",
+		artifactsHead: "What an agent draws is worth talking about, part by part.",
+		artifactsDoes:
+			"Mockups and Presentations stand on it. You comment on any part and send your comments together. People reply to each other, and a design system is kept once for both.",
+		artifactsGood1: "Going through a drawing and sending all you noticed at once",
+		artifactsGood2: "Asking a colleague about one part, in their Inbox",
+		artifactsGood3: "The same colours and parts in your mockups and your slides",
+		artifactsLimit: "It does nothing by itself. Mockups and Presentations don’t run without it.",
+		artifactsAlt: "The Comments tab, with three comments ticked to go to Pi together",
 		findingsName: "Findings",
 		findingsWhy: "Agents fix every edge case they can think of. Choose the ones worth the code.",
 		findingsHead: "A review finds nine things. Three of them matter.",

@@ -1,6 +1,6 @@
 // Writes `src/kit-files.generated.ts`: the icons and fonts a screen can use, from Lucide (ISC) and Fontsource (OFL).
 // Run it to update them: `npm pack` lucide-static and the fonts into one folder's node_modules, then
-// node scripts/mockups/kit.ts <that node_modules>
+// node scripts/artifacts/kit.ts <that node_modules>
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -56,7 +56,7 @@ const fonts = Object.fromEntries(
 
 writeFileSync(
 	new URL("../../plugins/artifacts/src/kit-files.generated.ts", import.meta.url),
-	`// Made by scripts/mockups/kit.ts from Lucide ${version} and Fontsource. Don't change it by hand.
+	`// Made by scripts/artifacts/kit.ts from Lucide ${version} and Fontsource. Don't change it by hand.
 export const ICONS: Readonly<Record<string, string>> = ${JSON.stringify(icons, null, "\t")};
 
 /** Icons' other names, with the one each is drawn under. */

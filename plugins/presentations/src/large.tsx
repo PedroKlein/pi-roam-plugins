@@ -247,7 +247,7 @@ export function DeckRoom({
 }
 
 /** The slides and the look they have; nothing where there is only the slides. */
-export function DeckTabs({
+function DeckTabs({
 	style,
 	shown,
 	onChoose,

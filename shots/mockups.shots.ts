@@ -1,15 +1,15 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { it } from "node:test";
-import { BACKGROUND_CONTEXT as context, participant, SIGN_IN_STORAGE, viewer } from "@earendil-works/pi-roam/v1";
-import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { Browser, person } from "@earendil-works/pi-roam/v1/testing";
-import type { Style } from "../plugins/mockups/contract.ts";
-import { documentOf, dressFor } from "../plugins/mockups/src/dress.ts";
-import { FONTS, ICON_ALIASES, ICONS } from "../plugins/mockups/src/kit-files.generated.ts";
+import { participant, viewer } from "@earendil-works/pi-roam/v1";
+import type { Browser } from "@earendil-works/pi-roam/v1/testing";
+import { documentOf } from "../plugins/artifacts/share/dress.ts";
+import type { Style } from "../plugins/artifacts/share/looks.ts";
+import { dressFor } from "../plugins/artifacts/src/dress.ts";
+import { FONTS, ICON_ALIASES, ICONS } from "../plugins/artifacts/src/kit-files.generated.ts";
 import { STARTERS } from "../testing/starters.ts";
 import { HUT_SCREENS, NEXT_SCREENS } from "./hut-screens.ts";
-import { type Home, homeWith, type Stage, script, stage } from "./stage.ts";
+import { button, enter, homeWith, type Stage, script, stage } from "./stage.ts";
 
 const KIT = { icons: ICONS, aliases: ICON_ALIASES, fonts: FONTS };
 const VIEW = { width: 1440, height: 900, phone: false };
@@ -70,33 +70,6 @@ async function point(browser: Browser, screen: string, [across, down]: readonly 
 	}
 }
 
-/** Someone else, with the mockup open large in a browser of their own. */
-async function enter(at: Stage, { home }: Home, name: string, role: "participant" | "viewer"): Promise<Browser> {
-	const { server, origin } = at.page;
-	const who = await person(server, { name, in: [home], role }, context);
-
-	const { token } = await server.host.root(
-		async (ctx) =>
-			(await ctx.get(SignIns, {})).issue(
-				{ person: who.person, name, provider: "test", subject: who.person, label: "shots", kind: "browser" },
-				ctx,
-			),
-		context,
-	);
-
-	const path = await at.browser.evaluate<string>("location.pathname");
-	const browser = await Browser.start();
-	await browser.open(`${origin}/_pi-roam/signed-in`);
-	await browser.size(VIEW);
-	await browser.evaluate(`localStorage.setItem(${JSON.stringify(SIGN_IN_STORAGE)}, ${JSON.stringify(token)})`);
-	await browser.open(`${origin}${path}`);
-
-	return browser;
-}
-
-const button = (label: string): string =>
-	`[...document.querySelectorAll("button")].find((e) => e.checkVisibility() && e.innerText.trim() === ${JSON.stringify(label)})`;
-
 it("a mockup beside the chat, large, with a comment, and changed", async (t) => {
 	const at = await stage(t, "mockups", { viewport: VIEW });
 	const { browser, choose, press, type, shot, say, reads } = at;
@@ -140,7 +113,10 @@ it("three people on one mockup", async (t) => {
 	const home = await homeWith(at, "Trailhead", HUT_BOOKING);
 	await home.open(await home.session("Choose a hut"));
 	await say("Show me three ways to choose a hut, then payment.", TAKE_B);
-	const [ben, lea] = await Promise.all([enter(at, home, "Ben", participant), enter(at, home, "Lea", viewer)]);
+	const [ben, lea] = await Promise.all([
+		enter(at, home, "Ben", participant, VIEW),
+		enter(at, home, "Lea", viewer, VIEW),
+	]);
 	t.after(async () => Promise.all([ben.close(), lea.close()]));
 
 	await Promise.all([
@@ -181,7 +157,7 @@ it("all comments, sent together, and a reply that asks someone", async (t) => {
 
 	await home.open(await home.session("Choose a hut"));
 	await say("Show me three ways to choose a hut, then payment.", TAKE_B);
-	const ben = await enter(at, home, "Ben", participant);
+	const ben = await enter(at, home, "Ben", participant, VIEW);
 	t.after(async () => ben.close());
 	await ben.wait(button("Open"));
 	await ben.evaluate(`${button("Open")}.click()`);
