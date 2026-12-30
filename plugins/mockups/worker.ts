@@ -6,6 +6,7 @@ import { MockupKind, SystemKind } from "./contract.ts";
 import { mockupsPlugin } from "./plugin.ts";
 import { MOCKUP_DESCRIPTION, MOCKUP_INSTRUCTIONS, SYSTEM_DESCRIPTION, SYSTEM_INSTRUCTIONS } from "./src/guide.ts";
 import { mockupSection, runsOf } from "./src/section.ts";
+import { sentCommentsWorker } from "./src/sent-comments.ts";
 import { systemTools } from "./src/system-tools.ts";
 import { mockupTools } from "./src/tools.ts";
 
@@ -20,6 +21,7 @@ export default defineFacet((host) => {
 
 		thingMention(self, MockupKind);
 		thingMention(self, SystemKind);
+		sentCommentsWorker(self);
 
 		thingTools(self, MockupKind, {
 			description: MOCKUP_DESCRIPTION,

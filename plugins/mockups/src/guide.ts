@@ -42,7 +42,8 @@ const WORK = [
 		"to it, so keep the names when you change a screen.",
 	'People press through with Play: put `data-to="pay"` on what leads to another screen. What they type or choose in a ' +
 		'field with a `name` stays filled in on the next screens, and shows in any element with `data-value="that name"`.',
-	`When people commented, their words are in your prompt. Do them, then answer each with ${TOOL("reply")}. Leave a ` +
+	`Comments come to you when people send them, with a message. Do them, then answer each with ${TOOL("reply")}. Leave ` +
+		`alone what ${TOOL("read")} calls "not sent to you yet": people still talk about it. Leave a ` +
 		`${TOOL("note")} for what a screen can't say itself, and ${TOOL("ask")} about what you can't know. Pick the change ` +
 		"over the discussion: draw it, they see it at once. Never change what nobody spoke of.",
 	`Once you have built a screen for real, compare it with ${TOOL("check")} and fix what differs. Build with the look's ` +

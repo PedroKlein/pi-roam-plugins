@@ -14,7 +14,9 @@ import {
 	obj,
 	oneOf,
 	opt,
+	PersonId,
 	participant,
+	type RequestId,
 	Server,
 	type Static,
 	str,
@@ -22,6 +24,7 @@ import {
 	viewer,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
+import { defineMentionType } from "@earendil-works/pi-roam/v1/mentions";
 import { messages } from "./messages.ts";
 import { mockupsPlugin } from "./plugin.ts";
 
@@ -30,6 +33,9 @@ const HTML_MAX = 400_000;
 
 /** The widest or tallest a screen may be, in its own pixels. */
 const SIDE_MAX = 4000;
+
+/** The most comments a mockup holds. */
+export const COMMENTS_MAX = 500;
 
 export const Title = str({ min: 1, max: 120 });
 export const Words = str({ min: 1, max: 4000 });
@@ -83,23 +89,70 @@ export type Part = Static<typeof Part>;
 
 export const Spot = obj({ x: num({ min: 0, max: 1 }), y: num({ min: 0, max: 1 }) });
 
-const Said = obj({ by: Author, text: Words, at: EpochMs });
+export const Said = obj({ by: Author, text: Words, at: EpochMs });
+
+/** One thing somebody said in a thread. */
+export type Said = Static<typeof Said>;
+
+/** How much a thread holds: past this, people start a new comment. */
+export const THREAD_MAX = 200;
 
 export const Comment = obj({
 	id: RowId,
 	screen: ScreenId,
 	part: Part,
 	spot: Spot,
-	said: arr(Said, { min: 1, max: 200 }),
+	said: arr(Said, { min: 1, max: THREAD_MAX }),
 	resolved: bool(),
 	heard: bool(),
 });
 
 /**
  * What people and Pi say about a part of a screen: `spot` is where the part was (a share of the screen's width and
- * height), for when it is gone, and `heard` says that Pi knows everything said.
+ * height), for when it is gone, and `heard` says that everything people said was sent to Pi.
  */
 export type Comment = Static<typeof Comment>;
+
+export const Ask = obj({ person: PersonId, name: str(), key: str(), request: str<RequestId>() });
+
+/** Someone a thread waits for, with the question in their Inbox; `key` is theirs as an `Author`. */
+export type Ask = Static<typeof Ask>;
+
+export const Line = obj({
+	id: RowId,
+	screen: ScreenId,
+	part: Part,
+	spot: Spot,
+	first: Said,
+	last: Said,
+	count: int({ min: 1 }),
+	wrote: arr(obj({ by: Author, at: EpochMs })),
+	asks: arr(Ask),
+	resolved: bool(),
+	heard: bool(),
+});
+
+/**
+ * A comment without its whole thread, which can be long: how it starts and ends (both cut short), how much there is,
+ * and when each person first wrote in it.
+ */
+export type Line = Static<typeof Line>;
+
+/** `before`: where in the thread to stop, for what is earlier than what one has; its end otherwise. */
+const Tail = obj({ comment: RowId, last: int({ min: 1, max: THREAD_MAX }), before: opt(int({ min: 1 })) });
+
+export const Thread = obj({ first: Said, earlier: int(), last: arr(Said) });
+
+/** A thread as it is read: its first words, how many are left out after them, and the newest. */
+export type Thread = Static<typeof Thread>;
+
+export const Sent = obj({ id: RowId, screen: ScreenId, part: Part, thread: Thread });
+
+/** A comment as Pi gets it. */
+export type Sent = Static<typeof Sent>;
+
+/** People a thread asks. */
+const Mentioned = opt(arr(obj({ person: PersonId, name: str() }), { max: 10 }));
 
 export const Note = obj({
 	id: RowId,
@@ -345,14 +398,14 @@ export type RoundCard = Static<typeof RoundCard>;
 
 /** A mockup: screens on pages, with notes, comments and picks by people and Pi. */
 export const MockupKind = mockupsPlugin.thing("mockup", {
-	version: 3,
+	version: 4,
 	make: { atLeast: editor },
 	state: {
 		round: int(),
 		pages: arr(Page),
 		screens: arr(Screen),
 		notes: arr(Note),
-		comments: arr(Comment),
+		comments: arr(Line),
 		picks: arr(Pick),
 		busy: arr(Busy),
 		here: arr(Here),
@@ -367,8 +420,13 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 		/** A screen's HTML, its newest or an earlier version's. */
 		source: method(obj({ screen: ScreenId, version: opt(int()) }), Source),
 		move: method(obj({ tab: TabId, moving: Moving })),
-		comment: method(obj({ id: RowId, screen: ScreenId, part: Part, spot: Spot, text: Words })),
-		reply: method(obj({ comment: RowId, text: Words })),
+		thread: method(Tail, Thread),
+		/** Adds a comment, and asks those it mentions. */
+		comment: method(obj({ id: RowId, screen: ScreenId, part: Part, spot: Spot, text: Words, asks: Mentioned })),
+		/** Adds a reply, which also answers what the caller was asked there. */
+		reply: method(obj({ comment: RowId, text: Words, asks: Mentioned })),
+		/** Waits no longer for one of those asked, or for anyone. */
+		stopWaiting: method(obj({ comment: RowId, request: opt(str<RequestId>()) })),
 		resolve: method(obj({ comment: RowId, resolved: bool() })),
 		/** Adds a note, or changes the one with its id: what is left out stays. */
 		note: method(
@@ -402,6 +460,8 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 		start: method(obj({ screens: arr(ScreenId, { min: 1, max: 50 }) })),
 		/** Leaves a card of this round in the conversation, in place of the one before. */
 		leaveCard: method(obj({}), RoundCard),
+		/** Agents only: a message brings these comments. Answers those that weren't sent yet. */
+		send: method(obj({ comments: arr(RowId, { max: COMMENTS_MAX }) }), arr(Sent)),
 		/** Agents only: a run of the agent starts, and hears what wasn't answered yet; the same run gets the same. */
 		hear: method(obj({ run: str({ min: 1, max: 200 }) }), Heard),
 	},
@@ -425,13 +485,14 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 				"cards",
 				"source",
 				"picture",
+				"thread",
 				"move",
 			],
 			atLeast: viewer,
 		},
 		join: {
 			label: messages.message("tickJoin"),
-			gives: ["read", "comment", "reply", "resolve", "note", "removeNote", "pick", "faults", "hand"],
+			gives: ["read", "comment", "reply", "stopWaiting", "resolve", "note", "removeNote", "pick", "faults", "hand"],
 			atLeast: participant,
 		},
 		edit: {
@@ -447,6 +508,7 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 				"removePage",
 				"start",
 				"leaveCard",
+				"send",
 				"hear",
 			],
 			atLeast: editor,
@@ -458,6 +520,27 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 export type MockupId = IdOf<typeof MockupKind>;
 
 export const MockupId = str<MockupId>();
+
+const CommentsSubject = obj({
+	workspace: WorkspaceId,
+	mockup: MockupId,
+	comments: arr(RowId, { min: 1, max: COMMENTS_MAX }),
+});
+
+export type CommentsSubject = Static<typeof CommentsSubject>;
+
+/** Comments in a message to Pi: with the message, they are sent. */
+export const CommentsMention = defineMentionType(mockupsPlugin.id("comments"), CommentsSubject);
+
+/** A question to someone in a comment's thread, in their Inbox. */
+export const Asked = mockupsPlugin.request("asked", {
+	version: 1,
+	input: obj({ mockup: MockupId, comment: RowId, text: Words }),
+	answer: obj({ text: Words }),
+	answeredBy: { atLeast: participant },
+	title: messages.message("askedTitle"),
+	describe: ({ text }) => text,
+});
 
 export const CanvasView = mockupsPlugin.view("canvas");
 export const SystemView = mockupsPlugin.view("system");

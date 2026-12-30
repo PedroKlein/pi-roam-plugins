@@ -1,0 +1,79 @@
+.form {
+	display: flex;
+	max-inline-size: 720px;
+	flex-direction: column;
+	gap: 10px;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.form p {
+	margin: 0;
+}
+
+.form > small,
+.form > label {
+	color: var(--semantic-color-text-secondary);
+	font-size: 15px;
+}
+
+.about {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 18px 28px;
+	margin-block-end: 8px;
+}
+
+.crop {
+	position: relative;
+	overflow: hidden;
+	flex: none;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 6px;
+	background: #fff;
+	pointer-events: none;
+}
+
+.crop > div {
+	position: relative;
+	transform-origin: 0 0;
+}
+
+.said {
+	display: flex;
+	flex: 1 1 260px;
+	max-block-size: 320px;
+	flex-direction: column;
+}
+
+.said p {
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.said strong {
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+.open {
+	min-block-size: 44px;
+	margin-inline-start: auto;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-link);
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.open:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+}

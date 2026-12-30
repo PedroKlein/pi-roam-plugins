@@ -11,22 +11,17 @@ import {
 	TranscriptDock,
 	useMarkRead,
 } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactNode, useRef } from "react";
+import { createContext, type ReactNode, useRef, useState } from "react";
 import styles from "./large.module.css";
 
 const NOTHING = [] as const;
 
-export function Chat({
-	session,
-	title,
-	children,
-}: {
-	readonly session: SessionId;
-	readonly title: string;
-	/** The way out, at the head's end. */
-	readonly children: ReactNode;
-}): ReactNode {
+/** Where the comments that aren't sent are told of in this chat: over its message box. */
+export const AboveBox = createContext<HTMLElement | null>(null);
+
+export function Chat({ session, title }: { readonly session: SessionId; readonly title: string }): ReactNode {
 	const composer = useRef<SessionComposerHandle>(null);
+	const [above, setAbove] = useState<HTMLElement | null>(null);
 	const main = useMainConversation(session);
 	const conversation = main.kind === "ready" ? main.main : undefined;
 	const feed = useHeld(AgentConversation, conversation && { session, conversation }, NOTHING);
@@ -43,16 +38,20 @@ export function Chat({
 
 	return (
 		<section aria-label={title} className={styles["chat"]} data-chat="">
-			<header className={styles["chatHead"]}>
-				<strong>{title}</strong>
-				{children}
-			</header>
 			<AttachDrop to={composer}>
 				<div className={styles["talk"]}>
 					<Transcript conversation={conversation} onShown={onShown} session={session} {...sends} />
 					<TranscriptDock>
+						<div ref={setAbove} />
 						{canSend && conversation !== undefined ? (
-							<SessionComposer conversation={conversation} key={conversation} ref={composer} session={session} />
+							<AboveBox value={above}>
+								<SessionComposer
+									conversation={conversation}
+									key={conversation}
+									ref={composer}
+									session={session}
+								/>
+							</AboveBox>
 						) : null}
 					</TranscriptDock>
 				</div>

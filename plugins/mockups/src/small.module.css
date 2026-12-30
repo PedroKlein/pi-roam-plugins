@@ -18,6 +18,10 @@
 	border-block-end: 1px solid var(--semantic-color-border-secondary);
 }
 
+.bar[hidden] {
+	display: none;
+}
+
 .stage {
 	display: flex;
 	flex: 1;

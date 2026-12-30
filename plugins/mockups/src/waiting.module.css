@@ -1,0 +1,14 @@
+.unsent {
+	display: flex;
+	inline-size: 100%;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	font: var(--semantic-typography-ui-primary);
+	font-size: 15px;
+}
+
+.unsent[data-above] {
+	justify-content: space-between;
+	padding-block-end: 8px;
+}

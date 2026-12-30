@@ -38,6 +38,10 @@ const DRAWN = "[data-canvas] iframe[data-drawn=true]";
 const call = (verb: string, args: object): string =>
 	`await tools.pedroklein__mockups__mockup__${verb}(${JSON.stringify(args)});`;
 
+/** The tab beside the canvas that isn't shown: the comments, or from there the chat. */
+const OTHER_TAB = `${LARGE} [role="tab"][aria-selected="false"]`;
+const ZOOM = `document.querySelector("${LARGE}").innerText.match(/\\d+%/)[0]`;
+
 const script = (...calls: readonly string[]) => callAnswer("codemode", { code: calls.join("\n") });
 
 const HUT_BOOKING = [
@@ -130,12 +134,12 @@ it("keeps a comment closed that was closed while it was being added", { skip: BR
 		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 	})()`);
 
-	await reads(browser, "[data-chat]", "1 comment");
+	await reads(browser, "[data-chat]", "1 comment not sent");
 	await sleep(500);
 	assert.ok(await browser.evaluate<boolean>(`document.querySelector("[data-aside]") === null`), "the comment opened");
 });
 
-it("sends a comment and a pick with the next message, and shows what changed", { skip: BROWSER_SKIP }, async () => {
+it("sends a comment and a pick with a message, and shows what changed", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [
 		...HUT_BOOKING,
 		"I’d take B.",
@@ -151,8 +155,11 @@ it("sends a comment and a pick with the next message, and shows what changed", {
 	await browser.type("[data-aside] textarea", "Say what it costs, too.");
 	await browser.screenshot(join(SHOTS, "mockup-comment.png"));
 	await press(browser, "Add", "[data-aside]");
-	await reads(browser, "[data-chat]", "Picked B, 1 comment");
 	await reads(browser, "[data-aside]", "Resolve");
+	await reads(browser, `${LARGE} [contenteditable="true"]`, "Picked B");
+	await press(browser, "Add to this message", LARGE);
+	await reads(browser, `${LARGE} [contenteditable="true"]`, "1 comment");
+	await browser.wait(`!document.querySelector("${LARGE} [data-unsent]")`);
 
 	await pressEscape(browser);
 	await browser.wait(`!document.querySelector("[data-aside]")`);
@@ -173,6 +180,196 @@ it("sends a comment and a pick with the next message, and shows what changed", {
 	await press(browser, "Show before");
 	await browser.wait(`!document.querySelector('${LARGE} [data-screen="choose-beds"]')`);
 	noErrors(opened(), browser);
+});
+
+it("sends the ticked comments together, and lists where each one stands", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying(opened(), [
+		...HUT_BOOKING,
+		"I’d take B.",
+		script(
+			"const read = await tools.pedroklein__mockups__mockup__read({});",
+			"const [, comment] = /Comment (\\S+) on/.exec(read);",
+			'await tools.pedroklein__mockups__mockup__reply({ comment, text: "Done. I got " + read.split("\\n").filter((e) => /Comment \\S+ on/.test(e) && !e.includes("not sent")).length + "." });',
+		),
+		"Both are done.",
+	]);
+
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
+	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
+	await comment(browser, "dates-first", { x: 0.5, y: 0.3 }, "Grey out the full nights.");
+	await comment(browser, "booked", { x: 0.5, y: 0.53 }, "Keep this one back.");
+	await reads(browser, `${LARGE} [data-unsent]`, "3 comments not sent");
+	await browser.click(OTHER_TAB);
+	await reads(browser, "[data-send-comments]", "Send 3 comments to Pi");
+	await untick(browser, "Keep this one back.");
+	await reads(browser, "[data-send-comments]", "Send 2 comments to Pi");
+	await browser.type("[data-comments] form textarea, [data-comments] form input", "Start with the button.");
+	await browser.click("[data-send-comments]");
+	await reads(browser, "[data-comments]", "Done. I got 2.");
+
+	const list = await browser.evaluate<string>(`document.querySelector("[data-comments]").innerText`);
+
+	const order = [
+		"Not sent yet",
+		"Keep this one back.",
+		"Sent to Pi",
+		"Grey out",
+		"Answered by Pi",
+		"Say what it costs",
+	];
+
+	assert.deepEqual(
+		order.toSorted((a, b) => list.indexOf(a) - list.indexOf(b)),
+		order,
+		list,
+	);
+
+	assert.ok(!list.includes("Send 2 comments"));
+	await browser.click(OTHER_TAB);
+	await reads(browser, "[data-chat]", "Start with the button.");
+
+	assert.ok(
+		await browser.evaluate<boolean>(`!document.querySelector("${LARGE} [data-unsent]")`),
+		"a comment kept back was offered again",
+	);
+
+	await browser.click(OTHER_TAB);
+	await reads(browser, "[data-comments]", "Check in from 15:00. The code for the…, on Booked");
+
+	for (const text of ["Keep this one back.", "Grey out the full nights.", "Say what it costs, too."]) {
+		await browser.evaluate(
+			`[...document.querySelectorAll("[data-row]")].find((e) => e.innerText.includes(${JSON.stringify(text)})).click()`,
+		);
+
+		await reads(browser, "[data-aside]", text);
+		await press(browser, "Resolve", "[data-aside]");
+		await browser.wait(`!document.querySelector("[data-aside]")`);
+	}
+
+	await reads(browser, "[data-comments]", "Nothing is open.");
+	await press(browser, "Resolved 3", "[data-comments]");
+	await browser.click("[data-row]");
+	await reads(browser, "[data-aside]", "Open again");
+
+	assert.equal(
+		await browser.evaluate(
+			`[...document.querySelectorAll("${LARGE} [data-comment]")].map((e) => e.innerText + e.querySelectorAll("svg").length).join()`,
+		),
+		"1",
+	);
+
+	noErrors(opened(), browser);
+});
+
+it("keeps a long thread readable, its newest words first", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying(opened(), [
+		...HUT_BOOKING,
+		"I’d take B.",
+		script(
+			"const [, comment] = /Comment (\\S+) on/.exec(await tools.pedroklein__mockups__mockup__read({}));",
+			"for (let n = 1; n <= 60; n += 1) {",
+			'await tools.pedroklein__mockups__mockup__reply({ comment, text: "Reply " + n + ". " + (n === 60 ? "All of it, word for word. ".repeat(80) : "") });',
+			"}",
+		),
+		"That was a lot.",
+	]);
+
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
+	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
+	await browser.click(OTHER_TAB);
+	await browser.click("[data-send-comments]");
+	await reads(browser, "[data-comments]", "60 replies");
+	const large = await browser.evaluate<string>(ZOOM);
+	await browser.click("[data-row]");
+	await reads(browser, "[data-aside]", "Reply 60.");
+	const said = `[...document.querySelectorAll("[data-aside] [data-said]")].map((e) => e.innerText)`;
+	const thread = `document.querySelector("[data-thread]")`;
+	await browser.wait(`${said}.length === 11 && ${said}[1].includes("Reply 51.")`);
+
+	await browser.wait(
+		`${thread}.scrollHeight - ${thread}.scrollTop - ${thread}.clientHeight < 2 && ${thread}.scrollTop > 0`,
+	);
+
+	const fits = await browser.evaluate<boolean>(`(() => {
+		const aside = document.querySelector("[data-aside]").getBoundingClientRect();
+		const reply = [...document.querySelectorAll("[data-aside] button")].find((e) => e.innerText === "Reply").getBoundingClientRect();
+		const stage = document.querySelector("${LARGE} [data-canvas]").getBoundingClientRect();
+		return aside.top >= stage.top && aside.bottom <= stage.bottom && reply.bottom <= aside.bottom;
+	})()`);
+
+	assert.ok(fits, "the thread doesn't fit");
+	await browser.screenshot(join(SHOTS, "mockup-long-thread.png"));
+	await press(browser, "Show all of it", "[data-aside]");
+	const { x, y, width, height } = await browser.box("[data-thread]");
+	const before = await browser.evaluate<number>(`${thread}.scrollTop`);
+
+	await browser.call("Input.dispatchMouseEvent", {
+		type: "mouseWheel",
+		x: x + width / 2,
+		y: y + height / 2,
+		deltaX: 0,
+		deltaY: -5000,
+	});
+
+	await browser.wait(`${thread}.scrollTop < ${String(before)}`);
+	assert.equal(await browser.evaluate(ZOOM), large, "the wheel zoomed the canvas");
+	await press(browser, "Show 30 earlier replies", "[data-aside]");
+	await browser.wait(`${said}.length === 41`);
+	await press(browser, "Show 20 earlier replies", "[data-aside]");
+	await browser.wait(`${said}.length === 61 && ${said}[1].includes("Reply 1.")`);
+	noErrors(opened(), browser);
+});
+
+it("asks someone in a thread, who answers from their Inbox, and Pi at once", { skip: BROWSER_SKIP }, async () => {
+	const { browser, path, home } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B.", "On it."]);
+	const ana = await enter("Ana", participant, home);
+	await ana.open(`${opened().origin}${path}`);
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
+	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
+	await browser.click(OTHER_TAB);
+	await reads(browser, "[data-send-comments]", "Send 1 comment to Pi");
+	await browser.click("[data-row]");
+	await reply(browser, "@an");
+	await reads(browser, "[data-aside] [role=option]", "Ana");
+	await pressKey(browser, "Enter", 13);
+	await browser.call("Input.insertText", { text: "for groups too?" });
+	await reads(browser, "[data-aside]", "Ana gets this in their Inbox");
+	await pressKey(browser, "Enter", 13);
+	await reads(browser, "[data-aside]", "Waits for Ana");
+	await browser.wait(`!document.querySelector("[data-send-comments]")`);
+
+	await ana.click('[aria-label^="Inbox"]');
+	const question = `[...document.querySelectorAll("main a, main button")].find((e) => e.innerText.includes("for groups too?"))`;
+	await ana.wait(question);
+	await ana.evaluate(`${question}.click()`);
+	await ana.wait(`document.querySelector("[data-asked] iframe[data-drawn=true]")`);
+	await press(ana, "Open in Hut booking", "[data-asked]");
+	await reads(ana, `${LARGE} [data-aside]`, "for groups too?");
+	await press(ana, "Close", `${LARGE} [data-aside]`);
+	await press(ana, "Close", LARGE);
+	await ana.wait(`!document.querySelector("${LARGE}")`);
+	await ana.wait(question);
+	await ana.evaluate(`${question}.click()`);
+	await ana.type("[data-asked] textarea", "Yes, from six people on.");
+	await press(ana, "Answer", "[data-asked]");
+	await ana.wait(`!document.querySelector("[data-asked]")`);
+
+	await reads(browser, "[data-aside]", "Yes, from six people on.");
+	await reads(browser, "[data-send-comments]", "Send 1 comment to Pi");
+	await reply(browser, "@Pi what do you think?");
+	await reads(browser, "[data-aside]", "Pi answers this comment now");
+	await press(browser, "Reply", "[data-aside]");
+	await reads(browser, "[data-aside]", "Sent to Pi. No answer yet.");
+	await reads(browser, "[data-comments]", "Sent to Pi");
+	await browser.click(OTHER_TAB);
+	await reads(browser, "[data-chat]", "On it.");
+
+	for (const each of [browser, ana]) {
+		noErrors(opened(), each);
+	}
 });
 
 it("lets the chat beside it be made wider and narrower", { skip: BROWSER_SKIP }, async () => {
@@ -333,7 +530,7 @@ it("shows people each other, and lets a viewer only look", { skip: BROWSER_SKIP 
 	await press(ana, "Add", "[data-aside]");
 	await Promise.all([browser, leo].map(async (each) => each.click(`${LARGE} [data-comment]`)));
 	await Promise.all([browser, leo].map(async (each) => reads(each, "[data-aside]", "Ana\n\nSay what it costs, too.")));
-	await reads(browser, "[data-chat]", "1 comment, from Ana");
+	await reads(browser, "[data-aside]", "Pi hasn’t heard this yet.");
 	await pressEscape(browser);
 
 	await press(browser, "3 here", LARGE);
@@ -344,9 +541,8 @@ it("shows people each other, and lets a viewer only look", { skip: BROWSER_SKIP 
 
 	await reads(browser, LARGE, "You see what Ana sees");
 	await press(ana, "Zoom in", LARGE);
-	const zoom = `document.querySelector("${LARGE}").innerText.match(/\\d+%/)[0]`;
-	const seen = await ana.evaluate<string>(zoom);
-	await browser.wait(`${zoom} === ${JSON.stringify(seen)}`);
+	const seen = await ana.evaluate<string>(ZOOM);
+	await browser.wait(`${ZOOM} === ${JSON.stringify(seen)}`);
 	await browser.screenshot(join(SHOTS, "mockup-people.png"));
 
 	for (const each of all) {
@@ -357,6 +553,7 @@ it("shows people each other, and lets a viewer only look", { skip: BROWSER_SKIP 
 it("stands in one column on a phone", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
 	await press(browser, "Make small");
 	await browser.size(PHONE);
 	await press(browser, "Hut booking");
@@ -366,6 +563,16 @@ it("stands in one column on a phone", { skip: BROWSER_SKIP }, async () => {
 
 	await browser.wait(`${left("list-first")} > 0 && ${left("list-first")} === ${left("map-first")}`);
 	await browser.screenshot(join(SHOTS, "mockup-phone.png"));
+
+	await browser.click("[data-mockup] [data-list-comments]");
+	await reads(browser, "[data-mockup]", "Comments on Hut booking");
+	await browser.screenshot(join(SHOTS, "mockup-phone-comments.png"));
+	await press(browser, "Say what it costs, too.", "[data-mockup]");
+	await reads(browser, "[data-aside]", "Pi hasn’t heard this yet.");
+	await browser.screenshot(join(SHOTS, "mockup-phone-thread.png"));
+	await browser.click("[data-mockup] [data-list-comments]");
+	await press(browser, "Back to the mockup", "[data-mockup]");
+	await browser.wait(`!document.querySelector("[data-comments]")`);
 	noErrors(opened(), browser);
 });
 
@@ -414,6 +621,33 @@ async function pressPart(
 	}
 
 	await browser.wait(`document.querySelector("[data-aside] textarea")`);
+}
+
+/** Writes a comment on a part of a screen, and closes it. */
+async function comment(
+	browser: Browser,
+	screen: string,
+	at: { readonly x: number; readonly y: number },
+	text: string,
+): Promise<void> {
+	await pressPart(browser, screen, at);
+	await browser.type("[data-aside] textarea", text);
+	await press(browser, "Add", "[data-aside]");
+	await reads(browser, "[data-aside] [data-said]", text);
+	await press(browser, "Close", "[data-aside]");
+	await browser.wait(`!document.querySelector("[data-aside]")`);
+}
+
+/** Writes a reply in the thread that is open. */
+async function reply(browser: Browser, text: string): Promise<void> {
+	await press(browser, "Reply", "[data-aside]");
+	await browser.wait(`document.querySelector("[data-aside] textarea")`);
+	await browser.type("[data-aside] textarea", text);
+}
+
+async function untick(browser: Browser, text: string): Promise<void> {
+	const box = `[...document.querySelectorAll("[data-comments] li")].find((e) => e.innerText.includes(${JSON.stringify(text)})).querySelector("[role=checkbox], input")`;
+	await browser.evaluate(`${box}.click()`);
 }
 
 async function pressEscape(browser: Browser): Promise<void> {

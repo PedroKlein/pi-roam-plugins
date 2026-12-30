@@ -40,6 +40,8 @@ export interface Camera {
 	/** Shows everything again after someone moved it. */
 	readonly showAll: () => void;
 	readonly show: (area: Area) => void;
+	/** Moves no farther than it takes to see `area`, with `room` pixels free at its right. */
+	readonly reveal: (area: Area, room: number) => void;
 	readonly area: () => Area;
 	/** A point of the window in the canvas's units. */
 	readonly toWorld: (point: Point) => Point;
@@ -143,6 +145,18 @@ export function createCamera(): Camera {
 			isMoved = true;
 			set({ k, x: w / 2 - (area.x + area.w / 2) * k, y: h / 2 - (area.y + area.h / 2) * k });
 		},
+		reveal: ({ x, y, w, h }, room) => {
+			const whole = size();
+			const left = view.x + x * view.k;
+			const top = view.y + y * view.k;
+			const dx = inside(left, left + w * view.k + room, HOME.left, whole.w - HOME.left);
+			const dy = inside(top, top + h * view.k, HOME.top, whole.h - HOME.bottom);
+
+			if (whole.w > 0 && (dx !== 0 || dy !== 0)) {
+				isMoved = true;
+				set({ ...view, x: view.x + dx, y: view.y + dy });
+			}
+		},
 		area: () => {
 			const { w, h } = size();
 
@@ -157,6 +171,13 @@ export function createCamera(): Camera {
 			};
 		},
 	};
+}
+
+/** How far to move what lies from `from` to `to` so that it is between `low` and `high`; its start, if it is longer. */
+function inside(from: number, to: number, low: number, high: number): number {
+	const back = to > high ? high - to : 0;
+
+	return from + back < low ? low - from : back;
 }
 
 /** How large the canvas is drawn, for what follows it. */

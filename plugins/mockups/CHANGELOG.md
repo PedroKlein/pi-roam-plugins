@@ -3,7 +3,9 @@
 ## [Unreleased]
 
 - Agents draw screens on a mockup, in a tab beside the chat or in a large view with the same chat beside it.
-- Comments on any part of a screen, picks between options and sticky notes. The agent hears them with the next message.
+- Comments on any part of a screen, picks between options and sticky notes. The agent hears picks with the next message.
+- Comments wait until someone sends them, several at once, from the new **Comments** tab or with a message. The tab lists all of them and where each one stands.
+- Comments are threads: people reply to each other without starting the agent. **@Ana** asks Ana in their Inbox, and **@Pi** sends that one comment at once.
 - What the last round changed is marked, and can be compared with how it was.
 - Play presses through the screens as in the app.
 - Several people see each other's cursors, picks and comments live, and can follow each other.
