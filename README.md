@@ -54,6 +54,10 @@ They are tested on Pi Roam 1.12.0. Each works without the others.
 
 ## Install a plugin
 
+A plugin runs with Pi's own rights on the machine Pi runs on, so read what you install.
+
+### One at a time, from a clone
+
 1. Clone this repository on the machine Pi runs on:
 
    ```sh
@@ -65,8 +69,21 @@ They are tested on Pi Roam 1.12.0. Each works without the others.
 
 Start with `plugins/guide`: [Guide](plugins/guide/README.md) then adds the others with a button each.
 
-A plugin runs with Pi's own rights on that machine, so read what you install. To update, pull the repository and press
-Apply on the Plugins page.
+To update, pull the repository and press Apply on the Plugins page.
+
+### All at once, from git
+
+In Pi: Plugins → Add plugin → `git:github.com/PedroKlein/pi-roam-plugins`, or:
+
+```sh
+pi-roam plugin install git:github.com/PedroKlein/pi-roam-plugins
+```
+
+This turns on every plugin here. Some act by themselves: Titles makes a small model request for each session, and Away
+keeps a Mac awake while agents work. Turn off what you don't want on the Plugins page, where Pi also offers updates, or
+with `pi-roam plugin off pedroklein.<name>`.
+
+Pi refuses this while one of these plugins is installed from a folder, so remove those first. Your data stays.
 
 ## Develop
 
