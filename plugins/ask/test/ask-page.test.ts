@@ -131,7 +131,12 @@ it("answers several questions, explained in private first", { skip: BROWSER_SKIP
 	});
 
 	await browser.wait(`document.querySelector("[data-ask-form]")?.innerText.includes("I write the tests")`);
-	assert.equal(await browser.evaluate<string>(`getComputedStyle(document.querySelector('[data-ask-form]')).userSelect`), "text");
+
+	assert.equal(
+		await browser.evaluate<string>(`getComputedStyle(document.querySelector('[data-ask-form]')).userSelect`),
+		"text",
+	);
+
 	await browser.screenshot(join(SHOTS, "ask-form.png"));
 
 	await press(browser, '[data-ask-option="Postgres"] [role="radio"]');
@@ -175,7 +180,11 @@ it("answers several questions, explained in private first", { skip: BROWSER_SKIP
 	await press(browser, "[data-ask-send]");
 
 	await browser.wait(`document.querySelector('[data-ask-answers="resolved"]')`);
-	assert.equal(await browser.evaluate<string>(`getComputedStyle(document.querySelector('[data-ask-answers]')).userSelect`), "text");
+
+	assert.equal(
+		await browser.evaluate<string>(`getComputedStyle(document.querySelector('[data-ask-answers]')).userSelect`),
+		"text",
+	);
 
 	assert.equal(
 		await browser.evaluate<string>(`document.querySelector("[data-ask-answers]").innerText.replace(/\\n+/g, "\\n")`),
