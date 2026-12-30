@@ -91,6 +91,7 @@ export const messages = mockupsPlugin.messages({
 		groupForYou: "Someone asked you",
 		groupResolved: "Resolved",
 		noComments: "No comments yet. Press a part of a screen to write one.",
+		nothingOpen: "Nothing is open. Press a part of a screen to write a comment.",
 		nobodyWaits: "Nobody is waiting for you.",
 		noneResolved: "Nothing here.",
 		sendOne: (where: string) => `Send ${where}`,

@@ -195,9 +195,10 @@ it("sends the ticked comments together, and lists where each one stands", { skip
 	]);
 
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
 	await comment(browser, "dates-first", { x: 0.5, y: 0.3 }, "Grey out the full nights.");
-	await comment(browser, "pay", { x: 0.5, y: 0.3 }, "Keep this one back.");
+	await comment(browser, "booked", { x: 0.5, y: 0.53 }, "Keep this one back.");
 	await reads(browser, `${LARGE} [data-unsent]`, "3 comments not sent");
 	await browser.click(OTHER_TAB);
 	await reads(browser, "[data-send-comments]", "Send 3 comments to Pi");
@@ -233,6 +234,31 @@ it("sends the ticked comments together, and lists where each one stands", { skip
 		"a comment kept back was offered again",
 	);
 
+	await browser.click(OTHER_TAB);
+	await reads(browser, "[data-comments]", "Check in from 15:00. The code for the…, on Booked");
+
+	for (const text of ["Keep this one back.", "Grey out the full nights.", "Say what it costs, too."]) {
+		await browser.evaluate(
+			`[...document.querySelectorAll("[data-row]")].find((e) => e.innerText.includes(${JSON.stringify(text)})).click()`,
+		);
+
+		await reads(browser, "[data-aside]", text);
+		await press(browser, "Resolve", "[data-aside]");
+		await browser.wait(`!document.querySelector("[data-aside]")`);
+	}
+
+	await reads(browser, "[data-comments]", "Nothing is open.");
+	await press(browser, "Resolved 3", "[data-comments]");
+	await browser.click("[data-row]");
+	await reads(browser, "[data-aside]", "Open again");
+
+	assert.equal(
+		await browser.evaluate(
+			`[...document.querySelectorAll("${LARGE} [data-comment]")].map((e) => e.innerText + e.querySelectorAll("svg").length).join()`,
+		),
+		"1",
+	);
+
 	noErrors(opened(), browser);
 });
 
@@ -250,6 +276,7 @@ it("keeps a long thread readable, its newest words first", { skip: BROWSER_SKIP 
 	]);
 
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
 	await browser.click(OTHER_TAB);
 	await browser.click("[data-send-comments]");
@@ -300,6 +327,7 @@ it("asks someone in a thread, who answers from their Inbox, and Pi at once", { s
 	const ana = await enter("Ana", participant, home);
 	await ana.open(`${opened().origin}${path}`);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
 	await browser.click(OTHER_TAB);
 	await reads(browser, "[data-send-comments]", "Send 1 comment to Pi");

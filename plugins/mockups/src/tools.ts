@@ -499,20 +499,15 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 		defineTool({
 			name: "reply",
 			description:
-				"Answers a comment, in a line: what you did, or why not. `resolved` closes it: leave that to the person " +
-				"unless they said it is fine.",
-			parameters: obj({ comment: RowId, text: Words, resolved: opt(bool()), mockup: Which }),
+				"Answers a comment, in a line: what you did, or why not. People look at it then, and close it themselves.",
+			parameters: obj({ comment: RowId, text: Words, mockup: Which }),
 			structuredOutputSchema: str(),
-			execute: async ({ mockup, comment, text, resolved }, _api, context) =>
+			execute: async ({ mockup, comment, text }, _api, context) =>
 				answered(
 					await on(
 						mockup,
 						async (ref, ctx) => {
 							await ref.reply({ comment, text }, ctx);
-
-							if (resolved === true) {
-								await ref.resolve({ comment, resolved }, ctx);
-							}
 
 							return "answered a comment";
 						},

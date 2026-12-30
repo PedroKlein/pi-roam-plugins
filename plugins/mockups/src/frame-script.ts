@@ -38,13 +38,20 @@ export function frameScript(): void {
 		return steps.join(" > ");
 	};
 
+	/** What one reads first on it, cut between words: all of its text would run together. */
+	const firstLineOf = (element: Element): string => {
+		const [line = ""] = (element instanceof HTMLElement ? element.innerText : "").trim().split("\n");
+
+		return line.length > 40 ? `${line.slice(0, 40).replace(/\s+\S*$/u, "")}…` : line;
+	};
+
 	const partOf = (element: Element): Part => {
 		const text = wordsOf(element);
 		const label = element.getAttribute("aria-label") ?? element.getAttribute("alt") ?? "";
 		const name = element.getAttribute("data-name") ?? "";
 
 		return {
-			name: (name || label || text.slice(0, 40) || element.localName).slice(0, 120),
+			name: (name || label || firstLineOf(element) || element.localName).slice(0, 120),
 			path: pathOf(element).slice(-1000),
 			text,
 		};

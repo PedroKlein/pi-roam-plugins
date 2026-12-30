@@ -81,7 +81,11 @@ export function CommentList({ held, people, pi, open, onOpen }: ListProps): Reac
 				))}
 			</div>
 			<div className={styles["groups"]}>
-				{shown.length === 0 ? <p className={styles["none"]}>{t(NONE[filter])}</p> : null}
+				{shown.length === 0 ? (
+					<p className={styles["none"]}>
+						{t(filter === "open" && comments.length > 0 ? "nothingOpen" : NONE[filter])}
+					</p>
+				) : null}
 				{shown.map(({ name, lines }) => (
 					<section key={name}>
 						<h3>{t(name)}</h3>

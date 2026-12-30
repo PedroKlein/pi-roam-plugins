@@ -64,7 +64,7 @@ export function Pin({
 }): ReactNode {
 	const { t } = useMessages(messages);
 	const { id, part, first } = line;
-	const isAnswered = standingOf(line) === "answered";
+	const standing = standingOf(line);
 	const mark = first.by.key === people.me ? String(number) : first.by.name.charAt(0).toUpperCase();
 	const sign = first.by.agent ? t("pi") : mark;
 
@@ -78,7 +78,7 @@ export function Pin({
 			style={{ left: box.x + box.w, top: box.y, background: people.colorOf(first.by) }}
 			type="button"
 		>
-			{isAnswered ? <CheckIcon /> : sign}
+			{standing === "answered" || standing === "resolved" ? <CheckIcon /> : sign}
 		</button>
 	);
 }
