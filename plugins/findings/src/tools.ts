@@ -62,7 +62,7 @@ export const FINDINGS_INSTRUCTIONS =
 	`possible isn't enough, and before you name who hits it, check in the code who can call it. Then give everything to ${BY_NAME("report")} in one call, also what you would leave (with ` +
 	"`leave`), so people can disagree. Report an empty list when you found nothing: until then the page says you look. People choose on the page: end your turn, and " +
 	"their choice comes as a message. Fix only what they chose, in the way they chose, and after each fix call " +
-	`${BY_NAME("fixed")} with the lines it took. When a fix grows far past its estimate, stop and say so. When you ` +
+	`${BY_NAME("fixed")} with the lines it added and removed. When a fix grows far past its estimate, stop and say so. When you ` +
 	`notice something else while you work, don't fix it: put it in ${BY_NAME("report")}. After the fixes, look again ` +
 	"only when asked, once, with `again`. Subagents that review get the review's id and report to it themselves.";
 
@@ -164,21 +164,23 @@ export function findingsTools({ here }: SessionObjects, harness: Harness): reado
 		defineTool({
 			name: "fixed",
 			description:
-				"Says that a fix a person chose is in, with the source lines it added over all files, less those removed, tests left " +
-				"out, from `git diff --numstat`. Call it again when the fix changes.",
+				"Says that a fix a person chose is in, with the two numbers of `git diff --numstat`, summed over its source files, " +
+				"tests left out. Call it again when the fix changes.",
 			parameters: obj({
 				id: described(FindingId, "The finding's id."),
-				lines: described(int({ min: -100_000, max: 100_000 }), "Below 0 when it took code away."),
+				added: described(int({ min: 0, max: 100_000 }), "Source lines added, without those of tests."),
+				removed: described(int({ min: 0, max: 100_000 }), "Source lines removed, without those of tests."),
 				note: opt(described(str({ min: 1, max: 1000 }), "Why it took more than said, in one line.")),
 				review: Which,
 			}),
 			structuredOutputSchema: obj({ told: Told, said: int() }),
 			subject: subjectOf,
-			execute: async ({ id: finding, lines, note, review }, _api, context) =>
+			execute: async ({ id: finding, added, removed, note, review }, _api, context) =>
 				answered(
 					await chord(async (ctx) => {
 						const id = await named(review, ctx);
 						const ref = await getThingWith(ReviewKind, id, "tell", ctx);
+						const lines = added - removed;
 						const outcome = { lines, ...(note === undefined ? {} : { note }) };
 						const now = await ref.fixed({ id: finding, outcome }, ctx);
 						const done = now.findings.filter((each) => each.id === finding);

@@ -70,7 +70,7 @@ it("goes from the card to the fixes, a second look and the end", { skip: BROWSER
 	const { browser, server } = await sessionSaying([
 		REVIEW,
 		"Three findings.",
-		script(call("fixed", { id: "twice", lines: 90 })),
+		script(call("fixed", { id: "twice", added: 93, removed: 3 })),
 		"It is fixed.",
 		"I could not make it smaller.",
 		script(call("report", { findings: [{ ...again, fixes: [fix(18)] }], again: true })),

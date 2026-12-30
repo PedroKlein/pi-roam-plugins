@@ -37,7 +37,7 @@ const Fix = obj({
 	about: opt(described(Line, "What speaks for it or against it, in one line.")),
 	lines: described(
 		Lines,
-		"Your estimate of the source lines it adds over all files, less those it removes, tests left out. May be below 0.",
+		"A number: your estimate of the source lines it adds over all files, less those it removes, tests left out. May be below 0.",
 	),
 });
 
@@ -59,7 +59,7 @@ const SAID = {
 	proof: opt(
 		described(
 			str({ min: 1, max: 4000 }),
-			"The failing test or the steps, and what came out. Omit it when you only read the code: it then shows as a guess.",
+			"The failing test or the steps, and what came out. Omit it when you ran nothing: it then shows as a guess.",
 		),
 	),
 	fixes: described(

@@ -76,13 +76,14 @@ const REVIEW = script(
 );
 
 const FIXES = script(
-	call("fixed", { id: "twice", lines: 17 }),
+	call("fixed", { id: "twice", added: 20, removed: 3 }),
 	call("fixed", {
 		id: "empty-cart",
-		lines: 64,
+		added: 67,
+		removed: 3,
 		note: "Paying from the app goes another way, so it needed the check too",
 	}),
-	call("fixed", { id: "readme", lines: 1 }),
+	call("fixed", { id: "readme", added: 4, removed: 3 }),
 );
 
 const SECOND = script(call("report", { findings: AGAIN, again: true }));
