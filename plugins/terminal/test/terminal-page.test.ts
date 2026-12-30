@@ -86,6 +86,29 @@ describe("an app's key", { timeout: 60_000 }, () => {
 		await shows(LIST, "Everywhere");
 	});
 
+	it("opens the list from inside an app, which doesn't get the key", async () => {
+		p = await page(DESKTOP);
+		await p.save(KEYS);
+		await p.goTo((await p.session()).session);
+		await commandReady("Keys");
+		await press("X", CTRL | SHIFT);
+		await shows(WINDOW, p.machine.storefront);
+		await keysInside();
+
+		await press("A", CTRL | SHIFT);
+		await shows(LIST, "Everywhere");
+		await press("Escape");
+		await gone(LIST);
+
+		await press("X", CTRL | SHIFT);
+		await shows(WINDOW, p.machine.storefront);
+		await keysInside();
+		await press("m");
+		await shows(WINDOW, "got m");
+		assert.equal(await count(`${WINDOW} [role="tab"]`), 1);
+		assert.ok(!(await p.browser.evaluate<string>(`document.querySelector('${WINDOW}').innerText`)).includes("001"));
+	});
+
 	it("starts nothing twice, and closes the window when the person quits the app", async () => {
 		p = await page(DESKTOP);
 		await p.save(KEYS);
