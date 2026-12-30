@@ -28,7 +28,7 @@ export const HOW_TO_MAKE = [
 		"HTML made of those classes, and when not to use it; also what shows when there is nothing, while it loads and when " +
 		"it fails. `rules` for words, always and never. Two or three good `screens`, finished ones: they teach more than any " +
 		"rule. Leave out what nobody decided.",
-	`Then draw with it: a mockup's or a deck's Design system tab shows it all, and people try its choices there. Those ` +
+	`Then draw with it: the Design system tab beside what you draw shows it all, and people try its choices there. Those ` +
 		"stay on that one.",
 	"A project's design system is there for all its sessions, and people decide on it. You mostly can't write it yourself: " +
 		`make one in your session with the same name (\`from\` its id), change that, draw with it, and tell the ` +

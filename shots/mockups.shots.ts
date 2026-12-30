@@ -113,10 +113,12 @@ it("three people on one mockup", async (t) => {
 	const home = await homeWith(at, "Trailhead", HUT_BOOKING);
 	await home.open(await home.session("Choose a hut"));
 	await say("Show me three ways to choose a hut, then payment.", TAKE_B);
+
 	const [ben, lea] = await Promise.all([
 		enter(at, home, "Ben", participant, VIEW),
 		enter(at, home, "Lea", viewer, VIEW),
 	]);
+
 	t.after(async () => Promise.all([ben.close(), lea.close()]));
 
 	await Promise.all([
