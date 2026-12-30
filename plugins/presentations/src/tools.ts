@@ -231,8 +231,8 @@ export function deckTools(
 		defineTool({
 			name: "look",
 			description:
-				"How to make good slides, and what with: classes, tokens, parts, rules. The first `slide` waits for it. Then " +
-				"read the finished slides nearest to yours with `slide`, and begin from those.",
+				"How to make good slides, and what with: classes, tokens, parts, rules. The first call answers all of it, and " +
+				"the first `slide` waits for that. `slide` adds the finished slides nearest to yours, to begin from.",
 			parameters: obj({
 				slide: opt(
 					described(
@@ -247,22 +247,25 @@ export function deckTools(
 			structuredOutputSchema: str(),
 			execute: async ({ deck, slide, ...asked }, { conversationId }, context) =>
 				answered(
-					slide === undefined
-						? await on(
-								deck,
-								async (_ref, ctx, id) => {
-									const { style } = await lookAt(id, ctx);
-									const isAll = Object.keys(asked).length === 0;
+					await on(
+						deck,
+						async (_ref, ctx, id) => {
+							const finished = (slide ?? []).map((each) => `<!-- ${each} -->\n${GOOD_SLIDES[each]}`);
+							const isFirst = !read.has(String(conversationId));
+							const isAll = isFirst || (slide === undefined && Object.keys(asked).length === 0);
+							read.add(String(conversationId));
 
-									if (isAll) {
-										read.add(String(conversationId));
-									}
+							if (!isAll && slide !== undefined) {
+								return finished.join("\n\n");
+							}
 
-									return `${isAll ? `${HOW_TO}\n\n` : ""}${studio().brief(withoutScreens(style.value), asked)}`;
-								},
-								context,
-							)
-						: slide.map((each) => `<!-- ${each} -->\n${GOOD_SLIDES[each]}`).join("\n\n"),
+							const { style } = await lookAt(id, ctx);
+							const brief = studio().brief(withoutScreens(style.value), isAll ? {} : asked);
+
+							return [...(isAll ? [HOW_TO] : []), brief, ...finished].join("\n\n");
+						},
+						context,
+					),
 				),
 		}),
 		defineTool({

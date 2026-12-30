@@ -27,7 +27,7 @@ const WORK = [
 		"- `slide`, with `tint`, `main` or `deep` for a coloured ground, and `ends` (first at the top, last at the foot) or " +
 			"`middle`. It has the margins already.",
 		"- `h1` says the slide's claim, `h1.huge` for a cover or an ending. `h2`, `large`, `quiet`, `hot` (the main colour), " +
-			"`number` (one large figure), `source` (a small line at the foot).",
+			"`number` (a large figure, `number huge` for the one that matters), `source` (a small line at the foot).",
 		"- `columns` puts its children side by side, `wide-left` or `wide-right` for uneven ones, `topped` with a line over " +
 			"each. `fill` takes the height that is left. `below` spaces a column's children.",
 		"- `moments` for steps in time, `table.sides` for a comparison, with `ours` on the column you argue for.",
@@ -36,12 +36,13 @@ const WORK = [
 		'also `line` and `donut`, `;` between series, `data-unit="%"`. Icons are `<i data-icon="calendar"></i>`, any name ' +
 		"from Lucide. Drawings, maps and diagrams are SVG of your own.",
 	`${TOOL("slide")} answers what is wrong with what you made: cut off, too small, hard to read. Print that answer, and ` +
-		`fix all of it before you go on. Then see every slide yourself with ${TOOL("see")} (\`image(result.image)\`), and make ` +
-		"the weakest one better. If this machine has no browser, say so once and check the HTML with more care.",
+		`fix all of it before you go on. Then see every one of the slides yourself with ${TOOL("see")} (\`image(result.image)\`), ` +
+		"not only a few, and make the weakest better. If this machine has no browser, say so once and check the HTML with more care.",
 	'Give every part a person may talk about a `data-name` in plain words: `data-name="Chart"`. Comments hold on to it, so ' +
 		"keep the names when you change a slide.",
 	"Every slide has `notes`: what its speaker says, in short plain sentences to glance at, not to read out. Put there what " +
-		"the slide doesn't say: the story, the pause, the question that will come and its answer.",
+		"the slide doesn't say: the story, the pause, the question that will come and its answer. Nothing on a slide speaks to its speaker or to " +
+		"whoever writes it (“say how it works if asked”, “add the figure here”): people see it.",
 	`Comments come to you when people send them, with a message. Do them, then answer each with ${TOOL("reply")}. Leave ` +
 		`alone what ${TOOL("read")} calls "not sent to you yet": people still talk about it. Never change what nobody spoke of.`,
 ];
@@ -59,9 +60,13 @@ const TASTE = [
 	"Show the proof in the form it has. Amounts over time are a line, sizes beside each other are bars, one figure that " +
 		"matters is a large number, a share is a hundred dots, an order is steps, a choice is a table, a place is a map. " +
 		"Bullets are for what is truly a list. Draw the one thing you talk about in the main colour, the others in grey.",
+	"The proof fills the slide. A title over a thin row of small text looks unfinished: draw the thing, make its figures " +
+		"as large as they matter, give a comparison its bars, or join two thin slides into one. Room to breathe is around " +
+		"the proof, not instead of it.",
 	"Slides of one deck are relatives, not copies: the same margins, type and colours, but a layout made for each claim. " +
 		"Change the ground for the cover, for one turn in the middle and for the ending, and leave the others quiet. Never " +
-		"the same three boxes on every slide.",
+		"the same three boxes on every slide. Four seasons, three options or five steps are one slide that compares them, or " +
+		"each a picture of its own, never one layout filled in again and again.",
 	"Avoid what gives it away: a row of three cards with icons, small capitals above titles, purple gradients, a line " +
 		"beside every heading, stock phrases (“unlock”, “seamless”), an emoji anywhere, everything centred.",
 	"Only true numbers, with where they are from in `source`. What is your guess says so on the slide and in the notes. " +

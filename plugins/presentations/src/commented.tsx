@@ -14,6 +14,8 @@ const ASIDE = { w: 326, gap: 16, least: 300 } as const;
 /** How far beside the slide a thread may stand. */
 const EDGE = 24;
 const CURSOR_MS = 50;
+/** How far a pin reaches over the corner it stands on, and beside it. */
+const PIN = { over: 18, beside: 22 } as const;
 
 interface Point {
 	readonly x: number;
@@ -28,6 +30,7 @@ export function Commented({
 	isOther,
 	width,
 	isCommenting,
+	isBare = false,
 }: {
 	readonly room: Room;
 	readonly held: HeldDeck;
@@ -36,6 +39,8 @@ export function Commented({
 	readonly isOther?: boolean;
 	readonly width: number;
 	readonly isCommenting: boolean;
+	/** Whether it shows the slide alone, without what is said on it. */
+	readonly isBare?: boolean;
 }): ReactNode {
 	const { t } = useMessages(messages);
 	const { open, setOpen, talk, move } = room;
@@ -56,7 +61,9 @@ export function Commented({
 		}
 	}
 
-	const lines = room.comments.filter(({ id, on, resolved }) => on === slide.id && (!resolved || id === open?.comment));
+	const lines = room.comments.filter(
+		({ id, on, resolved }) => !isBare && on === slide.id && (!resolved || id === open?.comment),
+	);
 
 	const boxes = found?.on === slide.id ? found.boxes : NOTHING;
 
@@ -67,7 +74,7 @@ export function Commented({
 	}));
 
 	const shown = placed.find(({ line }) => line.id === open?.comment);
-	const draft = written?.on === slide.id ? written : undefined;
+	const draft = !isBare && written?.on === slide.id ? written : undefined;
 	const ringed = shown?.box ?? draft?.box;
 
 	const at = ({ clientX, clientY }: { readonly clientX: number; readonly clientY: number }): Point => {
@@ -134,7 +141,7 @@ export function Commented({
 				<output className={styles["busy"]}>{t("changing")}</output>
 			) : null}
 			{placed.map(({ line, box }) => (
-				<Pin box={scaled(box, k)} key={line.id} line={line} />
+				<Pin box={pinned(scaled(box, k), width)} key={line.id} line={line} />
 			))}
 			{shown === undefined ? null : (
 				<Beside box={scaled(shown.box, k)} key={shown.line.id} width={width}>
@@ -193,6 +200,11 @@ function Beside({
 
 function scaled({ x, y, w, h }: Box, k: number): Box {
 	return { x: x * k, y: y * k, w: w * k, h: h * k };
+}
+
+/** Where a pin has room: it stands on the part's upper right corner, and the slide may be cut off at its edges. */
+function pinned({ x, y, w, h }: Box, width: number): Box {
+	return { x, y: Math.max(y, PIN.over), w: Math.min(w, width - x - PIN.beside), h };
 }
 
 /** Calls at most once in a while, and always with the last. */

@@ -69,6 +69,7 @@ export function Watch({
 			<div className={styles["stage"]} ref={stage}>
 				<Commented
 					held={held}
+					isBare={!isCommenting}
 					isCommenting={isCommenting}
 					isOther={isOther}
 					room={room}

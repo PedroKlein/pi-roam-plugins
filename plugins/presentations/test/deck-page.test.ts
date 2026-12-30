@@ -139,6 +139,16 @@ it("shows others the presenter's slide, and lets them look around", { skip: BROW
 	await browser.screenshot(join(SHOTS, "deck-presenter.png"));
 	await ana.screenshot(join(SHOTS, "deck-watch.png"));
 
+	await press(ana, "Comment", "[data-watch]");
+	await pressPart(ana, "chart", { x: 0.25, y: 0.6 });
+	await ana.type("[data-watch] [data-aside] textarea", "Which gate is this?");
+	await press(ana, "Add", "[data-watch] [data-aside]");
+	await reads(ana, "[data-watch] [data-aside]", "Which gate is this?");
+	assert.equal(await ana.evaluate(`document.querySelectorAll("[data-watch] [data-comment]").length`), 1);
+	await ana.screenshot(join(SHOTS, "deck-watch-comment.png"));
+	await press(ana, "Comment", "[data-watch] footer");
+	await ana.wait(`document.querySelector("[data-watch] :is([data-comment], [data-aside])") === null`);
+
 	await press(ana, "Look around");
 	await key(ana, "ArrowLeft");
 	await ana.wait(`document.querySelector('[data-watch=alone] [data-slide=claim]')`);
@@ -264,7 +274,7 @@ async function pressPart(
 	at: { readonly x: number; readonly y: number },
 ): Promise<void> {
 	const { x, y } = await browser.evaluate<{ readonly x: number; readonly y: number }>(`(() => {
-		const { x, y, width, height } = document.querySelector('${STAGE} [data-slide="${slide}"]').getBoundingClientRect();
+		const { x, y, width, height } = document.querySelector(':is(${STAGE}, [data-watch]) [data-slide="${slide}"]').getBoundingClientRect();
 		return { x: x + width * ${String(at.x)}, y: y + height * ${String(at.y)} };
 	})()`);
 

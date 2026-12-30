@@ -20,7 +20,7 @@
 	outline: none;
 }
 
-.window button {
+.window :is(.head, .moves, .bar) button {
 	display: inline-flex;
 	min-inline-size: 44px;
 	min-block-size: 44px;
@@ -37,23 +37,23 @@
 	cursor: pointer;
 }
 
-.window button:hover {
+.window :is(.head, .moves, .bar) button:hover {
 	background: #2b2b2b;
 }
 
-.window button:disabled {
+.window :is(.head, .moves, .bar) button:disabled {
 	border-color: #4a4a4a;
 	background: none;
 	color: #777;
 	cursor: default;
 }
 
-.window button:focus-visible {
+.window :is(.head, .moves, .bar) button:focus-visible {
 	outline: 2px solid #9ccfe4;
 	outline-offset: 2px;
 }
 
-.window button[aria-pressed="true"] {
+.window :is(.head, .moves, .bar) button[aria-pressed="true"] {
 	border-color: #fff;
 	background: #fff;
 	color: #161616;
