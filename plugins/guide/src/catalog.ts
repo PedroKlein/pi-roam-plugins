@@ -6,6 +6,7 @@ export const PluginId = oneOf(
 	"ask",
 	"plan",
 	"mockups",
+	"presentations",
 	"artifacts",
 	"findings",
 	"tree",
@@ -33,7 +34,7 @@ export type PluginId = Static<typeof PluginId>;
 export const GROUPS = [
 	{
 		group: "decide",
-		plugins: ["ask", "plan", "mockups", "artifacts", "findings", "tree", "annotate", "adhd"],
+		plugins: ["ask", "plan", "mockups", "presentations", "artifacts", "findings", "tree", "annotate", "adhd"],
 	},
 	{
 		group: "work",
@@ -56,6 +57,7 @@ export type Need = Static<typeof Need>;
 export const NEEDS: Readonly<Partial<Record<PluginId, readonly Need[]>>> = {
 	sandboxes: ["docker"],
 	mockups: ["agentBrowser"],
+	presentations: ["agentBrowser"],
 	browser: ["agentBrowser"],
 	away: ["mac", "swift"],
 	themes: ["themesCli"],
@@ -67,6 +69,7 @@ export const NEEDS: Readonly<Partial<Record<PluginId, readonly Need[]>>> = {
 /** The plugins that don't run without another one of these. */
 export const BASES: Readonly<Partial<Record<PluginId, readonly PluginId[]>>> = {
 	mockups: ["artifacts"],
+	presentations: ["artifacts"],
 };
 
 /** The plugins that need something of the person before they are of use, as Guide lists them. */
@@ -75,6 +78,7 @@ export const SETUPS = [
 	"web",
 	"browser",
 	"mockups",
+	"presentations",
 	"gateway",
 	"places",
 	"away",
@@ -98,6 +102,7 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 	ask: "ask/form",
 	plan: "plan/plan",
 	mockups: "mockups/large",
+	presentations: "presentations/large",
 	artifacts: "mockups/comments",
 	findings: "findings/findings",
 	tree: "tree/tree",

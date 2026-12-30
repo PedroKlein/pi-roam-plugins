@@ -1,4 +1,4 @@
-// Design systems and looks by themselves; Mockups' tests have them on what is drawn.
+// Design systems and looks by themselves; Mockups' and Presentations' tests have them on what is drawn.
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { fileURLToPath } from "node:url";

@@ -1,0 +1,12 @@
+.print {
+	position: fixed;
+	inline-size: 1280px;
+	inset: 0 auto auto 0;
+	pointer-events: none;
+	visibility: hidden;
+}
+
+.pages {
+	position: relative;
+	block-size: 720px;
+}

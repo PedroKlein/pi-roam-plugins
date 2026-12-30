@@ -66,9 +66,9 @@ it("adds a plugin from the folder beside it", { skip: BROWSER_SKIP }, async () =
 it("adds what a plugin stands on with it", { skip: BROWSER_SKIP }, async () => {
 	const { page: at, wait, press } = await opened([]);
 	await at.open(GUIDE);
-	await press('[data-add="mockups"]');
-	await press('button[data-add="mockups"]');
-	await wait('[data-plugin="mockups"][data-standing="on"]');
+	await press('[data-add="presentations"]');
+	await press('button[data-add="presentations"]');
+	await wait('[data-plugin="presentations"][data-standing="on"]');
 	await wait('[data-plugin="artifacts"][data-standing="on"]');
 	assert.deepEqual(at.server.errors, []);
 });

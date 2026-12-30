@@ -1,7 +1,7 @@
 # Artifacts
 
-What [Mockups](../mockups/README.md) stands on, for other kinds of drawings to use too: comments on any part, design systems, the
-large view with the chat beside it, and who is here. It does nothing by itself, and Mockups doesn't run without it.
+What [Mockups](../mockups/README.md) and [Presentations](../presentations/README.md) share: comments on any part, design systems, the
+large view with the chat beside it, and who is here. It does nothing by itself, and they don't run without it.
 
 ![The Comments tab beside a mockup, with three comments ticked to go to Pi together](../mockups/images/comments.webp)
 
@@ -15,11 +15,11 @@ looks and design systems move over by themselves.
 
 ## What it does
 
-- **Comments**: on any part of a mockup. They wait until you send them, several at once or with a message. A list shows
+- **Comments**: on any part of a mockup or a slide. They wait until you send them, several at once or with a message. A list shows
   where each one stands.
 - **Threads**: people reply to each other without starting the agent. **@Ana** asks Ana in their Inbox, **@Pi** sends one comment at
   once.
-- **Design systems**: one for a session or a whole project, used by everything drawn there. There are four finished looks to begin
+- **Design systems**: one for a session or a whole project, used by mockups and slides alike. There are four finished looks to begin
   with: Work, Phone, Website and Console.
 - **The large view**: the drawing over the whole window, with the same chat beside it, as wide as you like.
 - **People**: whose cursor is where, who may do what, and following what someone else sees.
@@ -44,7 +44,7 @@ tools, and decides which of the shared parts it uses.
    your words, buttons and tabs.
 4. Give your agent the tools `read` and `reply`, which it uses to go through comments.
 
-[Mockups](../mockups/README.md) is the example.
+[Presentations](../presentations/README.md) is the smaller example.
 
 ## Limits
 

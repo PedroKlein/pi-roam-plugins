@@ -36,6 +36,7 @@ const groups = [
 			{ text: "Ask", link: "/ask" },
 			{ text: "Plan", link: "/plan" },
 			{ text: "Mockups", link: "/mockups" },
+			{ text: "Presentations", link: "/presentations" },
 			{ text: "Artifacts", link: "/artifacts" },
 			{ text: "Findings", link: "/findings" },
 			{ text: "Tree", link: "/tree" },

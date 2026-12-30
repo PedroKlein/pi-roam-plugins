@@ -1,0 +1,9 @@
+# Changelog
+
+## [Unreleased]
+
+- The agent makes slides with notes on what to say, in a large view with the chat beside it or in a tab.
+- Comments on any part of a slide, sent together, with threads and mentions.
+- Presenting: the presenter sees notes, the next slide and the time. Others watch in their own Pi Roam, and can look around by themselves.
+- Slides follow the same design systems and looks as Mockups.
+- PDF, with one slide on each page.

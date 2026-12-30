@@ -106,7 +106,7 @@ other version.
 
 For a look of your own, ask: "make a design system from our app". The agent reads your styles and parts, and writes it down.
 **Use in all of** your project, at the top of the tab, gives it to every session there. When it changes, all mockups
-that draw with it change too. A mockup can also have no look at all.
+and [slides](../presentations/README.md) that draw with it change too. A mockup can also have no look at all.
 
 ## Check what was built
 
