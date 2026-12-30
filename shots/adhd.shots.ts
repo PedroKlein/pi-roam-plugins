@@ -444,6 +444,29 @@ it("a focus, from its start to picking up the others", async (t) => {
 	await at.shot("focus-pick-up");
 });
 
+it("a focus in rounds", async (t) => {
+	const at = await stage(t, "adhd", { more: [pluginFolder("ask")], viewport: VIEW });
+	await shop(t, at);
+	await at.press("[data-focus-row]");
+	await at.type("[data-goal]", GOAL);
+
+	for (const step of SMALL_STEPS.slice(1)) {
+		await at.type("[data-small-step]", step);
+		await at.browser.enter();
+	}
+
+	await at.choose("Pomodoro");
+	await at.press("[data-begin-start]");
+	await at.reads("Round 1 of 4", "[data-focus-goal]");
+	await at.browser.evaluate("{ const now = Date.now; Date.now = () => now() + 25 * 60_000; }");
+	await at.reads("25 minutes are up.", "[data-round-line]");
+	await at.shot("focus-round");
+	await at.choose("Take 5 minutes");
+	await at.choose("Back early");
+	await at.reads("Ready for round 2?");
+	await at.shot("focus-ready");
+});
+
 it("a focus on a phone", async (t) => {
 	const at = await stage(t, "adhd", { more: [pluginFolder("ask")], viewport: VIEW });
 	await busy(t, at);

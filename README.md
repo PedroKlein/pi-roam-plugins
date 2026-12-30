@@ -20,10 +20,10 @@ lets you try six of them in a practice session, and adds the ones you want.
 | --- | --- |
 | [Ask](plugins/ask/README.md) | Agents ask with a form and keep working until you answer. Have any option explained in private first, or see it as a diagram, file structure or sketch. |
 | [Plan](plugins/plan/README.md) | Agents keep a plan you can watch and change. Your steps arrive in the Inbox. Templates for reviews and other work that repeats. |
-| [Mockups](plugins/mockups/README.md) | Agents draw screens before building them. Comment on any part, pick between options and press through them, alone or with others. |
+| [Mockups](plugins/mockups/README.md) | Agents draw screens before building them. Comment on any part, pick between options and press through them, alone or with others. They follow your design system, and the agent checks what it built against them. |
 | [Tree](plugins/tree/README.md) | Go back to any message and send it differently. Keep every way in one tree and switch between them. |
 | [Annotate](plugins/annotate/README.md) | Mark up an agent's answer like a document and send all your notes in one message. |
-| [ADHD](plugins/adhd/README.md) | Ask on the side while the agent works, write anything down and find it on one Desk, focus on one goal while the other sessions wait, and read where you were when you come back. |
+| [ADHD](plugins/adhd/README.md) | Ask on the side while the agent works, write anything down and find it on one Desk, focus on one goal, also in pomodoro rounds, while the other sessions wait, and read where you were when you come back. |
 
 **Let agents work, safely**
 

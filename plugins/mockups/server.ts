@@ -10,18 +10,43 @@ import {
 	type PiRoamPrincipal,
 } from "@earendil-works/pi-roam/v1";
 import { Http, thingServer } from "@earendil-works/pi-roam/v1/server";
-import { type Author, FRAME, MockupKind, ROAM } from "./contract.ts";
+import { type Author, FRAME, KIT, MockupKind, ROAM, type System, SystemKind } from "./contract.ts";
 import { mockupsPlugin } from "./plugin.ts";
 import { FRAME_HEADERS, FRAME_PAGE } from "./src/frame-page.ts";
+import { FONTS, ICON_ALIASES, ICONS } from "./src/kit-files.generated.ts";
 import { hereOn, MockupLive, serveLive } from "./src/live.ts";
 import { roamKit } from "./src/roam-kit.ts";
 import { MockupStore, serveStore } from "./src/store.ts";
+import { NO_STYLE, StyleStore, serveStyles } from "./src/style-store.ts";
+import { styleFrom } from "./src/styling.ts";
 
 const ROWS = { first: 1000 };
+const ONE = { first: 1 };
+const EMPTY: System = { about: "", scheme: "light", tokens: [], css: "", parts: [], rules: [], screens: [] };
 
 export default defineFacet((host) => {
 	serveStore(host);
+	serveStyles(host);
 	serveLive(host);
+
+	thingServer(host, SystemKind, {
+		making: async ({ thing: system, input }, ctx) => {
+			await (await ctx.get(StyleStore, {})).makeSystem({ system, data: input.system }, ctx);
+		},
+		deleted: async (system, ctx) => {
+			await (await ctx.get(StyleStore, {})).dropSystem({ system }, ctx);
+		},
+		implement: ({ thing: system, self }) => {
+			const store = self.get(StyleStore, {});
+
+			return {
+				system: () =>
+					self.derive([self.liveQuery(store.systems.of, { system }, ONE)], ([{ rows }]) => rows[0]?.data ?? EMPTY),
+				write: async (changes, ctx) => store.writeSystem({ system, changes }, ctx),
+				replace: async ({ system: data }, ctx) => store.replaceSystem({ system, data }, ctx),
+			};
+		},
+	});
 
 	thingServer(host, MockupKind, {
 		making: async ({ thing: mockup }, ctx) => {
@@ -29,9 +54,11 @@ export default defineFacet((host) => {
 		},
 		deleted: async (mockup, ctx) => {
 			await (await ctx.get(MockupStore, {})).drop({ mockup }, ctx);
+			await (await ctx.get(StyleStore, {})).drop({ mockup }, ctx);
 		},
 		implement: ({ thing: mockup, workspace, caller, self }) => {
 			const store = self.get(MockupStore, {});
+			const looks = self.get(StyleStore, {});
 			const live = self.get(MockupLive, { workspace, mockup });
 			const key = callerKeyOf(caller);
 			const of = { mockup };
@@ -57,6 +84,10 @@ export default defineFacet((host) => {
 				busy: () => live.busy,
 				here: () => hereOn(host, self, mockup),
 				me: () => constant<string>(key),
+				style: () =>
+					self.derive([self.liveQuery(looks.styles.of, of, ONE)], ([{ rows }]) => rows[0]?.data ?? NO_STYLE),
+				checks: () =>
+					self.derive([self.liveQuery(looks.checks.of, of, ROWS)], ([{ rows }]) => rows.map(({ data }) => data)),
 				motion: () => live.motion,
 				move: async ({ tab, moving }, ctx) => live.move({ tab, key, moving }, ctx),
 				source: async (args, ctx) => store.source({ ...of, ...args }, ctx),
@@ -73,6 +104,16 @@ export default defineFacet((host) => {
 
 					return screen;
 				},
+				restyle: async (change, ctx) => {
+					const style = await styleFrom(workspace, change, await looks.style(of, ctx), ctx);
+
+					return looks.restyle({ ...of, style }, ctx);
+				},
+				asked: () => live.asked,
+				drawing: async (args, ctx) => live.drawing(args, ctx),
+				hand: async (args, ctx) => live.hand(args, ctx),
+				check: async (args, ctx) => looks.check({ ...of, ...args }, ctx),
+				picture: async (args, ctx) => looks.picture({ ...of, ...args }, ctx),
 				removeScreen: async (args, ctx) => store.removeScreen({ ...of, ...args }, ctx),
 				renamePage: async (args, ctx) => store.renamePage({ ...of, ...args }, ctx),
 				removePage: async (args, ctx) => store.removePage({ ...of, ...args }, ctx),
@@ -95,6 +136,11 @@ export default defineFacet((host) => {
 				[`GET ${FRAME}`]: {
 					public: true,
 					handler: async () => Promise.resolve({ kind: "html", body: FRAME_PAGE, headers: FRAME_HEADERS }),
+				},
+				[`GET ${KIT}`]: {
+					public: true,
+					handler: async () =>
+						Promise.resolve({ kind: "json", value: { icons: ICONS, aliases: ICON_ALIASES, fonts: FONTS } }),
 				},
 				[`GET ${ROAM}`]: {
 					public: true,

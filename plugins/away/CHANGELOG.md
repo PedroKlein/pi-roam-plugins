@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.1]
+
+- During a break from a focus in ADHD nothing alerts.
+
 ## [0.2.0]
 
 - During a focus in ADHD it alerts only for the sessions in that focus.

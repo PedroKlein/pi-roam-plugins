@@ -13,7 +13,7 @@ import styles from "./mockup-card.module.css";
 import { ScreenFrame } from "./screen-frame.tsx";
 import { toldBy } from "./told.ts";
 
-const READ = ["name", "screens"] as const;
+const READ = ["name", "screens", "style"] as const;
 const SHOWN = 3;
 const HEIGHT = 150;
 

@@ -6,14 +6,16 @@ import { openModalRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import { type ReactNode, useState } from "react";
 import type { MockupKind } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { BuiltPage } from "./built-page.tsx";
 import { createCamera } from "./camera.ts";
 import { Canvas } from "./canvas.tsx";
 import { CommentIcon, PlayIcon } from "./icons.tsx";
-import { LargeView, largeRoute, PageTabs, useHere } from "./large.tsx";
+import { LargeView, largeRoute, PageTabs, shownOf, useHere } from "./large.tsx";
 import { usePeople, WhoIsHere } from "./people.tsx";
 import { Player } from "./player.tsx";
 import type { MOCKUP_READ } from "./screen-frame.tsx";
 import styles from "./small.module.css";
+import { MockupSystem } from "./system-page.tsx";
 
 export function SmallView({
 	held,
@@ -29,11 +31,12 @@ export function SmallView({
 	const [isPlaying, setPlaying] = useState(false);
 	const { pages } = held.data;
 	const page = pages.find(({ id }) => id === chosen) ?? pages[0];
+	const shown = shownOf(held, chosen);
 
 	return (
 		<div className={styles["small"]} data-mockup={thing}>
 			<header className={styles["bar"]} data-pages={pages.length > 1 || undefined}>
-				<PageTabs onChoose={setChosen} page={page} pages={pages} />
+				<PageTabs held={held} onChoose={setChosen} page={page} shown={shown} />
 				<span className={styles["space"]} />
 				<WhoIsHere
 					onFollow={() => {
@@ -74,19 +77,23 @@ export function SmallView({
 					{t("openLarge")}
 				</Button>
 			</header>
-			<Canvas
-				camera={camera}
-				held={held}
-				isBefore={false}
-				isNoting={false}
-				isSmall
-				key={page?.id}
-				onNoted={() => undefined}
-				page={page}
-				people={people}
-				tab={tab}
-				tool={isCommenting ? "comment" : "move"}
-			/>
+			{shown === "system" ? <MockupSystem held={held} isOther={false} session={workspace} /> : null}
+			{shown === "built" ? <BuiltPage held={held} /> : null}
+			<div className={styles["stage"]} hidden={shown !== "canvas"}>
+				<Canvas
+					camera={camera}
+					held={held}
+					isBefore={false}
+					isNoting={false}
+					isSmall
+					key={page?.id}
+					onNoted={() => undefined}
+					page={page}
+					people={people}
+					tab={tab}
+					tool={isCommenting ? "comment" : "move"}
+				/>
+			</div>
 			{isPlaying && page !== undefined ? (
 				<Player
 					held={held}

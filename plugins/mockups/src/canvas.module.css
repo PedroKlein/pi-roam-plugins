@@ -51,14 +51,22 @@
 }
 
 .stages {
+	position: absolute;
 	display: flex;
+	box-sizing: border-box;
 	align-items: center;
-	gap: calc(8px / var(--k));
 	margin: 0;
-	padding: 0;
+	padding: 6px;
 	border: 0;
+	background: light-dark(#efefef, #1b1b1b);
+	cursor: default;
 	font: var(--semantic-typography-ui-primary);
-	font-size: calc(16px / var(--k));
+	gap: 8px;
+	inset-block-start: 8px;
+	inset-inline-end: 28px;
+	max-inline-size: calc(100% - 28px);
+	overflow-x: auto;
+	white-space: nowrap;
 }
 
 .stages legend {
@@ -68,10 +76,10 @@
 }
 
 .stages button {
-	min-block-size: calc(36px / var(--k));
-	padding: 0 calc(14px / var(--k));
-	border: calc(1px / var(--k)) solid var(--semantic-color-text-information);
-	border-radius: calc(3px / var(--k));
+	min-block-size: 36px;
+	padding: 0 14px;
+	border: 1px solid var(--semantic-color-text-information);
+	border-radius: 3px;
 	background: none;
 	color: var(--semantic-color-text-information);
 	font: inherit;

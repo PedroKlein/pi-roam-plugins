@@ -16,13 +16,14 @@ import { ChangesPaneToken } from "@earendil-works/pi-roam/v1/web/vcs";
 import type { ReactNode } from "react";
 import { messages } from "../messages.ts";
 import styles from "./focus.module.css";
-import { useFocus, useParking } from "./focus-here.ts";
+import { hasNothing, idOfRow, useFocus, useParking, useSessions, useTimeLeft } from "./focus-here.ts";
 import { InkButton, NotePaper } from "./focus-page.tsx";
 import { ParkedRoute, RestRoute } from "./focus-routes.ts";
 import { MoonIcon } from "./icons.tsx";
 import { toSide } from "./mailbox.ts";
 import { SidePane } from "./pane-spot.ts";
 import { textOf } from "./parts.ts";
+import { RoundLine } from "./pomodoro.tsx";
 
 interface MeanwhileProps {
 	readonly session: SessionId;
@@ -33,6 +34,8 @@ interface MeanwhileProps {
 export function Meanwhile({ session, isRunning }: MeanwhileProps): ReactNode {
 	const [here] = useFocus();
 	const parking = useParking();
+	const left = useTimeLeft(here);
+	const isRoundOver = here?.pomodoro !== undefined && left?.minutes === 0;
 
 	if (here === undefined) {
 		return parking?.parked.some((each) => each.session === session) === true ? (
@@ -41,7 +44,11 @@ export function Meanwhile({ session, isRunning }: MeanwhileProps): ReactNode {
 	}
 
 	return here.focus.sessions.includes(session) ? (
-		<While isRunning={isRunning} session={session} />
+		<>
+			<RoundLine here={here} />
+			{isRunning ? null : <First session={session} />}
+			{isRoundOver ? null : <While isRunning={isRunning} session={session} />}
+		</>
 	) : (
 		<Elsewhere session={session} />
 	);
@@ -112,6 +119,19 @@ function While({ session, isRunning }: MeanwhileProps): ReactNode {
 			{rest}
 		</div>
 	) : null;
+}
+
+/** In a session where nothing was said yet: its message box starts with the goal. */
+function First({ session }: Pick<MeanwhileProps, "session">): ReactNode {
+	const { t } = useMessages(messages);
+	const row = useSessions()?.find((each) => idOfRow(each) === session);
+
+	return row === undefined || !hasNothing(row) ? null : (
+		<div className={styles["first"]} data-first="">
+			<b>{t("whatFirst")}</b>
+			<span>{t("goalCanBeFirst")}</span>
+		</div>
+	);
 }
 
 function Elsewhere({ session }: Pick<MeanwhileProps, "session">): ReactNode {

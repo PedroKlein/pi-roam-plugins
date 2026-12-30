@@ -206,7 +206,7 @@ export const messages = guidePlugin.messages({
 		openDesk: "It’s all here",
 		focusTitle: "Too many sessions at once? Focus on one goal.",
 		focusText:
-			"Say what you want done. The other sessions wait, each with a note of where you were, and come back one at a time.",
+			"Say what you want done and in which session, for a time or as a pomodoro. The other sessions wait, each with a note, and come back one at a time.",
 		startFocus: "Start here",
 		treeTitle: "Go back to a message and send it differently.",
 		treeText: "Open the tree, press your first message, then Edit and send again. Both ways stay.",
@@ -277,12 +277,12 @@ export const messages = guidePlugin.messages({
 		mockupsWhy: "See a screen before it is built. Point at what is wrong, and it changes while you talk.",
 		mockupsHead: "You see what the agent understood only after it built it.",
 		mockupsDoes:
-			"The agent draws the screens first. You comment on any part, pick between options and press through them, alone or with others.",
+			"The agent draws the screens first, in your design system. You comment on any part and pick between options. Later it checks what it built against them.",
 		mockupsGood1: "Choosing between three ways to do a screen",
 		mockupsGood2: "Saying what is wrong by pointing at it",
-		mockupsGood3: "Drawing a plugin on Pi Roam’s own pages",
+		mockupsGood3: "Finding what the built page got wrong",
 		mockupsLimit:
-			"The agent can’t see the screens. It only hears when one doesn’t fit or fails. Nothing checks the built app against the mockup.",
+			"The agent sees its screens, and checks a built page, only where agent-browser is installed. The check compares looks, not what the page does.",
 		mockupsAlt: "A mockup in the large view, with three options for a screen and the chat beside it",
 		treeName: "Tree",
 		treeWhy: "When an answer goes the wrong way, go back, ask differently and keep both.",
@@ -312,7 +312,7 @@ export const messages = guidePlugin.messages({
 			"Write it down with one shortcut, or ask about it in a side chat. The agent sees none of it until you send it.",
 		adhdGood1: "A question for you, not a new task for the agent",
 		adhdGood2: "Your next message, written too early",
-		adhdGood3: "Finishing one thing while the other sessions wait, each with a note of where you were",
+		adhdGood3: "Finishing one thing, also in pomodoro rounds, while the other sessions wait with a note each",
 		adhdLimit:
 			"The shortcut works inside Pi Roam only. The side chat, “Where was I?” and the notes of parked sessions cost small model requests.",
 		adhdAlt: "A side chat beside the session, while the agent goes on",

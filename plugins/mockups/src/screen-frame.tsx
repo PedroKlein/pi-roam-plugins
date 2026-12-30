@@ -12,11 +12,11 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { FRAME, type MockupKind, type Part, type Screen } from "../contract.ts";
+import { FRAME, type MockupKind, type Part, type Screen, type Style } from "../contract.ts";
 import { messages } from "../messages.ts";
 import styles from "./canvas.module.css";
 import { type Drawn, drawnFrom, type Stage } from "./drawn.ts";
-import { type Box, CHANNEL, type FoundPart, type FromFrame, type ToFrame } from "./frame-talk.ts";
+import { type Box, CHANNEL, type FoundPart, type FromFrame, type ToFrame, type Values } from "./frame-talk.ts";
 
 /** What a mockup's page reads of it. */
 export const MOCKUP_READ = [
@@ -30,6 +30,8 @@ export const MOCKUP_READ = [
 	"busy",
 	"here",
 	"me",
+	"style",
+	"checks",
 ] as const;
 
 /** A mockup as its page holds it. */
@@ -41,25 +43,41 @@ export interface FrameHandle {
 	readonly at: (x: number, y: number) => Promise<FoundPart | null>;
 }
 
+const NO_VALUES: Values = {};
+const keys = new WeakMap<Style, string>();
+
+/** Tells looks apart: the same for the same values. */
+function keyOf(style: Style): string {
+	const kept = keys.get(style) ?? JSON.stringify(style);
+	keys.set(style, kept);
+
+	return kept;
+}
+
 interface FrameProps {
-	readonly held: Held<(typeof MockupKind)["contract"], readonly ["name"]>;
+	readonly held: Held<(typeof MockupKind)["contract"], readonly ["name", "style"]>;
 	readonly screen: Screen;
 	readonly version: number;
 	readonly stage: Stage;
 	readonly title: string;
+	/** Whether it shows dark where the look is light, or the other way round. */
+	readonly isOther?: boolean;
+	/** What its fields hold at first, by their names. */
+	readonly values?: Values;
 	/** Whether people press things in it. */
 	readonly isPressed?: boolean;
 	/** Parts whose places `onBoxes` tells, whenever the screen is drawn or they change. */
 	readonly parts?: readonly Part[];
 	readonly onBoxes?: (boxes: readonly (Box | null)[]) => void;
-	readonly onGo?: (to: string) => void;
+	readonly onGo?: (to: string, values: Values) => void;
 	readonly onEscape?: () => void;
 	readonly ref?: Ref<FrameHandle>;
 }
 
 export function ScreenFrame(props: FrameProps): ReactNode {
-	const { screen, version, stage } = props;
-	const wanted = [screen.id, version, screen.madeRound, stage].join(" ");
+	const { held, screen, version, stage, isOther = false } = props;
+	const look = screen.look === "plain" ? `${keyOf(held.data.style)} ${String(isOther)}` : stage;
+	const wanted = [screen.id, version, screen.madeRound, look].join(" ");
 	const [shown, setShown] = useState<{ readonly key: string; readonly props: FrameProps }>();
 	const layers = shown === undefined || shown.key === wanted ? [] : [shown];
 
@@ -87,6 +105,8 @@ function Layer({
 	version,
 	stage,
 	title,
+	isOther = false,
+	values = NO_VALUES,
 	isPressed = false,
 	parts,
 	onBoxes,
@@ -96,7 +116,7 @@ function Layer({
 	isBehind,
 	ref,
 }: FrameProps & { readonly isBehind: boolean; readonly onDrawn: () => void }): ReactNode {
-	const { name } = held.data;
+	const { name, style } = held.data;
 	const frame = useRef<HTMLIFrameElement>(null);
 	const asked = useRef(new Map<number, (found: FoundPart | null) => void>());
 	const [isDrawn, setDrawn] = useState(false);
@@ -131,7 +151,9 @@ function Layer({
 
 		const source = await action.overlap(async (context) => read.source({ screen: screen.id, version }, context));
 
-		return source.kind === "done" ? drawnFrom(source.value.html, screen.look, stage, name) : undefined;
+		return source.kind === "done"
+			? drawnFrom(source.value.html, screen.look, { stage, title: name, style, isOther })
+			: undefined;
 	};
 
 	const faults = useRef<readonly string[]>([]);
@@ -154,7 +176,7 @@ function Layer({
 						onDrawn();
 					} else {
 						faults.current = drawn.faults;
-						say({ kind: "draw", html: drawn.html, head: drawn.head, scheme: drawn.scheme });
+						say({ kind: "draw", html: drawn.html, head: drawn.head, scheme: drawn.scheme, values });
 					}
 				});
 
@@ -183,7 +205,7 @@ function Layer({
 			}
 
 			case "go": {
-				onGo?.(message.to);
+				onGo?.(message.to, message.values);
 
 				break;
 			}

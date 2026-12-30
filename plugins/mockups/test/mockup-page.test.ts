@@ -9,31 +9,25 @@ import {
 	BACKGROUND_CONTEXT as context,
 	participant,
 	SIGN_IN_STORAGE,
-	sessionOf,
 	viewer,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	BROWSER_SKIP,
 	Browser,
 	callAnswer,
-	ids,
 	type OpenedPage,
 	openPage,
 	owner,
 	PHONE,
-	Place,
 	person,
 	SHOTS,
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
-	targetPath,
-	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
 import { HUTS, NEXT } from "./huts.ts";
+import { noErrors, press, reads, sessionSaying } from "./session-page.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const VIEW = { width: 1440, height: 900, phone: false };
@@ -47,7 +41,7 @@ const call = (verb: string, args: object): string =>
 const script = (...calls: readonly string[]) => callAnswer("codemode", { code: calls.join("\n") });
 
 const HUT_BOOKING = [
-	script(call("make", { title: "Hut booking" })),
+	script(call("make", { title: "Hut booking", style: "none" }), call("look", {})),
 	...HUTS.map((hut) => script(call("screen", hut))),
 	script(call("note", { screen: "map-first", text: "I left search out." })),
 ];
@@ -68,7 +62,7 @@ afterEach(async () => {
 });
 
 it("opens by itself once, and again from its card or its tab", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying([
+	const { browser } = await sessionSaying(opened(), [
 		...HUT_BOOKING,
 		"I’d take B.",
 		...NEXT.map((next) => script(call("screen", next))),
@@ -98,11 +92,11 @@ it("opens by itself once, and again from its card or its tab", { skip: BROWSER_S
 	assert.ok(await browser.evaluate<boolean>(`document.body.innerText.includes("I’d take B.")`), "the chat is gone");
 	await press(browser, "Open large");
 	await browser.wait(`${large} === 6`);
-	noErrors(browser);
+	noErrors(opened(), browser);
 });
 
 it("keeps a comment closed that was closed while it was being added", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying([...HUT_BOOKING, "I’d take B."]);
+	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
 	await pressPart(browser, "map-first", { x: 0.5, y: 0.9 });
@@ -119,7 +113,7 @@ it("keeps a comment closed that was closed while it was being added", { skip: BR
 });
 
 it("sends a comment and a pick with the next message, and shows what changed", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying([
+	const { browser } = await sessionSaying(opened(), [
 		...HUT_BOOKING,
 		"I’d take B.",
 		...NEXT.map((next) => script(call("screen", next))),
@@ -127,6 +121,7 @@ it("sends a comment and a pick with the next message, and shows what changed", {
 	]);
 
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 
 	await press(browser, "Pick B", LARGE);
 	await pressPart(browser, "map-first", { x: 0.5, y: 0.9 });
@@ -154,16 +149,17 @@ it("sends a comment and a pick with the next message, and shows what changed", {
 
 	await press(browser, "Show before");
 	await browser.wait(`!document.querySelector('${LARGE} [data-screen="choose-beds"]')`);
-	noErrors(browser);
+	noErrors(opened(), browser);
 });
 
 it("draws a plugin's part on Pi Roam's own pages", { skip: BROWSER_SKIP }, async () => {
 	const html = `<ui-field.root><ui-field.label>Find a routine</ui-field.label><ui-input placeholder="Name"></ui-input></ui-field.root>
 		<ui-button hierarchy="primary" icon-start="Add" data-name="New">New routine</ui-button><ui-buton>Import</ui-buton>`;
 
-	const { browser } = await sessionSaying([
+	const { browser } = await sessionSaying(opened(), [
 		script(
 			call("make", { title: "Routines" }),
+			call("parts", {}),
 			call("screen", { screen: "list", title: "The list", look: "roam", html }),
 		),
 		"Here it is.",
@@ -174,6 +170,8 @@ it("draws a plugin's part on Pi Roam's own pages", { skip: BROWSER_SKIP }, async
 		),
 		"I see.",
 	]);
+
+	await reads(browser, "[data-chat]", "Here it is.");
 
 	for (const name of ["Session", "Session, dark", "Start page", "Phone"]) {
 		await press(browser, name, LARGE);
@@ -187,11 +185,11 @@ it("draws a plugin's part on Pi Roam's own pages", { skip: BROWSER_SKIP }, async
 	await reads(browser, LARGE, "Wrong: there is no part <ui-buton>");
 	await press(browser, "Make small");
 	await browser.wait(`document.querySelector("${LARGE}") === null`);
-	noErrors(browser);
+	noErrors(opened(), browser);
 });
 
 it("shows people each other, and lets a viewer only look", { skip: BROWSER_SKIP }, async () => {
-	const { browser, path, home } = await sessionSaying([...HUT_BOOKING, "I’d take B."]);
+	const { browser, path, home } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	const [ana, leo] = await Promise.all([enter("Ana", participant, home), enter("Leo", viewer, home)]);
 	const all = [browser, ana, leo];
 
@@ -243,12 +241,12 @@ it("shows people each other, and lets a viewer only look", { skip: BROWSER_SKIP 
 	await browser.screenshot(join(SHOTS, "mockup-people.png"));
 
 	for (const each of all) {
-		noErrors(each);
+		noErrors(opened(), each);
 	}
 });
 
 it("stands in one column on a phone", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying([...HUT_BOOKING, "I’d take B."]);
+	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
 	await press(browser, "Make small");
 	await browser.size(PHONE);
@@ -259,44 +257,13 @@ it("stands in one column on a phone", { skip: BROWSER_SKIP }, async () => {
 
 	await browser.wait(`${left("list-first")} > 0 && ${left("list-first")} === ${left("map-first")}`);
 	await browser.screenshot(join(SHOTS, "mockup-phone.png"));
-	noErrors(browser);
+	noErrors(opened(), browser);
 });
 
 function opened(): OpenedPage {
 	assert.ok(page);
 
 	return page;
-}
-
-/** Opens a session whose agent answers in turn, and says the first thing in it. */
-async function sessionSaying(answers: readonly string[]) {
-	const { server, as, browser } = opened();
-	const by = { kind: "person", person: as.person } as const;
-
-	const { pi, home } = await server.host.root(async (ctx) => {
-		const things = await ctx.get(Things, {});
-		const workspace = await things.pi({}, ctx);
-		const made = await makeWorkspace(things, Place, { workspace, name: "Trailhead", input: {}, by }, ctx);
-
-		return { pi: workspace, home: made.workspace };
-	}, context);
-
-	const provider = await testModelProvider(server, { workspace: home, by: as, script: answers }, context);
-
-	const session = await server.host.root(async (ctx) => {
-		const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
-		const at = { workspace: home, name: "Choose a hut", input: { model }, by };
-
-		return sessionOf((await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, at, ctx)).workspace);
-	}, context);
-
-	const path = targetPath([pi, home, session], { kind: "workspace", workspace: session });
-	await opened().open(path);
-	await browser.wait(`document.querySelector('[contenteditable="true"]')`);
-	await browser.type('[contenteditable="true"]', "Draw it");
-	await browser.click('button[aria-label="Send"]');
-
-	return { browser, path, home };
 }
 
 /** Someone else's browser, signed in. */
@@ -320,12 +287,6 @@ async function enter(name: string, role: "participant" | "viewer", home: Workspa
 	await browser.evaluate(`localStorage.setItem(${JSON.stringify(SIGN_IN_STORAGE)}, ${JSON.stringify(token)})`);
 
 	return browser;
-}
-
-async function press(browser: Browser, label: string, inside = "body"): Promise<void> {
-	const found = `[...document.querySelectorAll(${JSON.stringify(`${inside} button, ${inside} [role=tab]`)})].find((e) => e.checkVisibility() && !e.disabled && (e.innerText.trim().endsWith(${JSON.stringify(label)}) || e.ariaLabel === ${JSON.stringify(label)}))`;
-	await browser.wait(found);
-	await browser.evaluate(`${found}.click()`);
 }
 
 /** Presses a screen with the mouse, at a share of its width and height. */
@@ -355,15 +316,4 @@ async function pressEscape(browser: Browser): Promise<void> {
 			windowsVirtualKeyCode: 27,
 		});
 	}
-}
-
-async function reads(browser: Browser, selector: string, text: string): Promise<void> {
-	await browser.wait(
-		`[...document.querySelectorAll(${JSON.stringify(selector)})].some((e) => e.innerText.includes(${JSON.stringify(text)}))`,
-	);
-}
-
-function noErrors(browser: Browser): void {
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(opened().server.errors, []);
 }

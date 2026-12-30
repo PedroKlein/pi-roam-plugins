@@ -54,6 +54,8 @@ interface CanvasProps {
 	readonly tool: Tool;
 	/** Shows the screens as they were before this round. */
 	readonly isBefore: boolean;
+	/** Shows the look's other scheme: dark where it is light. */
+	readonly isOther?: boolean;
 	/** The side tab's way: picks below the options. */
 	readonly isSmall?: boolean;
 	readonly isNoting: boolean;
@@ -71,7 +73,7 @@ interface Hover {
 }
 
 export function Canvas(props: CanvasProps): ReactNode {
-	const { held, people, page, camera, tool, isBefore, isSmall = false, isNoting, onNoted } = props;
+	const { held, people, page, camera, tool, isBefore, isOther = false, isSmall = false, isNoting, onNoted } = props;
 	const { t } = useMessages(messages);
 	const { screens, notes, comments, round, busy } = held.data;
 	const pageId = page?.id ?? "";
@@ -154,10 +156,15 @@ export function Canvas(props: CanvasProps): ReactNode {
 			<div className={styles["world"]} ref={world} style={{ "--u": placed.unit } as CSSProperties}>
 				{placed.sections.map((section) => (
 					<div data-section={section.title} key={section.title}>
-						<Heading onStage={isSmall ? undefined : setStage} section={section} stage={stage} />
+						<div
+							className={styles["heading"]}
+							style={{ left: section.x, top: section.y, width: section.w === 0 ? undefined : section.w }}
+						>
+							<h2>{section.title}</h2>
+						</div>
 						{section.screens.map((each) => (
 							<OneScreen
-								{...{ held, people, camera, stage, isSmall }}
+								{...{ held, people, camera, stage, isOther, isSmall }}
 								comments={comments.filter(({ screen, resolved }) => screen === each.screen.id && !resolved)}
 								draft={draft?.screen === each.screen.id ? draft : undefined}
 								frames={frames}
@@ -188,6 +195,9 @@ export function Canvas(props: CanvasProps): ReactNode {
 				))}
 				{isSmall ? null : <Cursors held={held} page={pageId} people={people} />}
 			</div>
+			{!isSmall && placed.sections.some(({ screens: row }) => row.some(({ screen }) => screen.look === "roam")) ? (
+				<Stages onStage={setStage} stage={stage} />
+			) : null}
 			{placed.sections.length === 0 ? (
 				<div className={styles["empty"]}>
 					<strong>{t("nothingYet")}</strong>
@@ -198,43 +208,31 @@ export function Canvas(props: CanvasProps): ReactNode {
 	);
 }
 
-function Heading({
-	section: { title, x, y, w, screens },
-	stage,
-	onStage,
-}: {
-	readonly section: PlacedSection;
-	readonly stage: Stage;
-	readonly onStage: ((stage: Stage) => void) | undefined;
-}): ReactNode {
+/** Which of Pi Roam's pages the plugin's parts are shown on. */
+function Stages({ stage, onStage }: { readonly stage: Stage; readonly onStage: (stage: Stage) => void }): ReactNode {
 	const { t } = useMessages(messages);
 
 	return (
-		<div className={styles["heading"]} style={{ left: x, top: y, width: w === 0 ? undefined : w }}>
-			<h2>{title}</h2>
-			{onStage !== undefined && screens.some(({ screen }) => screen.look === "roam") ? (
-				<fieldset
-					className={styles["stages"]}
-					onPointerDown={(event) => {
-						event.stopPropagation();
+		<fieldset
+			className={styles["stages"]}
+			onPointerDown={(event) => {
+				event.stopPropagation();
+			}}
+		>
+			<legend>{t("showItOn")}</legend>
+			{STAGES.map((each) => (
+				<button
+					aria-pressed={each === stage}
+					key={each}
+					onClick={() => {
+						onStage(each);
 					}}
+					type="button"
 				>
-					<legend>{t("showItOn")}</legend>
-					{STAGES.map((each) => (
-						<button
-							aria-pressed={each === stage}
-							key={each}
-							onClick={() => {
-								onStage(each);
-							}}
-							type="button"
-						>
-							{t(STAGE_NAME[each])}
-						</button>
-					))}
-				</fieldset>
-			) : null}
-		</div>
+					{t(STAGE_NAME[each])}
+				</button>
+			))}
+		</fieldset>
 	);
 }
 
@@ -252,6 +250,7 @@ function OneScreen({
 	hover,
 	frames,
 	isBefore,
+	isOther,
 	isBusy,
 	isNamed,
 	isSmall,
@@ -271,6 +270,7 @@ function OneScreen({
 	readonly hover: Box | undefined;
 	readonly frames: RefObject<Map<string, FrameHandle>>;
 	readonly isBefore: boolean;
+	readonly isOther: boolean;
 	readonly isBusy: boolean;
 	readonly isNamed: boolean;
 	readonly isSmall: boolean;
@@ -317,6 +317,7 @@ function OneScreen({
 			>
 				<ScreenFrame
 					held={held}
+					isOther={isOther}
 					onBoxes={setBoxes}
 					parts={comments.map(({ part }) => part)}
 					ref={hold}
