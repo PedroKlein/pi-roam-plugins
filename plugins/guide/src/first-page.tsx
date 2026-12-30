@@ -118,7 +118,7 @@ function Row(props: { readonly id: PluginId; readonly text: string; readonly chi
 function Missing({ id, isOff }: { readonly id: PluginId; readonly isOff: boolean }): ReactNode {
 	const { t } = useMessages(messages);
 	const me = useMe();
-	const { add, pending, error, restart } = useAdding(id, isOff);
+	const { add, pending, error, restart } = useAdding(id);
 	const label = isOff ? t("switchOn") : t("add");
 
 	const action = () => {

@@ -1,27 +1,3 @@
-.small {
-	display: flex;
-	flex: 1;
-	min-block-size: 0;
-	flex-direction: column;
-	container-type: inline-size;
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-primary);
-}
-
-.bar {
-	display: flex;
-	min-block-size: 54px;
-	flex: none;
-	align-items: center;
-	gap: 10px;
-	padding: 0 16px;
-	border-block-end: 1px solid var(--semantic-color-border-secondary);
-}
-
-.bar[hidden] {
-	display: none;
-}
-
 .stage {
 	display: flex;
 	flex: 1;
@@ -30,10 +6,6 @@
 
 .stage[hidden] {
 	display: none;
-}
-
-.space {
-	flex: 1;
 }
 
 .toggle[aria-pressed="true"] {

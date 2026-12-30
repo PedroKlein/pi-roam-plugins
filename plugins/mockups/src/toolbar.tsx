@@ -1,5 +1,6 @@
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
+import { Tools } from "../artifacts/web.tsx";
 import { messages } from "../messages.ts";
 import { type Camera, useZoom } from "./camera.ts";
 import type { Tool } from "./canvas.tsx";
@@ -30,7 +31,7 @@ export function Toolbar({
 	const zoom = useZoom(camera);
 
 	return (
-		<div className={styles["tools"]} role="toolbar">
+		<Tools>
 			{canJoin ? (
 				<>
 					<button
@@ -59,7 +60,7 @@ export function Toolbar({
 						<NoteIcon />
 						<span>{t("note")}</span>
 					</button>
-					<i className={styles["line"]} />
+					<i />
 				</>
 			) : null}
 			<button
@@ -83,11 +84,11 @@ export function Toolbar({
 			>
 				+
 			</button>
-			<i className={styles["line"]} />
+			<i />
 			<button aria-label={t("play")} onClick={onPlay} type="button">
 				<PlayIcon />
 				<span>{t("play")}</span>
 			</button>
-		</div>
+		</Tools>
 	);
 }

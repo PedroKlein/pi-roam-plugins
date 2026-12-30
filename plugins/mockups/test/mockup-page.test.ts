@@ -26,9 +26,10 @@ import {
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 } from "@earendil-works/pi-roam/v1/testing";
+import { noErrors, press, reads, sessionSaying } from "../../../testing/session-page.ts";
 import { HUTS, NEXT } from "./huts.ts";
-import { noErrors, press, reads, sessionSaying } from "./session-page.ts";
 
+const ARTIFACTS = fileURLToPath(new URL("../../artifacts/", import.meta.url));
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const VIEW = { width: 1440, height: 900, phone: false };
 const LARGE = "[data-large]";
@@ -55,7 +56,10 @@ let others: Browser[] = [];
 
 beforeEach(async () => {
 	if (BROWSER_SKIP === false) {
-		page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport: VIEW }, context);
+		page = await openPage(
+			{ plugins: [ARTIFACTS, ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport: VIEW },
+			context,
+		);
 	}
 });
 
@@ -91,7 +95,7 @@ it("opens by itself once, and again from its card or its tab", { skip: BROWSER_S
 	await press(browser, "Open");
 	await browser.wait(`${large} === 6`);
 	await press(browser, "Make small");
-	await browser.wait(`document.querySelectorAll("[data-mockup] ${DRAWN}").length === 6`);
+	await browser.wait(`document.querySelectorAll("[data-artifact] ${DRAWN}").length === 6`);
 	await browser.screenshot(join(SHOTS, "mockup-tab.png"));
 	assert.ok(await browser.evaluate<boolean>(`document.body.innerText.includes("I’d take B.")`), "the chat is gone");
 	await press(browser, "Open large");
@@ -559,19 +563,19 @@ it("stands in one column on a phone", { skip: BROWSER_SKIP }, async () => {
 	await press(browser, "Hut booking");
 
 	const left = (screen: string) =>
-		`document.querySelector('[data-mockup] [data-screen="${screen}"]').getBoundingClientRect().left`;
+		`document.querySelector('[data-artifact] [data-screen="${screen}"]').getBoundingClientRect().left`;
 
 	await browser.wait(`${left("list-first")} > 0 && ${left("list-first")} === ${left("map-first")}`);
 	await browser.screenshot(join(SHOTS, "mockup-phone.png"));
 
-	await browser.click("[data-mockup] [data-list-comments]");
-	await reads(browser, "[data-mockup]", "Comments on Hut booking");
+	await browser.click("[data-artifact] [data-list-comments]");
+	await reads(browser, "[data-artifact]", "Comments on Hut booking");
 	await browser.screenshot(join(SHOTS, "mockup-phone-comments.png"));
-	await press(browser, "Say what it costs, too.", "[data-mockup]");
+	await press(browser, "Say what it costs, too.", "[data-artifact]");
 	await reads(browser, "[data-aside]", "Pi hasn’t heard this yet.");
 	await browser.screenshot(join(SHOTS, "mockup-phone-thread.png"));
-	await browser.click("[data-mockup] [data-list-comments]");
-	await press(browser, "Back to the mockup", "[data-mockup]");
+	await browser.click("[data-artifact] [data-list-comments]");
+	await press(browser, "Back to the mockup", "[data-artifact]");
 	await browser.wait(`!document.querySelector("[data-comments]")`);
 	noErrors(opened(), browser);
 });

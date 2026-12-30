@@ -3,9 +3,9 @@
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { type Held, useAction, useThing } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useEffectEvent } from "react";
+import { documentOf } from "../artifacts/dress.ts";
 import { type MockupId, MockupKind } from "../contract.ts";
-import { drawnFrom } from "./drawn.ts";
-import { documentOf } from "./dress.ts";
+import { drawnOnRoam } from "./roam-draw.tsx";
 import { dataOf } from "./roam-styles.ts";
 
 const READ = ["name", "asked"] as const;
@@ -48,10 +48,8 @@ function Hand({
 
 		await action.overlap(async (context) => {
 			const { html } = await read.source({ screen }, context);
-			const drawn = await drawnFrom(html, "roam", { stage: "session", title });
-			const dress = { css: drawn.head, scheme: "light", faults: [] } as const;
-
-			const page = await packed(documentOf(drawn.html, dress, "()=>{}"));
+			const drawn = await drawnOnRoam(html, "session", title);
+			const page = await packed(documentOf(drawn.html, drawn));
 
 			return join.hand({ screen, drawing: { packed: page, faults: drawn.faults.slice(0, 40) } }, context);
 		});

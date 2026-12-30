@@ -1,0 +1,7 @@
+# Changelog
+
+## [Unreleased]
+
+- Comments, threads, mentions, people, the large view, design systems and drawing, taken out of Mockups so that other kinds of
+  artifacts can use them too. What Mockups kept moves over by itself.
+- The finished looks and icons, and a check that tells the agent what is wrong with a drawing.

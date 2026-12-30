@@ -19,7 +19,7 @@ import { folderNamed, homeWith, pluginFolder, type Stage, script, stage, WINDOW 
 
 const VIEW = { ...WINDOW, width: 1440, height: 900 };
 const SESSION = { ...WINDOW, width: 1440, height: 802 };
-const TOUR = ["ask", "plan", "mockups", "guard", "annotate", "adhd", "tree"];
+const TOUR = ["ask", "plan", "artifacts", "mockups", "guard", "annotate", "adhd", "tree"];
 const ADDED = [...TOUR, "titles", "themes", "web", "gateway", "sandboxes", "browser", "places"];
 
 const pathOf = (id?: PluginId): string => `/${id === undefined ? "" : `-/${id}`}?app=${GuideApp}`;

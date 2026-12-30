@@ -1,7 +1,7 @@
 // How a built page differs from its mockup, part by part as a person would say it. The built page needs no names: a
 // part is found by its words, what it is, and where it stands.
+import type { PartLook, ReadPage, ReadPart } from "../artifacts/studio.ts";
 import type { Difference } from "../contract.ts";
-import type { Look, ReadPage, ReadPart } from "./read-page.ts";
 
 const ENOUGH = 0.5;
 const OFF_BY = 3;
@@ -109,7 +109,7 @@ function told(part: ReadPart, there: ReadPart, nameOf: NameOf): [string, string]
 	const [a, b] = [there.look, part.look];
 	const pairs: [string, string][] = [];
 
-	const add = (isOther: boolean, say: (look: Look) => string): void => {
+	const add = (isOther: boolean, say: (look: PartLook) => string): void => {
 		if (isOther) {
 			pairs.push([say(a), say(b)]);
 		}
