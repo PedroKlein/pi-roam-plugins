@@ -88,6 +88,7 @@ export default defineFacet((host) => {
 					self.derive([self.liveQuery(looks.styles.of, of, ONE)], ([{ rows }]) => rows[0]?.data ?? NO_STYLE),
 				checks: () =>
 					self.derive([self.liveQuery(looks.checks.of, of, ROWS)], ([{ rows }]) => rows.map(({ data }) => data)),
+				cards: () => self.derive([self.liveQuery(store.cards.of, of, ROWS)], ([{ rows }]) => rows),
 				motion: () => live.motion,
 				move: async ({ tab, moving }, ctx) => live.move({ tab, key, moving }, ctx),
 				source: async (args, ctx) => store.source({ ...of, ...args }, ctx),
@@ -118,6 +119,7 @@ export default defineFacet((host) => {
 				renamePage: async (args, ctx) => store.renamePage({ ...of, ...args }, ctx),
 				removePage: async (args, ctx) => store.removePage({ ...of, ...args }, ctx),
 				start: async (args, ctx) => live.start(args, ctx),
+				leaveCard: async (_args, ctx) => store.leaveCard(of, ctx),
 				hear: async (args, ctx) => {
 					if (caller.kind !== "agent") {
 						throw forbidden("Only a session's agents do this.");

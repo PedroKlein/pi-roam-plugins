@@ -13,7 +13,7 @@ import styles from "./mockup-card.module.css";
 import { ScreenFrame } from "./screen-frame.tsx";
 import { toldBy } from "./told.ts";
 
-const READ = ["name", "screens", "style"] as const;
+const READ = ["name", "screens", "style", "cards"] as const;
 const SHOWN = 3;
 const HEIGHT = 150;
 
@@ -27,10 +27,12 @@ function Card({
 	session,
 	mockup,
 	round,
+	card,
 }: {
 	readonly session: ItemCall["session"];
 	readonly mockup: MockupId;
 	readonly round: number;
+	readonly card?: string;
 }): ReactNode {
 	const { t } = useMessages(messages);
 	const hold = useThing(MockupKind, session, mockup, READ);
@@ -39,7 +41,13 @@ function Card({
 		return null;
 	}
 
-	const { name, screens } = hold.held.data;
+	const { name, screens, cards } = hold.held.data;
+	const newest = cards.find((each) => each.round === round);
+
+	if (newest !== undefined && newest.card !== card) {
+		return null;
+	}
+
 	const drawn = screens.filter((screen) => screen.round === round);
 	const shown = round > 1 && drawn.length > 0 ? drawn : screens;
 

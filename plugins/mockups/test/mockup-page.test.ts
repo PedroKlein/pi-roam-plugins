@@ -95,6 +95,29 @@ it("opens by itself once, and again from its card or its tab", { skip: BROWSER_S
 	noErrors(opened(), browser);
 });
 
+it("leaves one card for each round, however often Pi shows it", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying(opened(), [
+		...HUT_BOOKING,
+		script(call("show", {})),
+		script(call("show", {})),
+		"I’d take B.",
+		...NEXT.map((next) => script(call("screen", next))),
+		script(call("show", {})),
+		script(call("show", {})),
+		"The button says the price.",
+	]);
+
+	const cards = `[...document.querySelectorAll("${CARD}")].map((e) => e.innerText.match(/\\d+ screens?( changed)?/)?.[0]).join()`;
+	await reads(browser, "[data-chat]", "I’d take B.");
+	await browser.click(`${LARGE} button[aria-label="Close"]`);
+	await browser.wait(`${cards} === "5 screens"`);
+	await browser.type('[contenteditable="true"]', "Let people choose beds");
+	await browser.click('button[aria-label="Send"]');
+	await reads(browser, "body", "The button says the price.");
+	await browser.wait(`${cards} === "6 screens,2 screens changed"`);
+	noErrors(opened(), browser);
+});
+
 it("keeps a comment closed that was closed while it was being added", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 
@@ -206,9 +229,9 @@ it("lets the chat beside it be made wider and narrower", { skip: BROWSER_SKIP },
 	await press(browser, "Close", LARGE);
 	await browser.wait(`document.querySelector("${LARGE}") === null`);
 
-	await browser.evaluate(
-		`[...document.querySelectorAll("${CARD}")].find((e) => e.innerText.includes("Trail map")).querySelector("button").click()`,
-	);
+	const trail = `[...document.querySelectorAll("${CARD}")].find((e) => e.innerText.includes("Trail map"))`;
+	await browser.wait(trail);
+	await browser.evaluate(`${trail}.querySelector("button").click()`);
 
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 1`);
 	await widthIs(chosen);

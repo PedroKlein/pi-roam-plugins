@@ -40,6 +40,7 @@ import {
 	Part,
 	Pick as Picked,
 	Place,
+	RoundCard,
 	RowId,
 	Screen,
 	ScreenId,
@@ -104,6 +105,12 @@ const Picks = mockupsPlugin.table("picks", {
 	key: ["mockup", "page", "section", "person"],
 });
 
+const Cards = mockupsPlugin.table("cards", {
+	version: 1,
+	columns: { mockup: MockupId, round: int(), card: str() },
+	key: ["mockup", "round"],
+});
+
 const of = {
 	pages: (mockup: MockupId) => query(Pages).where((row) => eq(row.mockup, mockup)),
 	screens: (mockup: MockupId) => query(Screens).where((row) => eq(row.mockup, mockup)),
@@ -123,6 +130,7 @@ export const MockupStore = mockupsPlugin.local("store", {
 		notes: queries(obj({ data: Note }), { of: Of }),
 		comments: queries(obj({ data: Comment }), { of: Of }),
 		picks: queries(obj({ data: Picked }), { of: Of }),
+		cards: queries(RoundCard, { of: Of }),
 		make: method(Of),
 		drop: method(Of),
 		source: method(
@@ -154,6 +162,7 @@ export const MockupStore = mockupsPlugin.local("store", {
 		pick: method(
 			obj({ mockup: MockupId, page: RowId, section: Title, screen: union([ScreenId, nul()]), by: Author }),
 		),
+		leaveCard: method(Of, RoundCard),
 		hear: method(obj({ mockup: MockupId, run: str() }), Heard),
 	},
 });
@@ -166,6 +175,7 @@ const tablesOf = (self: Pick<StoreSelf<PiRoamPrincipal>, "table">) => ({
 	comments: self.table(Comments),
 	notes: self.table(Notes),
 	picks: self.table(Picks),
+	cards: self.table(Cards),
 });
 
 type Rows = ReturnType<typeof tablesOf>;
@@ -213,6 +223,11 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				{ map: ({ data }) => ({ data }), reads: ["data"] },
 				{ of: ({ mockup }: { mockup: MockupId }) => of.picks(mockup) },
 			),
+			cards: self.queries(
+				rows.cards,
+				{ map: ({ round, card }) => ({ round, card }), reads: ["round", "card"] },
+				{ of: ({ mockup }: { mockup: MockupId }) => query(Cards).where((row) => eq(row.mockup, mockup)) },
+			),
 			make: async ({ mockup }, ctx) =>
 				write((tx) => {
 					tx.put(rows.mockups, {
@@ -232,6 +247,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.deleteWhere(rows.comments, (row) => eq(row.mockup, mockup));
 					tx.deleteWhere(rows.notes, (row) => eq(row.mockup, mockup));
 					tx.deleteWhere(rows.picks, (row) => eq(row.mockup, mockup));
+					tx.deleteWhere(rows.cards, (row) => eq(row.mockup, mockup));
 				}, ctx),
 			source: async ({ mockup, screen: id, version }, ctx) =>
 				self.tx(async (tx) => {
@@ -354,6 +370,13 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					} else {
 						tx.put(rows.picks, { ...key, data: { page, section, screen, by, heard: false } });
 					}
+				}, ctx),
+			leaveCard: async ({ mockup }, ctx) =>
+				self.tx(async (tx) => {
+					const left = { round: (await tx.get(rows.mockups, { mockup }))?.round ?? 1, card: uuidv7() };
+					tx.put(rows.cards, { mockup, ...left });
+
+					return left;
 				}, ctx),
 			hear: async ({ mockup, run }, ctx) => self.tx(async (tx) => heardBy(tx, rows, mockup, run), ctx),
 		};

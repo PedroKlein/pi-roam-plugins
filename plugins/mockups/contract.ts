@@ -339,9 +339,13 @@ export const Check = obj({
 /** A built page beside its screen: how many `parts` were looked for, and which differ. */
 export type Check = Static<typeof Check>;
 
+/** The card in the conversation that stands for a round: the newest one left in it. */
+export const RoundCard = obj({ round: int(), card: str() });
+export type RoundCard = Static<typeof RoundCard>;
+
 /** A mockup: screens on pages, with notes, comments and picks by people and Pi. */
 export const MockupKind = mockupsPlugin.thing("mockup", {
-	version: 2,
+	version: 3,
 	make: { atLeast: editor },
 	state: {
 		round: int(),
@@ -356,6 +360,7 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 		style: Style,
 		checks: arr(Check),
 		asked: arr(ScreenId),
+		cards: arr(RoundCard),
 	},
 	events: { motion: Motion },
 	methods: {
@@ -395,6 +400,8 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 		removePage: method(obj({ page: Title })),
 		/** Says which screens are about to change. */
 		start: method(obj({ screens: arr(ScreenId, { min: 1, max: 50 }) })),
+		/** Leaves a card of this round in the conversation, in place of the one before. */
+		leaveCard: method(obj({}), RoundCard),
 		/** Agents only: a run of the agent starts, and hears what wasn't answered yet; the same run gets the same. */
 		hear: method(obj({ run: str({ min: 1, max: 200 }) }), Heard),
 	},
@@ -415,6 +422,7 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 				"style",
 				"checks",
 				"asked",
+				"cards",
 				"source",
 				"picture",
 				"move",
@@ -438,6 +446,7 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 				"renamePage",
 				"removePage",
 				"start",
+				"leaveCard",
 				"hear",
 			],
 			atLeast: editor,

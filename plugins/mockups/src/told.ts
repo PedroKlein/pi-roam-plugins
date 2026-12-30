@@ -1,10 +1,10 @@
 // What the conversation's card of a mockup needs from the call it stands for.
-import { checkValue, int, type JsonValue, obj, type Static } from "@earendil-works/pi-roam/v1";
+import { checkValue, int, type JsonValue, obj, opt, type Static, str } from "@earendil-works/pi-roam/v1";
 import type { ItemCall } from "@earendil-works/pi-roam/v1/web/transcript";
 import { MockupId } from "../contract.ts";
 
-/** The mockup a call showed, and the round it was in then. */
-export const Told = obj({ mockup: MockupId, round: int() });
+/** The mockup a call showed, the round it was in then, and the card it left, which calls from before cards had ids lack. */
+export const Told = obj({ mockup: MockupId, round: int(), card: opt(str()) });
 
 /** What a call showed: its kept subject, or its answer while its script still runs. */
 export function toldBy({ subject, output, details }: ItemCall): Static<typeof Told> | undefined {
