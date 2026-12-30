@@ -37,6 +37,10 @@ export const MOCKUP_READ = [
 /** A mockup as its page holds it. */
 export type HeldMockup = Held<(typeof MockupKind)["contract"], typeof MOCKUP_READ>;
 
+/** What a question about a mockup needs of it, away from its page. */
+export const ASKED_READ = ["name", "screens", "notes", "comments", "picks", "here", "me", "style"] as const;
+export type AskedMockup = Held<(typeof MockupKind)["contract"], typeof ASKED_READ>;
+
 /** What the canvas asks a screen's frame. */
 export interface FrameHandle {
 	/** The part at a point of the screen, in its own pixels. */

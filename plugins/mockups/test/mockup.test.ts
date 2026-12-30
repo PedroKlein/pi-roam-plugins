@@ -9,12 +9,14 @@ import {
 	idOf,
 	type PiRoamPrincipal,
 	participant,
+	RequestInbox,
 	ThingsList,
 	until,
 	viewer,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import {
+	builtInPlugin,
 	owner as machineOwner,
 	type PagePerson,
 	person,
@@ -26,11 +28,14 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { type MockupId, MockupKind, type Style, SystemKind } from "../contract.ts";
+import { MentionExpanders } from "@earendil-works/pi-roam/v1/worker/mentions";
+import { CommentsMention, type MockupId, MockupKind, type Style, SystemKind } from "../contract.ts";
 import { dressFor } from "../src/dress.ts";
 import { STARTERS } from "../src/starters.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+/** Pi Roam's own, which reads the mentions of a message to the agent. */
+const MENTIONS = builtInPlugin("mentions");
 const PART = { name: "Book button", path: "button:nth-of-type(1)", text: "Book" };
 const SPOT = { x: 0.5, y: 0.9 };
 const THREE_WAYS = "Three ways";
@@ -41,7 +46,7 @@ let owner: PagePerson;
 
 beforeEach(async () => {
 	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
-	h = await testHarness(t, { plugins: [ROOT] }, context);
+	h = await testHarness(t, { plugins: [ROOT, MENTIONS] }, context);
 	owner = await machineOwner(t, context);
 });
 
@@ -253,44 +258,75 @@ describe("a round", () => {
 });
 
 describe("comments", () => {
-	it("reach the agent with the next message, and stay until it answers", async () => {
+	it("wait until they are sent, then stay with the agent until it answers", async () => {
 		await make();
 		await run(screen("map", { option: "B" }));
 		const ana = await participantNamed("Ana");
-		await as(ana, async (ref, ctx) => ref.comment({ id: "c1", ...on("map"), text: "Say what it costs" }, ctx));
-		const [comment] = (await now(owner)).comments;
-		assert.equal(comment?.heard, false);
 
-		assert.match(
-			(await promptAfter()) ?? "",
-			/- comment c1 on the part "Book button" of map \(B\)\. Ana: Say what it costs/,
-		);
+		await as(ana, async (ref, ctx) => {
+			await ref.comment({ id: "c1", ...on("map"), text: "Say what it costs" }, ctx);
+			await ref.comment({ id: "c2", ...on("map"), text: "And when" }, ctx);
+		});
 
-		assert.equal((await now(owner)).comments[0]?.heard, true);
-		assert.match((await promptAfter()) ?? "", /comment c1/);
+		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1|what it costs/);
+		assert.equal((await now(owner)).comments[0]?.heard, false);
+
+		const first = await bring("c1");
+		assert.match(first, /Comment c1 on the part "Book button" of map \(B\):\nAna: Say what it costs/);
+		assert.doesNotMatch(first, /And when/);
+		assert.match((await promptAfter()) ?? "", /- comment c1 on the part "Book button" of map \(B\)/);
+		assert.doesNotMatch((await promptAfter()) ?? "", /comment c2/);
 		await run(call("reply", { comment: "c1", text: "Done." }));
 		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1/);
 
 		await as(ana, async (ref, ctx) => ref.reply({ comment: "c1", text: "With the euro sign" }, ctx));
-		assert.match((await promptAfter()) ?? "", /Ana: Say what it costs \/ you: Done\. \/ Ana: With the euro sign/);
+		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1/);
+		const both = await bring("c1", "c2", "gone");
+		assert.match(both, /Ana: Say what it costs\nyou: Done\.\nAna: With the euro sign\nComment c2 .*\nAna: And when$/);
+		assert.match(await bring("c1", "c2"), /^Nothing new/);
 	});
 
-	it("written while the agent works wait for the next message", async () => {
+	it("keep unsent words unsent when the agent answers earlier ones", async () => {
 		await make();
 		await run(screen("map"));
+		await as(owner, async (ref, ctx) => ref.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx));
+		await bring("c1");
+		await as(owner, async (ref, ctx) => ref.reply({ comment: "c1", text: "And bold" }, ctx));
+		await run(call("reply", { comment: "c1", text: "Bigger now." }));
+		assert.equal((await now(owner)).comments[0]?.heard, false);
+		assert.match(await bring("c1"), /And bold/);
+	});
 
-		h.respond([
-			async () => {
-				await as(owner, async (ref, ctx) => ref.comment({ id: "late", ...on("map"), text: "Wait" }, ctx));
+	it("stay small to look at and to send however long their thread is", async () => {
+		await make();
+		await run(screen("map"));
+		const long = "word ".repeat(700);
 
-				return calls(call("read", {}));
-			},
-			says("Done."),
-		]);
+		await as(owner, async (ref, ctx) => {
+			await ref.comment({ id: "c1", ...on("map"), text: `Start ${long}` }, ctx);
 
-		await h.ask("Look at it.", context);
-		assert.doesNotMatch(h.sections().get("pedroklein-mockups") ?? "", /comment late/);
-		assert.match((await promptAfter()) ?? "", /comment late/);
+			for (let each = 2; each <= 200; each += 1) {
+				await ref.reply({ comment: "c1", text: `Message ${String(each)} ${long}` }, ctx);
+			}
+
+			await assert.rejects(ref.reply({ comment: "c1", text: "One more" }, ctx), /full: it holds 200 messages/);
+
+			const some = await withTicks(ref, "read")?.thread({ comment: "c1", last: 10 }, ctx);
+			assert.deepEqual([some?.earlier, some?.last.length], [189, 10]);
+			assert.match(some?.last.at(-1)?.text ?? "", /^Message 200 /);
+			const all = await withTicks(ref, "read")?.thread({ comment: "c1", last: 200 }, ctx);
+			assert.ok(JSON.stringify(all).length < 300_000);
+			assert.ok((all?.earlier ?? 0) > 100);
+		});
+
+		const [line] = (await now(owner)).comments;
+		assert.equal(line?.count, 200);
+		assert.ok(JSON.stringify(line).length < 2000);
+		const sent = await bring("c1");
+		assert.match(sent, /Start word[\s\S]*\(187 earlier replies left out; .*read[\s\S]*Message 200 /);
+		assert.ok(sent.length < 50_000);
+		assert.match(await run(call("read", { comment: "c1", last: 1 })), /198 earlier replies left out/);
+		assert.match(await run(call("read", {})), /Comment c1 on Book button of map: .*: Start .* \(199 replies\)/);
 	});
 
 	it("go with their screen", async () => {
@@ -314,7 +350,52 @@ describe("comments", () => {
 		assert.match(await refused(call("ask", { screen: "pay", part: "Name", text: "Needed?" })), /No part of "pay"/);
 		await run(call("ask", { screen: "pay", part: "Card number", text: "Needed?" }));
 		const [comment] = (await now(owner)).comments;
-		assert.deepEqual([comment?.part.name, comment?.said[0]?.by.name], ["Card number", "Pi"]);
+		assert.deepEqual([comment?.part.name, comment?.first.by.name], ["Card number", "Pi"]);
+	});
+});
+
+describe("a question to someone in a comment", () => {
+	it("reaches their Inbox, and is over once they answer in the thread", async () => {
+		const { ana, ask } = await asking();
+		assert.deepEqual(await inboxOf(ana), [ask]);
+		assert.deepEqual(await inboxOf(owner), []);
+
+		assert.deepEqual(
+			(await now(ana)).comments[0]?.asks.map(({ name }) => name),
+			["Ana"],
+		);
+
+		await as(ana, async (ref, ctx) => ref.reply({ comment: "c1", text: "Two weeks" }, ctx));
+		assert.deepEqual((await now(ana)).comments[0]?.asks, []);
+		assert.deepEqual(await inboxOf(ana), []);
+	});
+
+	it("is taken back by the one who asked", async () => {
+		const { ana } = await asking();
+		await as(owner, async (ref, ctx) => ref.stopWaiting({ comment: "c1" }, ctx));
+		assert.deepEqual((await now(owner)).comments[0]?.asks, []);
+		assert.deepEqual(await inboxOf(ana), []);
+	});
+
+	it("is over when the comment is resolved", async () => {
+		const { ana } = await asking();
+		await as(owner, async (ref, ctx) => ref.resolve({ comment: "c1", resolved: true }, ctx));
+		assert.deepEqual((await now(owner)).comments[0]?.asks, []);
+		assert.deepEqual(await inboxOf(ana), []);
+	});
+
+	it("is refused, with its comment, for someone who may only look", async () => {
+		await make();
+		await run(screen("map"));
+		const vic = await person(t, { name: "Vic", in: [h.workspace], role: viewer }, context);
+
+		await assert.rejects(
+			as(owner, async (ref, ctx) =>
+				ref.comment({ id: "c1", ...on("map"), text: "@Vic?", asks: [{ person: vic.person, name: "Vic" }] }, ctx),
+			),
+		);
+
+		assert.deepEqual((await now(owner)).comments, []);
 	});
 });
 
@@ -426,6 +507,46 @@ async function promptAfter(): Promise<string | undefined> {
 	assert.equal((await h.ask("Hi.", context)).status, "done");
 
 	return h.sections().get("pedroklein-mockups");
+}
+
+/** What the agent reads of `comments` with the message that brings them. */
+async function bring(...comments: string[]): Promise<string> {
+	return h.host.root(async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace: h.workspace, kind: MockupKind.name, from: "" });
+		const row = (await until(list, (each) => each.rows.length > 0, within("the mockup's row", ctx))).rows.at(-1);
+		const mockup = row === undefined ? undefined : idOf(MockupKind, row);
+		const expander = (await h.host.registry(MentionExpanders, ctx)).value.get(CommentsMention.name)?.value;
+		assert.ok(mockup && expander);
+		const budget = { bytes: 50_000, lines: 2000, images: 1 };
+		const subject = { workspace: h.workspace, mockup, comments };
+		const at = {} as Parameters<typeof expander.worker.expand>[1];
+		const read = await expander.worker.expand(subject, at, budget, ctx);
+		assert.equal(read.kind, "expanded");
+
+		return read.content[0]?.type === "text" ? read.content[0].text : "";
+	}, context);
+}
+
+/** A comment by the owner that asks Ana. */
+async function asking(): Promise<{ readonly ana: PagePerson; readonly ask: string }> {
+	await make();
+	await run(screen("map"));
+	const ana = await participantNamed("Ana");
+	const ask = "@Ana how long do we keep it?";
+
+	await as(owner, async (ref, ctx) =>
+		ref.comment({ id: "c1", ...on("map"), text: ask, asks: [{ person: ana.person, name: "Ana" }] }, ctx),
+	);
+
+	return { ana, ask };
+}
+
+async function inboxOf(who: PagePerson): Promise<string[]> {
+	return (await t.client(who, context)).root(async (ctx) => {
+		const { rows } = await (await ctx.get(RequestInbox, {})).actionablePage({ limit: 10 }, ctx);
+
+		return rows.map(({ input }) => (input as { text: string }).text);
+	}, context);
 }
 
 async function mockupAs(ctx: Ctx<PiRoamPrincipal>) {

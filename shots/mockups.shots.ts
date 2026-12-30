@@ -118,7 +118,8 @@ it("a mockup beside the chat, large, with a comment, and changed", async (t) => 
 	await point(browser, "map-first", [0.5, 0.9], true);
 	await type("[data-aside] textarea", "Say what it costs, too.");
 	await shot("comment");
-	await press(`[data-aside] button:last-child`);
+	await choose("Add");
+	await choose("Add to this message");
 	await type(`${LARGE} [contenteditable="true"]`, "and let people choose their beds");
 	await press(`${LARGE} button[aria-label="Send"]`);
 	await reads(CHANGED, "[data-chat]");
@@ -156,12 +157,70 @@ it("three people on one mockup", async (t) => {
 	await ben.evaluate(`document.querySelector('${LARGE} button[aria-label="Pick B"]').click()`);
 	await point(ben, "map-first", [0.5, 0.9], true);
 	await ben.type("[data-aside] textarea", "Say what it costs, too.");
-	await ben.click("[data-aside] button:last-child");
+	await ben.evaluate(`${button("Add")}.click()`);
 	await press(`${LARGE} [data-comment]`);
 	await point(ben, "dates-first", [0.5, 0.25]);
 	await point(lea, "pay", [0.6, 0.45]);
 	await browser.wait(`document.querySelector("${LARGE}").innerText.includes("Lea")`);
 	await shot("people");
+});
+
+it("all comments, sent together, and a reply that asks someone", async (t) => {
+	const at = await stage(t, "mockups", { viewport: VIEW });
+	const { browser, choose, press, shot, say, type } = at;
+	const answered = "Done. Pi’s answers are in the comments.";
+
+	const home = await homeWith(at, "Trailhead", [
+		...HUT_BOOKING,
+		script(
+			"const [, comment] = /Comment (\\S+) on/.exec(await tools.pedroklein__mockups__mockup__read({}));",
+			"await tools.pedroklein__mockups__mockup__reply({ comment, text: 'Done: Friday morning, by email.' });",
+		),
+		answered,
+	]);
+
+	await home.open(await home.session("Choose a hut"));
+	await say("Show me three ways to choose a hut, then payment.", TAKE_B);
+	const ben = await enter(at, home, "Ben", participant);
+	t.after(async () => ben.close());
+	await ben.wait(button("Open"));
+	await ben.evaluate(`${button("Open")}.click()`);
+
+	await Promise.all(
+		[browser, ben].map(async (each) => each.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`)),
+	);
+
+	const comment = async (by: Browser, screen: string, on: readonly [number, number], text: string) => {
+		await point(by, screen, on, true);
+		await by.type("[data-aside] textarea", text);
+		await by.evaluate(`${button("Add")}.click()`);
+		await by.wait(`document.querySelector("[data-aside] [data-said]")`);
+		await by.click('[data-aside] button[aria-label="Close"]');
+	};
+
+	await comment(browser, "booked", [0.5, 0.55], "Say when the door code comes.");
+	await press('[role="tab"][aria-selected="false"]');
+	await press("[data-send-comments]");
+	await browser.wait(`document.querySelector("[data-comments]").innerText.includes("Friday morning")`);
+	await comment(browser, "map-first", [0.5, 0.92], "Say what it costs, too.");
+	await comment(browser, "dates-first", [0.5, 0.25], "Grey out the nights that are full.");
+	await comment(browser, "pay", [0.5, 0.45], "Show the price per person under the total.");
+	await comment(ben, "map-first", [0.5, 0.35], "The pins are too small for a thumb.");
+	await point(ben, "pay", [1.01, 0.25], true);
+	await ben.wait(button("Reply"));
+	await ben.evaluate(`${button("Reply")}.click()`);
+	await ben.type("[data-aside] textarea", "Only when there are two or more people.");
+	await ben.evaluate(`${button("Reply")}.click()`);
+	await browser.wait(`document.querySelector("[data-comments]").innerText.includes("two or more people")`);
+	await shot("comments");
+
+	await browser.evaluate(
+		`[...document.querySelectorAll("[data-row]")].find((e) => e.innerText.includes("per person")).click()`,
+	);
+
+	await choose("Reply");
+	await type("[data-aside] textarea", "@");
+	await shot("thread");
 });
 
 it("a design system, and what was built beside its mockup", async (t) => {

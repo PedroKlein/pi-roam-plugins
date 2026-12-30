@@ -50,8 +50,34 @@ the last round did, and **Show before** shows how it was.
 
 ![A comment on the button of screen B](images/comment.webp)
 
-The agent gets your comments and picks with your next message, so collect as many as you like. The message box says what
-goes along. The agent answers in the comment, and can ask you something there. **Resolve** puts a comment away.
+The agent gets your picks with your next message. Comments wait until you send them, so write as many as you like and look
+over them first.
+
+### Send comments together
+
+The **Comments** tab beside the canvas lists every comment and where it stands: not sent, waiting for a person, sent to Pi, or
+answered. Press one to go to its part of the screen. Your own comments are ticked, other people's aren't. Tick what the
+agent should get, add a line if you like, and press **Send 3 comments to Pi**. To say it in the chat instead, press **Add to
+this message** above the message box.
+
+![The Comments tab, with three comments ticked to go to Pi together](images/comments.webp)
+
+In the tab beside the chat, and on a phone, the button with the number opens the list.
+
+### Reply, and ask someone
+
+Every comment is a thread, and anyone who may comment can reply. Replies between people don't start the agent. It reads the
+thread when the comment is sent. The agent answers in the thread, and can ask you something there. **Resolve** puts a comment
+away.
+
+- **@Ana** asks Ana. The question comes to Ana's Inbox with the part it is about, and they can answer it there or in the
+  thread. The comment waits for the answer and isn't sent until then. **Don't wait** takes the question back.
+- **@Pi** sends that one comment to the agent at once. The others stay unsent.
+
+![A reply that asks someone, with the names to choose from](images/thread.webp)
+
+A long thread shows its first words and the newest replies, and scrolls in its own window. Earlier replies come when you
+press for them, and long messages are cut until you open them.
 
 ## Press through it
 
@@ -98,8 +124,8 @@ see who is here and what each may do, and **Follow** to see what someone else se
 
 ![Three people on one mockup, with a comment by Ben](images/people.webp)
 
-A comment you are still writing is yours alone. Once added, everyone sees it, and Pi hears all of them when any of you sends
-a message, each with its writer's name. Viewers only look.
+A comment you are still writing is yours alone. Once added, everyone sees it and can reply, and anyone who may comment can send
+it. Pi gets each one with its writer's name. Viewers only look.
 
 ## Draw a part of Pi Roam
 
@@ -126,7 +152,7 @@ A short guide to drawing well, which it reads once when it starts drawing, and t
 | `see` | looks at a picture of a screen, and lists what is wrong with it |
 | `check` | compares a built page with its screen |
 | `show` | leaves a card with what changed since you last wrote |
-| `read`, `source` | lists what is on the mockup, or gives a screen's HTML, also an earlier version |
+| `read`, `source` | lists what is on the mockup, gives one comment's thread, or gives a screen's HTML, also an earlier version |
 | `reply`, `ask` | answers a comment, or asks you something on a part of a screen |
 | `note`, `page`, `remove` | leaves a note, renames or removes a page, removes a screen or a note |
 | `parts` | lists Pi Roam's parts and what they are for |
@@ -146,6 +172,9 @@ comment finds it again.
 - An agent can't change a project's design system by itself. It changes a copy in its session, and you press the button.
 - Pi Roam's pages were taken from 1.12.0. On a later version they may look a little off until the plugin is updated. The parts
   themselves are always the running version's.
+- A thread holds 200 messages, and a mockup 500 comments. With a comment the agent gets the first words and the newest 12
+  replies, and can read the earlier ones.
+- Only people who may comment here can be asked with **@**. Viewers can't answer.
 - In the tab beside the chat you see no cursors: the screens stand in another order there.
 - The icons are [Lucide](https://lucide.dev)'s, and the fonts have Latin letters only. See
   [what comes from others](THIRD-PARTY.md).

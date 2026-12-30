@@ -17,10 +17,12 @@ import {
 	nul,
 	obj,
 	opt,
+	PersonId,
 	type PiRoamPrincipal,
 	type Query,
 	queries,
 	query,
+	type RequestId,
 	type RowOf,
 	type StoreSelf,
 	str,
@@ -30,7 +32,9 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import {
+	Ask,
 	Author,
+	COMMENTS_MAX,
 	Comment,
 	Drawing,
 	Heard,
@@ -44,15 +48,18 @@ import {
 	RowId,
 	Screen,
 	ScreenId,
+	Sent,
 	Spot,
+	THREAD_MAX,
+	Thread,
 	Title,
 	Words,
 } from "../contract.ts";
 import { mockupsPlugin } from "../plugin.ts";
 import { edited } from "./edits.ts";
+import { sentOf, threadOf } from "./threads.ts";
 
 const SCREENS_MAX = 200;
-const COMMENTS_MAX = 500;
 const NOTES_MAX = 300;
 const PAGES_MAX = 30;
 const ROWS_MAX = 1000;
@@ -111,7 +118,17 @@ const Cards = mockupsPlugin.table("cards", {
 	key: ["mockup", "round"],
 });
 
+const Asks = mockupsPlugin.table("asks", {
+	version: 1,
+	columns: { mockup: MockupId, comment: str(), person: PersonId, name: str(), key: str(), request: str<RequestId>() },
+	key: ["mockup", "comment", "person"],
+});
+
+/** The questions a change made needless. */
+const Closed = arr(str<RequestId>());
+
 const of = {
+	asks: (mockup: MockupId) => query(Asks).where((row) => eq(row.mockup, mockup)),
 	pages: (mockup: MockupId) => query(Pages).where((row) => eq(row.mockup, mockup)),
 	screens: (mockup: MockupId) => query(Screens).where((row) => eq(row.mockup, mockup)),
 	comments: (mockup: MockupId) => query(Comments).where((row) => eq(row.mockup, mockup)),
@@ -131,22 +148,45 @@ export const MockupStore = mockupsPlugin.local("store", {
 		comments: queries(obj({ data: Comment }), { of: Of }),
 		picks: queries(obj({ data: Picked }), { of: Of }),
 		cards: queries(RoundCard, { of: Of }),
+		asks: queries(obj({ comment: str(), ask: Ask }), { of: Of }),
 		make: method(Of),
-		drop: method(Of),
+		/** Answers the questions that nobody needs to answer any more, as others here do. */
+		drop: method(Of, Closed),
 		source: method(
 			obj({ mockup: MockupId, screen: ScreenId, version: opt(int()) }),
 			obj({ html: str(), version: int() }),
 		),
 		draw: method(obj({ mockup: MockupId, drawing: Drawing }), Screen),
 		faults: method(obj({ mockup: MockupId, screen: ScreenId, version: int(), faults: arr(str()) })),
-		removeScreen: method(obj({ mockup: MockupId, screen: ScreenId })),
+		removeScreen: method(obj({ mockup: MockupId, screen: ScreenId }), Closed),
 		renamePage: method(obj({ mockup: MockupId, page: Title, title: Title })),
-		removePage: method(obj({ mockup: MockupId, page: Title })),
+		removePage: method(obj({ mockup: MockupId, page: Title }), Closed),
+		thread: method(obj({ mockup: MockupId, comment: RowId, last: int(), before: opt(int()) }), Thread),
 		comment: method(
-			obj({ mockup: MockupId, id: RowId, screen: ScreenId, part: Part, spot: Spot, text: Words, by: Author }),
+			obj({
+				mockup: MockupId,
+				id: RowId,
+				screen: ScreenId,
+				part: Part,
+				spot: Spot,
+				text: Words,
+				by: Author,
+				asks: opt(arr(Ask)),
+			}),
 		),
-		reply: method(obj({ mockup: MockupId, comment: RowId, text: Words, by: Author })),
-		resolve: method(obj({ mockup: MockupId, comment: RowId, resolved: bool() })),
+		reply: method(
+			obj({
+				mockup: MockupId,
+				comment: RowId,
+				text: Words,
+				by: Author,
+				asks: opt(arr(Ask)),
+			}),
+			Closed,
+		),
+		stopWaiting: method(obj({ mockup: MockupId, comment: RowId, request: opt(str<RequestId>()) }), Closed),
+		resolve: method(obj({ mockup: MockupId, comment: RowId, resolved: bool() }), Closed),
+		send: method(obj({ mockup: MockupId, comments: arr(RowId) }), arr(Sent)),
 		note: method(
 			obj({
 				mockup: MockupId,
@@ -176,6 +216,7 @@ const tablesOf = (self: Pick<StoreSelf<PiRoamPrincipal>, "table">) => ({
 	notes: self.table(Notes),
 	picks: self.table(Picks),
 	cards: self.table(Cards),
+	asks: self.table(Asks),
 });
 
 type Rows = ReturnType<typeof tablesOf>;
@@ -228,6 +269,14 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				{ map: ({ round, card }) => ({ round, card }), reads: ["round", "card"] },
 				{ of: ({ mockup }: { mockup: MockupId }) => query(Cards).where((row) => eq(row.mockup, mockup)) },
 			),
+			asks: self.queries(
+				rows.asks,
+				{
+					map: ({ comment, person, name, key, request }) => ({ comment, ask: { person, name, key, request } }),
+					reads: ["comment", "person", "name", "key", "request"],
+				},
+				{ of: ({ mockup }: { mockup: MockupId }) => of.asks(mockup) },
+			),
 			make: async ({ mockup }, ctx) =>
 				write((tx) => {
 					tx.put(rows.mockups, {
@@ -239,7 +288,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					});
 				}, ctx),
 			drop: async ({ mockup }, ctx) =>
-				write((tx) => {
+				self.tx(async (tx) => {
+					const closed = await closeAsks(tx, rows, mockup, () => true);
 					tx.delete(rows.mockups, { mockup });
 					tx.deleteWhere(rows.pages, (row) => eq(row.mockup, mockup));
 					tx.deleteWhere(rows.screens, (row) => eq(row.mockup, mockup));
@@ -248,6 +298,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.deleteWhere(rows.notes, (row) => eq(row.mockup, mockup));
 					tx.deleteWhere(rows.picks, (row) => eq(row.mockup, mockup));
 					tx.deleteWhere(rows.cards, (row) => eq(row.mockup, mockup));
+
+					return closed;
 				}, ctx),
 			source: async ({ mockup, screen: id, version }, ctx) =>
 				self.tx(async (tx) => {
@@ -271,9 +323,10 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					}
 				}, ctx),
 			removeScreen: async ({ mockup, screen }, ctx) =>
-				write(async (tx) => {
+				self.tx(async (tx) => {
 					await screenIn(tx, rows, mockup, screen);
-					await dropScreens(tx, rows, mockup, ({ id }) => id === screen);
+
+					return dropScreens(tx, rows, mockup, ({ id }) => id === screen);
 				}, ctx),
 			renamePage: async ({ mockup, page: old, title }, ctx) =>
 				write(async (tx) => {
@@ -281,9 +334,9 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.update(rows.pages, { mockup, id }, { data: { ...page, title } });
 				}, ctx),
 			removePage: async ({ mockup, page: title }, ctx) =>
-				write(async (tx) => {
+				self.tx(async (tx) => {
 					const { id } = await pageIn(tx, rows, mockup, title);
-					await dropScreens(tx, rows, mockup, ({ page }) => page === id);
+					const closed = await dropScreens(tx, rows, mockup, ({ page }) => page === id);
 
 					for (const note of await allOf(tx, rows.notes, of.notes(mockup))) {
 						if (note.data.page === id) {
@@ -292,8 +345,12 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					tx.delete(rows.pages, { mockup, id });
+
+					return closed;
 				}, ctx),
-			comment: async ({ mockup, id, screen, part, spot, text, by }, ctx) =>
+			thread: async ({ mockup, comment, last, before }, ctx) =>
+				self.tx(async (tx) => threadOf(await commentIn(tx, rows, mockup, comment), last, before), ctx),
+			comment: async ({ mockup, id, screen, part, spot, text, by, asks }, ctx) =>
 				write(async (tx) => {
 					await screenIn(tx, rows, mockup, screen);
 
@@ -309,28 +366,69 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						id,
 						data: { id, screen, part, spot, said, resolved: false, heard: by.agent },
 					});
+
+					putAsks(tx, rows, { mockup, comment: id }, asks);
 				}, ctx),
-			reply: async ({ mockup, comment: id, text, by }, ctx) =>
-				write(async (tx) => {
+			reply: async ({ mockup, comment: id, text, by, asks }, ctx) =>
+				self.tx(async (tx) => {
 					const comment = await commentIn(tx, rows, mockup, id);
 
-					tx.update(
-						rows.comments,
-						{ mockup, id },
-						{
-							data: {
-								...comment,
-								said: [...comment.said, { by, text, at: epochNow() }],
-								resolved: false,
-								heard: by.agent,
-							},
-						},
+					if (comment.said.length >= THREAD_MAX) {
+						throw invalid(
+							"args",
+							`This thread is full: it holds ${String(THREAD_MAX)} messages. Resolve it and start a new comment.`,
+						);
+					}
+
+					const said = [...comment.said, { by, text, at: epochNow() }];
+					const heard = by.agent && comment.heard;
+					tx.update(rows.comments, { mockup, id }, { data: { ...comment, said, resolved: false, heard } });
+
+					const asked = new Set(asks?.map(({ person }) => person));
+
+					const closed = await closeAsks(
+						tx,
+						rows,
+						mockup,
+						(ask) => ask.comment === id && (ask.key === by.key || asked.has(ask.person)),
 					);
+
+					putAsks(tx, rows, { mockup, comment: id }, asks);
+
+					return closed;
 				}, ctx),
+			stopWaiting: async ({ mockup, comment, request }, ctx) =>
+				self.tx(
+					async (tx) =>
+						closeAsks(
+							tx,
+							rows,
+							mockup,
+							(ask) => ask.comment === comment && (request === undefined || ask.request === request),
+						),
+					ctx,
+				),
 			resolve: async ({ mockup, comment: id, resolved }, ctx) =>
-				write(async (tx) => {
+				self.tx(async (tx) => {
 					const comment = await commentIn(tx, rows, mockup, id);
 					tx.update(rows.comments, { mockup, id }, { data: { ...comment, resolved } });
+
+					return resolved ? closeAsks(tx, rows, mockup, (ask) => ask.comment === id) : [];
+				}, ctx),
+			send: async ({ mockup, comments }, ctx) =>
+				self.tx(async (tx) => {
+					const sent: Sent[] = [];
+
+					for (const id of new Set(comments)) {
+						const comment = (await tx.get(rows.comments, { mockup, id }))?.data;
+
+						if (comment !== undefined && !comment.resolved && !comment.heard) {
+							tx.update(rows.comments, { mockup, id }, { data: { ...comment, heard: true } });
+							sent.push(sentOf(comment));
+						}
+					}
+
+					return sent;
 				}, ctx),
 			note: async ({ mockup, id, by, ...change }, ctx) =>
 				write(async (tx) => {
@@ -529,15 +627,9 @@ async function heardBy(tx: Tx, rows: Rows, mockup: MockupId, run: string): Promi
 
 	const comments: Comment[] = [];
 
-	for (const { id, data } of await allOf(tx, rows.comments, of.comments(mockup))) {
-		if (data.resolved || data.said.at(-1)?.by.agent === true) {
-			continue;
-		}
-
-		comments.push({ ...data, heard: true });
-
-		if (!data.heard) {
-			tx.update(rows.comments, { mockup, id }, { data: { ...data, heard: true } });
+	for (const { data } of await allOf(tx, rows.comments, of.comments(mockup))) {
+		if (data.heard && !data.resolved && data.said.at(-1)?.by.agent !== true) {
+			comments.push({ ...data, said: data.said.slice(0, 1) });
 		}
 	}
 
@@ -609,9 +701,42 @@ async function commentIn(tx: Tx, rows: Rows, mockup: MockupId, id: string): Prom
 	return row.data;
 }
 
+function putAsks(
+	tx: Tx,
+	rows: Rows,
+	on: { readonly mockup: MockupId; readonly comment: string },
+	asks: readonly Ask[] = [],
+): void {
+	for (const ask of asks) {
+		tx.put(rows.asks, { ...on, ...ask });
+	}
+}
+
+/** Stops waiting for some answers; the questions to take out of people's Inboxes. */
+async function closeAsks(
+	tx: Tx,
+	rows: Rows,
+	mockup: MockupId,
+	isOver: (ask: Ask & { readonly comment: string }) => boolean,
+): Promise<RequestId[]> {
+	const over = (await allOf(tx, rows.asks, of.asks(mockup))).filter(isOver);
+
+	for (const { comment, person } of over) {
+		tx.delete(rows.asks, { mockup, comment, person });
+	}
+
+	return over.map(({ request }) => request);
+}
+
 /** Removes screens with their versions, comments and picks. */
-async function dropScreens(tx: Tx, rows: Rows, mockup: MockupId, isGone: (screen: Screen) => boolean): Promise<void> {
+async function dropScreens(
+	tx: Tx,
+	rows: Rows,
+	mockup: MockupId,
+	isGone: (screen: Screen) => boolean,
+): Promise<RequestId[]> {
 	const gone = new Set<string>();
+	const dropped = new Set<string>();
 
 	for (const { id, data } of await allOf(tx, rows.screens, of.screens(mockup))) {
 		if (isGone(data)) {
@@ -623,6 +748,7 @@ async function dropScreens(tx: Tx, rows: Rows, mockup: MockupId, isGone: (screen
 
 	for (const { id, data } of await allOf(tx, rows.comments, of.comments(mockup))) {
 		if (gone.has(data.screen)) {
+			dropped.add(id);
 			tx.delete(rows.comments, { mockup, id });
 		}
 	}
@@ -632,6 +758,8 @@ async function dropScreens(tx: Tx, rows: Rows, mockup: MockupId, isGone: (screen
 			tx.delete(rows.picks, { mockup, page, section, person });
 		}
 	}
+
+	return closeAsks(tx, rows, mockup, ({ comment }) => dropped.has(comment));
 }
 
 async function allOf<C extends Columns, K extends readonly string[]>(

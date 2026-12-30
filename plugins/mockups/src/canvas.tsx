@@ -13,17 +13,18 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { Comment, Moving, Page, Screen } from "../contract.ts";
+import type { Line, Moving, Page, Screen } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { Camera } from "./camera.ts";
 import styles from "./canvas.module.css";
-import { boxOf, type Draft, NewComment, Pin, Ring, Thread } from "./comments.tsx";
+import { boxOf, type Draft, NewComment, OpenThread, Pin, Ring } from "./comments.tsx";
 import { STAGES, type Stage, sizeOn } from "./drawn.ts";
 import type { Box } from "./frame-talk.ts";
 import { layOut, type Placed, type PlacedScreen, type PlacedSection, screenAt, stack } from "./layout.ts";
 import { DRAGGED, NoteText, SectionNotes } from "./notes.tsx";
 import { Cursors, Face, type People } from "./people.tsx";
 import { type FrameHandle, type HeldMockup, ScreenFrame } from "./screen-frame.tsx";
+import type { Send } from "./sending.tsx";
 
 /** What a press on the canvas does. */
 export type Tool = "move" | "comment";
@@ -44,6 +45,15 @@ const SMALL_MARGIN = 24;
 const SMALL_COLUMN = 185;
 /** Wider than a phone or a small tablet: such screens stand below each other in the tab. */
 const WIDE = 700;
+/** What shows around a comment opened from the list, and the room its thread takes beside the screen. */
+const NEAR = 60;
+const THREAD_ROOM = 390;
+
+/** Which thread shows; one opened from elsewhere is brought into view, each time anew. */
+export interface Opened {
+	readonly comment: string;
+	readonly from?: symbol;
+}
 
 interface CanvasProps {
 	readonly held: HeldMockup;
@@ -58,6 +68,10 @@ interface CanvasProps {
 	readonly isOther?: boolean;
 	/** The side tab's way: picks below the options. */
 	readonly isSmall?: boolean;
+	readonly pi: Send | undefined;
+	/** The comment whose thread shows. */
+	readonly open: Opened | undefined;
+	readonly onOpen: (comment: string | undefined) => void;
 	readonly isNoting: boolean;
 	readonly onNoted: () => void;
 	/** Whose view this one follows. */
@@ -74,11 +88,11 @@ interface Hover {
 
 export function Canvas(props: CanvasProps): ReactNode {
 	const { held, people, page, camera, tool, isBefore, isOther = false, isSmall = false, isNoting, onNoted } = props;
+	const { pi, open, onOpen } = props;
 	const { t } = useMessages(messages);
 	const { screens, notes, comments, round, busy } = held.data;
 	const pageId = page?.id ?? "";
 	const [stage, setStage] = useState<Stage>("session");
-	const [open, setOpen] = useState<string>();
 	const [draft, setDraft] = useState<Draft>();
 	const [hover, setHover] = useState<Hover>();
 	const frame = useRef<HTMLDivElement>(null);
@@ -95,13 +109,13 @@ export function Canvas(props: CanvasProps): ReactNode {
 		return isSmall ? stack(shown, beside, sizeOf, isWide ? 1 : columns) : layOut(shown, beside, sizeOf);
 	}, [screens, notes, pageId, isBefore, round, stage, isSmall, columns]);
 
-	const mine = comments.filter(({ said, resolved }) => !resolved && said[0]?.by.key === people.me);
+	const mine = comments.filter(({ first, resolved }) => !resolved && first.by.key === people.me);
 
 	const comment = useCallback(
 		async (point: { readonly x: number; readonly y: number }): Promise<void> => {
 			const on = screenAt(placed, point);
 			const handle = on === undefined ? undefined : frames.current.get(on.screen.id);
-			setOpen(undefined);
+			onOpen(undefined);
 
 			if (on === undefined || handle === undefined) {
 				setDraft(undefined);
@@ -113,7 +127,7 @@ export function Canvas(props: CanvasProps): ReactNode {
 			const whole = { part: { name: "", path: "", text: "" }, box: { x: 0, y: 0, w: on.w, h: on.h } };
 			setDraft({ screen: on.screen.id, ...(found ?? whole) });
 		},
-		[placed],
+		[placed, onOpen],
 	);
 
 	const hint = useCallback(
@@ -140,6 +154,32 @@ export function Canvas(props: CanvasProps): ReactNode {
 		camera.fit(placed, isSmall ? SMALL_MARGIN : undefined);
 	}, [camera, placed, isSmall]);
 
+	const reveal = useEffectEvent((): void => {
+		const line = comments.find(({ id }) => id === open?.comment);
+		const on = placed.sections.flatMap((section) => section.screens).find(({ screen }) => screen.id === line?.screen);
+
+		if (line !== undefined && on !== undefined) {
+			const { x, y, w, h } = on;
+			camera.reveal({ x, y: y + Math.max(0, line.spot.y * h - NEAR), w, h: 2 * NEAR }, isSmall ? 0 : THREAD_ROOM);
+		}
+	});
+
+	useEffect(() => {
+		if (open?.from !== undefined) {
+			reveal();
+		}
+	}, [open]);
+
+	const [lastOpen, setLastOpen] = useState(open);
+
+	if (open !== lastOpen) {
+		setLastOpen(open);
+
+		if (open?.from !== undefined) {
+			setDraft(undefined);
+		}
+	}
+
 	const noteSection = isNoting ? nearest(placed, camera) : undefined;
 
 	return (
@@ -164,8 +204,11 @@ export function Canvas(props: CanvasProps): ReactNode {
 						</div>
 						{section.screens.map((each) => (
 							<OneScreen
-								{...{ held, people, camera, stage, isOther, isSmall }}
-								comments={comments.filter(({ screen, resolved }) => screen === each.screen.id && !resolved)}
+								{...{ held, people, pi, camera, stage, isOther, isSmall }}
+								comments={comments.filter(
+									({ id, screen, resolved }) =>
+										screen === each.screen.id && (!resolved || id === open?.comment),
+								)}
 								draft={draft?.screen === each.screen.id ? draft : undefined}
 								frames={frames}
 								hover={
@@ -179,9 +222,9 @@ export function Canvas(props: CanvasProps): ReactNode {
 								onDraft={setDraft}
 								onOpen={(id) => {
 									setDraft(undefined);
-									setOpen(id);
+									onOpen(id);
 								}}
-								open={open}
+								open={open?.comment}
 								placed={each}
 								round={round}
 							/>
@@ -240,6 +283,7 @@ function OneScreen({
 	placed,
 	held,
 	people,
+	pi,
 	camera,
 	stage,
 	round,
@@ -260,11 +304,12 @@ function OneScreen({
 	readonly placed: PlacedScreen;
 	readonly held: HeldMockup;
 	readonly people: People;
+	readonly pi: Send | undefined;
 	readonly camera: Camera;
 	readonly stage: Stage;
 	readonly round: number;
-	readonly comments: readonly Comment[];
-	readonly mine: readonly Comment[];
+	readonly comments: readonly Line[];
+	readonly mine: readonly Line[];
 	readonly draft: Draft | undefined;
 	readonly open: string | undefined;
 	readonly hover: Box | undefined;
@@ -332,9 +377,9 @@ function OneScreen({
 			{comments.map((comment, at) => (
 				<Pin
 					box={boxOf(comment, placed, boxes[at])}
-					comment={comment}
 					isOpen={comment.id === open}
 					key={comment.id}
+					line={comment}
 					number={mine.findIndex(({ id }) => id === comment.id) + 1}
 					onPress={() => {
 						onOpen(comment.id === open ? undefined : comment.id);
@@ -345,17 +390,19 @@ function OneScreen({
 			{shown === undefined ? null : (
 				<>
 					<Ring box={boxOf(shown, placed, boxes[comments.indexOf(shown)])} />
-					<Thread
+					<OpenThread
 						box={boxOf(shown, placed, boxes[comments.indexOf(shown)])}
 						camera={camera}
-						comment={shown}
 						held={held}
 						isGone={shown.part.path !== "" && boxes[comments.indexOf(shown)] === null}
+						isSmall={isSmall}
 						key={shown.id}
+						line={shown}
 						onClose={() => {
 							onOpen(undefined);
 						}}
 						people={people}
+						pi={pi}
 						placed={placed}
 					/>
 				</>
@@ -367,12 +414,14 @@ function OneScreen({
 						camera={camera}
 						draft={draft}
 						held={held}
+						isSmall={isSmall}
 						key={draft.part.path}
 						onAdded={onOpen}
 						onClose={() => {
 							onDraft(undefined);
 						}}
 						people={people}
+						pi={pi}
 						placed={placed}
 					/>
 				</>
@@ -404,13 +453,13 @@ function isNew({ madeRound }: Screen, round: number): boolean {
 	return round > 1 && madeRound === round;
 }
 
-function Changing({ comments, people }: { readonly comments: readonly Comment[]; readonly people: People }): ReactNode {
+function Changing({ comments, people }: { readonly comments: readonly Line[]; readonly people: People }): ReactNode {
 	const { t } = useMessages(messages);
 
 	const names = [
 		...new Set(
 			comments
-				.flatMap(({ said }) => said)
+				.flatMap(({ wrote }) => wrote)
 				.filter(({ by }) => !by.agent)
 				.toSorted((a, b) => Number(b.by.key === people.me) - Number(a.by.key === people.me))
 				.map(({ by }) => (by.key === people.me ? t("you").toLowerCase() : by.name)),
@@ -782,6 +831,10 @@ function listenOn(
 	};
 
 	const wheel = (event: WheelEvent): void => {
+		if (!event.ctrlKey && !event.metaKey && isScrolled(event.target)) {
+			return;
+		}
+
 		event.preventDefault();
 		const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
 
@@ -824,6 +877,13 @@ function listenOn(
 	return () => {
 		undo.abort();
 	};
+}
+
+/** Whether it is in a list or a thread that scrolls by itself. */
+function isScrolled(target: EventTarget | null): boolean {
+	const box = target instanceof Element ? target.closest("[data-scrolls]") : null;
+
+	return box !== null && box.scrollHeight > box.clientHeight;
 }
 
 function distance(a: Point, b: Point): number {

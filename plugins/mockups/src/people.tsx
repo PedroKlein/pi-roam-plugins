@@ -1,17 +1,24 @@
 // The people on a mockup: a colour each, the same on everyone's page, their faces, who is here, and their cursors.
 import { Button, Popover } from "@earendil-works/elanor-react";
-import { useEvents, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { callerKeyOf, type PersonId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { useEvents, useMessages, usePeople as useSharedWith } from "@earendil-works/pi-roam/v1/web";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
-import type { Author, Can, Comment, Here, Motion, Note, Pick } from "../contract.ts";
+import type { Author, Can, Here, Line, Motion, Note, Pick } from "../contract.ts";
 import { messages } from "../messages.ts";
 import styles from "./people.module.css";
-import type { HeldMockup } from "./screen-frame.tsx";
+import type { AskedMockup, HeldMockup } from "./screen-frame.tsx";
 
 /** Pi Roam's sender colours, in the order people get them. */
 const SENDERS = [1, 4, 2, 3, 6, 5] as const;
 const CURSOR_LINGER_MS = 30_000;
 
 const CAN = { all: "canAll", join: "canJoin", look: "canLook" } as const satisfies Record<Can, string>;
+
+/** Someone a comment can ask. */
+export interface Who {
+	readonly person: PersonId;
+	readonly name: string;
+}
 
 /** What a face or a name is drawn from. */
 export interface People {
@@ -20,14 +27,20 @@ export interface People {
 	readonly isShared: boolean;
 	/** Those who have it open, each once, oneself first. */
 	readonly here: readonly Here[];
+	/** The others who may answer here, whether they have it open or not. */
+	readonly others: readonly Who[];
+	/** Everyone's, for what they wrote. */
+	readonly names: readonly string[];
 	readonly colorOf: (author: Author) => string;
 	/** "You" for oneself. */
 	readonly nameOf: (author: Author) => string;
 }
 
-export function usePeople(held: HeldMockup): People {
+export function usePeople(held: AskedMockup, workspace: WorkspaceId): People {
 	const { t } = useMessages(messages);
 	const { me, here, comments, notes, picks } = held.data;
+	const shared = useSharedWith(workspace);
+	const members = shared.kind === "ready" ? shared.rows : undefined;
 
 	return useMemo(() => {
 		const order = orderOf({ comments, notes, picks, here });
@@ -37,8 +50,16 @@ export function usePeople(held: HeldMockup): People {
 			.filter(({ by }, at) => here.findIndex((each) => each.by.key === by.key) === at)
 			.toSorted((a, b) => rank(a) - rank(b));
 
+		const known = (members ?? []).flatMap(({ party, name, role }) =>
+			party.kind === "person" ? [{ person: party.person, name, role }] : [],
+		);
+
 		return {
 			me,
+			others: known
+				.filter(({ person, role }) => role !== "viewer" && callerKeyOf({ kind: "person", person }) !== me)
+				.map(({ person, name }) => ({ person, name })),
+			names: [...new Set(known.map(({ name }) => name))],
 			isShared: present.some(({ by }) => by.key !== me),
 			here: present,
 			colorOf: ({ key, agent }) => {
@@ -50,17 +71,17 @@ export function usePeople(held: HeldMockup): People {
 			},
 			nameOf: ({ key, name }) => (key === me ? t("you") : name),
 		};
-	}, [me, here, comments, notes, picks, t]);
+	}, [me, here, comments, notes, picks, members, t]);
 }
 
 /** Everyone's key, in the order they first did something; those who only look come last. */
 function orderOf(on: {
-	readonly comments: readonly Comment[];
+	readonly comments: readonly Line[];
 	readonly notes: readonly Note[];
 	readonly picks: readonly Pick[];
 	readonly here: readonly Here[];
 }): readonly string[] {
-	const wrote = [...on.comments.flatMap(({ said }) => said), ...on.notes]
+	const wrote = [...on.comments.flatMap((line) => line.wrote), ...on.notes]
 		.toSorted((a, b) => a.at - b.at)
 		.map(({ by }) => by);
 

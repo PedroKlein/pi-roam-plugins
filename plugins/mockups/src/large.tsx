@@ -1,7 +1,6 @@
 // The large view: the canvas over the whole page, with the session's own conversation beside it.
 import { Button, IconButton, Modal } from "@earendil-works/elanor-react";
-import { sessionOf, uuidv7, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { type SessionId, uuidv7, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	CloseIcon,
 	plugin,
@@ -10,11 +9,11 @@ import {
 	useLinks,
 	useMessages,
 	useNarrowViewport,
+	usePageSlot,
 	useThing,
-	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ModalRouteProps, useOverlayCommandScope } from "@earendil-works/pi-roam/v1/web/kit";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { type MockupId, MockupKind, type Page, type Style, ViewerRemote } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { mockupsPlugin } from "../plugin.ts";
@@ -22,18 +21,25 @@ import { openBeside } from "./beside.ts";
 import { BesideChat } from "./beside-chat.tsx";
 import { BuiltPage } from "./built-page.tsx";
 import { createCamera } from "./camera.ts";
-import { Canvas, type Tool } from "./canvas.tsx";
-import { Chat } from "./chat.tsx";
+import { Canvas, type Opened, type Tool } from "./canvas.tsx";
+import { CommentsButton, CommentsPage } from "./comment-list.tsx";
 import { hasOther, schemeOf } from "./dress.ts";
 import styles from "./large.module.css";
 import { usePeople, WhoIsHere } from "./people.tsx";
 import { Player } from "./player.tsx";
 import { type HeldMockup, MOCKUP_READ } from "./screen-frame.tsx";
+import { InPlace, type Send } from "./sending.tsx";
+import { Side } from "./side.tsx";
 import { MockupSystem } from "./system-page.tsx";
 import { Toolbar } from "./toolbar.tsx";
 
-const INFO = ["info"] as const;
 const NOTHING = [] as const;
+
+/** The comment a mockup is to open at, for who comes from somewhere else. */
+export const OpenAt = plugin(mockupsPlugin.name).pageSlot<{ readonly mockup: string; readonly comment: string } | null>(
+	"open-at",
+	{ initial: null },
+);
 
 export const LargeView = plugin(mockupsPlugin.name).modalRoute("large");
 
@@ -72,7 +78,11 @@ export function LargePage({ route, close }: ModalRouteProps<LargePiece>): ReactN
 					<Modal.Popup className={styles["popup"]} data-large="" initialFocus={popup} ref={ref}>
 						<div className={styles["first"]} ref={popup} tabIndex={-1} />
 						{hold.kind === "ready" ? (
-							<Whole close={close} held={hold.held} mockup={mockup} workspace={workspace} />
+							<InPlace mockup={mockup} workspace={workspace}>
+								{(place) => (
+									<Whole {...place} close={close} held={hold.held} mockup={mockup} workspace={workspace} />
+								)}
+							</InPlace>
 						) : null}
 					</Modal.Popup>
 				</Modal.Viewport>
@@ -86,24 +96,44 @@ function Whole({
 	workspace,
 	mockup,
 	close,
+	name: placeName,
+	session,
+	pi,
 }: LargePiece & {
+	readonly name: string;
+	readonly session?: SessionId;
+	readonly pi?: Send | undefined;
 	readonly held: HeldMockup;
 	readonly close: () => void;
 }): ReactNode {
 	const { t } = useMessages(messages);
 	const isNarrow = useNarrowViewport();
 	const links = useLinks();
-	const place = useWorkspace(workspace, INFO);
-	const people = usePeople(held);
+	const people = usePeople(held, workspace);
 	const tab = useHere({ workspace, mockup }, held);
 	const [camera] = useState(createCamera);
-	const [chosen, setChosen] = useState<string>();
+	const [openAt, setOpenAt] = usePageSlot(OpenAt);
+	const { name, pages, screens, comments, round, style } = held.data;
+
+	const pageOf = (comment: string): string | undefined => {
+		const on = comments.find(({ id }) => id === comment)?.screen;
+
+		return screens.find(({ id }) => id === on)?.page;
+	};
+
+	const [first] = useState(openAt?.mockup === mockup ? openAt.comment : undefined);
+	const [chosen, setChosen] = useState(first === undefined ? undefined : pageOf(first));
 	const [tool, setTool] = useState<Tool>("comment");
 	const [isBefore, setBefore] = useState(false);
+
+	const [open, setOpen] = useState<Opened | undefined>(
+		first === undefined ? undefined : { comment: first, from: Symbol("link") },
+	);
+
+	const [isListing, setListing] = useState(false);
 	const [isNoting, setNoting] = useState(false);
 	const [isPlaying, setPlaying] = useState(false);
 	const [following, setFollowing] = useState<string>();
-	const { name, pages, screens, round, style } = held.data;
 	const [isOther, setOther] = useState(false);
 	const page = pages.find(({ id }) => id === chosen) ?? pages[0];
 	const shown = shownOf(held, chosen);
@@ -112,14 +142,42 @@ function Whole({
 	const isRedrawn =
 		shown === "canvas" && screens.some((each) => each.page === page?.id && each.round === round && round > 1);
 
-	const session =
-		place.kind === "ready" && place.held.data.info.kind === SessionWorkspace.name ? sessionOf(workspace) : undefined;
-
 	const hasChat = session !== undefined && !isNarrow;
+
+	const openThread = useOpenThread(setOpen);
+
+	const openListed = (comment: string): void => {
+		setListing(false);
+
+		if (comment === open?.comment && !isListing) {
+			setOpen(undefined);
+
+			return;
+		}
+
+		setFollowing(undefined);
+		setBefore(false);
+		setChosen(pageOf(comment));
+		setOpen({ comment, from: Symbol("list") });
+	};
+
+	useEffect(() => {
+		setOpenAt(null);
+	}, [setOpenAt]);
+
+	const list = { held, people, pi, open: open?.comment, onOpen: openListed };
 
 	return (
 		<>
-			<div className={styles["main"]}>
+			{isListing && !hasChat ? (
+				<CommentsPage
+					{...list}
+					onBack={() => {
+						setListing(false);
+					}}
+				/>
+			) : null}
+			<div className={styles["main"]} hidden={isListing && !hasChat}>
 				<header className={styles["head"]}>
 					<Modal.Title className={styles["title"]}>{name}</Modal.Title>
 					<PageTabs
@@ -161,7 +219,15 @@ function Whole({
 							{t("makeSmall")}
 						</button>
 					) : (
-						<Close />
+						<>
+							<CommentsButton
+								held={held}
+								onPress={() => {
+									setListing(true);
+								}}
+							/>
+							<Close />
+						</>
 					)}
 				</header>
 				{shown === "system" ? <MockupSystem held={held} isOther={isOther} session={workspace} /> : null}
@@ -183,8 +249,11 @@ function Whole({
 						onNoted={() => {
 							setNoting(false);
 						}}
+						onOpen={openThread}
+						open={open}
 						page={page}
 						people={people}
+						pi={pi}
 						tab={tab}
 						tool={tool}
 					/>
@@ -224,9 +293,9 @@ function Whole({
 			</div>
 			{hasChat ? (
 				<BesideChat camera={camera}>
-					<Chat session={session} title={place.kind === "ready" ? place.held.data.info.name : ""}>
+					<Side {...list} session={session} title={placeName}>
 						<Close />
-					</Chat>
+					</Side>
 				</BesideChat>
 			) : null}
 			{isPlaying && page !== undefined ? (
@@ -250,6 +319,16 @@ function Close(): ReactNode {
 		<Modal.Close render={<IconButton aria-label={t("close")} hierarchy="tertiary" />}>
 			<CloseIcon />
 		</Modal.Close>
+	);
+}
+
+/** Shows the thread of a comment that was pressed on the canvas. */
+export function useOpenThread(setOpen: (open: Opened | undefined) => void): (comment: string | undefined) => void {
+	return useCallback(
+		(comment) => {
+			setOpen(comment === undefined ? undefined : { comment });
+		},
+		[setOpen],
 	);
 }
 

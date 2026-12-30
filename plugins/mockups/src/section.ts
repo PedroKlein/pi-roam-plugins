@@ -1,10 +1,11 @@
-// The mockups in the main agent's prompt, short: what people said on them since it last answered, what they picked, and
-// what a page found wrong. Comments reach it with a message: those made while it works wait for the next one.
+// The mockups in the main agent's prompt, short: which comments it was sent and hasn't answered, what people picked, and
+// what a page found wrong. The comments' words came with the message that brought them.
 import { agentTool, type Context, withTicks } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { type ConversationId, chord, LiveDoc, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing, OpenHarness, SessionObjects } from "@earendil-works/pi-roam/v1/worker/harness";
-import { type Comment, type Heard, MockupKind, type Pick, type Screen } from "../contract.ts";
+import { type Heard, MockupKind, type Pick, type Screen } from "../contract.ts";
+import { titleOf, whereOf } from "./sent-comments.ts";
 
 type Held = HeldThing<typeof MockupKind>;
 
@@ -49,33 +50,24 @@ export function mockupSection(mockups: readonly Held[], { here, agent }: Session
 }
 
 function textOf(mockup: Held, screens: readonly Screen[], { comments, picks }: Heard): string[] {
-	const titleOf = (id: string): string => {
-		const screen = screens.find((each) => each.id === id);
-
-		return screen === undefined ? id : `${id} (${screen.option ?? screen.title})`;
-	};
-
+	const titled = (id: string): string => titleOf(screens, id);
 	const wrong = screens.filter(({ faults }) => faults.length > 0);
 
 	return [
 		`Mockup "${mockup.ref.name.value}" (${mockup.thing}), ${String(screens.length)} screens.`,
 		...(comments.length === 0
 			? []
-			: [`People said this on it. Answer each with ${agentTool(MockupKind.name, "reply")} once you did it:`]),
-		...comments.map((comment) => commentText(comment, titleOf)),
-		...pickTexts(picks, titleOf),
+			: [
+					`People sent you these comments. Do them, then answer each with ${agentTool(MockupKind.name, "reply")}. ` +
+						`${agentTool(MockupKind.name, "read")} with \`comment\` shows one again:`,
+				]),
+		...comments.map(({ id, screen, part }) => `- comment ${id} on ${whereOf(part)} of ${titled(screen)}`),
+		...pickTexts(picks, titled),
 		...wrong.map(({ id, faults }) => `- wrong on ${id}: ${faults.join("; ")}`),
 	];
 }
 
-function commentText({ id, screen, part, said }: Comment, titleOf: (id: string) => string): string {
-	const where = part.path === "" ? "the whole screen" : `the part "${part.name}"`;
-	const words = said.map(({ by, text }) => `${by.agent ? "you" : by.name}: ${text}`).join(" / ");
-
-	return `- comment ${id} on ${where} of ${titleOf(screen)}. ${words}`;
-}
-
-function pickTexts(picks: readonly Pick[], titleOf: (id: string) => string): string[] {
+function pickTexts(picks: readonly Pick[], titled: (id: string) => string): string[] {
 	const byChoice = Map.groupBy(picks, ({ page, section, screen }) => JSON.stringify([page, section, screen]));
 
 	return [...byChoice.values()].flatMap((group) => {
@@ -83,8 +75,6 @@ function pickTexts(picks: readonly Pick[], titleOf: (id: string) => string): str
 
 		return first === undefined
 			? []
-			: [
-					`- picked in "${first.section}": ${titleOf(first.screen)}, by ${group.map(({ by }) => by.name).join(", ")}`,
-				];
+			: [`- picked in "${first.section}": ${titled(first.screen)}, by ${group.map(({ by }) => by.name).join(", ")}`];
 	});
 }

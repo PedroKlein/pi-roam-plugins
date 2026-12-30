@@ -32,6 +32,10 @@
 	flex-direction: column;
 }
 
+.main[hidden] {
+	display: none;
+}
+
 .head {
 	display: flex;
 	flex: none;
@@ -268,7 +272,15 @@
 	flex-direction: column;
 }
 
-.chatHead {
+.beside {
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+	min-inline-size: 0;
+	flex-direction: column;
+}
+
+.sideHead {
 	display: flex;
 	flex: none;
 	box-sizing: border-box;
@@ -276,15 +288,54 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	padding: 0 8px 0 18px;
+	padding: 0 8px 0 6px;
 	border-block-end: 1px solid var(--semantic-color-border-secondary);
 }
 
-.chatHead strong {
-	overflow: hidden;
-	font-weight: var(--semantic-font-weight-ui-emphasis);
-	text-overflow: ellipsis;
+.sideTabs {
+	display: flex;
+	min-inline-size: 0;
+}
+
+.sideTabs button {
+	display: flex;
+	box-sizing: border-box;
+	block-size: 53px;
+	align-items: center;
+	gap: 8px;
+	padding: 3px 12px 0;
+	border: 0;
+	border-block-end: 3px solid transparent;
+	background: none;
+	color: inherit;
+	font: inherit;
 	white-space: nowrap;
+	cursor: pointer;
+}
+
+.sideTabs button[aria-selected="true"] {
+	border-color: var(--semantic-color-background-fill-primary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.sideTabs button:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -4px;
+}
+
+.sideTabs small {
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+.sidePanel {
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+}
+
+.sidePanel[hidden] {
+	display: none;
 }
 
 .talk {
