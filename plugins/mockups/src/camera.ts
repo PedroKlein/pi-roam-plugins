@@ -35,6 +35,8 @@ export interface Camera {
 	readonly zoom: (factor: number, at?: Point) => void;
 	/** Shows a canvas of this size, or its whole width with this `margin` however long it is, until someone moves it. */
 	readonly fit: (content: Size, margin?: number) => void;
+	/** Leaves the view as it is while the window's size changes, until the answer is called. */
+	readonly hold: () => () => void;
 	/** Shows everything again after someone moved it. */
 	readonly showAll: () => void;
 	readonly show: (area: Area) => void;
@@ -50,6 +52,7 @@ export function createCamera(): Camera {
 	let frame: HTMLElement | undefined;
 	let world: HTMLElement | undefined;
 	let isMoved = false;
+	let isHeld = false;
 	let everything: { readonly content: Size; readonly margin: number | undefined } | undefined;
 
 	const draw = (): void => {
@@ -115,9 +118,20 @@ export function createCamera(): Camera {
 		fit: (content, margin) => {
 			everything = { content, margin };
 
-			if (!isMoved) {
+			if (!isMoved && !isHeld) {
 				fitted(FIRST_FARTHEST);
 			}
+		},
+		hold: () => {
+			isHeld = true;
+
+			return () => {
+				isHeld = false;
+
+				if (!isMoved) {
+					fitted(FIRST_FARTHEST);
+				}
+			};
 		},
 		showAll: () => {
 			isMoved = false;

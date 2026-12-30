@@ -152,6 +152,92 @@ it("sends a comment and a pick with the next message, and shows what changed", {
 	noErrors(opened(), browser);
 });
 
+it("lets the chat beside it be made wider and narrower", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying(opened(), [
+		...HUT_BOOKING,
+		"I’d take B.",
+		script(call("make", { title: "Trail map", style: "none" }), call("screen", { ...HUTS[0], screen: "trail" })),
+		"And the map.",
+	]);
+
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	const line = `${LARGE} [role="separator"]`;
+	const chat = async () => Math.round((await browser.box(`${LARGE} [data-chat]`)).width);
+	const says = (name: string) => `Number(document.querySelector('${line}')?.getAttribute("aria-${name}"))`;
+	const widthIs = async (width: number) => browser.wait(`${says("valuenow")} === ${String(width)}`);
+	const view = `document.querySelector('${LARGE} [data-screen="map-first"]').getBoundingClientRect().toJSON()`;
+	const first = await browser.evaluate<number>(says("valuenow"));
+	const { x: left, y } = await browser.box(line);
+	// Its middle, where a drag starts.
+	const from = left + 0.5;
+	const before = await browser.evaluate(view);
+
+	await browser.drag(line, from - 200, y + 300, async () => {
+		await widthIs(first + 200);
+		assert.deepEqual(await browser.evaluate(view), before, "the canvas moved during the drag");
+	});
+
+	await widthIs(first + 200);
+	await browser.drag(line, from + 60, y + 300);
+	await widthIs(first - 60);
+	await browser.drag(line, 5, y + 300);
+	const widest = await browser.evaluate<number>(says("valuemax"));
+	await widthIs(widest);
+	assert.equal(Math.round((await browser.box(`${LARGE} [data-canvas]`)).width), 400);
+	await browser.drag(line, VIEW.width - 25, y + 300);
+	await widthIs(300);
+	assert.equal(await chat(), 299, "the line takes one pixel");
+
+	await browser.evaluate(`document.querySelector('${line}').focus()`);
+	await pressKey(browser, "ArrowLeft", 37);
+	await widthIs(316);
+	await pressKey(browser, "ArrowRight", 39);
+	await widthIs(300);
+	await browser.drag(line, from - 200, y + 300);
+	const chosen = first + 200;
+	await widthIs(chosen);
+
+	await browser.type(`${LARGE} [contenteditable="true"]`, "Now the map");
+	await browser.click(`${LARGE} button[aria-label="Send"]`);
+	await reads(browser, "[data-chat]", "And the map.");
+	await browser.reload();
+	await browser.wait(`document.querySelector('${LARGE}')`);
+	await widthIs(chosen);
+	await press(browser, "Close", LARGE);
+	await browser.wait(`document.querySelector("${LARGE}") === null`);
+
+	await browser.evaluate(
+		`[...document.querySelectorAll("${CARD}")].find((e) => e.innerText.includes("Trail map")).querySelector("button").click()`,
+	);
+
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 1`);
+	await widthIs(chosen);
+
+	await browser.size({ ...VIEW, width: 900 });
+	await browser.wait(`${says("valuenow")} < ${String(chosen)} && ${says("valuenow")} === ${says("valuemax")}`);
+
+	const [stage, tools] = await Promise.all(
+		["[data-canvas]", '[role="toolbar"]:has([aria-label="Zoom out"])'].map(async (e) => browser.box(`${LARGE} ${e}`)),
+	);
+
+	assert.ok(stage && tools && tools.x >= stage.x && tools.x + tools.width <= stage.x + 400, "the tools don't fit");
+	await browser.screenshot(join(SHOTS, "mockup-narrow.png"));
+	await browser.size(VIEW);
+	await widthIs(chosen);
+	const { x, y: top } = await browser.box(line);
+
+	for (const clickCount of [1, 2]) {
+		for (const type of ["mousePressed", "mouseReleased"]) {
+			await browser.call("Input.dispatchMouseEvent", { type, x, y: top + 300, button: "left", clickCount });
+		}
+	}
+
+	await widthIs(first);
+	await pressEscape(browser);
+	await browser.wait(`document.querySelector("${LARGE}") === null`);
+	noErrors(opened(), browser);
+});
+
 it("draws a plugin's part on Pi Roam's own pages", { skip: BROWSER_SKIP }, async () => {
 	const html = `<ui-field.root><ui-field.label>Find a routine</ui-field.label><ui-input placeholder="Name"></ui-input></ui-field.root>
 		<ui-button hierarchy="primary" icon-start="Add" data-name="New">New routine</ui-button><ui-buton>Import</ui-buton>`;
@@ -308,12 +394,11 @@ async function pressPart(
 }
 
 async function pressEscape(browser: Browser): Promise<void> {
+	await pressKey(browser, "Escape", 27);
+}
+
+async function pressKey(browser: Browser, key: string, windowsVirtualKeyCode: number): Promise<void> {
 	for (const type of ["keyDown", "keyUp"]) {
-		await browser.call("Input.dispatchKeyEvent", {
-			type,
-			key: "Escape",
-			code: "Escape",
-			windowsVirtualKeyCode: 27,
-		});
+		await browser.call("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode });
 	}
 }

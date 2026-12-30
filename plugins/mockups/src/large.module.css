@@ -121,6 +121,7 @@
 .stage {
 	position: relative;
 	display: flex;
+	container-type: inline-size;
 	flex: 1;
 	min-block-size: 0;
 }
@@ -222,12 +223,49 @@
 	background: var(--semantic-color-border-secondary);
 }
 
+.side {
+	position: relative;
+	display: flex;
+	box-sizing: border-box;
+	flex: none;
+	inline-size: clamp(var(--narrowest), var(--chat-width, 396px), calc(100% - var(--canvas)));
+	border-inline-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.splitter {
+	position: absolute;
+	z-index: 8;
+	inline-size: 1px;
+	cursor: col-resize;
+	inset-block: 0;
+	inset-inline-start: -1px;
+	outline: none;
+	touch-action: none;
+}
+
+.splitter::before {
+	position: absolute;
+	content: "";
+	inset-block: 0;
+	inset-inline: -5px;
+}
+
+.splitter:hover,
+.splitter:active {
+	background: var(--semantic-color-border-primary);
+	box-shadow: 0 0 0 1px var(--semantic-color-border-primary);
+}
+
+.splitter:focus-visible {
+	background: var(--semantic-color-focus-ring);
+	box-shadow: 0 0 0 1px var(--semantic-color-focus-ring);
+}
+
 .chat {
 	display: flex;
-	flex: none;
-	inline-size: 396px;
+	flex: 1;
+	min-inline-size: 0;
 	flex-direction: column;
-	border-inline-start: 1px solid var(--semantic-color-border-secondary);
 }
 
 .chatHead {
@@ -257,8 +295,22 @@
 }
 
 @media (max-width: 1100px) {
-	.chat {
-		inline-size: 340px;
+	.side {
+		inline-size: clamp(var(--narrowest), var(--chat-width, 340px), calc(100% - var(--canvas)));
+	}
+}
+
+@media (pointer: coarse) {
+	.splitter::before {
+		inset-inline: -12px;
+	}
+}
+
+@media (forced-colors: active) {
+	.splitter:hover,
+	.splitter:focus-visible {
+		background: Highlight;
+		forced-color-adjust: none;
 	}
 }
 
@@ -270,7 +322,9 @@
 	.popup {
 		border-radius: 0;
 	}
+}
 
+@container (max-width: 560px) {
 	.tools span {
 		display: none;
 	}
