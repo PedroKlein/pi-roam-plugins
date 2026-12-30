@@ -42,7 +42,7 @@
 
 .page {
 	display: grid;
-	grid-template-columns: 330px minmax(0, 1fr);
+	grid-template-columns: 290px minmax(0, 1fr);
 	min-block-size: 100%;
 }
 
@@ -126,6 +126,35 @@
 .main {
 	min-inline-size: 0;
 	padding: 44px 56px;
+}
+
+/* A session scrolls by itself, so the page around it stays put. */
+.app[data-guide="session"] {
+	overflow: hidden;
+}
+
+.app[data-guide="session"] .page {
+	block-size: 100%;
+}
+
+.app[data-guide="session"] .nav {
+	overflow: auto;
+}
+
+.session {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	min-block-size: 0;
+}
+
+.session > :last-child {
+	flex: 1;
+	min-block-size: 0;
+}
+
+.backOnPhone {
+	display: none;
 }
 
 .first {
@@ -659,6 +688,18 @@
 }
 
 @container (inline-size <= 760px) {
+	.app[data-guide="session"] .nav {
+		display: none;
+	}
+
+	.backOnPhone {
+		display: block;
+		padding: 10px 16px;
+		color: inherit;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
 	.page {
 		display: flex;
 		flex-direction: column-reverse;

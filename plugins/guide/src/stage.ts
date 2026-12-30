@@ -2,12 +2,16 @@
 import {
 	type Ctx,
 	constant,
+	contribute,
 	type FacetHost,
 	invalid,
 	type PersonId,
 	type PiRoamPrincipal,
 	type SessionId,
 	sessionOf,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
@@ -27,6 +31,7 @@ import {
 	CHAPTERS,
 	CHAPTERS_ENV,
 	type Chapter,
+	GuideApp,
 	Home,
 	Run,
 	SCRIPTED,
@@ -38,12 +43,16 @@ import {
 import { guidePlugin } from "../plugin.ts";
 import { nameOf, type PluginId } from "./catalog.ts";
 import { makePractice, removePractice } from "./device.ts";
+import { isThere } from "./shelf.ts";
 import { TOUR } from "./stops.ts";
 import { Store } from "./store.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
 const NAMES = { demo: "Practice", gateway: "Set up Gateway", places: "Set up Places" } as const;
+
+/** Guide's place and its sessions open in Guide, not in the app the person comes from. */
+const OPENS = { kind: "app", app: GuideApp } as const;
 
 const PromptCacheValue = guidePlugin.thingValue(Stage, "prompt-cache", {
 	version: 1,
@@ -72,11 +81,24 @@ export function serveStage(host: FacetHost<PiRoamPrincipal>): void {
 				await (await ctx.get(Store, {})).putHome({ person: by.person, workspace }, ctx);
 			}
 
-			return { private: true, things: [{ kind: Stage, name: "Guide", input: {}, fixed: true }] };
+			return { opensWith: OPENS, private: true, things: [{ kind: Stage, name: "Guide", input: {}, fixed: true }] };
 		},
 	});
 
 	serveRuns(host);
+
+	// Places made before Guide was where they open.
+	contribute(host, guidePlugin.id("homes-open"), (self) => {
+		const runtime = self.registry(ServerRuntime);
+
+		self.onLive(async (live) =>
+			runtime.value.host.root(async (ctx) => {
+				for (const workspace of await (await ctx.get(Store, {})).homes({}, ctx)) {
+					await openInGuide(workspace, ctx);
+				}
+			}, live),
+		);
+	});
 
 	thingServer(host, Stage, {
 		values: [PromptCacheValue],
@@ -107,6 +129,7 @@ export function serveStage(host: FacetHost<PiRoamPrincipal>): void {
 					ctx,
 				);
 
+				await openInGuide(made, ctx);
 				await makeThing(things, Run, { workspace: made, name: "Guide", input: { tour, folder }, by }, ctx);
 
 				return sessionOf(made);
@@ -155,6 +178,19 @@ export function serveStage(host: FacetHost<PiRoamPrincipal>): void {
 			};
 		},
 	});
+}
+
+/** Leaves a place alone that is gone or that somebody chose something else for. */
+async function openInGuide(workspace: WorkspaceId, ctx: ServerCtx): Promise<void> {
+	if (!(await isThere(workspace, ctx))) {
+		return;
+	}
+
+	const place = await ctx.get(Workspace, { workspace });
+
+	if (place.info.value.opensWith === null) {
+		await withTicks(place, "rename")?.setOpensWith({ opensWith: OPENS }, ctx);
+	}
 }
 
 function serveRuns(host: FacetHost<PiRoamPrincipal>): void {

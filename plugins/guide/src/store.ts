@@ -1,11 +1,13 @@
 // What the server keeps: whose place is whose, and the practice folder of each demo.
 import {
+	arr,
 	type FacetHost,
 	method,
 	nul,
 	obj,
 	PersonId,
 	type PiRoamPrincipal,
+	query,
 	str,
 	ThingId,
 	union,
@@ -30,6 +32,7 @@ export const Store = guidePlugin.local("store", {
 	params: {},
 	members: {
 		homeOf: method(obj({ person: PersonId }), union([WorkspaceId, nul()])),
+		homes: method(obj({}), arr(WorkspaceId)),
 		putHome: method(obj({ person: PersonId, workspace: WorkspaceId })),
 		folderOf: method(obj({ run: ThingId }), union([str(), nul()])),
 		putFolder: method(obj({ run: ThingId, folder: str() })),
@@ -45,6 +48,16 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		return {
 			homeOf: async ({ person }, ctx) =>
 				self.tx(async (tx) => (await tx.get(homes, { person }))?.workspace ?? null, ctx),
+			homes: async (_args, ctx) =>
+				self.tx(async (tx) => {
+					const places: WorkspaceId[] = [];
+
+					for await (const { workspace } of tx.rows(homes, query(Homes))) {
+						places.push(workspace);
+					}
+
+					return places;
+				}, ctx),
 			putHome: async (row, ctx) =>
 				self.tx(async (tx) => {
 					tx.put(homes, row);

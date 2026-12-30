@@ -1,5 +1,6 @@
 // The stops of the tour: what each plugin does that people miss, and where on the screen it is. The marked elements are
-// named by the attributes the plugins put on their own; a stop whose element isn't there shows its words alone.
+// named by the attributes the plugins put on their own; a stop whose element isn't there, or
+// that has none in Guide, shows its words alone.
 import type { Step } from "../contract.ts";
 import type { PluginId } from "./catalog.ts";
 
@@ -103,12 +104,12 @@ export const STOPS = [
 	{
 		id: "desk",
 		plugin: "adhd",
-		points: [{ at: "[data-desk-row]", say: "openDesk", side: "right" }],
+		points: [],
 	},
 	{
 		id: "focus",
 		plugin: "adhd",
-		points: [{ at: "[data-focus-row]", say: "startFocus", side: "right" }],
+		points: [],
 	},
 	{
 		id: "tree",

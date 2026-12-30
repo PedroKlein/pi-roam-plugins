@@ -99,7 +99,8 @@ each group you pick.
 
 ## How it works
 
-Your practice sessions and setups are in a private place of your own called Guide, in the sidebar. It is made with your first one.
+Your practice sessions and setups are in a private place of your own called Guide, in the sidebar. It is made with your
+first one. The place and its sessions open in Guide, with your sessions above the list of plugins.
 
 ## Limits
 
@@ -108,4 +109,5 @@ Your practice sessions and setups are in a private place of your own called Guid
 - Only Gateway and Places have a setup with an agent. For the others Guide says what is missing.
 - An agent you stop halfway keeps its right until you delete its session. The profile Projects stays until you delete it.
 - The tour's agent can't answer questions of yours. It says so, also in Ask's explanations and in side chats.
-- The rings follow the other plugins' controls. A step whose control isn't on the screen shows its words alone.
+- The rings follow the other plugins' controls. A step whose control isn't on the screen shows its words alone. The Desk
+  and a focus are in the sidebar of your own sessions, so the tour only says where.

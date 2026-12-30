@@ -149,7 +149,7 @@ async function namesOf(contract: Contract, thing: ThingId, ctx: Ctx<PiRoamPrinci
 }
 
 /** Whether `workspace` is neither deleted nor in the archive. */
-async function isThere(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<boolean> {
+export async function isThere(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<boolean> {
 	try {
 		await ctx.get(Workspace, { workspace });
 

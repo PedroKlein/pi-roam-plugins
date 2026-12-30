@@ -48,7 +48,7 @@ function Myself(props: Pick<Standings, "gateway" | "pi"> & { readonly label: str
 					if (gateway === undefined) {
 						setOpen(true);
 					} else {
-						links.open({ kind: "thing", workspace: pi, thing: gateway });
+						links.open({ kind: "thing", workspace: pi, thing: gateway }, { kind: "default" });
 					}
 				}}
 			>
@@ -61,7 +61,7 @@ function Myself(props: Pick<Standings, "gateway" | "pi"> & { readonly label: str
 							return;
 						}
 
-						links.open({ kind: "thing", workspace: pi, thing: added.thing });
+						links.open({ kind: "thing", workspace: pi, thing: added.thing }, { kind: "default" });
 					}}
 					onClose={() => {
 						setOpen(false);

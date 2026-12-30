@@ -54,7 +54,10 @@ export function useEnding(session: SessionId): Ending {
 
 		if (ended.kind === "done") {
 			const at = { workspace: ended.value };
-			links.open(thing === undefined ? { kind: "workspace", ...at } : { kind: "thing", ...at, thing });
+
+			links.open(thing === undefined ? { kind: "workspace", ...at } : { kind: "thing", ...at, thing }, {
+				kind: "default",
+			});
 		}
 	};
 

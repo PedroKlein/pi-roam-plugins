@@ -5,8 +5,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { BACKGROUND_CONTEXT as context, until, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
-import { within } from "@earendil-works/pi-roam/v1/testing";
+import {
+	BACKGROUND_CONTEXT as context,
+	editor,
+	until,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
+import { type PagePerson, person, within } from "@earendil-works/pi-roam/v1/testing";
+import { GuideApp } from "../contract.ts";
 import {
 	answerFirst,
 	as,
@@ -83,6 +92,35 @@ it("plays only the plugins that are on", async () => {
 		/^(?!pi\.system).*(?:failed|old login)/mu,
 	);
 
+	assert.deepEqual(world.server.errors, []);
+});
+
+it("makes an older place open in Guide, and leaves another choice alone", async () => {
+	const { world, home } = await play("plan");
+	const ben = await person(world.server, { name: "Ben", in: [world.pi], role: editor }, context);
+	const chosen = await newHome(world, ben);
+	const coding = { kind: "app", app: CodingApp } as const;
+
+	const choose = async (who: PagePerson, workspace: WorkspaceId, opensWith: typeof coding | null) =>
+		as(world, who, async (ctx) =>
+			must(withTicks(await ctx.get(Workspace, { workspace }), "rename")).setOpensWith({ opensWith }, ctx),
+		);
+
+	await choose(world.owner, home, null);
+	await choose(ben, chosen, coding);
+	world.server = await world.server.restart(context);
+
+	const opens = async (who: PagePerson, workspace: WorkspaceId, app: string) =>
+		as(world, who, async (ctx) =>
+			until(
+				(await ctx.get(Workspace, { workspace })).info,
+				({ opensWith }) => opensWith?.kind === "app" && opensWith.app === app,
+				within(app, ctx),
+			),
+		);
+
+	await opens(world.owner, home, GuideApp);
+	await opens(ben, chosen, CodingApp);
 	assert.deepEqual(world.server.errors, []);
 });
 

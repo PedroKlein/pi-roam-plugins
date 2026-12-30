@@ -4,7 +4,7 @@ import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, editor } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, editor, type KindName } from "@earendil-works/pi-roam/v1";
 import { Things } from "@earendil-works/pi-roam/v1/server";
 import {
 	BROWSER_SKIP,
@@ -19,6 +19,8 @@ import { GuideApp } from "../contract.ts";
 import { folderOfPlugin } from "./world.ts";
 
 const GUIDE = `/?app=${GuideApp}`;
+
+const GATEWAY = "pedroklein.gateway.gateway" as KindName;
 
 const TOUR = ["ask", "plan", "guard", "annotate", "adhd", "tree"];
 
@@ -61,6 +63,7 @@ it("adds a plugin from the folder beside it", { skip: BROWSER_SKIP }, async () =
 	await wait('[data-plugin="tree"][data-standing="on"]');
 });
 
+const stop = (id: string): string => `[data-guide-stop="${id}"]`;
 const rings = (say: string): string => `[data-guide-ring="${say}"]`;
 
 it("marks what each stop is about, on the plugins' own controls", { skip: BROWSER_SKIP }, async () => {
@@ -117,15 +120,15 @@ it("goes on for whoever presses Next, and deletes the session at the end", { ski
 	await press("[data-guide-next]");
 	await wait(rings("keepLater"));
 	await press("[data-guide-next]");
-	await wait(rings("openDesk"));
+	await wait(stop("desk"));
 	await press("[data-guide-next]");
-	await wait(rings("startFocus"));
+	await wait(stop("focus"));
 	await press("[data-guide-next]");
 	await wait(rings("openTree"));
 	await press("[data-tree-open]");
 	await wait(rings("pressMessage"));
 	await press("[data-guide-back]");
-	await wait(rings("startFocus"));
+	await wait(stop("focus"));
 	await press("[data-guide-next]");
 	await press("[data-tree-row]");
 	await wait(rings("sendAgain"));
@@ -143,6 +146,41 @@ it("goes on for whoever presses Next, and deletes the session at the end", { ski
 
 	assert.deepEqual(await folders(), before);
 	assert.deepEqual(at.server.errors, []);
+});
+
+it("opens its place and its sessions in Guide, wherever the person comes from", { skip: BROWSER_SKIP }, async () => {
+	const { page: at, browser, wait, press } = await opened(["plan"]);
+	await at.open(GUIDE);
+	await press("[data-play-demo]");
+	await wait('[data-guide="session"] [data-guide-session][aria-current="page"]');
+	await wait(rings("openPlan"));
+	await at.open("/?app=pi.coding.app");
+	const place = `[...document.querySelectorAll("[data-coding-sidebar] a")].find((each) => each.innerText.trim() === "Guide")`;
+	await browser.wait(place);
+	await browser.evaluate(`${place}.click()`);
+	await wait('[data-guide="first"]');
+	await press("[data-guide-session]");
+	await wait('[data-guide="session"]');
+	await wait(rings("openPlan"));
+	assert.deepEqual(at.server.errors, []);
+});
+
+it("leaves Guide for what isn't in it", { skip: BROWSER_SKIP }, async () => {
+	const { page: at, browser, wait, press } = await opened(["sandboxes", "gateway"]);
+	await at.open(`/-/sandboxes?app=${GuideApp}`);
+	await press('[data-step="image"] button');
+	await wait('[data-things-settings="thing"]');
+
+	await at.server.host.root(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const by = { kind: "system", as: "owner" } as const;
+		await things.make({ kind: GATEWAY, workspace: await things.pi({}, ctx), name: "Models", input: {}, by }, ctx);
+	}, context);
+
+	await at.open(`/-/gateway?app=${GuideApp}`);
+	await wait("[data-setup-gateway]");
+	await browser.evaluate(`document.querySelector("[data-setup-gateway] ~ button").click()`);
+	await wait("[data-gateway-page]");
 });
 
 it("says what a plugin still needs, also when nothing is missing", { skip: BROWSER_SKIP }, async () => {
