@@ -41,7 +41,11 @@ export function Print({
 	};
 
 	const print = async (): Promise<void> => {
+		// The browser names the PDF after the page.
+		const { title } = document;
+		document.title = held.data.name;
 		await pages.current?.print();
+		document.title = title;
 		onDone();
 	};
 

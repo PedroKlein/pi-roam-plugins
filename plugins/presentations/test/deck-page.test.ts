@@ -187,7 +187,7 @@ it("prints each slide on a page of its own, and nothing else", { skip: BROWSER_S
 	await opened().browser.call("Page.addScriptToEvaluateOnNewDocument", {
 		source: `if (window !== top) window.print = () => {
 			top.postMessage({ printed: document.documentElement.outerHTML }, "*");
-			dispatchEvent(new Event("afterprint"));
+			setTimeout(() => dispatchEvent(new Event("afterprint")), 100);
 		}`,
 	});
 
@@ -195,12 +195,14 @@ it("prints each slide on a page of its own, and nothing else", { skip: BROWSER_S
 	await browser.wait(`document.querySelectorAll("${LARGE} nav ${DRAWN}").length === 6`);
 
 	await browser.evaluate(
-		`void addEventListener("message", ({ data }) => { if (data.printed) window.printed = data.printed; })`,
+		`void addEventListener("message", ({ data }) => { if (data.printed) Object.assign(window, { printed: data.printed, printedAs: document.title }); })`,
 	);
 
 	await press(browser, "PDF", LARGE);
 	await browser.wait(`window.printed !== undefined && document.querySelector("[data-print]") === null`);
 	const html = await browser.evaluate<string>("window.printed");
+	assert.equal(await browser.evaluate("window.printedAs"), NAME);
+	assert.notEqual(await browser.evaluate("document.title"), NAME);
 	noErrors(opened(), browser);
 
 	const paper = await Browser.start();
