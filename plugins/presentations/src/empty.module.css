@@ -1,0 +1,14 @@
+.empty {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.empty strong {
+	color: var(--semantic-color-text-primary);
+	font-size: 18px;
+}

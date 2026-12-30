@@ -1,0 +1,8 @@
+.presenting {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 6px 4px;
+	overflow-wrap: anywhere;
+}

@@ -8,8 +8,8 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Twenty-three plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others, except
-Mockups, which needs Artifacts.
+Twenty-four plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others, except
+Mockups and Presentations, which need Artifacts.
 
 **New here? [Install](/install#install-a-plugin) [Guide](/guide) first.** It shows what each of the others is for, lets you
 try seven of them in a practice session, and adds the ones you want.
@@ -26,7 +26,8 @@ try seven of them in a practice session, and adds the ones you want.
 <a href="./ask"><img src="../plugins/ask/images/form.webp" alt=""><strong>Ask</strong><span>Agents ask with a form, with pictures where they help, and keep working until you answer.</span></a>
 <a href="./plan"><img src="../plugins/plan/images/plan.webp" alt=""><strong>Plan</strong><span>A plan the agent keeps, which you can watch, change and take part in.</span></a>
 <a href="./mockups"><img src="../plugins/mockups/images/large.webp" alt=""><strong>Mockups</strong><span>Screens the agent draws before building them, to comment on, pick from and press through together, in your design system.</span></a>
-<a href="./artifacts"><img src="../plugins/mockups/images/comments.webp" alt=""><strong>Artifacts</strong><span>What Mockups stands on: comments, design systems and who is here.</span></a>
+<a href="./presentations"><img src="../plugins/presentations/images/large.webp" alt=""><strong>Presentations</strong><span>Slides the agent makes with you, to comment on and to present while others follow in their own Pi Roam.</span></a>
+<a href="./artifacts"><img src="../plugins/mockups/images/comments.webp" alt=""><strong>Artifacts</strong><span>What Mockups and Presentations share: comments, design systems and who is here.</span></a>
 <a href="./findings"><img src="../plugins/findings/images/findings.webp" alt=""><strong>Findings</strong><span>What a review found and what each fix costs, for you to fix or leave.</span></a>
 <a href="./tree"><img src="../plugins/tree/images/tree.webp" alt=""><strong>Tree</strong><span>Every branch of a chat, to go back to, try again and switch between.</span></a>
 <a href="./annotate"><img src="../plugins/annotate/images/notes.webp" alt=""><strong>Annotate</strong><span>Mark up an agent's answer and send all your notes at once.</span></a>

@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.presentations",
+	"version": "0.1.0",
+	"title": "Presentations",
+	"description": "Slides the agent makes with you: comment on any part, keep what you say beside each slide, and present to people who follow along in their own Pi Roam. They follow your design system, and print to a PDF.",
+	"requires": ["pedroklein.artifacts", "pi.coding", "pi.sessions", "pi.transcript"]
+}

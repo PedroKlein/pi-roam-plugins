@@ -7,7 +7,7 @@ need it.
 
 ## When it helps
 
-- **You just cloned this repository.** Twenty-two folders say little. Guide says what each plugin is for and adds it with
+- **You just cloned this repository.** Twenty-three folders say little. Guide says what each plugin is for and adds it with
   one button.
 - **You want to see it before you read about it.** The tour is a real session where seven of them do their work,
   and it marks what you would miss.
@@ -30,7 +30,7 @@ page: the problem it solves, a picture, what it is good for and what it won't do
 ![Guard’s page](images/guard.webp)
 
 A plugin you don't have also shows what it needs, looked up on the machine Pi runs on, such as Docker for Sandboxes.
-**Add** installs it from its folder, and Artifacts with it when it is Mockups. Pi lets only owners add plugins; everybody else reads “Ask an owner to add it”.
+**Add** installs it from its folder, and Artifacts with it when it is Mockups or Presentations. Pi lets only owners add plugins; everybody else reads “Ask an owner to add it”.
 
 ### Take the tour
 
@@ -64,7 +64,7 @@ plugins that are on.
 
 **Set up**, on Guide's first page, lists your plugins that need something before they work, and stays there once they
 do. It looks for what is missing on the machine Pi runs on: Docker for Sandboxes, a key for Web, the `themes` command
-for Themes, agent-browser for Browser and Mockups. Only owners see this.
+for Themes, agent-browser for Browser, Mockups and Presentations. Only owners see this.
 
 Each has a page with its steps in order. **Check again** looks once more after you installed something.
 
