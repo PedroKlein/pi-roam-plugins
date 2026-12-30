@@ -254,3 +254,11 @@
 .empty strong {
 	color: var(--semantic-color-text-primary);
 }
+
+.aside {
+	position: absolute;
+	z-index: 6;
+	pointer-events: auto;
+	transform: scale(calc(1 / var(--k)));
+	transform-origin: 0 0;
+}

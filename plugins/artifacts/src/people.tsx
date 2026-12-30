@@ -1,49 +1,32 @@
-// The people on a mockup: a colour each, the same on everyone's page, their faces, who is here, and their cursors.
+// The people on an artifact: a colour each, the same on everyone's page, their faces, who is here, and their cursors.
 import { Button, Popover } from "@earendil-works/elanor-react";
-import { callerKeyOf, type PersonId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { useEvents, useMessages, usePeople as useSharedWith } from "@earendil-works/pi-roam/v1/web";
+import { callerKeyOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type Held, useEvents, useMessages, usePeople as useSharedWith } from "@earendil-works/pi-roam/v1/web";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
-import type { Author, Can, Here, Line, Motion, Note, Pick } from "../contract.ts";
 import { messages } from "../messages.ts";
+import type { Author, Can, Here, Line, Motion, Talk } from "../share/contract.ts";
+import type { People, RoomProps, TALK_READ } from "../share/web.tsx";
 import styles from "./people.module.css";
-import type { AskedMockup, HeldMockup } from "./screen-frame.tsx";
+import { useRoom } from "./room.tsx";
 
 /** Pi Roam's sender colours, in the order people get them. */
 const SENDERS = [1, 4, 2, 3, 6, 5] as const;
 const CURSOR_LINGER_MS = 30_000;
+const NOTHING = [] as const;
 
 const CAN = { all: "canAll", join: "canJoin", look: "canLook" } as const satisfies Record<Can, string>;
 
-/** Someone a comment can ask. */
-export interface Who {
-	readonly person: PersonId;
-	readonly name: string;
-}
-
-/** What a face or a name is drawn from. */
-export interface People {
-	readonly me: string;
-	/** Whether someone else has the mockup open. */
-	readonly isShared: boolean;
-	/** Those who have it open, each once, oneself first. */
-	readonly here: readonly Here[];
-	/** The others who may answer here, whether they have it open or not. */
-	readonly others: readonly Who[];
-	/** Everyone's, for what they wrote. */
-	readonly names: readonly string[];
-	readonly colorOf: (author: Author) => string;
-	/** "You" for oneself. */
-	readonly nameOf: (author: Author) => string;
-}
-
-export function usePeople(held: AskedMockup, workspace: WorkspaceId): People {
+export function usePeople(
+	{ data: { me, here, comments } }: Held<typeof Talk, typeof TALK_READ>,
+	workspace: WorkspaceId,
+	acts: RoomProps["acts"] = NOTHING,
+): People {
 	const { t } = useMessages(messages);
-	const { me, here, comments, notes, picks } = held.data;
 	const shared = useSharedWith(workspace);
 	const members = shared.kind === "ready" ? shared.rows : undefined;
 
 	return useMemo(() => {
-		const order = orderOf({ comments, notes, picks, here });
+		const order = orderOf(comments, acts, here);
 		const rank = ({ by }: Here): number => (by.key === me ? -1 : order.indexOf(by.key));
 
 		const present = here
@@ -71,23 +54,22 @@ export function usePeople(held: AskedMockup, workspace: WorkspaceId): People {
 			},
 			nameOf: ({ key, name }) => (key === me ? t("you") : name),
 		};
-	}, [me, here, comments, notes, picks, members, t]);
+	}, [me, here, comments, acts, members, t]);
 }
 
 /** Everyone's key, in the order they first did something; those who only look come last. */
-function orderOf(on: {
-	readonly comments: readonly Line[];
-	readonly notes: readonly Note[];
-	readonly picks: readonly Pick[];
-	readonly here: readonly Here[];
-}): readonly string[] {
-	const wrote = [...on.comments.flatMap((line) => line.wrote), ...on.notes]
-		.toSorted((a, b) => a.at - b.at)
-		.map(({ by }) => by);
+function orderOf(
+	comments: readonly Line[],
+	acts: NonNullable<RoomProps["acts"]>,
+	here: readonly Here[],
+): readonly string[] {
+	const wrote = comments.flatMap((line) => line.wrote);
+	const timed = [...wrote, ...acts.filter(({ at }) => at !== undefined)];
 
 	return [
 		...new Set(
-			[...wrote, ...on.picks.map(({ by }) => by), ...on.here.map(({ by }) => by)]
+			[...timed.toSorted((a, b) => (a.at ?? 0) - (b.at ?? 0)), ...acts.filter(({ at }) => at === undefined), ...here]
+				.map(({ by }) => by)
 				.filter(({ agent }) => !agent)
 				.map(({ key }) => key),
 		),
@@ -104,14 +86,9 @@ export function Face({ who, people }: { readonly who: Author; readonly people: P
 	);
 }
 
-/** Who has the mockup open, with what each may do, and a way to see what they see. */
-export function WhoIsHere({
-	people,
-	onFollow,
-}: {
-	readonly people: People;
-	readonly onFollow: (key: string) => void;
-}): ReactNode {
+/** Who has the artifact open, with what each may do, and a way to see what they see. */
+export function WhoIsHere({ onFollow }: { readonly onFollow: ((key: string) => void) | undefined }): ReactNode {
+	const { people } = useRoom();
 	const { t } = useMessages(messages);
 	const [isOpen, setOpen] = useState(false);
 
@@ -140,7 +117,7 @@ export function WhoIsHere({
 										{people.nameOf(by)}
 										<small>{t(CAN[can])}</small>
 									</span>
-									{by.key === people.me ? null : (
+									{by.key === people.me || onFollow === undefined ? null : (
 										<Button
 											density="compact"
 											hierarchy="secondary"
@@ -165,18 +142,11 @@ export function WhoIsHere({
 type At = Extract<Motion["moving"], { kind: "cursor" }>;
 
 /** The others' cursors, where they point on this page. */
-export function Cursors({
-	held,
-	page,
-	people,
-}: {
-	readonly held: HeldMockup;
-	readonly page: string;
-	readonly people: People;
-}): ReactNode {
+export function Cursors({ page }: { readonly page: string }): ReactNode {
+	const { talk, people } = useRoom();
 	const [cursors, setCursors] = useState<Readonly<Record<string, At & { readonly at: number }>>>({});
 
-	useEvents(held.can.read?.motion, ({ value: { key, moving } }) => {
+	useEvents(talk.can.read?.motion, ({ value: { key, moving } }) => {
 		if (key === people.me || moving.kind === "sees") {
 			return;
 		}

@@ -1,7 +1,8 @@
 // What runs in a screen's frame. The server puts this function's own text into the frame's page, so it uses nothing from
 // outside itself.
-import type { Part } from "../contract.ts";
-import type { Box, FromFrame, ToFrame, Values } from "./frame-talk.ts";
+import type { Part } from "../artifacts/contract.ts";
+import type { Box } from "../artifacts/web.tsx";
+import type { FromFrame, ToFrame, Values } from "./frame-talk.ts";
 
 declare global {
 	interface Window {

@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.artifacts",
+	"version": "0.1.0",
+	"title": "Artifacts",
+	"description": "What Mockups and Presentations share: comments you send together, threads, mentions, and who is here. Install it before them.",
+	"requires": ["pi.sessions", "pi.transcript"]
+}

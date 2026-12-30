@@ -8,6 +8,7 @@ import {
 	type Ctx,
 	described,
 	epochNow,
+	forbidden,
 	idOf,
 	int,
 	invalid,
@@ -32,20 +33,19 @@ import {
 	makeAsAgents,
 	type SessionObjects,
 } from "@earendil-works/pi-roam/v1/worker/harness";
+import { RowId, THREAD_MAX, Words } from "../artifacts/contract.ts";
+import { commentsText, talkAbout, threadText } from "../artifacts/worker.ts";
 import {
 	type Difference,
 	MockupId,
 	MockupKind,
-	RowId,
 	type Screen,
 	ScreenDraft,
 	ScreenId,
 	type StyleFrom,
 	type SystemId,
-	THREAD_MAX,
 	Title,
 	Tuned,
-	Words,
 } from "../contract.ts";
 import { brief } from "./brief.ts";
 import { drawCharts } from "./chart-script.ts";
@@ -57,7 +57,6 @@ import { FONTS, ICON_ALIASES, ICONS } from "./kit-files.generated.ts";
 import { ASKED } from "./look-args.ts";
 import { partsText, unknownParts } from "./roam-parts.ts";
 import type { RunOf } from "./section.ts";
-import { threadText } from "./sent-comments.ts";
 import { isStarter } from "./starters.ts";
 import { systemsIn } from "./styling.ts";
 import { subjectOf, Told } from "./told.ts";
@@ -110,6 +109,16 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 			return act(ref, ctx, id);
 		}, context);
 
+	const talkOf = async (mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) => {
+		const talk = await talkAbout({ workspace: here.info.value.workspace, artifact: mockup }, ctx);
+
+		if (talk === undefined) {
+			throw forbidden("You may only look at this mockup.");
+		}
+
+		return talk;
+	};
+
 	const eyesOf = ({ env, conversationId }: ToolApi, context: Context): Eyes =>
 		new Eyes(env, `mockups-${here.info.value.workspace}-${conversationKey(conversationId)}`, context);
 
@@ -156,10 +165,10 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 	const wrongWith = async (screen: Screen, mockup: MockupId, api: ToolApi, context: Context): Promise<string[]> => {
 		const { html, style, isOpen } = await on(
 			mockup,
-			async (ref, ctx) => ({
+			async (ref, ctx, id) => ({
 				html: (await ref.source({ screen: screen.id }, ctx)).html,
 				style: ref.style.value,
-				isOpen: ref.here.value.length > 0,
+				isOpen: (await talkOf(id, ctx)).here.value.length > 0,
 			}),
 			context,
 		);
@@ -480,10 +489,13 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx) =>
-							comment === undefined
-								? outline(ref)
-								: threadText(comment, await ref.thread({ comment, last }, ctx)),
+						async (ref, ctx, id) => {
+							const talk = await talkOf(id, ctx);
+
+							return comment === undefined
+								? [outline(ref), ...commentsText(talk.comments.value)].join("\n")
+								: threadText(MockupKind.name, comment, await talk.thread({ comment, last }, ctx));
+						},
 						context,
 					),
 				),
@@ -506,8 +518,8 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx) => {
-							await ref.reply({ comment, text }, ctx);
+						async (_ref, ctx, id) => {
+							await (await talkOf(id, ctx)).reply({ comment, text }, ctx);
 
 							return "answered a comment";
 						},
@@ -531,15 +543,17 @@ export function mockupTools({ here }: SessionObjects, runOf: RunOf): readonly Co
 				answered(
 					await on(
 						mockup,
-						async (ref, ctx) => {
+						async (ref, ctx, id) => {
+							found(ref.screens.value, screen);
+
 							if (part !== undefined) {
 								await named(ref, screen, part, ctx);
 							}
 
-							await ref.comment(
+							await (await talkOf(id, ctx)).comment(
 								{
 									id: uuidv7(),
-									screen,
+									on: screen,
 									part: { name: part ?? "", path: part === undefined ? "" : "named", text: "" },
 									spot: { x: 1, y: 0 },
 									text,
@@ -734,12 +748,6 @@ function outline(ref: Edit): string {
 	return [
 		`"${ref.name.value}", round ${String(ref.round.value)}`,
 		...ref.pages.value.flatMap(({ id, title }) => [`Page "${title}"`, ...sections(id)]),
-		...ref.comments.value.map(
-			({ id, screen, part, first, count, resolved, heard }) =>
-				`Comment ${id} on ${part.name || "the whole"} of ${screen}${resolved ? " (resolved)" : ""}` +
-				`${heard || resolved ? "" : " (not sent to you yet)"}: ${first.by.name}: ${first.text}` +
-				(count === 1 ? "" : ` (${String(count - 1)} replies)`),
-		),
 		...ref.picks.value.map(({ section, screen, by }) => `${by.name} picked ${screen} in "${section}"`),
 	].join("\n");
 }

@@ -1,4 +1,4 @@
-// The chat's place beside the canvas, as wide as the person drags the line between them.
+// The chat's place beside an artifact, as wide as the person drags the line between them.
 import { nullable, num } from "@earendil-works/pi-roam/v1";
 import { plugin, useMessages, usePageSlot } from "@earendil-works/pi-roam/v1/web";
 import {
@@ -11,21 +11,20 @@ import {
 	useState,
 } from "react";
 import { messages } from "../messages.ts";
-import { mockupsPlugin } from "../plugin.ts";
-import type { Camera } from "./camera.ts";
+import { artifactsPlugin } from "../share/plugin.ts";
 import styles from "./large.module.css";
 
-/** The width the person chose, for every mockup; `null` is the stylesheet's. */
-const Width = plugin(mockupsPlugin.name).pageSlot<number | null>("chat-width", {
+/** The width the person chose, for every artifact; `null` is the stylesheet's. */
+const Width = plugin(artifactsPlugin.name).pageSlot<number | null>("chat-width", {
 	initial: null,
 	stored: { version: 1, schema: nullable(num()) },
 });
 
 const NARROWEST = 300;
-const CANVAS_NARROWEST = 400;
+const MAIN_NARROWEST = 400;
 const KEY_STEP = 16;
 
-const LIMITS = { "--narrowest": `${String(NARROWEST)}px`, "--canvas": `${String(CANVAS_NARROWEST)}px` };
+const LIMITS = { "--narrowest": `${String(NARROWEST)}px`, "--main": `${String(MAIN_NARROWEST)}px` };
 
 /** What the chat measures, and the most it may: the window can leave it less than the person chose. */
 interface Room {
@@ -33,7 +32,13 @@ interface Room {
 	readonly widest: number;
 }
 
-export function BesideChat({ camera, children }: { readonly camera: Camera; readonly children: ReactNode }): ReactNode {
+export function BesideChat({
+	onResize,
+	children,
+}: {
+	readonly onResize: (() => () => void) | undefined;
+	readonly children: ReactNode;
+}): ReactNode {
 	const { t } = useMessages(messages);
 	const side = useRef<HTMLDivElement>(null);
 	const [kept, keep] = usePageSlot(Width);
@@ -69,11 +74,11 @@ export function BesideChat({ camera, children }: { readonly camera: Camera; read
 		event.preventDefault();
 		const line = event.currentTarget;
 		const from = event.clientX;
-		const release = camera.hold();
+		const release = onResize?.();
 		const ended = new AbortController();
 		const { signal } = ended;
 		let last: number | undefined;
-		// The screens are frames of their own, which would take the pointer.
+		// An artifact is drawn in frames of their own, which would take the pointer.
 		line.setPointerCapture(event.pointerId);
 
 		const move = ({ clientX }: globalThis.PointerEvent): void => {
@@ -96,7 +101,7 @@ export function BesideChat({ camera, children }: { readonly camera: Camera; read
 				}
 
 				setDragged(undefined);
-				release();
+				release?.();
 			},
 			{ signal },
 		);
@@ -142,7 +147,7 @@ function roomOf(side: HTMLElement, whole: HTMLElement): Room {
 	return {
 		// Not its box on the screen, which is smaller while the window opens.
 		width: side.offsetWidth,
-		widest: Math.max(NARROWEST, whole.clientWidth - CANVAS_NARROWEST),
+		widest: Math.max(NARROWEST, whole.clientWidth - MAIN_NARROWEST),
 	};
 }
 

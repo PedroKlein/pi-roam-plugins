@@ -1,4 +1,4 @@
-// The session's own conversation beside the canvas: the same transcript and message box as in the session.
+// The session's own conversation beside an artifact: the same transcript and message box as in the session.
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { AgentConversation, SessionPresence } from "@earendil-works/pi-roam/v1/sessions";
 import { useHeld } from "@earendil-works/pi-roam/v1/web";

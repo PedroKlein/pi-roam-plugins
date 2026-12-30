@@ -23,6 +23,7 @@ import { howToDraw } from "../src/guide.ts";
 import { STARTERS } from "../src/starters.ts";
 import { noErrors, press, reads, sessionSaying } from "./session-page.ts";
 
+const ARTIFACTS = fileURLToPath(new URL("../../artifacts/", import.meta.url));
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const VIEW = { width: 1440, height: 900, phone: false };
 const LARGE = "[data-large]";
@@ -41,7 +42,10 @@ let site: Server | undefined;
 
 beforeEach(async () => {
 	if (BROWSER_SKIP === false) {
-		page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport: VIEW }, context);
+		page = await openPage(
+			{ plugins: [ARTIFACTS, ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport: VIEW },
+			context,
+		);
 	}
 });
 

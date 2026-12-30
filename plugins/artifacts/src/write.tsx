@@ -2,12 +2,13 @@
 import { Button, TextArea } from "@earendil-works/elanor-react";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type KeyboardEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
-import type { Author } from "../contract.ts";
 import { messages } from "../messages.ts";
+import type { Author } from "../share/contract.ts";
+import { useEscape } from "../share/escape.ts";
+import type { People, Who } from "../share/web.tsx";
 import styles from "./comments.module.css";
-import { useEscape } from "./escape.ts";
-import { Face, type People, type Who } from "./people.tsx";
-import { mentionedIn } from "./talk.tsx";
+import { Face } from "./people.tsx";
+import { mentionedIn } from "./standing.tsx";
 
 export interface Written {
 	readonly text: string;

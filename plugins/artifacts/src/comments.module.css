@@ -1,13 +1,13 @@
 .ring {
 	position: absolute;
 	z-index: 2;
-	margin: calc(-4px / var(--k));
-	padding: calc(4px / var(--k));
-	border: calc(2px / var(--k)) solid var(--semantic-color-background-fill-primary);
-	border-radius: calc(7px / var(--k));
+	margin: calc(-4px / var(--k, 1));
+	padding: calc(4px / var(--k, 1));
+	border: calc(2px / var(--k, 1)) solid var(--semantic-color-background-fill-primary);
+	border-radius: calc(7px / var(--k, 1));
 	box-sizing: content-box;
 	pointer-events: none;
-	translate: calc(-2px / var(--k)) calc(-2px / var(--k));
+	translate: calc(-2px / var(--k, 1)) calc(-2px / var(--k, 1));
 }
 
 .ring[data-hint] {
@@ -33,7 +33,7 @@
 	line-height: 1;
 	cursor: pointer;
 	pointer-events: auto;
-	transform: scale(calc(1 / var(--k))) translate(-6px, -18px);
+	transform: scale(calc(1 / var(--k, 1))) translate(-6px, -18px);
 	transform-origin: 0 0;
 }
 
@@ -48,11 +48,11 @@
 }
 
 .aside {
-	position: absolute;
-	z-index: 6;
 	display: flex;
 	box-sizing: border-box;
+	inline-size: 100%;
 	min-inline-size: 0;
+	max-block-size: inherit;
 	flex-direction: column;
 	gap: 10px;
 	margin: 0;
@@ -67,8 +67,6 @@
 	line-height: 1.4;
 	cursor: auto;
 	pointer-events: auto;
-	transform: scale(calc(1 / var(--k)));
-	transform-origin: 0 0;
 }
 
 .aside small {

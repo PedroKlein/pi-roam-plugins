@@ -12,34 +12,19 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { FRAME, type MockupKind, type Part, type Screen, type Style } from "../contract.ts";
+import type { Part } from "../artifacts/contract.ts";
+import type { Box, FoundPart } from "../artifacts/web.tsx";
+import { FRAME, type MockupKind, type Screen, type Style } from "../contract.ts";
 import { messages } from "../messages.ts";
 import styles from "./canvas.module.css";
 import { type Drawn, drawnFrom, type Stage } from "./drawn.ts";
-import { type Box, CHANNEL, type FoundPart, type FromFrame, type ToFrame, type Values } from "./frame-talk.ts";
+import { CHANNEL, type FromFrame, type ToFrame, type Values } from "./frame-talk.ts";
 
 /** What a mockup's page reads of it. */
-export const MOCKUP_READ = [
-	"name",
-	"round",
-	"pages",
-	"screens",
-	"notes",
-	"comments",
-	"picks",
-	"busy",
-	"here",
-	"me",
-	"style",
-	"checks",
-] as const;
+export const MOCKUP_READ = ["name", "round", "pages", "screens", "notes", "picks", "busy", "style", "checks"] as const;
 
 /** A mockup as its page holds it. */
 export type HeldMockup = Held<(typeof MockupKind)["contract"], typeof MOCKUP_READ>;
-
-/** What a question about a mockup needs of it, away from its page. */
-export const ASKED_READ = ["name", "screens", "notes", "comments", "picks", "here", "me", "style"] as const;
-export type AskedMockup = Held<(typeof MockupKind)["contract"], typeof ASKED_READ>;
 
 /** What the canvas asks a screen's frame. */
 export interface FrameHandle {

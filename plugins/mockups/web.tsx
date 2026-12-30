@@ -1,16 +1,17 @@
 // The plugin on the page: a mockup's tab, its large view, the cards of the agent's calls, and what waits in the
 // message box.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { requestForm, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { thingPage } from "@earendil-works/pi-roam/v1/web";
 import { modalRouteView } from "@earendil-works/pi-roam/v1/web/kit";
-import { mentionType, thingMention } from "@earendil-works/pi-roam/v1/web/mentions";
+import { thingMention } from "@earendil-works/pi-roam/v1/web/mentions";
 import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { Asked, CanvasView, CommentsMention, MockupKind, SystemKind, SystemView } from "./contract.ts";
+import { ArtifactKinds } from "./artifacts/web.tsx";
+import { CanvasView, type MockupId, MockupKind, SystemKind, SystemView } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { mockupsPlugin } from "./plugin.ts";
-import { AskedForm } from "./src/asked-form.tsx";
-import { CommentIcon, MockupIcon, SystemIcon } from "./src/icons.tsx";
-import { LargePage, LargeView, largeRoute } from "./src/large.tsx";
+import { AboutPart } from "./src/about-part.tsx";
+import { MockupIcon, SystemIcon } from "./src/icons.tsx";
+import { LargePage, LargeView, largeRoute, openLarge } from "./src/large.tsx";
 import { MOCKUP_READ } from "./src/screen-frame.tsx";
 import { SmallView } from "./src/small.tsx";
 import { SystemTab } from "./src/system-page.tsx";
@@ -51,13 +52,14 @@ export default defineFacet((_host, self) => {
 	thingMention(self, MockupKind, { title: messages.message("mockup"), icon: MockupIcon });
 	thingMention(self, SystemKind, { title: messages.message("system"), icon: SystemIcon });
 
-	mentionType(self, CommentsMention, {
-		title: messages.message("commentsTab"),
-		icon: CommentIcon,
-		open: ({ workspace, mockup }) => ({ kind: "target", target: { kind: "thing", workspace, thing: mockup } }),
+	self.contribute(ArtifactKinds, {
+		kind: MockupKind.name,
+		open: (workspace, artifact) => {
+			openLarge(workspace, artifact as MockupId);
+		},
+		About: AboutPart,
 	});
 
-	requestForm(self, Asked, AskedForm, { icon: CommentIcon, keepDraft: true });
 	composerPart(self, { slot: "below", part: mockupsPlugin.id("waiting"), component: Waiting });
 	mockupToolCards(self);
 	self.contribute(Translations, messages.translations);

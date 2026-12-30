@@ -1,40 +1,36 @@
 // Sending comments to Pi together: one message that names them all.
-import { type SessionId, sessionOf, uuidv7, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type SessionId, sessionOf, type ThingId, uuidv7, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { mentionPart } from "@earendil-works/pi-roam/v1/mentions";
 import { AgentConversation, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { useAction, useHeld, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
-import { CommentsMention, type MockupId } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { CommentsMention } from "../share/contract.ts";
+import type { Send } from "../share/web.tsx";
 
 const INFO = ["info"] as const;
 const NOTHING = [] as const;
 
-export interface Send {
-	/** Whether the comments are on their way. */
-	readonly send: (comments: readonly string[], words?: string) => Promise<boolean>;
-	readonly isPending: boolean;
-	readonly error: string | undefined;
-}
-
-interface Place {
+export interface PlaceOfArtifact {
 	readonly name: string;
-	/** Only where the mockup is a session's. */
+	/** Only where the artifact is a session's. */
 	readonly session?: SessionId;
 	/** Only for people who may write to the session's agent. */
 	readonly pi?: Send | undefined;
 }
 
-/** Draws with what is known of the place a mockup is in, once it is. */
+/** Draws with what is known of the place an artifact is in, once it is. */
 export function InPlace({
 	workspace,
-	mockup,
+	artifact,
+	kind,
 	children,
 }: {
 	readonly workspace: WorkspaceId;
-	readonly mockup: MockupId;
-	readonly children: (place: Place) => ReactNode;
+	readonly artifact: ThingId;
+	readonly kind: string;
+	readonly children: (place: PlaceOfArtifact) => ReactNode;
 }): ReactNode {
 	const place = useWorkspace(workspace, INFO);
 
@@ -42,10 +38,10 @@ export function InPlace({
 		return null;
 	}
 
-	const { kind, name } = place.held.data.info;
+	const { kind: placeKind, name } = place.held.data.info;
 
-	return kind === SessionWorkspace.name ? (
-		<InSession mockup={mockup} session={sessionOf(workspace)}>
+	return placeKind === SessionWorkspace.name ? (
+		<InSession artifact={artifact} kind={kind} session={sessionOf(workspace)}>
 			{(pi): ReactNode => children({ name, session: sessionOf(workspace), pi })}
 		</InSession>
 	) : (
@@ -55,11 +51,13 @@ export function InPlace({
 
 function InSession({
 	session,
-	mockup,
+	artifact,
+	kind,
 	children,
 }: {
 	readonly session: SessionId;
-	readonly mockup: MockupId;
+	readonly artifact: ThingId;
+	readonly kind: string;
 	readonly children: (pi: Send | undefined) => ReactNode;
 }): ReactNode {
 	const { t } = useMessages(messages);
@@ -78,17 +76,17 @@ function InSession({
 
 				const mention = mentionPart(
 					CommentsMention,
-					{ workspace: session, mockup, comments: [...comments] },
+					{ workspace: session, artifact, kind, comments: [...comments] },
 					label,
 				);
 
 				const parts = words.trim() === "" ? [mention] : [mention, ` ${words.trim()}`];
 
-				const { kind } = await action.run(async (context) =>
+				const sent = await action.run(async (context) =>
 					to.submit({ parts, whenBusy: "steer", requestId: uuidv7() }, context),
 				);
 
-				return kind === "done";
+				return sent.kind === "done";
 			},
 		},
 	);

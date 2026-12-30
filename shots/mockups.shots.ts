@@ -111,7 +111,7 @@ it("a mockup beside the chat, large, with a comment, and changed", async (t) => 
 	await say("Show me three ways to choose a hut, then payment.", TAKE_B);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
 	await choose("Make small");
-	await browser.wait(`document.querySelectorAll("[data-mockup] ${DRAWN}").length === 5`);
+	await browser.wait(`document.querySelectorAll("[data-artifact] ${DRAWN}").length === 5`);
 	await shot("tab");
 	await large(at, 5);
 	await choose("Pick B");

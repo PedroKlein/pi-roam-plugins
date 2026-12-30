@@ -2,11 +2,11 @@
 // to be sent, and the names in what people wrote.
 import { plugin, useMessages, usePageSlot } from "@earendil-works/pi-roam/v1/web";
 import { Fragment, type ReactNode, useMemo } from "react";
-import type { Line } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { mockupsPlugin } from "../plugin.ts";
+import type { Line } from "../share/contract.ts";
+import { artifactsPlugin } from "../share/plugin.ts";
+import type { People } from "../share/web.tsx";
 import styles from "./comments.module.css";
-import type { People } from "./people.tsx";
 
 /**
  * `unsent`: Pi doesn't know all of it. `waiting`: someone was asked. `sent`: Pi has it and didn't answer yet.
@@ -35,7 +35,7 @@ export function standingOf({ resolved, asks, heard, first, last }: Line): Standi
 }
 
 /** What people ticked or cleared themselves; their own comments are ticked otherwise. */
-const Ticks = plugin(mockupsPlugin.name).pageSlot<Readonly<Record<string, boolean>>>("ticks", { initial: {} });
+const Ticks = plugin(artifactsPlugin.name).pageSlot<Readonly<Record<string, boolean>>>("ticks", { initial: {} });
 
 /** The comments that go to Pi together, and a way to choose them. */
 export function useTicks(

@@ -1,19 +1,19 @@
 // Threads as they travel: only their ends to every page, some of the newest words to who opens one, and what matters to
-// Pi. A link closes on more than 1 MiB, and a mockup holds hundreds of threads.
-import type { Ask, Comment, Line, Said, Sent, Thread } from "../contract.ts";
+// Pi. A link closes on more than 1 MiB, and an artifact holds hundreds of threads.
+import type { Ask, Comment, Line, Said, Sent, Thread } from "../share/contract.ts";
 
 const PREVIEW = 300;
 const FOR_PI = 12;
 /** What a page gets of a thread at once, in characters. */
 const PAGE_MAX = 200_000;
 
-export function lineOf({ id, screen, part, spot, said, resolved, heard }: Comment, asks: readonly Ask[]): Line {
+export function lineOf({ id, on, part, spot, said, resolved, heard }: Comment, asks: readonly Ask[]): Line {
 	const [first] = said as [Said, ...Said[]];
 	const wrote = said.filter(({ by }, at) => said.findIndex((each) => each.by.key === by.key) === at);
 
 	return {
 		id,
-		screen,
+		on,
 		part,
 		spot,
 		first: preview(first),
@@ -46,8 +46,8 @@ export function threadOf({ said }: Pick<Comment, "said">, last: number, before =
 	return { first, earlier: replies.length - newest.length, last: newest };
 }
 
-export function sentOf({ id, screen, part, said }: Comment): Sent {
-	return { id, screen, part, thread: threadOf({ said }, FOR_PI) };
+export function sentOf({ id, on, part, said }: Comment): Sent {
+	return { id, on, part, thread: threadOf({ said }, FOR_PI) };
 }
 
 function preview(said: Said): Said {

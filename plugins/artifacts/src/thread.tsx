@@ -3,14 +3,16 @@
 import { Button } from "@earendil-works/elanor-react";
 import { ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { type Line, type Said as SaidWords, THREAD_MAX, type Thread as Words } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { type Line, type Said as SaidWords, THREAD_MAX, type Thread as Words } from "../share/contract.ts";
+import type { People, Room } from "../share/web.tsx";
 import styles from "./comments.module.css";
-import { Face, type People } from "./people.tsx";
-import type { AskedMockup, HeldMockup } from "./screen-frame.tsx";
-import type { Send } from "./sending.tsx";
-import { standingOf, Text } from "./talk.tsx";
+import { Face } from "./people.tsx";
+import { useRoom, useWords } from "./room.tsx";
+import { standingOf, Text } from "./standing.tsx";
 import { Write, type Written } from "./write.tsx";
+
+type Held = Room["talk"];
 
 const NEWEST = 10;
 const MORE = 30;
@@ -19,20 +21,16 @@ const LONG = { text: 600, lines: 10 } as const;
 
 export function Thread({
 	line,
-	held,
-	people,
-	pi,
 	isGone,
 	onClose,
 }: {
 	readonly line: Line;
-	readonly held: HeldMockup;
-	readonly people: People;
-	readonly pi: Send | undefined;
-	/** Whether its part is gone from the screen. */
+	/** Whether its part is gone from the piece. */
 	readonly isGone: boolean;
 	readonly onClose: () => void;
 }): ReactNode {
+	const { talk: held, people, pi } = useRoom();
+	const words = useWords();
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const standing = standingOf(line);
@@ -77,7 +75,7 @@ export function Thread({
 	return (
 		<>
 			<Said held={held} isWriting={isWriting} line={line} people={people} />
-			{isGone ? <small>{t("partGone")}</small> : null}
+			{isGone ? <small>{words.partGone}</small> : null}
 			<Stands held={held} line={line} people={people} />
 			<ErrorLine text={action.error ?? pi?.error} />
 			{isFull && join !== undefined ? <small>{t("threadFull")}</small> : null}
@@ -128,7 +126,7 @@ function Stands({
 	people,
 }: {
 	readonly line: Line;
-	readonly held: HeldMockup;
+	readonly held: Held;
 	readonly people: People;
 }): ReactNode {
 	const { t } = useMessages(messages);
@@ -188,12 +186,12 @@ export function Said({
 	isWriting = false,
 }: {
 	readonly line: Line;
-	readonly held: AskedMockup;
+	readonly held: Held;
 	readonly people: People;
 	readonly isWriting?: boolean;
 }): ReactNode {
 	const { t } = useMessages(messages);
-	const { words, isWhole, earlier, isLoading } = useWords(held, line);
+	const { words, isWhole, earlier, isLoading } = useThread(held, line);
 	const box = useRef<HTMLDivElement>(null);
 	const isAtEnd = useRef(true);
 	const fromEnd = useRef<number>(undefined);
@@ -282,7 +280,7 @@ function Message({ said: { by, text }, people }: { readonly said: SaidWords; rea
 }
 
 /** A thread's words as far as they were fetched; its ends, cut short, until then. */
-function useWords(held: AskedMockup, line: Line) {
+function useThread(held: Held, line: Line) {
 	const { id: comment, count, first, last } = line;
 	const action = useAction(held);
 	const [kept, setKept] = useState<Words>();

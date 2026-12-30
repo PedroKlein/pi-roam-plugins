@@ -1,15 +1,14 @@
-// Every comment on a mockup, by where it stands, and the way to send the ticked ones to Pi together.
+// Every comment on an artifact, by where it stands, and the way to send the ticked ones to Pi together.
 import { Button, Checkbox, IconButton, Input } from "@earendil-works/elanor-react";
 import { ArrowBackIcon, CheckIcon, ErrorLine, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
-import type { Line } from "../contract.ts";
 import { messages } from "../messages.ts";
+import type { Line } from "../share/contract.ts";
+import type { Send } from "../share/web.tsx";
 import styles from "./comment-list.module.css";
 import { CommentIcon } from "./icons.tsx";
-import type { People } from "./people.tsx";
-import type { HeldMockup } from "./screen-frame.tsx";
-import type { Send } from "./sending.tsx";
-import { type Standing, standingOf, Text, useTicks } from "./talk.tsx";
+import { useRoom, useWords } from "./room.tsx";
+import { type Standing, standingOf, Text, useTicks } from "./standing.tsx";
 
 type Filter = "open" | "you" | "resolved";
 
@@ -21,24 +20,16 @@ const GROUPS = [
 	["answered", "groupAnswered"],
 ] as const satisfies readonly (readonly [Standing, string])[];
 
-const NONE = { open: "noComments", you: "nobodyWaits", resolved: "noneResolved" } as const;
-
-interface ListProps {
-	readonly held: HeldMockup;
-	readonly people: People;
-	readonly pi: Send | undefined;
-	/** The comment whose thread shows. */
-	readonly open: string | undefined;
-	readonly onOpen: (comment: string) => void;
-}
+const NONE = { you: "nobodyWaits", resolved: "noneResolved" } as const;
 
 export function openCount(comments: readonly Line[]): number {
 	return comments.filter(({ resolved }) => !resolved).length;
 }
 
-export function CommentList({ held, people, pi, open, onOpen }: ListProps): ReactNode {
+export function CommentList({ onOpen }: { readonly onOpen: (comment: string) => void }): ReactNode {
+	const { comments, people, pi, open } = useRoom();
+	const words = useWords();
 	const { t } = useMessages(messages);
-	const { comments } = held.data;
 	const [filter, setFilter] = useState<Filter>("open");
 	const { ticked, tick } = useTicks(comments, people.me);
 	const standing = Map.groupBy(comments, standingOf);
@@ -57,6 +48,10 @@ export function CommentList({ held, people, pi, open, onOpen }: ListProps): Reac
 	} as const;
 
 	const shown = groups[filter].filter(({ lines }) => lines.length > 0);
+
+	const noneOpen = comments.length > 0 ? words.nothingOpen : words.noComments;
+
+	const none = filter === "open" ? noneOpen : t(NONE[filter]);
 
 	const filters = [
 		["open", t("openOnes", openCount(comments))],
@@ -81,23 +76,17 @@ export function CommentList({ held, people, pi, open, onOpen }: ListProps): Reac
 				))}
 			</div>
 			<div className={styles["groups"]}>
-				{shown.length === 0 ? (
-					<p className={styles["none"]}>
-						{t(filter === "open" && comments.length > 0 ? "nothingOpen" : NONE[filter])}
-					</p>
-				) : null}
+				{shown.length === 0 ? <p className={styles["none"]}>{none}</p> : null}
 				{shown.map(({ name, lines }) => (
 					<section key={name}>
 						<h3>{t(name)}</h3>
 						<ul>
 							{lines.map((line) => (
 								<Row
-									held={held}
-									isOpen={line.id === open}
+									isOpen={line.id === open?.comment}
 									key={line.id}
 									line={line}
 									onOpen={onOpen}
-									people={people}
 									tick={
 										pi !== undefined && standingOf(line) === "unsent"
 											? {
@@ -121,24 +110,21 @@ export function CommentList({ held, people, pi, open, onOpen }: ListProps): Reac
 
 function Row({
 	line,
-	held,
-	people,
 	isOpen,
 	tick,
 	onOpen,
 }: {
 	readonly line: Line;
-	readonly held: HeldMockup;
-	readonly people: People;
 	readonly isOpen: boolean;
 	/** Only for a comment that can be sent. */
 	readonly tick: { readonly isOn: boolean; readonly set: (isOn: boolean) => void } | undefined;
 	readonly onOpen: (comment: string) => void;
 }): ReactNode {
 	const { t } = useMessages(messages);
-	const { id, part, first, last, count } = line;
-	const screen = held.data.screens.find((each) => each.id === line.screen);
-	const where = t("partOn", part.name || t("wholeScreen"), screen?.option ?? screen?.title ?? "");
+	const { people } = useRoom();
+	const words = useWords();
+	const { id, on, part, first, last, count } = line;
+	const where = t("partOn", part.name || words.whole, words.piece(on));
 	const standing = standingOf(line);
 
 	return (
@@ -215,19 +201,28 @@ function Foot({ pi, ticked }: { readonly pi: Send; readonly ticked: readonly str
 	);
 }
 
-/** The list over the whole view, where there is no room for it beside the canvas. */
-export function CommentsPage({ onBack, ...list }: ListProps & { readonly onBack: () => void }): ReactNode {
+/** The list over the whole view, where there is no room for it beside the artifact. */
+export function CommentsPage({
+	name,
+	onOpen,
+	onBack,
+}: {
+	readonly name: string;
+	readonly onOpen: (comment: string) => void;
+	readonly onBack: () => void;
+}): ReactNode {
+	const words = useWords();
 	const { t } = useMessages(messages);
 
 	return (
 		<div className={styles["page"]}>
 			<header>
-				<IconButton aria-label={t("back")} hierarchy="tertiary" onClick={onBack}>
+				<IconButton aria-label={words.back} hierarchy="tertiary" onClick={onBack}>
 					<ArrowBackIcon />
 				</IconButton>
-				<strong className={styles["title"]}>{t("commentsOn", list.held.data.name)}</strong>
+				<strong className={styles["title"]}>{t("commentsOn", name)}</strong>
 			</header>
-			<CommentList {...list} />
+			<CommentList onOpen={onOpen} />
 		</div>
 	);
 }
@@ -240,16 +235,10 @@ function Mark({ standing }: { readonly standing: ReturnType<typeof standingOf> }
 	return standing === "answered" || standing === "resolved" ? <CheckIcon /> : <CommentIcon />;
 }
 
-/** Opens `CommentsPage`; nothing on a mockup without comments. */
-export function CommentsButton({
-	held,
-	onPress,
-}: {
-	readonly held: HeldMockup;
-	readonly onPress: () => void;
-}): ReactNode {
+/** Opens `CommentsPage`; nothing on an artifact without comments. */
+export function CommentsButton({ onPress }: { readonly onPress: () => void }): ReactNode {
 	const { t } = useMessages(messages);
-	const { comments } = held.data;
+	const { comments } = useRoom();
 	const count = openCount(comments);
 
 	return comments.length === 0 ? null : (

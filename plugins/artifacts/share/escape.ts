@@ -1,4 +1,4 @@
-// Escape closes what is open on the canvas before the window around it, wherever the focus is; the newest of them first.
+// Escape closes what is open on an artifact before the window around it, wherever the focus is; the newest of them first.
 import { useEffect, useEffectEvent } from "react";
 
 const open: symbol[] = [];

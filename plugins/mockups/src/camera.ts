@@ -1,6 +1,6 @@
 // Where a canvas looks: moved straight on the element, so a pan draws nothing again; only what follows the zoom does.
 import { useSyncExternalStore } from "react";
-import type { Area } from "../contract.ts";
+import type { Area } from "../artifacts/contract.ts";
 
 const NEAREST = 3;
 const FARTHEST = 0.04;
