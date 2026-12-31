@@ -3,9 +3,11 @@
 import {
 	contribute,
 	type FacetHost,
+	invalid,
 	type PiRoamPrincipal,
 	reportError,
 	type SessionId,
+	until,
 	untilAborted,
 	Workspace,
 } from "@earendil-works/pi-roam/v1";
@@ -123,15 +125,32 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 					await untilAborted(root);
 				}, ctx);
 
+			const backBeside = async (coordinator: SessionId, session: SessionId): Promise<void> =>
+				runtime.value.host.root(async (root) => {
+					const parent = (await placed(coordinator, root))?.parent;
+
+					if (parent === undefined || parent === null) {
+						throw invalid("args", "The coordinator is archived.");
+					}
+
+					const { children } = await root.get(Workspace, { workspace: parent });
+					await until(children, ({ rows: list }) => list.some(({ workspace }) => workspace === session), root);
+				}, ctx);
+
 			const rows = await all.watch(ctx);
 
 			const followAll = (): void => {
-				for (const { session } of rows.value.rows) {
+				for (const { session, coordinator } of rows.value.rows) {
 					if (!following.has(session)) {
 						following.add(session);
 
-						// An archived session refuses: it is followed again once the rows change.
-						void follow(session).catch(() => following.delete(session));
+						// An archived session refuses: it is followed again once it is back, or once the rows change.
+						void follow(session)
+							.catch(async () => {
+								await backBeside(coordinator, session);
+								await follow(session);
+							})
+							.catch(() => following.delete(session));
 					}
 				}
 			};

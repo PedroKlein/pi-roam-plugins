@@ -17,8 +17,10 @@ import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { ReactNode } from "react";
 import { messages } from "../messages.ts";
 import { coordinatorPlugin } from "../plugin.ts";
+import { Archived, type Archiving, useArchiving } from "./archived.tsx";
 import styles from "./coordinator.module.css";
-import { Row, whereOf } from "./thread-row.tsx";
+import { DoneFold } from "./fold.tsx";
+import { Line, Row } from "./thread-row.tsx";
 import { type DeskHeld, GROUPS, type Group, type ThreadRow, useDesk, useThreads } from "./threads.ts";
 
 const INFO = ["info"] as const;
@@ -37,6 +39,7 @@ export function ThreadsTab({ session }: SidePartProps<undefined>): ReactNode {
 function Groups({ desk, place }: { readonly desk: DeskHeld; readonly place: WorkspaceId }): ReactNode {
 	const { t } = useMessages(messages);
 	const threads = useThreads(place, desk.data.threads);
+	const archiving = useArchiving(place);
 
 	if (threads === undefined) {
 		return null;
@@ -53,26 +56,62 @@ function Groups({ desk, place }: { readonly desk: DeskHeld; readonly place: Work
 			{GROUPS.map((group) => {
 				const rows = threads.get(group) ?? [];
 
-				return rows.length === 0 ? null : (
+				if (rows.length === 0) {
+					return null;
+				}
+
+				const items = rows.map((row) => (
+					<Item archive={archiving.set} desk={desk} group={group} key={row.session} row={row} />
+				));
+
+				return group === "done" ? (
+					<DoneFold
+						action={
+							archiving.set === undefined ? null : (
+								<Button
+									density="compact"
+									hierarchy="tertiary"
+									onClick={() => {
+										archiving.set?.(
+											rows.map(({ session }) => session),
+											true,
+										);
+									}}
+									pending={archiving.pending}
+								>
+									{t("archiveAll")}
+								</Button>
+							)
+						}
+						key={group}
+						rows={rows}
+					>
+						{items}
+					</DoneFold>
+				) : (
 					<section data-group={group} key={group}>
 						<h3>
 							{t(group)} <span className={styles["quiet"]}>{rows.length}</span>
 						</h3>
-						{rows.map((row) => (
-							<Item desk={desk} group={group} key={row.session} row={row} />
-						))}
+						{items}
 					</section>
 				);
 			})}
+			<ErrorLine text={archiving.error} />
+			<Archived place={place} threads={desk.data.threads} />
 		</div>
 	);
 }
+
+type Archive = Archiving["set"];
 
 function Item({
 	desk,
 	row,
 	group,
+	archive,
 }: {
+	readonly archive: Archive;
 	readonly desk: DeskHeld;
 	readonly row: ThreadRow;
 	readonly group: Group;
@@ -89,7 +128,7 @@ function Item({
 				<Row
 					end={reports ? undefined : null}
 					group={group}
-					line={reports ? <StateLine row={row} /> : t("notReporting")}
+					line={reports ? <Line row={row} /> : t("notReporting")}
 					row={row}
 				/>
 				{manage === undefined || reports ? null : (
@@ -102,9 +141,21 @@ function Item({
 						{t("letReport")}
 					</Button>
 				)}
-				{manage !== undefined && row.thread?.started === false ? (
-					<More name={row.name} onStop={() => void action.run(async (ctx) => manage.unfollow({ session }, ctx))} />
-				) : null}
+				<More
+					name={row.name}
+					onArchive={
+						archive !== undefined && (group === "done" || (group === "attention" && row.requests.length === 0))
+							? () => {
+									archive([session], true);
+								}
+							: undefined
+					}
+					onStop={
+						manage !== undefined && row.thread?.started === false
+							? () => void action.run(async (ctx) => manage.unfollow({ session }, ctx))
+							: undefined
+					}
+				/>
 			</div>
 			<ErrorLine text={action.error} />
 			{reports
@@ -114,17 +165,21 @@ function Item({
 	);
 }
 
-function StateLine({ row }: { readonly row: ThreadRow }): ReactNode {
-	const { t } = useMessages(messages);
-	const where = whereOf(row);
-	const run = row.status.summary?.["run"];
-
-	return run === "failed" || run === "stopped" ? `${t(run)}. ${where}` : where;
-}
-
-function More({ name, onStop }: { readonly name: string; readonly onStop: () => void }): ReactNode {
+function More({
+	name,
+	onArchive,
+	onStop,
+}: {
+	readonly name: string;
+	readonly onArchive: (() => void) | undefined;
+	readonly onStop: (() => void) | undefined;
+}): ReactNode {
 	const { t } = useMessages(messages);
 	const popup = usePopup();
+
+	if (onArchive === undefined && onStop === undefined) {
+		return null;
+	}
 
 	return (
 		<Menu.Root popup={popup}>
@@ -138,7 +193,8 @@ function More({ name, onStop }: { readonly name: string; readonly onStop: () => 
 			<Menu.Portal>
 				<Menu.Positioner align="end" sideOffset={4}>
 					<Menu.Popup>
-						<Menu.Item onClick={onStop}>{t("stopReport")}</Menu.Item>
+						{onArchive === undefined ? null : <Menu.Item onClick={onArchive}>{t("archive")}</Menu.Item>}
+						{onStop === undefined ? null : <Menu.Item onClick={onStop}>{t("stopReport")}</Menu.Item>}
 					</Menu.Popup>
 				</Menu.Positioner>
 			</Menu.Portal>

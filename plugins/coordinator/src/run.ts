@@ -8,9 +8,12 @@ import {
 	until,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
+import { drawnInput, inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, AgentKind, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
+import { Report, type ReportData } from "../contract.ts";
+import { summaryOf } from "./standing.ts";
+import { peopleIn } from "./words.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -33,6 +36,15 @@ export async function readSince(
 	seen: number,
 	ctx: ServerCtx,
 ): Promise<Since> {
+	return sinceOf(await entriesSince(session, main, seen, ctx), seen);
+}
+
+async function entriesSince(
+	session: SessionId,
+	main: SessionSummary["main"],
+	seen: number,
+	ctx: ServerCtx,
+): Promise<readonly EntryRecord[]> {
 	const read = withTicks(await ctx.get(AgentConversation, { session, conversation: main }), "read");
 	const entries: EntryRecord[] = [];
 	let more = read !== undefined;
@@ -44,8 +56,28 @@ export async function readSince(
 		more = page.more;
 	}
 
-	return sinceOf(entries, seen);
+	return entries;
 }
+
+/** What people wrote to `coordinator` since `thread` last reported, or in that thread as its report told. */
+export async function saidOf(thread: SessionId, coordinator: SessionId, ctx: ServerCtx): Promise<readonly string[]> {
+	const summary = await summaryOf(coordinator, ctx);
+	const entries = summary === null ? [] : await entriesSince(coordinator, summary.main, 0, ctx);
+
+	const at = entries.findLastIndex(
+		(entry) => entry.kind === Report.kind && (drawnInput(entry)?.data as ReportData | undefined)?.session === thread,
+	);
+
+	return at === -1
+		? []
+		: [peopleIn(textOf(entries[at])) ?? "", ...entries.slice(at + 1).flatMap((entry) => saidIn(entry) ?? [])];
+}
+
+/** Whether `words` are among what was `said`. */
+export const isAmong = (words: string, said: readonly string[]): boolean =>
+	said.some((text) => plain(text).includes(plain(words)));
+
+const plain = (text: string): string => text.toLowerCase().replaceAll(/\s+/g, " ").trim();
 
 /** Why the main conversation of `session` failed, in its provider's words where there are any. */
 export async function failureOf(session: SessionId, main: SessionSummary["main"], ctx: ServerCtx): Promise<string> {

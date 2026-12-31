@@ -6,12 +6,14 @@ import { serveDesks } from "./src/desk.ts";
 import { serveLetters } from "./src/letters.ts";
 import { servePost } from "./src/post.ts";
 import { serveReports } from "./src/reports.ts";
+import { serveShelf } from "./src/shelf.ts";
 import { serveStore } from "./src/store.ts";
 
 export default defineFacet((host, self) => {
 	serveSelections(host, [Desks]);
 	serveStore(host);
 	serveDesks(host);
+	serveShelf(host);
 	serveReports(host);
 	serveRequestTypes(self, [SendLetter]);
 	serveLetters(host);

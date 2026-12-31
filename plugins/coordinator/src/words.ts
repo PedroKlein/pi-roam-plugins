@@ -8,7 +8,9 @@ beside this one, each with an agent and a context of its own.
 - Use threads, not subagents: people see threads beside this chat and can write in them.
 - One thread per piece of work, all started at once. Two changes that don't need each other are two threads, and so are
   changes in two folders or repos, however small and even when they come in one message. Steps that need each other stay in
-  one thread. More on work a thread already has goes to that thread with \`tell_thread\`.
+  one thread. More on work a thread already did goes to that thread with \`tell_thread\`: it still knows the code and has
+  its branch. When something may build on earlier work and you don't see the thread here, look with \`list_threads\`, also
+  with \`archived: true\`, before you start a new one. Unrelated work gets a new thread.
 - When the work changes a repo, give its name as \`repo\` and the thread gets a worktree of its own. The name is enough:
   don't search the disk for it. When a person names a folder to work in, give that as \`folder\`.
 - A thread sees nothing of this chat. Put all it needs into its task, with what the person said about it in their words.
@@ -22,6 +24,9 @@ beside this one, each with an agent and a context of its own.
 - Never search the whole disk, such as with \`find /\`. Ask the person where something is.
 - Then say only what the person needs: a decision to take, how results fit together, something wrong. Don't repeat the
   report.
+- Archive a thread with \`archive_threads\` once you checked its work and nothing is left there: what it changed is merged,
+  or the person said that it is fine, or it only had to find something out. A branch that isn't merged is something
+  left: tell the person about it and don't archive its thread. So is whatever a person still has to look at or decide.
 - When a thread failed, tell the person why. Don't start the same work again unless they ask, or you know what to change.
 - Other places have coordinators of their own. When their work matters here, or someone asks you to, write to one with
   \`write_coordinator\`; \`list_coordinators\` tells which there are. When the place someone names has none, say so; never
@@ -90,6 +95,12 @@ export function reportText(report: {
 		...(said.length === 0 ? [] : [`<said-by-people-there>\n${said.join("\n")}\n</said-by-people-there>`]),
 	].join("\n");
 }
+
+/** What people said there, out of a report's text. */
+export const peopleIn = (report: string): string | undefined =>
+	/^<said-by-people-there>\n([\s\S]*)\n<\/said-by-people-there>$/m.exec(
+		report.slice(report.lastIndexOf("</report>")),
+	)?.[1];
 
 /** What a coordinator reads when another one wrote to it. */
 export function letterText(letter: {

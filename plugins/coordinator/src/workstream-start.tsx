@@ -14,9 +14,10 @@ import {
 import { createContext, type ReactNode, useContext, useMemo, useRef, useState } from "react";
 import { messages } from "../messages.ts";
 import styles from "./coordinator.module.css";
+import { DoneFold } from "./fold.tsx";
 import { useMakeCoordinator } from "./make-coordinator.ts";
-import { Row, whereOf } from "./thread-row.tsx";
-import { GROUPS, type Group, type ThreadRow, useCoordinators, useDesk, useThreads } from "./threads.ts";
+import { Line, Row } from "./thread-row.tsx";
+import { GROUPS, useCoordinators, useDesk, useThreads } from "./threads.ts";
 
 interface StartProps {
 	readonly workspace: WorkspaceId;
@@ -127,7 +128,9 @@ function Threads({ place, coordinator }: { readonly place: WorkspaceId; readonly
 	const desk = useDesk(coordinator);
 	const threads = useThreads(place, desk?.data.threads ?? NONE);
 
-	const shown = GROUPS.filter((group) => group !== "others").flatMap((group) =>
+	const done = threads?.get("done") ?? [];
+
+	const shown = GROUPS.filter((group) => group !== "others" && group !== "done").flatMap((group) =>
 		(threads?.get(group) ?? []).map((row) => ({ group, row })),
 	);
 
@@ -139,27 +142,31 @@ function Threads({ place, coordinator }: { readonly place: WorkspaceId; readonly
 					<CallSplitIcon /> {t("openCoordinator")}
 				</a>
 			</div>
-			<div className={styles["list"]}>
+			<div className={styles["list"]} hidden={shown.length === 0}>
 				{shown.map(({ group, row }) => (
 					<Row
-						end={group === "waiting" ? <span className={styles["answer"]}>{t("answer")}</span> : undefined}
+						end={row.requests.length > 0 ? <span className={styles["answer"]}>{t("answer")}</span> : undefined}
 						group={group}
 						key={row.session}
-						line={<Line group={group} row={row} />}
+						line={<Line row={row} />}
 						row={row}
 					/>
 				))}
 			</div>
-			{desk !== undefined && shown.length === 0 ? <p className={styles["quiet"]}>{t("noThreads")}</p> : null}
+			{done.length === 0 ? null : (
+				<DoneFold rows={done}>
+					<div className={styles["list"]}>
+						{done.map((row) => (
+							<Row group="done" key={row.session} line={<Line row={row} />} row={row} />
+						))}
+					</div>
+				</DoneFold>
+			)}
+			{desk !== undefined && shown.length + done.length === 0 ? (
+				<p className={styles["quiet"]}>{t("noThreads")}</p>
+			) : null}
 		</section>
 	);
 }
 
 const NONE = [] as const;
-
-function Line({ row, group }: { readonly row: ThreadRow; readonly group: Group }): ReactNode {
-	const { t } = useMessages(messages);
-	const [request] = row.requests;
-
-	return group === "waiting" && request !== undefined ? t("asks", request.description) : whereOf(row);
-}

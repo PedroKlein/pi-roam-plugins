@@ -54,6 +54,18 @@ export const Standing = obj({
 	folder: str(),
 });
 
+/** An archived thread. */
+export const OnShelf = obj({
+	session: SessionId,
+	name: str(),
+	task: str(),
+	repo: str(),
+	branch: str(),
+	folder: str(),
+});
+
+export type OnShelf = Static<typeof OnShelf>;
+
 export const Start = {
 	name: described(str({ min: 1, max: 100 }), "What it is for, in a few words."),
 	task: described(
@@ -112,6 +124,31 @@ export const Desks = coordinatorPlugin.selection("desks", {
 	kinds: [Desk],
 	depth: "everything",
 	sort: [{ by: "madeAt", dir: "asc" }],
+});
+
+/** What giving a thread more to do came to. */
+export const Told = obj({ name: str(), broughtBack: bool() });
+
+export type Told = Static<typeof Told>;
+
+export const Archived = obj({ names: arr(str()) });
+
+export type Archived = Static<typeof Archived>;
+
+/** A coordinator's threads that are archived, for its worker. */
+export const Shelf = coordinatorPlugin.remote("shelf", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: {},
+	methods: {
+		/** `said`: a person's words that the work is fine, needed for one with work that isn't merged. */
+		archive: method(obj({ sessions: arr(SessionId), said: str() }), Archived),
+		/** Changes nothing for one that isn't archived. */
+		bringBack: method(obj({ session: SessionId }), Told),
+		archived: method(obj({}), arr(OnShelf)),
+	},
 });
 
 /** How a thread's run ended. */

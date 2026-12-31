@@ -36,13 +36,24 @@ threads, and the switch starts on **Coordinator**.
 
 ## Threads
 
-The **Threads** tab beside the chat shows what waits for you, what works and what is done. The button under the message box
-opens it again.
+The **Threads** tab beside the chat shows what needs your attention, what works and what is done. The button under the
+message box opens it again.
+
+- **Needs attention** is on top: threads that ask you something, and those that failed or were stopped.
+- **Done** means that a thread has answered. Press the heading to fold it. It stays folded in this browser, and still says how
+  many answers you haven't read.
+- **Archived** threads are finished. The coordinator archives one after it checked the work and nothing is left there. It can't
+  archive one with changes that aren't merged into the main branch unless you said, after its
+  last report, that they are fine or that the list should be tidied up. **Archive all** beside Done does it for you, and **⋯** on a thread for that one.
 
 - **Answer there.** What a thread asks can be answered in the list, without leaving the chat.
 - **Open a thread** to read it or write in it. The coordinator is told what you said there.
 - **Other sessions here** are the ones you started yourself. They don't report. **Let it report** makes one a thread, from
   that moment on.
+
+Give more work to a thread by telling the coordinator. It looks for the thread that did the earlier part, archived or not,
+and gives it the new work, so the thread still knows the code and has its branch. An archived thread can't be opened until it
+is back: the coordinator does that by itself, and **Bring back** does it for you.
 
 The coordinator hears of each run once, when it ends: with its answer, or because it failed, was stopped or waits for you.
 Reports are kept when Pi restarts.
@@ -106,9 +117,10 @@ The coordinator's main agent is told how to work with threads and other coordina
 | Tool | What it does |
 | --- | --- |
 | `start_thread` | starts a thread on a task, in a repo or folder |
-| `tell_thread` | gives a thread more to do |
+| `tell_thread` | gives a thread more to do, and brings it back first if it is archived |
 | `stop_thread` | stops what a thread does now |
-| `list_threads` | every thread and how it stands |
+| `list_threads` | every thread and how it stands, or the archived ones |
+| `archive_threads` | archives finished threads |
 | `read_thread` | what a thread answered lately, whole |
 | `list_coordinators` | the coordinators it can write to |
 | `write_coordinator` | shows people a message to another coordinator, to send or not |
@@ -117,6 +129,8 @@ The coordinator's main agent is told how to work with threads and other coordina
 ## Limits
 
 - Each working thread is a process with a model of its own, so it costs memory and money. There is no limit on cost.
-- Worktrees stay when a thread is done. Remove them with `repos` or git.
+- Worktrees stay when a thread is done or archived. Remove them with `repos` or git. An archived thread whose folder is gone
+  can't get more work.
+- Unmerged changes are only noticed for threads that were given a repo or a folder, and only as far as the last fetch.
 - A coordinator can't be the thread of another one, and a session reports to one coordinator only.
 - Coordinators write to each other only within one Pi.

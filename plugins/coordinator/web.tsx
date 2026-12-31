@@ -19,6 +19,7 @@ import { NewCoordinator, NewCoordinatorDialog, placeRoute } from "./src/new-coor
 import { ReportCard } from "./src/report-card.tsx";
 import { ThreadsButton } from "./src/threads-button.tsx";
 import { ThreadsPane, ThreadsTab } from "./src/threads-pane.tsx";
+import { coordinatorToolCards } from "./src/tool-cards.tsx";
 import { PlaceStart, SendTo, WorkstreamStart } from "./src/workstream-start.tsx";
 
 export default defineFacet((_host, self) => {
@@ -48,6 +49,7 @@ export default defineFacet((_host, self) => {
 	entryRenderer(self, Report, ReportCard);
 	entryRenderer(self, Arrived, ArrivedCard);
 	entryRenderer(self, Posted, PostedLine);
+	coordinatorToolCards(self);
 	requestForm(self, SendLetter, LetterForm, { icon: CallSplitIcon, keepDraft: true });
 	self.contribute(Components, [componentOf(PlaceStart, WorkstreamStart)]);
 	composerPart(self, { slot: "below", part: coordinatorPlugin.id("threads-button"), component: ThreadsButton });
