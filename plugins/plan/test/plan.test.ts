@@ -132,7 +132,7 @@ describe("an agent's plan", () => {
 				"<pedroklein-plan>",
 				'Your plan "Port the page tests" (id), 1 of 4 done. Open steps:',
 				"- editor [free]: Port the editor tests",
-				"  Root wrote: Keep the old helper",
+				`  ${owner.name} wrote: Keep the old helper`,
 				"- version [for a person here, everyone here was asked]: Check the Roam version",
 				"  Open Settings, then About.",
 				"- open [waits for editor, version]: Open the pull request",
