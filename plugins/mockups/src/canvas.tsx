@@ -855,7 +855,7 @@ function listenOn(
 		on.moved();
 	};
 
-	// Safari and the Mac app tell of a trackpad's pinch this way, others as a wheel with Ctrl.
+	// WebKit's pinch. Left alone it also comes as a wheel with Ctrl, which zooms a third as far as the fingers move.
 	const pinch = (event: Event): void => {
 		event.preventDefault();
 		const { scale, clientX, clientY } = event as Pinch;

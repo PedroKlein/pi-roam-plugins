@@ -143,7 +143,7 @@ it("keeps a comment closed that was closed while it was being added", { skip: BR
 	assert.ok(await browser.evaluate<boolean>(`document.querySelector("[data-aside]") === null`), "the comment opened");
 });
 
-it("zooms with a trackpad in Safari and the Mac app, where the fingers are", { skip: BROWSER_SKIP }, async () => {
+it("zooms as far as the fingers pinch in WebKit, where they are", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
 	const before = await inCanvas(browser, "[data-screen]");

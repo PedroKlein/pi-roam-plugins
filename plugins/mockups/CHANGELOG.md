@@ -20,6 +20,6 @@
 - Play carries what people type to the next screens, and long screens scroll.
 - The agent reads how to draw before its first screen, and every drawing answers what is wrong with it: cut off, squeezed to nothing, too wide, hard to read, or an icon, part or CSS variable that doesn't exist.
 - Mockups needs the new plugin Artifacts, which holds its comments, people and design systems. Yours move over by themselves. The agent's design system tools are now named `pedroklein__artifacts__system__…`.
-- The canvas zooms with a trackpad in Safari and the Mac app too, and moves with the pointer over any screen.
-- Any edge of a mockup can be brought to the middle, and the screens can't be lost out of sight. Each page stays where one left it.
+- A trackpad's pinch in WebKit zooms the canvas as far as the fingers move, not a third of it. The canvas moves with the pointer over any screen.
+- Any edge of a mockup can be brought to the middle, and the canvas stops there instead of leaving the screens far behind. Each page stays where one left it.
 - An open comment stays in the window while the canvas moves. Zoomed out, names, picks and headings no longer cover each other.

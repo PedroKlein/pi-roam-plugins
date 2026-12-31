@@ -36,7 +36,7 @@ export interface Camera {
 	readonly zoom: (factor: number, at?: Point) => void;
 	/**
 	 * Shows all of `content`, or its whole width with this `margin` however long it is, until someone moves it. However
-	 * far they do, some of it stays in the window's middle: any part can be brought there, and none gets lost.
+	 * far they do, the window's middle stays within it: any edge can be brought there, but none goes farther.
 	 */
 	readonly fit: (content: Area, margin?: number) => void;
 	/** Leaves the view as it is while the window's size changes, until the answer is called. */
