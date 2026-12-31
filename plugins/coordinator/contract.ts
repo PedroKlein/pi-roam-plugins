@@ -143,7 +143,8 @@ export const Shelf = coordinatorPlugin.remote("shelf", {
 	admission: obj({}),
 	state: {},
 	methods: {
-		archive: method(obj({ sessions: arr(SessionId) }), Archived),
+		/** `said`: a person's words that the work is fine, needed for one with work that isn't merged. */
+		archive: method(obj({ sessions: arr(SessionId), said: str() }), Archived),
 		/** Changes nothing for one that isn't archived. */
 		bringBack: method(obj({ session: SessionId }), Told),
 		archived: method(obj({}), arr(OnShelf)),

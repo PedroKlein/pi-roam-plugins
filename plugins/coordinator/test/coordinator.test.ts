@@ -1,5 +1,6 @@
 // A coordinator and its threads in real sessions, with scripted models and no other plugin.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -292,6 +293,62 @@ return await tools.tell_thread({ session, message: "More." }).then(() => "ok", (
 	assert.match(await talkWith(world, world.session, "Tried."), /NO .*"T" works now/);
 	await rm(folder, { recursive: true });
 	assert.match(await talkWith(world, world.session, "Tried again."), /NO .*its folder \S+ is gone/);
+});
+
+it("archives a thread with unmerged work only once a person said that it is fine", async () => {
+	const folder = await mkdtemp(join(tmpdir(), "northwind-"));
+
+	const git = (...args: readonly string[]) =>
+		execFileSync("git", ["-C", folder, "-c", "user.name=Ana", "-c", "user.email=ana@example.com", ...args]);
+
+	git("init", "-q", "-b", "main");
+	git("commit", "-q", "--allow-empty", "-m", "start");
+	git("checkout", "-q", "-b", "fix");
+	await writeFile(join(folder, "price.ts"), "1");
+	git("add", ".");
+	git("commit", "-q", "-m", "one");
+	await writeFile(join(folder, "price.ts"), "2");
+	git("commit", "-qam", "two");
+
+	const archive = (said?: string): string =>
+		withThreads(
+			`return await tools.archive_threads({ sessions: threads.map((each) => each.session), said: ${JSON.stringify(said)} }).then((x) => "ok " + JSON.stringify(x), (e) => "NO " + e);`,
+		);
+
+	const world = await started(
+		["Done.", "Done again."],
+		[
+			script(start({ ...task("T"), folder })),
+			"Started.",
+			archive(),
+			archive("Ship it"),
+			"Left it.",
+			archive("fine by me"),
+			"Put away.",
+			callAnswer("codemode", {
+				code: `const [{ session }] = await tools.list_threads({ archived: true });
+return await tools.tell_thread({ session, message: "More." });`,
+			}),
+			"Told it.",
+			archive(),
+			"Put away again.",
+		],
+	);
+
+	await say(world, world.session, "Go.");
+	const left = await talkWith(world, world.session, "Left it.");
+	assert.match(left, /NO .*"T" has work that isn't merged/);
+	assert.match(left, /NO .*No person wrote that here/);
+	await say(world, world.session, "That's  fine by me.");
+	assert.match(await talkWith(world, world.session, "Put away."), /ok \{"names":\["T"\]\}/);
+	git("checkout", "-q", "main");
+	git("merge", "-q", "--squash", "fix");
+	git("commit", "-q", "-m", "squashed");
+	git("checkout", "-q", "fix");
+	await say(world, world.session, "Once more.");
+	const again = await talkWith(world, world.session, "Put away again.");
+	assert.equal(count(again, 'ok {"names":["T"]}'), 2);
+	await rm(folder, { recursive: true });
 });
 
 it("keeps a private coordinator's threads private", async () => {

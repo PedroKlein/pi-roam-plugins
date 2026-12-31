@@ -11,6 +11,9 @@ import {
 import { inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, AgentKind, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
+import { Report } from "../contract.ts";
+import { summaryOf } from "./standing.ts";
+import { peopleIn } from "./words.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
 
@@ -24,6 +27,8 @@ export interface Since {
 	readonly ran: boolean;
 	readonly answer: string;
 	readonly said: readonly string[];
+	/** What people said in threads, as their reports told it here. */
+	readonly told: readonly string[];
 }
 
 /** Reads the main conversation of `session` after entry `seen`. */
@@ -46,6 +51,21 @@ export async function readSince(
 
 	return sinceOf(entries, seen);
 }
+
+/** Whether a person wrote `words` to `coordinator`, or in one of its threads as a report told. */
+export async function wasSaid(coordinator: SessionId, words: string, ctx: ServerCtx): Promise<boolean> {
+	const summary = await summaryOf(coordinator, ctx);
+
+	if (summary === null) {
+		return false;
+	}
+
+	const { said, told } = await readSince(coordinator, summary.main, 0, ctx);
+
+	return [...said, ...told].some((text) => plain(text).includes(plain(words)));
+}
+
+const plain = (text: string): string => text.toLowerCase().replaceAll(/\s+/g, " ").trim();
 
 /** Why the main conversation of `session` failed, in its provider's words where there are any. */
 export async function failureOf(session: SessionId, main: SessionSummary["main"], ctx: ServerCtx): Promise<string> {
@@ -72,6 +92,7 @@ function sinceOf(entries: readonly EntryRecord[], seen: number): Since {
 		ran: answers.length > 0,
 		answer: textOf(answers.at(-1)),
 		said: entries.flatMap((entry) => saidIn(entry) ?? []),
+		told: entries.flatMap((entry) => (entry.kind === Report.kind ? (peopleIn(textOf(entry)) ?? []) : [])),
 	};
 }
 

@@ -25,8 +25,8 @@ beside this one, each with an agent and a context of its own.
 - Then say only what the person needs: a decision to take, how results fit together, something wrong. Don't repeat the
   report.
 - Archive a thread with \`archive_threads\` once you checked its work and nothing is left there: what it changed is merged,
-  or the person said that it is fine, or it only had to find something out. A branch that isn't merged is left. So is
-  whatever a person still has to look at or decide.
+  or the person said that it is fine, or it only had to find something out. A branch that isn't merged is something
+  left: tell the person about it and don't archive its thread. So is whatever a person still has to look at or decide.
 - When a thread failed, tell the person why. Don't start the same work again unless they ask, or you know what to change.
 - Other places have coordinators of their own. When their work matters here, or someone asks you to, write to one with
   \`write_coordinator\`; \`list_coordinators\` tells which there are. When the place someone names has none, say so; never
@@ -95,6 +95,12 @@ export function reportText(report: {
 		...(said.length === 0 ? [] : [`<said-by-people-there>\n${said.join("\n")}\n</said-by-people-there>`]),
 	].join("\n");
 }
+
+/** What people said there, out of a report's text. */
+export const peopleIn = (report: string): string | undefined =>
+	/^<said-by-people-there>\n([\s\S]*)\n<\/said-by-people-there>$/m.exec(
+		report.slice(report.lastIndexOf("</report>")),
+	)?.[1];
 
 /** What a coordinator reads when another one wrote to it. */
 export function letterText(letter: {

@@ -126,11 +126,24 @@ export function deskTools(at: DeskId): readonly HarnessTool[] {
 			description:
 				"Archives threads whose work is finished: they leave the lists, with everything in them kept. " +
 				"`tell_thread` brings one back.",
-			parameters: obj({ sessions: described(arr(SessionId, { min: 1, max: 100 }), "The threads.") }),
+			parameters: obj({
+				sessions: described(arr(SessionId, { min: 1, max: 100 }), "The threads."),
+				said: opt(
+					described(
+						str({ min: 1, max: 1000 }),
+						"What a person here wrote after they heard of this work, word for word, that says it is fine or to " +
+							"archive it. Needed for threads with work that isn't merged. It is checked; never make it up.",
+					),
+				),
+			}),
 			structuredOutputSchema: Archived,
 			subject,
-			execute: async (asked, _api, context) =>
-				withDesk(at, async (_held, ctx) => withShelf(async (shelf) => shelf.archive(asked, ctx), ctx), context),
+			execute: async ({ sessions, said = "" }, _api, context) =>
+				withDesk(
+					at,
+					async (_held, ctx) => withShelf(async (shelf) => shelf.archive({ sessions, said }, ctx), ctx),
+					context,
+				),
 		}),
 		defineTool({
 			name: "read_thread",

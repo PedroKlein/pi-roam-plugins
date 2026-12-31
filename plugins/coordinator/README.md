@@ -42,8 +42,8 @@ message box opens it again.
 - **Needs attention** is on top: threads that ask you something, and those that failed or were stopped.
 - **Done** means that a thread has answered. Press the heading to fold it. It stays folded in this browser, and still says how
   many answers you haven't read.
-- **Archived** threads are finished. The coordinator archives one after it checked the work and nothing is left there, such as
-  a branch that isn't merged. **Archive all** beside Done does it for you, and **⋯** on a thread for that one.
+- **Archived** threads are finished. The coordinator archives one after it checked the work and nothing is left there. It can't
+  archive one with changes that aren't merged into the main branch unless you told it that they are fine. **Archive all** beside Done does it for you, and **⋯** on a thread for that one.
 
 - **Answer there.** What a thread asks can be answered in the list, without leaving the chat.
 - **Open a thread** to read it or write in it. The coordinator is told what you said there.
@@ -128,6 +128,8 @@ The coordinator's main agent is told how to work with threads and other coordina
 ## Limits
 
 - Each working thread is a process with a model of its own, so it costs memory and money. There is no limit on cost.
-- Worktrees stay when a thread is done or archived. An archived thread whose folder you removed can't get more work. Remove them with `repos` or git.
+- Worktrees stay when a thread is done or archived. Remove them with `repos` or git. An archived thread whose folder is gone
+  can't get more work.
+- Unmerged changes are only noticed for threads that were given a repo or a folder, and only as far as the last fetch.
 - A coordinator can't be the thread of another one, and a session reports to one coordinator only.
 - Coordinators write to each other only within one Pi.

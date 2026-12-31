@@ -16,8 +16,10 @@ import {
 import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { type OnShelf, Shelf } from "../contract.ts";
 import { coordinatorPlugin } from "../plugin.ts";
+import { wasSaid } from "./run.ts";
 import { isAsking, isWorking, placed, type ServerCtx } from "./standing.ts";
 import { Store, type ThreadRow } from "./store.ts";
+import { hasUnmerged } from "./unmerged.ts";
 
 const KEPT = 1000;
 const LISTED = 100;
@@ -32,9 +34,14 @@ export function serveShelf(host: FacetHost<PiRoamPrincipal>): void {
 				runtime.value.host.root(work, given);
 
 			return {
-				archive: async ({ sessions }, given) =>
+				archive: async ({ sessions, said }, given) =>
 					asServer(async (ctx) => {
 						const names: string[] = [];
+						const isFine = said !== "" && (await wasSaid(own, said, ctx));
+
+						if (said !== "" && !isFine) {
+							throw invalid("args", "No person wrote that here. Give their words exactly in `said`.");
+						}
 
 						for (const session of sessions) {
 							const row = await mine(own, session, ctx);
@@ -47,6 +54,14 @@ export function serveShelf(host: FacetHost<PiRoamPrincipal>): void {
 
 								if (await isAsking(runtime.value, session, ctx)) {
 									throw invalid("args", `"${name}" waits for a person's answer.`);
+								}
+
+								if (!isFine && row.folder !== "" && (await hasUnmerged(row.folder))) {
+									throw invalid(
+										"args",
+										`"${name}" has work that isn't merged. Leave it for a person to look at. Only if they already said ` +
+											"that this work is fine or to archive it, give their words in `said`.",
+									);
 								}
 
 								names.push(name);
