@@ -167,6 +167,7 @@ it("zooms as far as the fingers pinch in WebKit, where they are", { skip: BROWSE
 it("brings any edge to the middle, and never loses the screens", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await browser.wait(`document.querySelector("${LARGE} [data-note]")`);
 	const all = "[data-screen], h2, [data-note]";
 	await wheel(browser, { deltaY: -200, modifiers: 2 });
 
