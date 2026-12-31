@@ -96,7 +96,13 @@ export function useMoves(pomodoro: Pomodoro, pausedAt?: number): Moves {
 		setMinutes: async (minutes) => {
 			ahead.current = { ...ahead.current, ...minutes };
 
-			return setting.overlap(async (context) => set(latest(), context));
+			const saved = await setting.overlap(async (context) => set(latest(), context));
+
+			if (saved.kind === "failed") {
+				ahead.current = {};
+			}
+
+			return saved;
 		},
 		endBreak: async () => move({ until: Date.now() }),
 		startRound: async () => {
