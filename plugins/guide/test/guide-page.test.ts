@@ -22,6 +22,8 @@ const GUIDE = `/?app=${GuideApp}`;
 
 const GATEWAY = "pedroklein.gateway.gateway" as KindName;
 
+const COMMAND_KEY = process.platform === "darwin" ? "metaKey" : "ctrlKey";
+
 const TOUR = ["ask", "plan", "artifacts", "mockups", "guard", "annotate", "adhd", "tree"];
 
 const temporary = await mkdtemp(join(tmpdir(), "guide-page-"));
@@ -206,8 +208,8 @@ it("leaves Guide for what isn't in it", { skip: BROWSER_SKIP }, async () => {
 it("says what a plugin still needs, also when nothing is missing", { skip: BROWSER_SKIP }, async () => {
 	const { page: at, browser, wait, press } = await opened(["themes", "gateway"]);
 	const home = await mkdtemp(join(temporary, "home-"));
-	const profile = process.env["HOME"];
-	process.env["HOME"] = home;
+	const before = { HOME: process.env["HOME"], SHELL: process.env["SHELL"] ?? "/bin/sh", PATH: process.env["PATH"] };
+	Object.assign(process.env, { HOME: home, SHELL: "/bin/sh", PATH: "/usr/bin:/bin:/usr/sbin:/sbin" });
 
 	try {
 		await at.open(GUIDE);
@@ -221,7 +223,7 @@ it("says what a plugin still needs, also when nothing is missing", { skip: BROWS
 		await at.open(GUIDE);
 		await wait('[data-setups] [data-row="themes"][data-standing="on"]');
 	} finally {
-		process.env["HOME"] = profile;
+		Object.assign(process.env, before);
 	}
 });
 
@@ -250,7 +252,7 @@ it("opens from the commands on the coding page", { skip: BROWSER_SKIP }, async (
 	await wait("[data-coding-sidebar]");
 
 	await browser.evaluate(
-		`document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", ctrlKey: true, bubbles: true }))`,
+		`document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", ${COMMAND_KEY}: true, bubbles: true }))`,
 	);
 
 	await wait('[role="dialog"] input');

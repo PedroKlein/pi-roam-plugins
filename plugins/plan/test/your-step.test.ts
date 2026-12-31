@@ -70,7 +70,7 @@ it("writes the answer into the plan and tells the agent", async () => {
 
 	assert.equal(
 		await toldBefore(session, "Thanks."),
-		'Root did the step "Check the Roam version" (version).\nThey said: 1.12.0\nFree to start now: open.',
+		`${owner.name} did the step "Check the Roam version" (version).\nThey said: 1.12.0\nFree to start now: open.`,
 	);
 
 	assert.deepEqual(t.errors, []);
@@ -102,7 +102,7 @@ it("is stuck when the person can't do it, and asked again when put back", async 
 
 	assert.match(
 		(await toldBefore(session, "Asked again.")) ?? "",
-		/^Root can't do the step[\s\S]*No access[\s\S]*marked stuck/,
+		new RegExp(`^${owner.name} can't do the step[\\s\\S]*No access[\\s\\S]*marked stuck`),
 	);
 
 	await stepIs(session, "version", (step) => step.status === "todo" && step.request !== request);
