@@ -78,6 +78,10 @@ away.
 
 ![A reply that asks someone, with the names to choose from](images/thread.webp)
 
+Point at something you said to get **Edit** and **Remove**. Changed words are marked as edited, and a comment the agent already
+has waits to be sent again. You can remove your own comment until somebody else replies. Who may change the mockup can remove
+anyone's words.
+
 A long thread shows its first words and the newest replies, and scrolls in its own window. Earlier replies come when you
 press for them, and long messages are cut until you open them.
 

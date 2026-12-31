@@ -156,6 +156,9 @@ export function serveTalk(host: FacetHost<PiRoamPrincipal>): void {
 					}),
 				stopWaiting: async (args, ctx) => settle(await store.stopWaiting({ ...of, ...args }, ctx), ctx),
 				resolve: async (args, ctx) => settle(await store.resolve({ ...of, ...args }, ctx), ctx),
+				change: async (args, ctx) => store.change({ ...of, ...args, by: key }, ctx),
+				takeBack: async (args, ctx) => settle(await store.remove({ ...of, ...args, by: key }, ctx), ctx),
+				remove: async (args, ctx) => settle(await store.remove({ ...of, ...args }, ctx), ctx),
 				send: async (args, ctx) => {
 					mustBeAgent(principal);
 

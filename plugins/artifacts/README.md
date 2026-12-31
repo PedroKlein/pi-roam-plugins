@@ -20,6 +20,8 @@ looks and design systems move over by themselves.
   where each one stands.
 - **Threads**: people reply to each other without starting the agent. **@Ana** asks Ana in their Inbox, **@Pi** sends one comment at
   once.
+- **Second thoughts**: change your own words, or remove them, with the links beside your name. If the agent had read them, the
+  comment goes back to the ones that aren't sent. Who may change the artifact can remove other people's words, and the agent's.
 - **Design systems**: one for a session or a whole project, used by all kinds alike. There are four finished looks to begin
   with: Work, Phone, Website and Console.
 - **The large view**: the drawing over the whole window, with the same chat beside it, as wide as you like.

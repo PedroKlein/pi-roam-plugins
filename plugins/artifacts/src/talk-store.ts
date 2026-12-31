@@ -4,9 +4,12 @@ import {
 	arr,
 	bool,
 	type Context,
+	EpochMs,
 	epochNow,
 	eq,
+	evolveTable,
 	type FacetHost,
+	forbidden,
 	int,
 	invalid,
 	json,
@@ -30,6 +33,7 @@ import {
 	Comment,
 	Part,
 	RowId,
+	type Said,
 	Sent,
 	Spot,
 	THREAD_MAX,
@@ -43,11 +47,25 @@ const ASKS_MAX = 1000;
 const Artifact = str<ThingId>();
 const Of = obj({ artifact: Artifact });
 
-const Comments = artifactsPlugin.table("comments", {
+const CommentV1 = obj({
+	id: RowId,
+	on: RowId,
+	part: Part,
+	spot: Spot,
+	said: arr(obj({ by: Author, text: Words, at: EpochMs }), { min: 1, max: THREAD_MAX }),
+	resolved: bool(),
+	heard: bool(),
+});
+
+const CommentsV1 = artifactsPlugin.table("comments", {
 	version: 1,
-	columns: { artifact: Artifact, id: str(), data: json(Comment, { version: 1 }) },
+	columns: { artifact: Artifact, id: str(), data: json(CommentV1, { version: 1 }) },
 	key: ["artifact", "id"],
 });
+
+const Comments = evolveTable(CommentsV1, (table) =>
+	table.json("data", json(Comment, { version: 2, migrate: (old) => old as Comment })),
+);
 
 const Asks = artifactsPlugin.table("asks", {
 	version: 1,
@@ -89,6 +107,10 @@ export const TalkStore = artifactsPlugin.local("talk-store", {
 		reply: method(obj({ ...Row, text: Words, by: Author, asks: arr(Ask) }), Closed),
 		stopWaiting: method(obj({ ...Row, request: opt(str<RequestId>()) }), Closed),
 		resolve: method(obj({ ...Row, resolved: bool() }), Closed),
+		/** Only what `by` said. */
+		change: method(obj({ ...Row, at: EpochMs, by: str(), text: Words })),
+		/** With `by`, only what they said. */
+		remove: method(obj({ ...Row, at: EpochMs, by: opt(str()) }), Closed),
 		send: method(obj({ artifact: Artifact, comments: arr(RowId) }), arr(Sent)),
 		/** Without `on`, all of them. */
 		drop: method(obj({ artifact: Artifact, on: opt(arr(RowId)) }), Closed),
@@ -161,7 +183,8 @@ export function serveTalkStore(host: FacetHost<PiRoamPrincipal>): void {
 						);
 					}
 
-					const said = [...comment.said, { by, text, at: epochNow() }];
+					const last = comment.said.at(-1)?.at ?? 0;
+					const said = [...comment.said, { by, text, at: Math.max(epochNow(), last + 1) as EpochMs }];
 					const heard = by.agent && comment.heard;
 					tx.update(rows.comments, { artifact, id }, { data: { ...comment, said, resolved: false, heard } });
 
@@ -195,6 +218,41 @@ export function serveTalkStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.update(rows.comments, { artifact, id }, { data: { ...comment, resolved } });
 
 					return resolved ? closeAsks(tx, rows, artifact, (ask) => ask.comment === id) : [];
+				}, ctx),
+			change: async ({ artifact, comment: id, at, by, text }, ctx) =>
+				write(async (tx) => {
+					const comment = await commentIn(tx, rows, artifact, id);
+					const own = saidAt(comment, at, by);
+					const said = comment.said.map((each) => (each === own ? { ...own, text, edited: epochNow() } : each));
+					tx.update(rows.comments, { artifact, id }, { data: { ...comment, said, heard: false } });
+				}, ctx),
+			remove: async ({ artifact, comment: id, at, by }, ctx) =>
+				self.tx(async (tx) => {
+					const comment = await commentIn(tx, rows, artifact, id);
+					const gone = saidAt(comment, at, by);
+
+					if (gone === comment.said[0]) {
+						if (by !== undefined && comment.said.some((each) => each.by.key !== by)) {
+							throw forbidden("Others replied to this comment. Resolve it instead.");
+						}
+
+						tx.delete(rows.comments, { artifact, id });
+
+						return closeAsks(tx, rows, artifact, (ask) => ask.comment === id);
+					}
+
+					const said = comment.said.filter((each) => each !== gone);
+					const heard = comment.heard || isAnswered(said);
+					tx.update(rows.comments, { artifact, id }, { data: { ...comment, said, heard } });
+
+					const isAskedIn = (name: string) => (each: Said) => each.text.includes(`@${name}`);
+
+					return closeAsks(
+						tx,
+						rows,
+						artifact,
+						({ comment: on, name }) => on === id && isAskedIn(name)(gone) && !said.some(isAskedIn(name)),
+					);
 				}, ctx),
 			send: async ({ artifact, comments }, ctx) =>
 				self.tx(async (tx) => {
@@ -256,6 +314,28 @@ async function commentIn(tx: Tx, rows: Rows, artifact: ThingId, id: string): Pro
 	}
 
 	return row.data;
+}
+
+/** What was said at `at`; with `by`, only by them. */
+function saidAt({ said }: Comment, at: EpochMs, by: string | undefined): Said {
+	const found = said.find((each) => each.at === at);
+
+	if (found === undefined) {
+		throw invalid("args", "This was removed meanwhile.");
+	}
+
+	if (by !== undefined && found.by.key !== by) {
+		throw forbidden("Only who wrote this may do that.");
+	}
+
+	return found;
+}
+
+/** Whether the agent spoke last, and nobody changed their words since. */
+function isAnswered(said: readonly Said[]): boolean {
+	const last = said.at(-1);
+
+	return last?.by.agent === true && said.every(({ edited = 0 }) => edited < last.at);
 }
 
 function putAsks(

@@ -121,6 +121,6 @@ export function threadText(kind: string, comment: string, { first, earlier, last
 	].join("\n");
 }
 
-function saidText({ by, text }: Said): string {
-	return `${by.agent ? "you" : by.name}: ${text}`;
+function saidText({ by, text, edited }: Said): string {
+	return `${by.agent ? "you" : by.name}${edited === undefined ? "" : " (edited)"}: ${text}`;
 }

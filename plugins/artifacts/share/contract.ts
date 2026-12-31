@@ -51,9 +51,9 @@ export type Part = Static<typeof Part>;
 export const Spot = obj({ x: num({ min: 0, max: 1 }), y: num({ min: 0, max: 1 }) });
 export type Spot = Static<typeof Spot>;
 
-export const Said = obj({ by: Author, text: Words, at: EpochMs });
+export const Said = obj({ by: Author, text: Words, at: EpochMs, edited: opt(EpochMs) });
 
-/** One thing somebody said in a thread. */
+/** One thing somebody said in a thread. No two of a thread have the same `at`. */
 export type Said = Static<typeof Said>;
 
 export const Ask = obj({ person: PersonId, name: str(), key: str(), request: str<RequestId>() });
@@ -82,6 +82,7 @@ export const Line = obj({
 	last: Said,
 	count: int({ min: 1 }),
 	wrote: arr(obj({ by: Author, at: EpochMs })),
+	edited: opt(EpochMs),
 	asks: arr(Ask),
 	resolved: bool(),
 	heard: bool(),
@@ -89,7 +90,7 @@ export const Line = obj({
 
 /**
  * A comment without its whole thread, which can be long: how it starts and ends (both cut short), how much there is,
- * and when each person first wrote in it.
+ * when each person first wrote in it, and when someone last changed their words.
  */
 export type Line = Static<typeof Line>;
 
@@ -108,6 +109,8 @@ const Mentioned = opt(arr(obj({ person: PersonId, name: str() }), { max: 10 }));
 
 /** `before`: where in the thread to stop, for what is earlier than what one has; its end otherwise. */
 const Tail = obj({ comment: RowId, last: int({ min: 1, max: THREAD_MAX }), before: opt(int({ min: 1 })) });
+
+const OneSaid = { comment: RowId, at: EpochMs };
 
 const TabId = str({ min: 1, max: 60 });
 
@@ -160,6 +163,12 @@ export const Talk = artifactsPlugin.remote("talk", {
 		/** Waits no longer for one of those asked, or for anyone. */
 		stopWaiting: method(obj({ comment: RowId, request: opt(str<RequestId>()) })),
 		resolve: method(obj({ comment: RowId, resolved: bool() })),
+		/** Changes the caller's own words, which Pi then hasn't heard. Asks nobody. */
+		change: method(obj({ ...OneSaid, text: Words })),
+		/** Removes the caller's own words; the first ones with the whole comment, unless others replied. */
+		takeBack: method(obj(OneSaid)),
+		/** Removes anyone's words; the first ones with the whole comment. */
+		remove: method(obj(OneSaid)),
 		/** Agents only: a message brings these comments. Answers those that weren't sent yet. */
 		send: method(obj({ comments: arr(RowId, { max: COMMENTS_MAX }) }), arr(Sent)),
 		/** Pieces are gone, and what was said about them with them. */
@@ -167,8 +176,8 @@ export const Talk = artifactsPlugin.remote("talk", {
 	},
 	ticks: {
 		read: { gives: ["comments", "here", "me", "motion", "thread", "move"] },
-		join: { gives: ["read", "comment", "reply", "stopWaiting", "resolve"] },
-		edit: { gives: ["join", "send", "drop"] },
+		join: { gives: ["read", "comment", "reply", "stopWaiting", "resolve", "change", "takeBack"] },
+		edit: { gives: ["join", "send", "drop", "remove"] },
 	},
 });
 

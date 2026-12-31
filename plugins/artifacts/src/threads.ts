@@ -9,6 +9,7 @@ const PAGE_MAX = 200_000;
 
 export function lineOf({ id, on, part, spot, said, resolved, heard }: Comment, asks: readonly Ask[]): Line {
 	const [first] = said as [Said, ...Said[]];
+	const edits = said.flatMap(({ edited }) => edited ?? []);
 	const wrote = said.filter(({ by }, at) => said.findIndex((each) => each.by.key === by.key) === at);
 
 	return {
@@ -20,6 +21,7 @@ export function lineOf({ id, on, part, spot, said, resolved, heard }: Comment, a
 		last: preview(said.at(-1) ?? first),
 		count: said.length,
 		wrote: wrote.map(({ by, at }) => ({ by, at })),
+		...(edits.length === 0 ? {} : { edited: edits.toSorted((a, b) => b - a)[0] }),
 		asks: [...asks],
 		resolved,
 		heard,

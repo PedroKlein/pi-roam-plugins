@@ -5,6 +5,7 @@ import { ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/we
 import { type ReactNode, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { messages } from "../messages.ts";
 import { type Line, type Said as SaidWords, THREAD_MAX, type Thread as Words } from "../share/contract.ts";
+import { useEscape } from "../share/escape.ts";
 import type { People, Room } from "../share/web.tsx";
 import styles from "./comments.module.css";
 import { Face } from "./people.tsx";
@@ -74,7 +75,7 @@ export function Thread({
 
 	return (
 		<>
-			<Said held={held} isWriting={isWriting} line={line} people={people} />
+			<Said held={held} isWriting={isWriting} line={line} onRemoved={onClose} people={people} />
 			{isGone ? <small>{words.partGone}</small> : null}
 			<Stands held={held} line={line} people={people} />
 			<ErrorLine text={action.error ?? pi?.error} />
@@ -184,11 +185,14 @@ export function Said({
 	held,
 	people,
 	isWriting = false,
+	onRemoved,
 }: {
 	readonly line: Line;
 	readonly held: Held;
 	readonly people: People;
 	readonly isWriting?: boolean;
+	/** The whole comment is gone. Without it, nothing here can be changed. */
+	readonly onRemoved?: () => void;
 }): ReactNode {
 	const { t } = useMessages(messages);
 	const { words, isWhole, earlier, isLoading } = useThread(held, line);
@@ -196,6 +200,7 @@ export function Said({
 	const isAtEnd = useRef(true);
 	const fromEnd = useRef<number>(undefined);
 	const count = words.last.length;
+	const change = isWhole && onRemoved !== undefined ? { held, line, onRemoved } : undefined;
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: what changes the height, or who shares it
 	useLayoutEffect(() => {
@@ -225,7 +230,7 @@ export function Said({
 			// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys scroll a long thread
 			tabIndex={0}
 		>
-			<Message people={people} said={words.first} />
+			<Message change={change} isFirst people={people} said={words.first} />
 			{words.earlier === 0 ? null : (
 				<Button
 					density="compact"
@@ -242,28 +247,70 @@ export function Said({
 					{t("earlier", Math.min(words.earlier, MORE))}
 				</Button>
 			)}
-			{words.last.map((said, at) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: its number in the thread, which never changes
-				<Message key={words.earlier + at} people={people} said={said} />
+			{words.last.map((said) => (
+				<Message change={change} key={`${String(said.at)} ${said.by.key}`} people={people} said={said} />
 			))}
 		</div>
 	);
 }
 
-function Message({ said: { by, text }, people }: { readonly said: SaidWords; readonly people: People }): ReactNode {
+/** What it takes to change what was said in a comment. */
+interface Change {
+	readonly held: Held;
+	readonly line: Line;
+	readonly onRemoved: () => void;
+}
+
+function Message({
+	said,
+	people,
+	change,
+	isFirst = false,
+}: {
+	readonly said: SaidWords;
+	readonly people: People;
+	readonly change: Change | undefined;
+	readonly isFirst?: boolean;
+}): ReactNode {
+	const { by, text, edited } = said;
 	const { t } = useMessages(messages);
 	const [isAll, setAll] = useState(false);
+	const [doing, setDoing] = useState<"editing" | "removing">();
 	const isLong = text.length > LONG.text || text.split("\n").length > LONG.lines;
 
 	return (
 		<div className={styles["said"]} data-said="">
 			<Face people={people} who={by} />
 			<div>
-				<strong>{people.nameOf(by)}</strong>
-				<p data-cut={(isLong && !isAll) || undefined}>
-					<Text people={people}>{text}</Text>
-				</p>
-				{isLong && !isAll ? (
+				<div className={styles["by"]}>
+					<strong>{people.nameOf(by)}</strong>
+					{edited === undefined ? null : <small>{t("edited")}</small>}
+				</div>
+				{change !== undefined && doing === "editing" ? (
+					<Editing
+						{...change}
+						onDone={() => {
+							setDoing(undefined);
+						}}
+						people={people}
+						said={said}
+					/>
+				) : (
+					<p data-cut={(isLong && !isAll) || undefined}>
+						<Text people={people}>{text}</Text>
+					</p>
+				)}
+				{change !== undefined && doing === "removing" ? (
+					<Removing
+						{...change}
+						isFirst={isFirst}
+						onKeep={() => {
+							setDoing(undefined);
+						}}
+						said={said}
+					/>
+				) : null}
+				{isLong && !isAll && doing !== "editing" ? (
 					<button
 						className={styles["link"]}
 						onClick={() => {
@@ -274,6 +321,131 @@ function Message({ said: { by, text }, people }: { readonly said: SaidWords; rea
 						{t("showAllOfIt")}
 					</button>
 				) : null}
+				{change === undefined || doing !== undefined ? null : (
+					<Own {...change} isFirst={isFirst} me={people.me} onDo={setDoing} said={said} />
+				)}
+			</div>
+		</div>
+	);
+}
+
+/** What one may do with it: change one's own words, and remove them, or anyone's for who may change the artifact. */
+function Own({
+	held: { can },
+	line,
+	said: { by },
+	me,
+	isFirst,
+	onDo,
+}: Change & {
+	readonly said: SaidWords;
+	readonly me: string;
+	readonly isFirst: boolean;
+	readonly onDo: (what: "editing" | "removing") => void;
+}): ReactNode {
+	const { t } = useMessages(messages);
+	const isOwn = can.join !== undefined && by.key === me;
+	const mayTakeBack = isOwn && (!isFirst || line.wrote.length === 1);
+
+	const link = (what: "editing" | "removing", name: string): ReactNode => (
+		<button
+			className={styles["link"]}
+			onClick={() => {
+				onDo(what);
+			}}
+			type="button"
+		>
+			{name}
+		</button>
+	);
+
+	return (
+		<span className={styles["own"]}>
+			{isOwn ? link("editing", t("edit")) : null}
+			{can.edit !== undefined || mayTakeBack ? link("removing", t("remove")) : null}
+		</span>
+	);
+}
+
+function Editing({
+	held,
+	line,
+	said: { at, text },
+	people,
+	onDone,
+}: Change & { readonly said: SaidWords; readonly people: People; readonly onDone: () => void }): ReactNode {
+	const { t } = useMessages(messages);
+	const action = useAction(held);
+	const { join } = held.can;
+	useEscape(onDone);
+
+	const save = async (written: Written): Promise<boolean> => {
+		if (join === undefined) {
+			return false;
+		}
+
+		const change = { comment: line.id, at, text: written.text };
+		const isSame = written.text === text;
+
+		if (isSame || (await action.run(async (context) => join.change(change, context))).kind === "done") {
+			onDone();
+		}
+
+		return false;
+	};
+
+	return (
+		<div className={styles["change"]}>
+			<Write
+				action={t("save")}
+				hint={line.heard ? t("piAgain") : undefined}
+				isPending={action.pending}
+				isPiHere={false}
+				label={t("edit")}
+				onCancel={onDone}
+				onWritten={save}
+				people={{ ...people, others: [] }}
+				placeholder=""
+				written={text}
+			/>
+			<ErrorLine text={action.error} />
+		</div>
+	);
+}
+
+function Removing({
+	held,
+	line,
+	said: { at },
+	isFirst,
+	onRemoved,
+	onKeep,
+}: Change & { readonly said: SaidWords; readonly isFirst: boolean; readonly onKeep: () => void }): ReactNode {
+	const { t } = useMessages(messages);
+	const action = useAction(held);
+	const { join, edit } = held.can;
+	useEscape(onKeep);
+
+	const remove = async (): Promise<void> => {
+		const one = { comment: line.id, at };
+		const { kind } = await action.run(async (context) => (edit?.remove ?? join?.takeBack)?.(one, context));
+
+		if (kind === "done" && isFirst) {
+			onRemoved();
+		}
+	};
+
+	return (
+		<div className={styles["change"]}>
+			<small>{isFirst ? t("removeComment", line.count - 1) : t("removeReply")}</small>
+			<ErrorLine text={action.error} />
+			<div className={styles["acts"]} data-end="">
+				<Button density="compact" hierarchy="secondary" onClick={onKeep}>
+					{t("keep")}
+				</Button>
+				<Button density="compact" onClick={() => void remove()} pending={action.pending}>
+					{t("remove")}
+				</Button>
 			</div>
 		</div>
 	);
@@ -281,7 +453,7 @@ function Message({ said: { by, text }, people }: { readonly said: SaidWords; rea
 
 /** A thread's words as far as they were fetched; its ends, cut short, until then. */
 function useThread(held: Held, line: Line) {
-	const { id: comment, count, first, last } = line;
+	const { id: comment, count, first, last, edited } = line;
 	const action = useAction(held);
 	const [kept, setKept] = useState<Words>();
 
@@ -299,20 +471,22 @@ function useThread(held: Held, line: Line) {
 		return got.kind === "done" ? got.value : undefined;
 	};
 
-	const missing = useEffectEvent(async () => {
-		const most = kept === undefined ? NEWEST : count - endOf(kept);
+	const shown = useEffectEvent(async () => fetched(Math.max(NEWEST, count - 1 - (kept?.earlier ?? count))));
 
-		return most > 0 ? fetched(Math.min(most, THREAD_MAX)) : undefined;
-	});
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: again with each reply
+	// biome-ignore lint/correctness/useExhaustiveDependencies: again with whatever is said, changed or removed
 	useEffect(() => {
-		void missing().then((newest) => {
-			if (newest !== undefined) {
-				setKept((before) => (before === undefined ? newest : joined(before, newest)));
+		let isOld = false;
+
+		void shown().then((words) => {
+			if (words !== undefined && !isOld) {
+				setKept(words);
 			}
 		});
-	}, [count]);
+
+		return () => {
+			isOld = true;
+		};
+	}, [count, last.at, edited]);
 
 	return {
 		words: kept ?? { first, earlier: Math.max(0, count - 2), last: count === 1 ? [] : [last] },
@@ -330,15 +504,4 @@ function useThread(held: Held, line: Line) {
 			}
 		},
 	};
-}
-
-function endOf({ earlier, last }: Words): number {
-	return 1 + earlier + last.length;
-}
-
-/** `newest` after `before`; alone where so much came between that it doesn't reach back to it. */
-function joined(before: Words, newest: Words): Words {
-	const known = endOf(before) - 1 - newest.earlier;
-
-	return known < 0 ? newest : { ...before, last: [...before.last, ...newest.last.slice(known)] };
 }
