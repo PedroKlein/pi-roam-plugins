@@ -40,6 +40,7 @@ export function roundAfter({ round }: Pomodoro): number {
 }
 
 type Move = () => Promise<unknown>;
+type Lengths = Pick<Pomodoro, "work" | "rest">;
 
 interface Moves {
 	readonly pending: boolean;
@@ -50,23 +51,37 @@ interface Moves {
 	readonly startAgain: Move;
 	readonly endBreak: Move;
 	readonly startRound: Move;
-	readonly setMinutes: (minutes: Partial<Pick<Pomodoro, "work" | "rest">>) => Promise<unknown>;
+	readonly setMinutes: (minutes: Partial<Lengths>) => Promise<unknown>;
 }
 
 /** Moves the pomodoro on, also one that stands still since `pausedAt`. */
 export function useMoves(pomodoro: Pomodoro, pausedAt?: number): Moves {
 	const [, set] = usePreference(Pacing);
 	const moving = useAction();
+	/** Apart from `moving`, which refuses a move while minutes are still being saved. */
+	const setting = useAction();
+	/** Minutes set here that `pomodoro` doesn't have yet. */
+	const ahead = useRef<Partial<Lengths>>({});
+
+	useEffect(() => {
+		const { work = pomodoro.work, rest = pomodoro.rest } = ahead.current;
+
+		if (work === pomodoro.work && rest === pomodoro.rest) {
+			ahead.current = {};
+		}
+	}, [pomodoro]);
+
+	const latest = (): Pomodoro => ({ ...pomodoro, ...ahead.current });
 
 	const move = async (next: Partial<Pomodoro>) =>
-		moving.run(async (context) => set({ ...pomodoro, ...next }, context));
+		moving.run(async (context) => set({ ...latest(), ...next }, context));
 
 	return {
 		pending: moving.pending,
-		error: moving.error,
+		error: moving.error ?? setting.error,
 		takeBreak: async () => {
 			const since = Date.now();
-			const moved = await move({ isBreak: true, since, until: since + restAfter(pomodoro) * MINUTE_MS });
+			const moved = await move({ isBreak: true, since, until: since + restAfter(latest()) * MINUTE_MS });
 
 			if (moved.kind === "done") {
 				openModalRoute(BreakRoute);
@@ -76,9 +91,13 @@ export function useMoves(pomodoro: Pomodoro, pausedAt?: number): Moves {
 		startAgain: async () => {
 			const since = Date.now();
 
-			return move({ since, until: since + pomodoro.work * MINUTE_MS });
+			return move({ since, until: since + latest().work * MINUTE_MS });
 		},
-		setMinutes: async (minutes) => moving.overlap(async (context) => set({ ...pomodoro, ...minutes }, context)),
+		setMinutes: async (minutes) => {
+			ahead.current = { ...ahead.current, ...minutes };
+
+			return setting.overlap(async (context) => set(latest(), context));
+		},
 		endBreak: async () => move({ until: Date.now() }),
 		startRound: async () => {
 			const since = Date.now();
@@ -87,7 +106,7 @@ export function useMoves(pomodoro: Pomodoro, pausedAt?: number): Moves {
 				round: roundAfter(pomodoro),
 				isBreak: false,
 				since,
-				until: since + pomodoro.work * MINUTE_MS,
+				until: since + latest().work * MINUTE_MS,
 			});
 		},
 	};

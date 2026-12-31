@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.3]
+
+- Changing the minutes of work and of the break one right after the other keeps both, and **Start this round again**
+  works right after that.
+
 ## [0.4.2]
 
 - What opens beside the chat during a focus, such as **Read what changed**, keeps its tabs, with the × to close it and
