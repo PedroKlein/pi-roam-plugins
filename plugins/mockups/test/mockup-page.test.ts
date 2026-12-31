@@ -146,6 +146,7 @@ it("keeps a comment closed that was closed while it was being added", { skip: BR
 it("lets people change and remove what they said", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
 	await browser.click(`${LARGE} [data-comment]`);
 	await reply(browser, "In euros.");
