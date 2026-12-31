@@ -113,6 +113,14 @@ it("shows its threads beside the chat, and takes the answer to a question there"
 	await browser.evaluate(`${inGroup("others", "button")}.click()`);
 	await browser.wait(`document.querySelectorAll("[data-group=done] [data-thread]").length === 2`);
 	await shot("done");
+	await browser.click(DONE);
+	assert.equal(await browser.evaluate(`${inGroup("done", "[data-thread]")} === null`), true);
+	await page.open(await pathTo(session));
+	await browser.wait(`document.querySelector('${DONE}')?.ariaExpanded === "false"`);
+	assert.equal(await browser.evaluate(`${inGroup("done", "[data-thread]")} === null`), true);
+	await shot("done-folded");
+	await browser.click(DONE);
+	await browser.wait(`document.querySelectorAll("[data-group=done] [data-thread]").length === 2`);
 	noErrors();
 });
 
@@ -179,6 +187,8 @@ it("is a Workstream's own, made by the first message to it", { skip: BROWSER_SKI
 	await browser.wait(shows("And the mails?"));
 	noErrors();
 });
+
+const DONE = "[data-group=done] [aria-expanded]";
 
 const sendTo = (label: string): string =>
 	`[...document.querySelectorAll("[data-send-to] button")].find((b) => b.innerText === ${JSON.stringify(label)})`;

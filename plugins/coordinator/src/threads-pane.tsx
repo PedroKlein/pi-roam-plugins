@@ -2,6 +2,7 @@
 import { Button, IconButton } from "@earendil-works/elanor-react";
 import type { RequestView, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
+	ChevronRightIcon,
 	ErrorLine,
 	Menu,
 	MoreHorizIcon,
@@ -14,7 +15,7 @@ import {
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { messages } from "../messages.ts";
 import { coordinatorPlugin } from "../plugin.ts";
 import styles from "./coordinator.module.css";
@@ -22,6 +23,7 @@ import { Row, whereOf } from "./thread-row.tsx";
 import { type DeskHeld, GROUPS, type Group, type ThreadRow, useDesk, useThreads } from "./threads.ts";
 
 const INFO = ["info"] as const;
+const DONE_FOLDED = "pedroklein.coordinator.done-folded";
 
 /** The threads' tab. */
 export const ThreadsPane = plugin(coordinatorPlugin.name).sidePart<undefined>("threads");
@@ -37,6 +39,7 @@ export function ThreadsTab({ session }: SidePartProps<undefined>): ReactNode {
 function Groups({ desk, place }: { readonly desk: DeskHeld; readonly place: WorkspaceId }): ReactNode {
 	const { t } = useMessages(messages);
 	const threads = useThreads(place, desk.data.threads);
+	const [folded, setFolded] = useState(() => localStorage.getItem(DONE_FOLDED) !== null);
 
 	if (threads === undefined) {
 		return null;
@@ -56,15 +59,55 @@ function Groups({ desk, place }: { readonly desk: DeskHeld; readonly place: Work
 				return rows.length === 0 ? null : (
 					<section data-group={group} key={group}>
 						<h3>
-							{t(group)} <span className={styles["quiet"]}>{rows.length}</span>
+							{group === "done" ? (
+								<DoneToggle onFold={setFolded} folded={folded} rows={rows} />
+							) : (
+								<>
+									{t(group)} <span className={styles["quiet"]}>{rows.length}</span>
+								</>
+							)}
 						</h3>
-						{rows.map((row) => (
-							<Item desk={desk} group={group} key={row.session} row={row} />
-						))}
+						{group === "done" && folded
+							? null
+							: rows.map((row) => <Item desk={desk} group={group} key={row.session} row={row} />)}
 					</section>
 				);
 			})}
 		</div>
+	);
+}
+
+function DoneToggle({
+	rows,
+	folded,
+	onFold,
+}: {
+	readonly rows: readonly ThreadRow[];
+	readonly folded: boolean;
+	readonly onFold: (folded: boolean) => void;
+}): ReactNode {
+	const { t } = useMessages(messages);
+	const unread = rows.filter(({ mark }) => mark === "unread").length;
+
+	return (
+		<button
+			aria-expanded={!folded}
+			className={styles["toggle"]}
+			onClick={() => {
+				if (folded) {
+					localStorage.removeItem(DONE_FOLDED);
+				} else {
+					localStorage.setItem(DONE_FOLDED, "true");
+				}
+
+				onFold(!folded);
+			}}
+			type="button"
+		>
+			<ChevronRightIcon />
+			{t("done")} <span className={styles["quiet"]}>{rows.length}</span>
+			{folded && unread > 0 ? <span className={styles["quiet"]}>{t("unread", unread)}</span> : null}
+		</button>
 	);
 }
 

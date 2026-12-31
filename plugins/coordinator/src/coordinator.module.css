@@ -28,6 +28,40 @@
 	margin-block-end: 4px;
 }
 
+.toggle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	inline-size: calc(100% + 16px);
+	min-block-size: 32px;
+	margin-inline: -8px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.toggle:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.toggle:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+
+.toggle svg {
+	inline-size: 20px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.toggle[aria-expanded="true"] svg {
+	rotate: 90deg;
+}
+
 .quiet,
 .line,
 .time,

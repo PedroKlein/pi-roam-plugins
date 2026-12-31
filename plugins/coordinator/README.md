@@ -40,6 +40,7 @@ The **Threads** tab beside the chat shows what waits for you, what works and wha
 opens it again.
 
 - **Answer there.** What a thread asks can be answered in the list, without leaving the chat.
+- **Fold Done** by pressing its heading. It stays folded in this browser, and still says how many answers you haven't read.
 - **Open a thread** to read it or write in it. The coordinator is told what you said there.
 - **Other sessions here** are the ones you started yourself. They don't report. **Let it report** makes one a thread, from
   that moment on.

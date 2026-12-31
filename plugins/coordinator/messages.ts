@@ -23,6 +23,7 @@ export const messages = coordinatorPlugin.messages({
 		waitingOther: "Waiting for someone else",
 		working: "Working",
 		done: "Done",
+		unread: (count: number) => `${String(count)} unread`,
 		others: "Other sessions here",
 		failed: "Failed",
 		stopped: "Stopped",
