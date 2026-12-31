@@ -173,6 +173,7 @@ export function Which({
 function useFound(desk: DeskHere, text: string): { readonly found: Found | undefined; readonly isFinding: boolean } {
 	const [known, setKnown] = useState<{ readonly text: string; readonly found: Found }>();
 	const looking = useAction();
+	// eslint-disable-next-line @typescript-eslint/unbound-method -- it stays the same function; only its type is a method
 	const { run } = looking;
 
 	useEffect(() => {

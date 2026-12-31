@@ -37,6 +37,7 @@ export function Picker({ desk, title, offers, onPick, onClose }: PickerProps): R
 	const [query, setQuery] = useState("");
 	const [all, setAll] = useState<readonly Option[]>();
 	const loading = useAction();
+	// eslint-disable-next-line @typescript-eslint/unbound-method -- it stays the same function; only its type is a method
 	const { run } = loading;
 
 	useEffect(() => {

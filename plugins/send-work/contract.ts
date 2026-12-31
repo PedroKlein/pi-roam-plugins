@@ -141,3 +141,67 @@ export const KeptFor = sendWorkPlugin.preference<number>("kept-for", {
 	schema: int({ min: 3_600_000, max: 30 * DAY_MS }),
 	default: DAY_MS,
 });
+
+export const Shortcut = obj({
+	/** The key, by its place on the keyboard (`KeyboardEvent.code`). */
+	code: str({ min: 1, max: 30 }),
+	control: bool(),
+	option: bool(),
+	shift: bool(),
+	command: bool(),
+});
+
+export type Shortcut = Static<typeof Shortcut>;
+
+/** What opens the box over any app of the owner's Mac; `null`: nothing does. */
+export const OpensWith = sendWorkPlugin.preference<Shortcut | null>("opens-with", {
+	version: 1,
+	schema: union([Shortcut, nul()]),
+	default: { code: "Space", control: false, option: true, shift: true, command: false },
+});
+
+/** The language dictation listens for, as in `pt-BR`; `""`: the Mac's own. */
+export const Speaks = sendWorkPlugin.preference<string>("speaks", {
+	version: 1,
+	schema: str({ max: 40 }),
+	default: "",
+});
+
+const Heard = obj({
+	id: str(),
+	/** The words that stay, and those that may still change. */
+	text: str(),
+	live: str(),
+	/** How loud it is, up to 100. */
+	level: int(),
+});
+
+/** What the owner's pages know of the Mac this runs on. */
+export const MacNow = obj({
+	/** Whether the box can open there: `unavailable` where it couldn't be built, such as on Linux. */
+	box: oneOf("starting", "ready", "unavailable"),
+	/** Why the shortcut doesn't work; `""` when it does. */
+	shortcut: str(),
+	/** The languages it can turn into text; none: it can't listen. */
+	languages: arr(str()),
+	/** What it hears for a page. */
+	heard: union([Heard, nul()]),
+	/** The session opened from the box last, and when. */
+	opened: union([obj({ session: SessionId, at: EpochMs }), nul()]),
+});
+
+export type MacNow = Static<typeof MacNow>;
+
+/** The Mac this runs on, and its microphone. */
+export const Mac = sendWorkPlugin.remote("mac", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: { now: MacNow },
+	methods: {
+		/** Listens until `hush` with the same id, or until the caller leaves; answers what was said. */
+		talk: method(obj({ id: SentId }), str()),
+		hush: method(obj({ id: SentId }), nul()),
+	},
+});
