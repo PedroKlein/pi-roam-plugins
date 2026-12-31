@@ -130,6 +130,7 @@ it("keeps a comment closed that was closed while it was being added", { skip: BR
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 	await pressPart(browser, "map-first", { x: 0.5, y: 0.9 });
 	await browser.type("[data-aside] textarea", "Say what it costs, too.");
 
@@ -146,6 +147,7 @@ it("keeps a comment closed that was closed while it was being added", { skip: BR
 it("zooms as far as the fingers pinch in WebKit, where they are", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 	const before = await inCanvas(browser, "[data-screen]");
 	assert.ok(before.left > 40 && before.top > 40 && before.right < before.width - 40, "there is no room around them");
 
@@ -167,7 +169,7 @@ it("zooms as far as the fingers pinch in WebKit, where they are", { skip: BROWSE
 it("brings any edge to the middle, and never loses the screens", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
-	await browser.wait(`document.querySelector("${LARGE} [data-note]")`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 	const all = "[data-screen], h2, [data-note]";
 	await wheel(browser, { deltaY: -200, modifiers: 2 });
 
@@ -654,6 +656,7 @@ it("shows people each other, and lets a viewer only look", { skip: BROWSER_SKIP 
 it("stands in one column on a phone", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
 	await press(browser, "Make small");
 	await browser.size(PHONE);
