@@ -342,6 +342,7 @@ it("stops the clock of a focus without rounds, which stays a focus for others", 
 
 	await later(HOUR_MS);
 	await browser.click('[aria-label="Go on"]');
+	await browser.wait(`document.querySelector('[aria-label="Pause"]')`);
 	await reads("[data-focus-goal]", "50 minutes left");
 	assert.equal(await isVisible('[aria-label="Pause"]'), true);
 	assert.deepEqual(browser.errors, []);

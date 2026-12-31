@@ -120,7 +120,7 @@ it("lets the agent go on while the form is open, then brings it every answer", a
 	assert.equal(
 		answersIn(view),
 		[
-			"Answers to your questions from Root:",
+			`Answers to your questions from ${owner.name}:`,
 			"- Store: Postgres",
 			'    → on "Postgres": "no new service"',
 			"- Checks: Lint, E2E, a smoke test",
@@ -137,7 +137,7 @@ it("tells the agent to decide when the person leaves it to them", async () => {
 	const request = await asked();
 	await as(owner, async (ctx) => (await ctx.get(Request, { request })).decline?.({}, ctx));
 	const view = await answerIn(session, "Postgres, then.");
-	assert.match(answersIn(view) ?? "", /^Root left this to you: Where should sessions live\?\n/);
+	assert.equal(answersIn(view)?.split("\n")[0], `${owner.name} left this to you: Where should sessions live?`);
 });
 
 it("brings the answers after the server restarted", async () => {

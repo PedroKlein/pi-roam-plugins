@@ -14,6 +14,8 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { ANSWER, chatting as chattingAt, MAIN_BOX, SECOND } from "./chatting.ts";
 
+const CTRL = 2;
+const COMMAND = 4;
 const SIDE_BOX = '[data-side-chat] [contenteditable="true"]';
 
 let page: OpenedPage | undefined;
@@ -166,7 +168,8 @@ async function settled(): Promise<void> {
 }
 
 async function shortcut(): Promise<void> {
-	const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers: 2 };
+	const modifiers = process.platform === "darwin" ? COMMAND : CTRL;
+	const key = { key: "j", code: "KeyJ", windowsVirtualKeyCode: 74, modifiers };
 	await theBrowser().call("Input.dispatchKeyEvent", { type: "keyDown", ...key });
 	await theBrowser().call("Input.dispatchKeyEvent", { type: "keyUp", ...key });
 	await theBrowser().wait(`document.querySelector(${JSON.stringify(SIDE_BOX)})`);

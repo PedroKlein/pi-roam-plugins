@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -126,7 +126,14 @@ it("says that a thread waits for a person, and what they answered", async () => 
 	await talkWith(world, thread, "Took Redis.");
 	const talk = await talkWith(world, world.session, "Heard more.");
 	assert.match(talk, /Thread "Store" \(\S+\) waits for a person's answer\.\n<report>\nI asked\./);
-	assert.match(talk, /<report>\nTook Redis\.\n<\/report>\n<said-by-people-there>\n.*Root:\n- Store: Redis\n/);
+
+	assert.match(
+		talk,
+		new RegExp(
+			`<report>\\nTook Redis\\.\\n</report>\\n<said-by-people-there>\\n.*${world.owner.name}:\\n- Store: Redis\\n`,
+		),
+	);
+
 	assert.deepEqual(world.server.errors, []);
 });
 
@@ -153,7 +160,7 @@ it("says why a thread failed", async () => {
 });
 
 it("starts a thread on a repo in a new worktree of it, or in the folder it names", async () => {
-	const folder = await mkdtemp(join(tmpdir(), "northwind-"));
+	const folder = await realpath(await mkdtemp(join(tmpdir(), "northwind-")));
 	const shell = join(folder, "shell");
 	await writeFile(shell, `#!/bin/sh\necho "$2" >> ${folder}/asked\necho '{"path": "${folder}"}'\n`, { mode: 0o755 });
 	process.env["SHELL"] = shell;

@@ -10,6 +10,7 @@ import { chatting, MAIN_BOX } from "./chatting.ts";
 const PAPER = "[data-capture] textarea";
 const HOURS_AWAY = 3.5;
 const CTRL_ALT = 3;
+const COMMAND_SHIFT = 12;
 
 let page: OpenedPage | undefined;
 
@@ -188,7 +189,8 @@ async function later(hours: number): Promise<void> {
 }
 
 async function write(text: string): Promise<void> {
-	const key = { key: "k", code: "KeyK", windowsVirtualKeyCode: 75, modifiers: CTRL_ALT };
+	const modifiers = process.platform === "darwin" ? COMMAND_SHIFT : CTRL_ALT;
+	const key = { key: "k", code: "KeyK", windowsVirtualKeyCode: 75, modifiers };
 	await theBrowser().call("Input.dispatchKeyEvent", { type: "keyDown", ...key });
 	await theBrowser().call("Input.dispatchKeyEvent", { type: "keyUp", ...key });
 	await theBrowser().wait(`document.activeElement === document.querySelector("${PAPER}")`);
