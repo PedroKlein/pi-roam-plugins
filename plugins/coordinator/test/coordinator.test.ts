@@ -321,7 +321,7 @@ it("archives a thread with unmerged work only once a person said that it is fine
 			script(start({ ...task("T"), folder })),
 			"Started.",
 			archive(),
-			archive("Ship it"),
+			archive("Fix it, it is fine by me"),
 			"Left it.",
 			archive("fine by me"),
 			"Put away.",
@@ -335,7 +335,7 @@ return await tools.tell_thread({ session, message: "More." });`,
 		],
 	);
 
-	await say(world, world.session, "Go.");
+	await say(world, world.session, "Fix it, it is fine by me.");
 	const left = await talkWith(world, world.session, "Left it.");
 	assert.match(left, /NO .*"T" has work that isn't merged/);
 	assert.match(left, /NO .*No person wrote that here/);

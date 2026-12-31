@@ -130,8 +130,8 @@ export function deskTools(at: DeskId): readonly HarnessTool[] {
 				sessions: described(arr(SessionId, { min: 1, max: 100 }), "The threads."),
 				said: opt(
 					described(
-						str({ min: 1, max: 1000 }),
-						"What a person here wrote after they heard of this work, word for word, that says it is fine or to " +
+						str({ min: 2, max: 1000 }),
+						"What a person wrote since the thread's last report, word for word, that says its work is fine or to " +
 							"archive it. Needed for threads with work that isn't merged. It is checked; never make it up.",
 					),
 				),

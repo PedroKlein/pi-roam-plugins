@@ -8,10 +8,10 @@ import {
 	until,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
+import { drawnInput, inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, AgentKind, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
-import { Report } from "../contract.ts";
+import { Report, type ReportData } from "../contract.ts";
 import { summaryOf } from "./standing.ts";
 import { peopleIn } from "./words.ts";
 
@@ -27,8 +27,6 @@ export interface Since {
 	readonly ran: boolean;
 	readonly answer: string;
 	readonly said: readonly string[];
-	/** What people said in threads, as their reports told it here. */
-	readonly told: readonly string[];
 }
 
 /** Reads the main conversation of `session` after entry `seen`. */
@@ -38,6 +36,15 @@ export async function readSince(
 	seen: number,
 	ctx: ServerCtx,
 ): Promise<Since> {
+	return sinceOf(await entriesSince(session, main, seen, ctx), seen);
+}
+
+async function entriesSince(
+	session: SessionId,
+	main: SessionSummary["main"],
+	seen: number,
+	ctx: ServerCtx,
+): Promise<readonly EntryRecord[]> {
 	const read = withTicks(await ctx.get(AgentConversation, { session, conversation: main }), "read");
 	const entries: EntryRecord[] = [];
 	let more = read !== undefined;
@@ -49,21 +56,26 @@ export async function readSince(
 		more = page.more;
 	}
 
-	return sinceOf(entries, seen);
+	return entries;
 }
 
-/** Whether a person wrote `words` to `coordinator`, or in one of its threads as a report told. */
-export async function wasSaid(coordinator: SessionId, words: string, ctx: ServerCtx): Promise<boolean> {
+/** What people wrote to `coordinator` since `thread` last reported, or in that thread as its report told. */
+export async function saidOf(thread: SessionId, coordinator: SessionId, ctx: ServerCtx): Promise<readonly string[]> {
 	const summary = await summaryOf(coordinator, ctx);
+	const entries = summary === null ? [] : await entriesSince(coordinator, summary.main, 0, ctx);
 
-	if (summary === null) {
-		return false;
-	}
+	const at = entries.findLastIndex(
+		(entry) => entry.kind === Report.kind && (drawnInput(entry)?.data as ReportData | undefined)?.session === thread,
+	);
 
-	const { said, told } = await readSince(coordinator, summary.main, 0, ctx);
-
-	return [...said, ...told].some((text) => plain(text).includes(plain(words)));
+	return at === -1
+		? []
+		: [peopleIn(textOf(entries[at])) ?? "", ...entries.slice(at + 1).flatMap((entry) => saidIn(entry) ?? [])];
 }
+
+/** Whether `words` are among what was `said`. */
+export const isAmong = (words: string, said: readonly string[]): boolean =>
+	said.some((text) => plain(text).includes(plain(words)));
 
 const plain = (text: string): string => text.toLowerCase().replaceAll(/\s+/g, " ").trim();
 
@@ -92,7 +104,6 @@ function sinceOf(entries: readonly EntryRecord[], seen: number): Since {
 		ran: answers.length > 0,
 		answer: textOf(answers.at(-1)),
 		said: entries.flatMap((entry) => saidIn(entry) ?? []),
-		told: entries.flatMap((entry) => (entry.kind === Report.kind ? (peopleIn(textOf(entry)) ?? []) : [])),
 	};
 }
 

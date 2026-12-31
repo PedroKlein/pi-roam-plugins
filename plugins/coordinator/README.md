@@ -43,7 +43,8 @@ message box opens it again.
 - **Done** means that a thread has answered. Press the heading to fold it. It stays folded in this browser, and still says how
   many answers you haven't read.
 - **Archived** threads are finished. The coordinator archives one after it checked the work and nothing is left there. It can't
-  archive one with changes that aren't merged into the main branch unless you told it that they are fine. **Archive all** beside Done does it for you, and **⋯** on a thread for that one.
+  archive one with changes that aren't merged into the main branch unless you said, after its
+  last report, that they are fine or that the list should be tidied up. **Archive all** beside Done does it for you, and **⋯** on a thread for that one.
 
 - **Answer there.** What a thread asks can be answered in the list, without leaving the chat.
 - **Open a thread** to read it or write in it. The coordinator is told what you said there.
