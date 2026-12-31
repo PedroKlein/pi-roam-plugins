@@ -148,7 +148,8 @@ it("says whether whoever sent it may give work there", async () => {
 });
 
 it("keeps to the places that Roam lets write to each other, and leaves Private coordinators out", async () => {
-	const hidden = await chat(w, "Secret", { shared: false });
+	const secret = await newProject(w.server, w.owner, model.at("home"), "Plans");
+	const hidden = await chat({ ...w, ...secret }, "Secret", { shared: false });
 	await addDesk(w.server, w.owner, hidden);
 	const list = "tools.list_coordinators({})";
 	const before = await does("home", script(list, write("Secret"), write("Main")), "Listed.");
@@ -166,6 +167,7 @@ it("keeps to the places that Roam lets write to each other, and leaves Private c
 
 	const after = await does("home", script(list, write("Faster search")), "Listed again.");
 	assert.match(after, /ok \[\]\nNO .*messages between .+ and Faster search are blocked/);
+	await rm(secret.folder, { recursive: true, force: true });
 	assert.deepEqual(w.server.errors, []);
 });
 

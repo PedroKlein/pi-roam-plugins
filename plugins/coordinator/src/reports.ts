@@ -29,34 +29,38 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 		const runtime = self.registry(ServerRuntime);
 		const all = self.liveQuery(store.threads.all, {}, { first: FOLLOWED });
 
-		/** Reports what `session` did since its last report, if its work has ended. */
+		/** Reports what `session` did since its last report, if its work has ended; the coordinator when that is archived. */
 		const report = async (
 			session: SessionId,
 			summary: SessionSummary | null,
 			heardAt: number,
 			ctx: ServerCtx,
-		): Promise<void> => {
+		): Promise<SessionId | undefined> => {
 			const row = await store.thread({ session }, ctx);
 
 			if (row === null || summary === null || isBusy(summary)) {
-				return;
+				return undefined;
 			}
 
 			const since = await readSince(session, summary.main, row.seen, ctx);
 
 			if (!since.ran && summary.run === "idle") {
-				return;
+				return undefined;
 			}
 
 			const [thread, coordinator] = [await placed(session, ctx), await placed(row.coordinator, ctx)];
 
-			if (since.last === row.seen || thread === undefined || coordinator === undefined) {
-				return;
+			if (since.last === row.seen || thread === undefined) {
+				return undefined;
+			}
+
+			if (coordinator === undefined) {
+				return row.coordinator;
 			}
 
 			// Someone made it Private: what is said there is no longer for everyone who reads the coordinator.
 			if (thread.hidden && !coordinator.hidden) {
-				return;
+				return undefined;
 			}
 
 			const asking = await isAsking(runtime.value, session, ctx);
@@ -77,10 +81,25 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 			);
 
 			await store.reported({ session, seen: since.last, heardAt, asking }, ctx);
+
+			return undefined;
 		};
 
 		self.onLive(async (ctx) => {
 			const following = new Set<SessionId>();
+
+			/** Waits until `session` is in the place of `other`. */
+			const backBeside = async (other: SessionId, session: SessionId): Promise<void> =>
+				runtime.value.host.root(async (root) => {
+					const parent = (await placed(other, root))?.parent;
+
+					if (parent === undefined || parent === null) {
+						throw invalid("args", "Both are archived.");
+					}
+
+					const { children } = await root.get(Workspace, { workspace: parent });
+					await until(children, ({ rows: list }) => list.some(({ workspace }) => workspace === session), root);
+				}, ctx);
 
 			const follow = async (session: SessionId): Promise<void> =>
 				runtime.value.host.root(async (root) => {
@@ -92,6 +111,7 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 
 					const watched = await activity.watch(root);
 					let turn = Promise.resolve();
+					let isWaiting = false;
 
 					const look = (): void => {
 						const { touchedAt, summary } = watched.value;
@@ -103,6 +123,17 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 									root,
 								),
 							)
+							.then((archived) => {
+								if (archived !== undefined && !isWaiting) {
+									isWaiting = true;
+
+									void backBeside(session, archived)
+										.then(look, () => undefined)
+										.finally(() => {
+											isWaiting = false;
+										});
+								}
+							})
 							.catch((error: unknown) => {
 								if (root.abortSignal?.aborted !== true) {
 									reportError("coordinator: a report", error, root);
@@ -123,18 +154,6 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 					}
 
 					await untilAborted(root);
-				}, ctx);
-
-			const backBeside = async (coordinator: SessionId, session: SessionId): Promise<void> =>
-				runtime.value.host.root(async (root) => {
-					const parent = (await placed(coordinator, root))?.parent;
-
-					if (parent === undefined || parent === null) {
-						throw invalid("args", "The coordinator is archived.");
-					}
-
-					const { children } = await root.get(Workspace, { workspace: parent });
-					await until(children, ({ rows: list }) => list.some(({ workspace }) => workspace === session), root);
 				}, ctx);
 
 			const rows = await all.watch(ctx);

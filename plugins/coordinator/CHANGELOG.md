@@ -10,6 +10,11 @@
 - **Done** can be folded, and stays folded.
 - Finished threads are archived, by the coordinator after it checked their work or by you. When related work comes, the
   coordinator brings one back instead of starting a new one.
+- A place has one coordinator. It is on top of its place in the sidebar and has an icon of its own. An archived one comes back
+  with the next message to it. Second ones from before keep working.
+- When its chat gets too long, a coordinator's summary keeps wishes, decisions and open questions, with the real list of its
+  threads. On models that hold more, that starts near 400,000 tokens.
+- A coordinator saves decisions in the place's memory when people make them.
 - **Let it report** makes a session you started yourself one of its threads.
 - With the Places plugin, a Workstream's message box can go to its coordinator, and its page lists the threads.
 - A coordinator can write to the coordinator of another place. A person sees the message on a card first, can change it and

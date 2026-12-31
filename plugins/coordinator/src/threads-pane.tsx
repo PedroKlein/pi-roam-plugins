@@ -20,6 +20,7 @@ import { coordinatorPlugin } from "../plugin.ts";
 import { Archived, type Archiving, useArchiving } from "./archived.tsx";
 import styles from "./coordinator.module.css";
 import { DoneFold } from "./fold.tsx";
+import { Second } from "./second.tsx";
 import { Line, Row } from "./thread-row.tsx";
 import { type DeskHeld, GROUPS, type Group, type ThreadRow, useDesk, useThreads } from "./threads.ts";
 
@@ -33,10 +34,20 @@ export function ThreadsTab({ session }: SidePartProps<undefined>): ReactNode {
 	const own = useWorkspace(session as WorkspaceId, INFO);
 	const place = own.kind === "ready" ? own.held.data.info.parent : undefined;
 
-	return desk === undefined || place === undefined || place === null ? null : <Groups desk={desk} place={place} />;
+	return desk === undefined || place === undefined || place === null ? null : (
+		<Groups coordinator={session} desk={desk} place={place} />
+	);
 }
 
-function Groups({ desk, place }: { readonly desk: DeskHeld; readonly place: WorkspaceId }): ReactNode {
+function Groups({
+	desk,
+	place,
+	coordinator,
+}: {
+	readonly desk: DeskHeld;
+	readonly place: WorkspaceId;
+	readonly coordinator: SessionId;
+}): ReactNode {
 	const { t } = useMessages(messages);
 	const threads = useThreads(place, desk.data.threads);
 	const archiving = useArchiving(place);
@@ -47,6 +58,7 @@ function Groups({ desk, place }: { readonly desk: DeskHeld; readonly place: Work
 
 	return (
 		<div className={styles["pane"]} data-threads="">
+			<Second place={place} session={coordinator} />
 			{desk.data.threads.length === 0 ? (
 				<div className={styles["empty"]}>
 					<h3>{t("noThreads")}</h3>

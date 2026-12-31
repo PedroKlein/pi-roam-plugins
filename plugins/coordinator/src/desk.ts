@@ -20,6 +20,8 @@ import { makeWorkspace, ServerRuntime, Things, thingServer } from "@earendil-wor
 import { type LocationChoiceInput, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { Desk, type DeskId, type Standing, THREADS_AT_ONCE, type Thread } from "../contract.ts";
 import { coordinatorPlugin } from "../plugin.ts";
+import { needNone } from "./one-per-place.ts";
+import { Roster } from "./roster.ts";
 import { readSince } from "./run.ts";
 import { isAsking, isWorking, placed, type ServerCtx, summaryOf } from "./standing.ts";
 import { Store, type ThreadRow } from "./store.ts";
@@ -66,10 +68,14 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 				throw forbidden("A person makes a coordinator.");
 			}
 
+			const session = sessionOf(workspace);
+			await needNone(session, by.person, ctx);
 			await OwnerValue.start(thing, by.person, ctx);
+			await (await ctx.get(Roster, {})).put({ desk: thing, session }, ctx);
 		},
 		deleted: async (thing, ctx) => {
 			await (await ctx.get(Store, {})).clear({ desk: thing }, ctx);
+			await (await ctx.get(Roster, {})).forget({ desk: thing }, ctx);
 		},
 		implement: ({ thing, workspace, caller, self }) => {
 			const store = self.get(Store, {});
