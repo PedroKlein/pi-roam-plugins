@@ -96,7 +96,7 @@ export async function tellSession(
 	);
 }
 
-/** Moves a session with its chat, and its work to the folder of its new place if there is one. */
+/** Moves a session with its chat, and its work to `folder` or where the new place usually works, if it says. */
 export async function moveSession(
 	person: PersonId,
 	session: SessionId,
@@ -110,14 +110,19 @@ export async function moveSession(
 		}
 	});
 
-	if (folder === "") {
+	const location = await host.root(async (ctx) => {
+		const usual = (await nearestDefaults(to, ctx)).location;
+
+		if (folder !== "") {
+			return { machine: await machineOf(folder, to, usual, ctx), folder };
+		}
+
+		return usual?.kind === "folder" ? usual.location : undefined;
+	}, context);
+
+	if (location === undefined) {
 		return;
 	}
-
-	const machine = await host.root(
-		async (ctx) => machineOf(folder, to, (await nearestDefaults(to, ctx)).location, ctx),
-		context,
-	);
 
 	await asPerson(
 		host,
@@ -125,7 +130,7 @@ export async function moveSession(
 		async (ctx) => {
 			const agent = await agentOf(session, ctx);
 			const conversation = agent.main.value ?? ROOT_MAIN;
-			await withTicks(agent, "configure")?.moveLocation({ conversation, location: { machine, folder } }, ctx);
+			await withTicks(agent, "configure")?.moveLocation({ conversation, location }, ctx);
 		},
 		context,
 	);

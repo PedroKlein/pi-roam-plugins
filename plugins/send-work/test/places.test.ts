@@ -13,7 +13,7 @@ const LOGIN_SHELL = process.env["SHELL"];
 let w: World;
 
 before(async () => {
-	w = await newWorld({ more: [PLACES] });
+	w = await newWorld({ places: PLACES });
 	const repo = join(w.folder, "little-lamp");
 	await mkdir(repo);
 	const listed = JSON.stringify([{ path: REPO, fullPath: repo }]);

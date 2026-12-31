@@ -73,7 +73,19 @@ export async function fakeMac(): Promise<FakeMac> {
 				await new Promise((done) => setTimeout(done, 30));
 			}
 		},
-		opened: async () => readFile(file("open.log"), "utf8"),
+		opened: async () => {
+			const ends = performance.now() + 15_000;
+
+			for (;;) {
+				const log = await readFile(file("open.log"), "utf8");
+
+				if (log !== "" || performance.now() > ends) {
+					return log;
+				}
+
+				await new Promise((done) => setTimeout(done, 20));
+			}
+		},
 		close: async () => {
 			process.env["PATH"] = path;
 			delete process.env["SEND_WORK_TEST"];

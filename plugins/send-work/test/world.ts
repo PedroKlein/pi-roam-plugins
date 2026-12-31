@@ -1,6 +1,6 @@
 // A whole Pi Roam with real sessions, three places and a model whose answers a test gives.
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -38,17 +38,15 @@ import { Desk, type Destination, type Sent } from "../contract.ts";
 
 const folderOf = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-export const PLUGINS = [
-	folderOf("../"),
-	folderOf("../../../testing/gateway-backend/"),
-	folderOf("../../../testing/place-notes/"),
-] as const;
+const PLUGINS = [folderOf("../"), folderOf("../../../testing/gateway-backend/")] as const;
+
+const PLACES = folderOf("../../../testing/place-notes/");
 
 type Client = Ctx<PiRoamPrincipal>;
 
 interface Options {
-	/** Folders of other plugins. */
-	readonly more?: readonly string[];
+	/** The folder of Places, instead of its stand-in. */
+	readonly places?: string;
 	/** Opens a browser. */
 	readonly viewport?: Viewport;
 }
@@ -73,8 +71,8 @@ export interface World {
 
 const REPOS = { tools: "github.com/ada/my-tools", site: "github.com/northwind/storefront" } as const;
 
-export async function newWorld({ more = [], viewport }: Options = {}): Promise<World> {
-	const folder = await mkdtemp(join(tmpdir(), "send-work-"));
+export async function newWorld({ places = PLACES, viewport }: Options = {}): Promise<World> {
+	const folder = await realpath(await mkdtemp(join(tmpdir(), "send-work-")));
 	const notes = join(folder, "notes.json");
 	process.env["PLACE_NOTES"] = notes;
 
@@ -97,7 +95,7 @@ export async function newWorld({ more = [], viewport }: Options = {}): Promise<W
 	await once(model, "listening");
 	const baseUrl = `http://127.0.0.1:${String((model.address() as AddressInfo).port)}`;
 
-	const plugins = [...PLUGINS, ...more];
+	const plugins = [...PLUGINS, places];
 
 	const page = viewport === undefined ? undefined : await openPage({ plugins, as: machineOwner, viewport }, context);
 

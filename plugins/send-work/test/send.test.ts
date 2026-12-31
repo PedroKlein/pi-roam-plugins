@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { sessionOf } from "@earendil-works/pi-roam/v1";
-import { answerIn, atDesk, must, newWorld, send, sessionsIn, settled, type World } from "./world.ts";
+import { answerIn, atDesk, folderOfSession, must, newWorld, send, sessionsIn, settled, type World } from "./world.ts";
 
 describe("sending work", () => {
 	let w: World;
@@ -86,6 +87,16 @@ describe("sending work", () => {
 		);
 
 		assert.ok((await sessionsIn(w, w.setup)).some((each) => sessionOf(each) === sent.session));
+		assert.equal(await folderOfSession(w, must(sent.session)), join(w.folder, "My setup"));
+	});
+
+	it("moves work on a repo to where the new place works, not only its chat", async () => {
+		const { session, id } = await send(w, "Fix the build of my-tools");
+		assert.equal(await folderOfSession(w, must(session)), join(w.folder, "my-tools"));
+
+		await atDesk(w, async (desk, ctx) => desk.move({ id, to: { kind: "place", workspace: w.shop, repo: "" } }, ctx));
+
+		assert.equal(await folderOfSession(w, must(session)), join(w.folder, "Shop"));
 	});
 
 	it("goes on in a session that is open", async () => {

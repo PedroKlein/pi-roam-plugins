@@ -23,10 +23,11 @@ export const SYSTEM =
 	"they say. Dictation garbles names: a repo or place that sounds like what the text says is the one meant. Reply " +
 	'with one JSON object and nothing else: {"place": number, "repo": string, "sure": boolean, "why": string, ' +
 	'"other": number, "otherRepo": string, "otherWhy": string}. `place` is the number of the place that fits best, 0 ' +
-	'if none does. `repo` is the one of its repos that the work is in, exactly as listed, or "" if it is in none or ' +
-	"you can't tell which. `sure` is false if another place fits about as well or the text says too little. `other` is " +
-	"then the next best place or 0, with its repo. `why` and `otherWhy` say in at most eight words what in the text " +
-	"points there, in the language of the text.";
+	"only for a general question that is no work on any of them. `repo` is the one of its repos that the work is in, " +
+	'exactly as listed, or "" if it is in none or you can\'t tell which. `sure` is false if another place fits about ' +
+	"as well or the text says too little: then `place` is still your best guess, and `other` the next best place or 0, " +
+	"with its repo. `why` and `otherWhy` say in at most eight words what in the text points there, in the language of " +
+	"the text.";
 
 /** What `SYSTEM` is asked about `text`. */
 export function questionOf(text: string, places: readonly Place[]): string {

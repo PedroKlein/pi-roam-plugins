@@ -2,30 +2,32 @@
 // sessions open there.
 import { type Context, type PersonId, PI_WORKSPACE, RolePlaces, sessionOf } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import type { PlaceNote, PlaceNotesSource } from "../contract.server.ts";
 import { type Option, Temporary } from "../contract.ts";
 import type { Place } from "./finding.ts";
 import { asPerson, type ServerHost } from "./people.ts";
+import { PlaceNotes } from "./place-notes.ts";
 
 const SESSIONS_MAX = 40;
+
+/** Without Places nobody serves the notes, and a request would wait for them. */
+const PLACES_ANSWERS_IN = { readyTimeout: 500 };
 
 export interface KnownPlace extends Place {
 	/** Its repos' folders on This device. */
 	readonly folders: ReadonlyMap<string, string>;
 }
 
-export async function placesOf(
-	person: PersonId,
-	sources: readonly PlaceNotesSource[],
-	host: ServerHost,
-	context: Context,
-): Promise<readonly KnownPlace[]> {
+export async function placesOf(person: PersonId, host: ServerHost, context: Context): Promise<readonly KnownPlace[]> {
 	const [rows, notes] = await Promise.all([
 		rolePlaces(host, person, { kind: "", containers: true, makes: SessionWorkspace.name }, context),
-		host.root(async (ctx) => Promise.all(sources.map(async (source) => source(ctx))), context),
+		host.root(async (ctx) => {
+			const places = await ctx.get(PlaceNotes, {}, PLACES_ANSWERS_IN).catch(() => undefined);
+
+			return places === undefined ? [] : places.all({}, ctx);
+		}, context),
 	]);
 
-	const known = new Map<string, PlaceNote>(notes.flat().map((note) => [note.workspace, note]));
+	const known = new Map(notes.map((note) => [note.workspace, note]));
 
 	return rows
 		.filter(({ kind, path }) => kind !== Temporary.name && path.length > 1)

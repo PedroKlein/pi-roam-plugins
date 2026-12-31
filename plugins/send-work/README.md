@@ -107,10 +107,3 @@ Pi should start on now.
 - To ask the model, the plugin starts a session called **Finding the place** in Temporary, and deletes it a minute after
   the last question. Meanwhile it takes about 100 MB of memory.
 - What you sent stays in the list for a week.
-
-## Tell it about places from your plugin
-
-A plugin with places of its own can say what they are for, and which repos they have. Copy the contract `PlaceNotes`
-from [contract.server.ts](https://github.com/PedroKlein/pi-roam-plugins/blob/main/plugins/send-work/contract.server.ts) instead of
-importing it. [testing/place-notes](https://github.com/PedroKlein/pi-roam-plugins/blob/main/testing/place-notes/server.ts) is a small
-example.

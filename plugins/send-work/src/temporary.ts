@@ -142,7 +142,9 @@ export function serveTemporary(host: FacetHost<PiRoamPrincipal>): void {
 			}
 
 			const start = async () => {
-				const spot = { workspace: await home(person, ctx), folder: "", name: "Finding the place" };
+				// Pi Roam never removes the scratch folder it would make for the session, so it gets one that is there.
+				const folder = runtime.value.cacheDir;
+				const spot = { workspace: await home(person, ctx), folder, name: "Finding the place" };
 				const old = (await rowOf(person, ctx))?.finder;
 
 				if (old !== undefined) {

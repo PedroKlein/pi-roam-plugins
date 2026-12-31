@@ -35,7 +35,6 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
-import { PlaceNotes } from "../contract.server.ts";
 import { Desk, Destination, Found, Option, type Sent } from "../contract.ts";
 import { sendWorkPlugin } from "../plugin.ts";
 import { answered, named, optionOf, questionOf, SYSTEM } from "./finding.ts";
@@ -97,13 +96,10 @@ export const Office = sendWorkPlugin.local("office", {
 });
 
 export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
-	host.serve(PlaceNotes, { compose: (table) => table.map(({ value }) => value) });
-
 	host.serve(Office, (_params, self) => {
 		const rows = self.table(Rows);
 		const of = ({ person }: { person: PersonId }) => query(Rows).where((row) => eq(row.person, person));
 		const runtime = self.registry(ServerRuntime);
-		const sources = self.registry(PlaceNotes);
 		const temporary = self.get(TemporaryStore, {});
 
 		const rowOf = async (key: { person: PersonId; id: string }, ctx: Context) =>
@@ -122,7 +118,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 			}, ctx);
 
 		const known = async (person: PersonId, ctx: Root): Promise<readonly KnownPlace[]> =>
-			placesOf(person, sources.value, runtime.value.host, ctx);
+			placesOf(person, runtime.value.host, ctx);
 
 		const find = async (person: PersonId, text: string, ctx: Root): Promise<Found> => {
 			const places = await known(person, ctx);

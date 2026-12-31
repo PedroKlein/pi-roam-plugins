@@ -88,7 +88,7 @@ export function Picker({ desk, title, offers, onPick, onClose }: PickerProps): R
 												<b>{nameOf(option, t)}</b>
 												{option.path === "" ? null : <small>{option.path}</small>}
 											</span>
-											<small>{meansOf(option, t)}</small>
+											{offers.includes("temporary") ? <small>{meansOf(option, t)}</small> : null}
 										</button>
 									</li>
 								);
