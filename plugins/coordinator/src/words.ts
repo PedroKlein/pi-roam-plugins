@@ -55,7 +55,7 @@ several people write. When they changed their mind, only the last word counts.
 Each decision with its reason, and who took it: a person, or you.
 
 ## Open questions
-What a person still has to answer or decide.
+What a person still has to answer or decide. Leave out a question that later messages settled, also when nobody said so.
 
 ## Promised and waiting
 What you told people you would do, what waits for something and for what, and which thread it is about.
@@ -64,6 +64,9 @@ What you told people you would do, what waits for something and for what, and wh
 Facts that later work needs and that no thread or file holds: names, links, exact values.
 
 Text marked [Earlier summary] comes from before: keep what still holds and fold the newer part into it.
+The chat goes on after the last message above, and the coordinator still sees those newer messages. So when the last
+messages have no answer or result here, don't write that they lack one: they probably have it by now.
+Say each thing once, under the heading where it fits best.
 Leave out what a report said once it was dealt with, how something was done, and lists of the threads and how they stand:
 an up-to-date list is added below your summary. Never state as done what is only planned or was only claimed.
 Write in the language people use there.`;
