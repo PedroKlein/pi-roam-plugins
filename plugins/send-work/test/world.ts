@@ -9,17 +9,19 @@ import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
+	idOf,
 	PI_WORKSPACE,
 	type PiRoamPrincipal,
 	type SessionId,
 	sessionOf,
+	ThingsList,
 	until,
 	Workspace,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { AgentKind, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ids,
 	owner as machineOwner,
@@ -59,7 +61,7 @@ export interface World {
 
 const REPOS = { tools: "github.com/ada/my-tools", site: "github.com/northwind/storefront" } as const;
 
-export async function newWorld(): Promise<World> {
+export async function newWorld(more: readonly string[] = []): Promise<World> {
 	const folder = await mkdtemp(join(tmpdir(), "send-work-"));
 	const notes = join(folder, "notes.json");
 	process.env["PLACE_NOTES"] = notes;
@@ -83,7 +85,7 @@ export async function newWorld(): Promise<World> {
 	await once(model, "listening");
 	const baseUrl = `http://127.0.0.1:${String((model.address() as AddressInfo).port)}`;
 
-	const server = await testServer({ plugins: PLUGINS, bases: "installed" }, context);
+	const server = await testServer({ plugins: [...PLUGINS, ...more], bases: "installed" }, context);
 	const owner = await machineOwner(server, context);
 	const by = { kind: "person", person: owner.person } as const;
 
@@ -195,6 +197,15 @@ const placesWithSessions = async (w: World) =>
 		const { children } = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
 
 		return (await until(children, () => true, ctx)).rows.map(({ workspace }) => workspace);
+	});
+
+export const folderOfSession = async (w: World, session: SessionId): Promise<string | undefined> =>
+	as(w, w.owner, async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "" });
+		const [row] = (await until(list, ({ rows }) => rows.length > 0, within("the agent", ctx))).rows;
+		const agent = await ctx.get(AgentKind.contract, { workspace: session, thing: must(row && idOf(AgentKind, row)) });
+
+		return (await until(agent.location, (at) => at !== null, within("its folder", ctx)))?.folder;
 	});
 
 /** The sessions in a place. */
