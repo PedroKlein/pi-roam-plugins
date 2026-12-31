@@ -16,7 +16,8 @@ notes, and press through them as in the app.
 
 ## Install
 
-[Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/mockups`.
+Mockups stands on [Artifacts](../artifacts/README.md). [Add](../../README.md#install-a-plugin) the folder `plugins/artifacts` first, then
+`plugins/mockups`. [Guide](../guide/README.md) adds both with one button.
 
 For the agent to see its screens and check what it built, the computer it works on needs
 [agent-browser](https://github.com/vercel-labs/agent-browser): `npm i -g agent-browser`, then `agent-browser install`. Without it
@@ -33,9 +34,10 @@ changed.
 ![The card in the chat, and the mockup in a tab beside it](images/tab.webp)
 
 **Make small** puts the mockup in a tab beside the chat. In the large view, drag to move around, or scroll. Hold ⌘ (Ctrl outside
-a Mac) and scroll, or pinch, to zoom. Press the percentage to see everything again. A mockup can have several pages, named
-at the top. Drag the line beside the chat to make the chat wider or narrower, or press the arrow keys on it. Double-click
-the line for the first width. Your browser remembers the width for every mockup.
+a Mac) and scroll, or pinch, to zoom. Any edge can be brought to the middle of the view. Press the percentage to see everything
+again. A mockup can have several pages, named at the top, and each stays where you left it. Drag the line beside the chat to
+make the chat wider or narrower, or press the arrow keys on it. Double-click the line for the first width. Your browser
+remembers the width for every mockup.
 
 Go on in the chat. The agent changes the screens you talk about and leaves the others alone. **Changed** and **New** mark what
 the last round did, and **Show before** shows how it was.
@@ -76,6 +78,10 @@ away.
 
 ![A reply that asks someone, with the names to choose from](images/thread.webp)
 
+Point at something you said to get **Edit** and **Remove**. Changed words are marked as edited, and a comment the agent already
+has waits to be sent again. You can remove your own comment until somebody else replies. Who may change the mockup can remove
+anyone's words.
+
 A long thread shows its first words and the newest replies, and scrolls in its own window. Earlier replies come when you
 press for them, and long messages are cut until you open them.
 
@@ -104,8 +110,8 @@ other version.
 ![The Design system tab, with colours to try and parts in their states](images/system.webp)
 
 For a look of your own, ask: "make a design system from our app". The agent reads your styles and parts, and writes it down.
-**Use in all of** your project, at the top of the tab, gives it to every session there. When it changes, all mockups that draw
-with it change too. A mockup can also have no look at all.
+**Use in all of** your project, at the top of the tab, gives it to every session there. When it changes, all mockups
+and [slides](../presentations/README.md) that draw with it change too. A mockup can also have no look at all.
 
 ## Check what was built
 
@@ -157,7 +163,7 @@ A short guide to drawing well, which it reads once when it starts drawing, and t
 | `note`, `page`, `remove` | leaves a note, renames or removes a page, removes a screen or a note |
 | `parts` | lists Pi Roam's parts and what they are for |
 
-Design systems have their own, named `pedroklein__mockups__system__…`: `make`, `write` and `read`.
+Design systems have their own, named `pedroklein__artifacts__system__…`: `make`, `write` and `read`.
 
 A button with `data-to="pay"` leads to the screen `pay` in **Play**. A `data-name` on a part gives it a name, which is how a
 comment finds it again.
@@ -177,4 +183,4 @@ comment finds it again.
 - Only people who may comment here can be asked with **@**. Viewers can't answer.
 - In the tab beside the chat you see no cursors: the screens stand in another order there.
 - The icons are [Lucide](https://lucide.dev)'s, and the fonts have Latin letters only. See
-  [what comes from others](THIRD-PARTY.md).
+  [what comes from others](../artifacts/THIRD-PARTY.md).

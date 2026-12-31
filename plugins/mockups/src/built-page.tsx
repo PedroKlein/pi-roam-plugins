@@ -1,6 +1,7 @@
 // What was built beside its mockup: both pictures with a number on each part that differs, and what differs in words.
 import { useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import type { Style } from "../artifacts/looks.ts";
 import type { Check, Difference, Screen } from "../contract.ts";
 import { messages } from "../messages.ts";
 import styles from "./built-page.module.css";
@@ -10,7 +11,7 @@ const GAP = 40;
 const HIGHEST = 620;
 
 /** How the screens of a mockup compare with what was built, one at a time. */
-export function BuiltPage({ held }: { readonly held: HeldMockup }): ReactNode {
+export function BuiltPage({ held, style }: { readonly held: HeldMockup; readonly style: Style }): ReactNode {
 	const { t } = useMessages(messages);
 	const { checks, screens } = held.data;
 	const [chosen, setChosen] = useState<string>();
@@ -76,6 +77,7 @@ export function BuiltPage({ held }: { readonly held: HeldMockup }): ReactNode {
 			<Pictures
 				check={check}
 				held={held}
+				style={style}
 				isOnTop={isOnTop}
 				key={`${screen.id} ${String(check.at)}`}
 				screen={screen}
@@ -87,11 +89,13 @@ export function BuiltPage({ held }: { readonly held: HeldMockup }): ReactNode {
 
 function Pictures({
 	held,
+	style,
 	check,
 	screen,
 	isOnTop,
 }: {
 	readonly held: HeldMockup;
+	readonly style: Style;
 	readonly check: Check;
 	readonly screen: Screen;
 	readonly isOnTop: boolean;
@@ -143,6 +147,7 @@ function Pictures({
 		<div className={styles["paper"]} style={paper}>
 			<ScreenFrame
 				held={held}
+				style={style}
 				screen={screen}
 				stage="session"
 				title={screen.title}

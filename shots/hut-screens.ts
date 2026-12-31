@@ -1,5 +1,5 @@
 // A hut-booking app as an agent would draw it with the Phone look.
-import { STARTERS } from "../plugins/mockups/src/starters.ts";
+import { STARTERS } from "../testing/starters.ts";
 
 const icon = (name: string): string => `<i data-icon="${name}"></i>`;
 

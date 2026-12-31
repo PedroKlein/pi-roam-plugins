@@ -19,4 +19,8 @@
 - Parts of Pi Roam plugins are also drawn as a card in the chat, below the message box, in the sidebar and as a dialog.
 - Play carries what people type to the next screens, and long screens scroll.
 - The agent reads how to draw before its first screen, and every drawing answers what is wrong with it: cut off, squeezed to nothing, too wide, hard to read, or an icon, part or CSS variable that doesn't exist.
-- The canvas zooms from the keyboard: + and - zoom, 0 shows everything. Holding ⌘ or Ctrl, a dragged box zooms onto that part and a click zooms in (with Alt, out). A tap of ⌘ or Ctrl alone keeps zooming on until Esc or another tap.
+- Mockups needs the new plugin Artifacts, which holds its comments, people and design systems. Yours move over by themselves. The agent's design system tools are now named `pedroklein__artifacts__system__…`.
+- A trackpad's pinch in WebKit zooms the canvas as far as the fingers move, not a third of it. The canvas moves with the pointer over any screen.
+- Any edge of a mockup can be brought to the middle, and the canvas stops there instead of leaving the screens far behind. Each page stays where one left it.
+- An open comment stays in the window while the canvas moves. Zoomed out, names, picks and headings no longer cover each other.
+- The canvas zooms from the keyboard: + and - zoom, 0 shows everything. Holding ⌘ or Ctrl, a dragged box zooms onto that part and a click zooms in (with Alt, out).

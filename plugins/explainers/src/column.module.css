@@ -1,0 +1,108 @@
+.body {
+	display: flex;
+	flex: 1;
+	min-inline-size: 0;
+	min-block-size: 0;
+}
+
+/* The explainer's own ground may be light while Pi Roam is dark, and Pi Roam's colours follow Pi Roam. */
+.scrolls {
+	--on-ground: light-dark(#17191c, #f1f2f4);
+	--on-ground-quiet: light-dark(#5b6068, #b3b8c1);
+	overflow: hidden auto;
+	flex: 1;
+	min-inline-size: 0;
+	color: var(--on-ground);
+	container-type: inline-size;
+}
+
+.column {
+	display: flex;
+	box-sizing: border-box;
+	max-inline-size: 908px;
+	flex-direction: column;
+	gap: 44px;
+	margin: 0 auto;
+	padding: 30px 24px 260px;
+}
+
+.list {
+	overflow-y: auto;
+	inline-size: 220px;
+	flex: none;
+	padding: 14px 10px;
+	border-inline-end: 1px solid var(--semantic-color-border-secondary);
+}
+
+.list ol {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.list button {
+	display: flex;
+	inline-size: 100%;
+	min-block-size: 40px;
+	align-items: baseline;
+	gap: 10px;
+	padding: 9px 10px;
+	border: 0;
+	border-radius: 3px;
+	background: none;
+	color: inherit;
+	font: var(--semantic-typography-ui-primary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.list button:hover {
+	background: var(--semantic-color-background-fill-secondary);
+}
+
+.list button[aria-current] {
+	background: var(--semantic-color-background-fill-secondary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.list button:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+
+.list span {
+	inline-size: 14px;
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font-variant-numeric: tabular-nums;
+	font-weight: 400;
+}
+
+.list em {
+	margin-inline-start: auto;
+	color: var(--semantic-color-text-link);
+	font: var(--semantic-typography-ui-secondary);
+	font-style: normal;
+	font-weight: 600;
+}
+
+.empty {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	color: var(--semantic-color-text-secondary);
+}
+
+.empty strong {
+	color: var(--semantic-color-text-primary);
+	font-size: 18px;
+}
+
+@container (max-width: 560px) {
+	.column {
+		padding-inline: 16px;
+	}
+}

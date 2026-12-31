@@ -1,0 +1,19 @@
+.notes h2 {
+	margin: 0 0 6px;
+	color: var(--semantic-color-text-secondary);
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.notes p {
+	max-inline-size: 680px;
+	margin: 0;
+	font-size: 18px;
+	line-height: 1.5;
+	white-space: pre-wrap;
+}
+
+.notes p[data-empty] {
+	color: var(--semantic-color-text-secondary);
+	font-size: 16px;
+}

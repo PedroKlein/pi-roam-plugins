@@ -36,6 +36,9 @@ const groups = [
 			{ text: "Ask", link: "/ask" },
 			{ text: "Plan", link: "/plan" },
 			{ text: "Mockups", link: "/mockups" },
+			{ text: "Presentations", link: "/presentations" },
+			{ text: "Explainers", link: "/explainers" },
+			{ text: "Artifacts", link: "/artifacts" },
 			{ text: "Findings", link: "/findings" },
 			{ text: "Tree", link: "/tree" },
 			{ text: "Annotate", link: "/annotate" },
@@ -60,6 +63,7 @@ const groups = [
 		items: [
 			{ text: "Places", link: "/places", items: [{ text: "place.json", link: "/places/place-json" }] },
 			{ text: "Repos", link: "/repos" },
+			{ text: "Terminal", link: "/terminal" },
 			{ text: "Gateway", link: "/gateway" },
 			{ text: "Titles", link: "/titles" },
 			{ text: "OIDC sign-in", link: "/oidc" },
@@ -70,7 +74,7 @@ const groups = [
 
 export default defineConfig({
 	title: "Pi Roam plugins",
-	description: "Twenty-one plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
+	description: "Twenty-six plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
 	base: "/pi-roam-plugins/",
 	srcDir: "..",
 	srcExclude: ["AGENTS.md", "**/CHANGELOG.md", "**/node_modules/**"],

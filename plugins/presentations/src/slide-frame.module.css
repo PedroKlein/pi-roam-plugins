@@ -1,0 +1,14 @@
+.paper {
+	position: relative;
+	display: block;
+	overflow: hidden;
+	flex: none;
+	border-radius: 3px;
+	background: var(--semantic-color-background-canvas);
+}
+
+.paper > div {
+	position: absolute;
+	inset: 0 auto auto 0;
+	transform-origin: 0 0;
+}

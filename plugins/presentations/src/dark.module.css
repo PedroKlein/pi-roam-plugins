@@ -1,0 +1,268 @@
+.window {
+	--quiet: #b4b4b4;
+
+	position: fixed;
+	z-index: 20;
+	display: flex;
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: none;
+	block-size: 100%;
+	max-block-size: none;
+	flex-direction: column;
+	margin: 0;
+	padding: max(var(--safe-area-inset-top, 0px), calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px))) 0
+		0;
+	border: 0;
+	background: #161616;
+	color: #fff;
+	font: var(--semantic-typography-ui-primary);
+	inset: 0;
+	outline: none;
+}
+
+.window :is(.head, .moves, .bar) button {
+	display: inline-flex;
+	min-inline-size: 44px;
+	min-block-size: 44px;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 0 16px;
+	border: 1px solid #8a8a8a;
+	border-radius: 3px;
+	background: none;
+	color: #fff;
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.window :is(.head, .moves, .bar) button:hover {
+	background: #2b2b2b;
+}
+
+.window :is(.head, .moves, .bar) button:disabled {
+	border-color: #4a4a4a;
+	background: none;
+	color: #777;
+	cursor: default;
+}
+
+.window :is(.head, .moves, .bar) button:focus-visible {
+	outline: 2px solid #9ccfe4;
+	outline-offset: 2px;
+}
+
+.window :is(.head, .moves, .bar) button[aria-pressed="true"] {
+	border-color: #fff;
+	background: #fff;
+	color: #161616;
+}
+
+.quiet {
+	color: var(--quiet);
+}
+
+.space {
+	flex: 1;
+}
+
+.head {
+	display: flex;
+	block-size: 64px;
+	flex: none;
+	align-items: center;
+	gap: 20px;
+	padding: 0 28px;
+	border-block-end: 1px solid #333;
+	white-space: nowrap;
+}
+
+.head strong {
+	overflow: hidden;
+	font-size: 18px;
+	text-overflow: ellipsis;
+}
+
+.watching {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.watching > * + * {
+	margin-inline-start: -12px;
+}
+
+.desk {
+	display: grid;
+	flex: 1;
+	min-block-size: 0;
+	padding: 28px;
+	gap: 36px;
+	grid-template-columns: minmax(0, 832fr) minmax(0, 516fr);
+}
+
+.now {
+	display: flex;
+	min-block-size: 0;
+	flex-direction: column;
+	gap: 22px;
+}
+
+.now p {
+	overflow-y: auto;
+	flex: 1;
+	min-block-size: 0;
+	max-inline-size: 800px;
+	margin: 0;
+	line-height: 1.42;
+	white-space: pre-wrap;
+}
+
+.then {
+	display: flex;
+	overflow: hidden;
+	min-block-size: 0;
+	flex-direction: column;
+}
+
+.next p {
+	margin: 0 0 8px;
+}
+
+.then dl {
+	display: flex;
+	gap: 40px;
+	margin: 30px 0 auto;
+}
+
+.then dt {
+	color: var(--quiet);
+}
+
+.then dd {
+	margin: 0;
+}
+
+.then dd strong {
+	font-size: 44px;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.1;
+}
+
+.moves {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.window .moves button {
+	min-inline-size: 52px;
+	min-block-size: 52px;
+}
+
+.window .moves .main {
+	padding: 0 22px;
+	border: 0;
+	background: #fff;
+	color: #161616;
+	font-weight: 600;
+}
+
+.window .moves .main:disabled {
+	background: #4a4a4a;
+	color: #b4b4b4;
+}
+
+.window .moves .letter {
+	min-inline-size: 44px;
+	padding: 0;
+	border: 0;
+	font-size: 16px;
+}
+
+.window .moves .letter[data-large-letter] {
+	font-size: 26px;
+}
+
+.stage {
+	display: grid;
+	overflow: hidden;
+	flex: 1;
+	min-block-size: 0;
+	place-content: start center;
+}
+
+.bar {
+	display: flex;
+	box-sizing: border-box;
+	min-block-size: 90px;
+	flex: none;
+	align-items: center;
+	gap: 16px;
+	padding: 8px 28px;
+	white-space: nowrap;
+}
+
+/* In full screen the slide has all of it: the bar comes back with the pointer at the foot, or the focus. */
+.window:fullscreen .stage {
+	position: absolute;
+	inset: 0;
+	place-content: center;
+}
+
+.window:fullscreen .bar {
+	position: absolute;
+	z-index: 6;
+	background: rgb(22 22 22 / 92%);
+	inset: auto 0 0;
+	opacity: 0;
+	transition: opacity 150ms;
+}
+
+.window:fullscreen .bar:is(:hover, :focus-within) {
+	opacity: 1;
+}
+
+@media (max-width: 767px) {
+	.head {
+		gap: 10px;
+		padding: 0 12px;
+	}
+
+	.head .quiet,
+	.bar button > span {
+		display: none;
+	}
+
+	.desk {
+		display: flex;
+		flex-direction: column;
+		padding: 12px;
+		gap: 12px;
+	}
+
+	.now {
+		flex: 1;
+	}
+
+	.next {
+		display: none;
+	}
+
+	.then dl {
+		margin: 0 0 12px;
+	}
+
+	.stage {
+		place-content: center;
+	}
+
+	.bar {
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 8px 12px;
+	}
+}

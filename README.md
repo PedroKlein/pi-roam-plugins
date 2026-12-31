@@ -21,6 +21,9 @@ lets you try seven of them in a practice session, and adds the ones you want.
 | [Ask](plugins/ask/README.md) | Agents ask with a form and keep working until you answer. Have any option explained in private first, or see it as a diagram, file structure or sketch. |
 | [Plan](plugins/plan/README.md) | Agents keep a plan you can watch and change. Your steps arrive in the Inbox. Templates for reviews and other work that repeats. |
 | [Mockups](plugins/mockups/README.md) | Agents draw screens before building them. Comment on any part, pick between options and press through them, alone or with others. They follow your design system, and the agent checks what it built against them. |
+| [Presentations](plugins/presentations/README.md) | Agents make slides with you, with what to say beside each one. Comment on any part, present while others follow in their own Pi Roam, or save a PDF. |
+| [Explainers](plugins/explainers/README.md) | Ask how something works and get a page to press and look into instead of a wall of text. Ask on any part for more, right there, and see what each part was recorded or read from. |
+| [Artifacts](plugins/artifacts/README.md) | What Mockups, Presentations and Explainers share: comments, design systems and who is here. They need it. |
 | [Findings](plugins/findings/README.md) | Reviews say who hits a problem and how much code its fix adds. You choose what to fix, and what you leave is remembered. |
 | [Tree](plugins/tree/README.md) | Go back to any message and send it differently. Keep every way in one tree and switch between them. |
 | [Annotate](plugins/annotate/README.md) | Mark up an agent's answer like a document and send all your notes in one message. |
@@ -45,12 +48,14 @@ lets you try seven of them in a practice session, and adds the ones you want.
 | --- | --- |
 | [Places](plugins/places/README.md) | Profiles and Workstreams: places for work that spans repos, with a memory and shared settings. Sessions start in the repo your message names. |
 | [Repos](plugins/repos/README.md) | The code your repos depend on, at the version they use, for agents to read and take notes on. |
+| [Terminal](plugins/terminal/README.md) | lazygit, nvim or your dev server one key away, in the folder where Pi works. Pi can go on when a command ends. |
 | [Gateway](plugins/gateway/README.md) | Stable model names that run on whichever of your providers can answer. |
 | [Titles](plugins/titles/README.md) | Short written session titles, always in sight above the chat. |
 | [OIDC sign-in](plugins/oidc/README.md) | People sign in to a shared Pi at one or more OIDC providers, and their groups there give them their roles. |
 | [Themes](plugins/themes/README.md) | Draws Pi in the colours of your terminal's theme. |
 
-They are tested on Pi Roam 1.12.0. Each works without the others.
+They are tested on Pi Roam 1.12.0. Each works without the others, except Mockups, Presentations and Explainers, which
+need Artifacts.
 
 ## Install a plugin
 

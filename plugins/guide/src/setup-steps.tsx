@@ -162,6 +162,8 @@ function useOwnSteps(id: SetupId, standings: Standings): readonly Step[] {
 
 		case "browser":
 		case "mockups":
+		case "presentations":
+		case "explainers":
 		case "places":
 		case "away":
 		case "themes":

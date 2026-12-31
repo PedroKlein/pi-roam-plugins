@@ -1,0 +1,86 @@
+.compact {
+	display: flex;
+	flex: 1;
+	min-block-size: 0;
+	min-inline-size: 0;
+	flex-direction: column;
+}
+
+.scrolls {
+	overflow: hidden auto;
+	flex: 1;
+	min-block-size: 0;
+}
+
+.say {
+	padding: 6px 16px 16px;
+}
+
+.comments h2 {
+	margin: 0;
+	padding: 0 16px 8px;
+	color: var(--semantic-color-text-secondary);
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.comments ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.comments li {
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.comments button {
+	display: flex;
+	box-sizing: border-box;
+	inline-size: 100%;
+	flex-direction: column;
+	padding: 11px 16px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+	text-align: start;
+	cursor: pointer;
+}
+
+.comments button[aria-pressed="true"] {
+	background: color-mix(in oklab, var(--semantic-color-background-fill-primary) 12%, transparent);
+}
+
+.comments button:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+
+.comments small,
+.last {
+	color: var(--semantic-color-text-secondary);
+	font-size: 14px;
+}
+
+.foot {
+	display: flex;
+	flex: none;
+	gap: 10px;
+	padding: 10px 16px 14px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.foot > * {
+	flex: 1;
+}
+
+.foot > * + * {
+	flex: 1.4;
+}
+
+.toggle[aria-pressed="true"] {
+	background: color-mix(in oklab, var(--semantic-color-background-fill-primary) 20%, transparent);
+}

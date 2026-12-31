@@ -8,6 +8,7 @@ import {
 	BACKGROUND_CONTEXT as context,
 	Person,
 	type SessionId,
+	SIGN_IN_STORAGE,
 	sessionOf,
 	type WorkspaceId,
 	withTicks,
@@ -15,6 +16,7 @@ import {
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	callAnswer,
@@ -22,14 +24,17 @@ import {
 	type OpenedPage,
 	openPage,
 	owner,
+	Browser as PageBrowser,
 	PHONE,
 	Place,
+	person,
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 	targetPath,
 	testModelProvider,
 	type Viewport,
 } from "@earendil-works/pi-roam/v1/testing";
+import { BASES, isPlugin } from "../plugins/guide/src/catalog.ts";
 
 export const WINDOW: Viewport = { width: 1200, height: 800, phone: false };
 export { PHONE };
@@ -63,7 +68,7 @@ export interface Home {
 /** The folder of plugin `name`, as a source for a test server. */
 export const pluginFolder = (name: string): string => fileURLToPath(new URL(`../plugins/${name}/`, import.meta.url));
 
-/** A page of Ana's Pi with `plugin` (and `more` plugin folders), closed when the test ends. */
+/** A page of Ana's Pi with `plugin`, what it stands on and `more` plugin folders, closed when the test ends. */
 export async function stage(
 	t: TestContext,
 	plugin: string,
@@ -71,7 +76,8 @@ export async function stage(
 ): Promise<Stage> {
 	// Roam's test places plugin has the same folder name as Places.
 	const places = plugin === "places" || more.includes(pluginFolder("places")) ? [] : [TEST_PLACES];
-	const plugins = [pluginFolder(plugin), ...more, ...places, TEST_MODEL_PROVIDER];
+	const bases = (isPlugin(plugin) ? (BASES[plugin] ?? []) : []).map(pluginFolder);
+	const plugins = [...bases, pluginFolder(plugin), ...more, ...places, TEST_MODEL_PROVIDER];
 
 	const page = await openPage(
 		{ plugins, as: async (...on) => ({ ...(await owner(...on)), name: "Ana" }), viewport },
@@ -200,6 +206,40 @@ export async function homeWith(
 		open: async (session) => page.open(targetPath([pi, home, session], { kind: "workspace", workspace: session })),
 	};
 }
+
+/** Someone else, with the open session in a browser of their own. */
+export async function enter(
+	at: Stage,
+	{ home }: Home,
+	name: string,
+	role: "participant" | "viewer",
+	view: Viewport,
+): Promise<Browser> {
+	const { server, origin } = at.page;
+	const who = await person(server, { name, in: [home], role }, context);
+
+	const { token } = await server.host.root(
+		async (ctx) =>
+			(await ctx.get(SignIns, {})).issue(
+				{ person: who.person, name, provider: "test", subject: who.person, label: "shots", kind: "browser" },
+				ctx,
+			),
+		context,
+	);
+
+	const path = await at.browser.evaluate<string>("location.pathname");
+	const browser = await PageBrowser.start();
+	await browser.open(`${origin}/_pi-roam/signed-in`);
+	await browser.size(view);
+	await browser.evaluate(`localStorage.setItem(${JSON.stringify(SIGN_IN_STORAGE)}, ${JSON.stringify(token)})`);
+	await browser.open(`${origin}${path}`);
+
+	return browser;
+}
+
+/** The visible button that reads `label`, as a script finds it. */
+export const button = (label: string): string =>
+	`[...document.querySelectorAll("button")].find((e) => e.checkVisibility() && e.innerText.trim() === ${JSON.stringify(label)})`;
 
 /** A model for sessions in `workspace` that gives `answers` in turn. */
 export async function modelIn(

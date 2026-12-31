@@ -4,9 +4,10 @@ import * as roam from "@earendil-works/pi-roam/v1/web";
 import { type ComponentType, type CSSProperties, createElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import type { Drawing } from "../artifacts/drawing.tsx";
+import { unknownValues } from "../artifacts/dress.ts";
 import { ROAM } from "../contract.ts";
-import type { Drawn, Stage } from "./drawn.ts";
-import { unknownValues } from "./dress.ts";
+import type { Stage } from "./drawn.ts";
 import type { RoamKit } from "./roam-kit.ts";
 import { roamStyles } from "./roam-styles.ts";
 
@@ -41,7 +42,7 @@ async function loadKit(): Promise<RoamKit> {
 	return kit;
 }
 
-export async function drawnOnRoam(html: string, stage: Stage, title: string): Promise<Drawn> {
+export async function drawnOnRoam(html: string, stage: Stage, title: string): Promise<Drawing> {
 	const [{ pages, attributes }, styles] = await Promise.all([loadKit(), roamStyles()]);
 	const faults = new Set<string>();
 	const source = new DOMParser().parseFromString(html, "text/html");
@@ -58,6 +59,7 @@ export async function drawnOnRoam(html: string, stage: Stage, title: string): Pr
 
 	for (const spot of drawn) {
 		if (spot instanceof HTMLElement && spot.dataset["spot"] !== undefined) {
+			spot.dataset["piece"] = "spot";
 			putAt(page, spot, spot.dataset["spot"], faults);
 		}
 	}
@@ -66,12 +68,13 @@ export async function drawnOnRoam(html: string, stage: Stage, title: string): Pr
 
 	const slot = page.getElementById(SLOT);
 	slot?.setAttribute("data-stage", stage);
+	slot?.setAttribute("data-piece", "own");
 	slot?.append(...own);
 	page.body.append(...scriptsOf(source));
 
 	return {
 		html: page.documentElement.outerHTML,
-		head: `${styles}\n${PAGE_STYLE}\n${stylesOf(source)}`,
+		css: `${styles}\n${PAGE_STYLE}\n${stylesOf(source)}`,
 		scheme: stage === "sessionDark" ? "dark" : "light",
 		faults: [...faults, ...unknownValues(html, styles)],
 	};

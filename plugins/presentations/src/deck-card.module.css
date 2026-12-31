@@ -1,0 +1,65 @@
+.card {
+	display: flex;
+	overflow: hidden;
+	box-sizing: border-box;
+	max-inline-size: 580px;
+	flex-direction: column;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 4px;
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.slides {
+	display: block;
+	inline-size: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+
+.slides[hidden] {
+	display: none;
+}
+
+.slides:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: -2px;
+}
+
+.row {
+	display: flex;
+	gap: 10px;
+	padding: 10px 10px 0;
+}
+
+.foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	padding: 14px 16px;
+}
+
+.words {
+	display: flex;
+	flex: 1;
+	min-inline-size: 180px;
+	flex-direction: column;
+	overflow-wrap: anywhere;
+}
+
+.words strong {
+	font-size: 18px;
+}
+
+.words span {
+	color: var(--semantic-color-text-secondary);
+}
+
+.ways {
+	display: flex;
+	gap: 10px;
+}

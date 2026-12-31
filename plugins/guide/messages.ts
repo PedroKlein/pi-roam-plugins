@@ -51,6 +51,10 @@ export const messages = guidePlugin.messages({
 		browserSetup: "Each session gets a browser of its own, which you can watch.",
 		mockupsSetup:
 			"Agents can draw without agent-browser. With it, they also see what they drew and check the page they built.",
+		presentationsSetup:
+			"Agents can make slides without agent-browser. With it, they also see them, and fix what doesn’t fit.",
+		explainersSetup:
+			"Agents can explain without agent-browser. With it, they also see their pages, and fix what doesn’t fit.",
 		gatewaySetup: "When one provider hits its limit, the next one goes on.",
 		placesSetup: "Each kind of work gets a place, with its own instructions, repos and memory.",
 		awaySetup: "Your Mac tells you when an agent waits, and stays awake while one works.",
@@ -80,6 +84,12 @@ export const messages = guidePlugin.messages({
 		mockupsUse: "Ask for a mockup",
 		mockupsUseText:
 			"Name the screen, or say what you want to do on it. It opens by itself, and you comment on any part.",
+		presentationsUse: "Ask for a presentation",
+		presentationsUseText:
+			"Say what it is about, who listens and how long you have. It opens by itself, and you comment on any part.",
+		explainersUse: "Ask how something works",
+		explainersUseText:
+			"Say what you want to understand, and that you want to see it. It opens by itself, and you ask on any part for more.",
 		placesUse: "Make your places",
 		placesUseText: "An agent can make them with you, below. By hand: New in the sidebar, then Profile.",
 		awayUse: "Allow its notifications",
@@ -104,6 +114,7 @@ export const messages = guidePlugin.messages({
 		tryIt: "Try it",
 		tryNote: "In a practice session, with a scripted agent",
 		changeRules: "Change its rules",
+		addedWithIt: "Guide adds it with this one.",
 		whatItNeeds: "What it needs",
 		goodFor: "Good for",
 		whatItWont: "What it won’t do",
@@ -296,6 +307,38 @@ export const messages = guidePlugin.messages({
 		mockupsLimit:
 			"The agent sees its screens, and checks a built page, only where agent-browser is installed. The check compares looks, not what the page does.",
 		mockupsAlt: "A mockup in the large view, with three options for a screen and the chat beside it",
+		presentationsName: "Presentations",
+		presentationsWhy: "Slides you make by talking. Point at what to change, then present them from the same page.",
+		presentationsHead: "You know what to say. The slides take the evening.",
+		presentationsDoes:
+			"The agent makes the slides and writes what you say beside each one. You comment on any part. When you present, others follow in their own Pi Roam, and you see your notes and the next slide.",
+		presentationsGood1: "Ten minutes for people who have to decide",
+		presentationsGood2: "Showing a team what changed, with everyone on the same slide",
+		presentationsGood3: "A PDF to send to those who weren’t there",
+		presentationsLimit:
+			"It doesn’t open or make PowerPoint files. The agent sees its slides only where agent-browser is installed.",
+		presentationsAlt: "Six slides in the large view, with what to say below and the chat beside them",
+		explainersName: "Explainers",
+		explainersWhy: "Ask how something works and get a page to press and look into, instead of a wall of text.",
+		explainersHead: "The answer is right, and four screens long.",
+		explainersDoes:
+			"The agent runs the real thing, records what happens and draws it. You step through it, point at any part and ask, and the answer opens right there. Below each part you see what it was recorded or read from, and whether that changed since.",
+		explainersGood1: "Understanding a system you have to change next week",
+		explainersGood2: "Seeing what really happens, step by step, in a run of your own code",
+		explainersGood3: "Going deeper where you are curious, and nowhere else",
+		explainersLimit:
+			"A recording shows one run, not every case. The agent sees its pages only where agent-browser is installed.",
+		explainersAlt: "An explainer in the large view: lanes that show each save of a task, and the chat beside it",
+		artifactsName: "Artifacts",
+		artifactsWhy: "What Mockups, Presentations and Explainers share: comments, looks and who is here.",
+		artifactsHead: "What an agent draws is worth talking about, part by part.",
+		artifactsDoes:
+			"Mockups, Presentations and Explainers stand on it. You comment on any part and send your comments together. People reply to each other, and a design system is kept once for all of them.",
+		artifactsGood1: "Going through a drawing and sending all you noticed at once",
+		artifactsGood2: "Asking a colleague about one part, in their Inbox",
+		artifactsGood3: "The same colours and parts in your mockups, slides and explanations",
+		artifactsLimit: "It does nothing by itself. Mockups, Presentations and Explainers don’t run without it.",
+		artifactsAlt: "The Comments tab, with three comments ticked to go to Pi together",
 		findingsName: "Findings",
 		findingsWhy: "Agents fix every edge case they can think of. Choose the ones worth the code.",
 		findingsHead: "A review finds nine things. Three of them matter.",
@@ -442,6 +485,16 @@ export const messages = guidePlugin.messages({
 		reposGood3: "Upgrades: the page says when your version moved on",
 		reposLimit: "It is code to read. Agents can’t change it there.",
 		reposAlt: "The repos a project depends on, each with its version and notes",
+		terminalName: "Terminal",
+		terminalWhy: "lazygit, nvim or your dev server opens with one key, in the folder where Pi works.",
+		terminalHead: "Pi changed something, and you leave for a terminal to look.",
+		terminalDoes:
+			"Terminal opens the apps you use in a window over the chat, or beside it, where Pi works. Pi can go on when one ends.",
+		terminalGood1: "Looking at a session’s changes in lazygit or nvim",
+		terminalGood2: "A dev server or tests that run beside the chat",
+		terminalGood3: "A deploy Pi starts, and picks up when it ends",
+		terminalLimit: "The apps must be installed on the machine Pi works on.",
+		terminalAlt: "lazygit in a window over the chat, with the changes Pi made",
 		gatewayName: "Gateway",
 		gatewayWhy: "When one model provider hits its limit, the next one answers and the session goes on.",
 		gatewayHead: "One provider hits its limit, and your work stops.",

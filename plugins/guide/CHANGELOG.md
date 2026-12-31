@@ -14,3 +14,4 @@
 - An agent can explain Gateway and set one up with you, with the right to change only that one.
 - An agent can make places with you, from the repos you have, with the right to add to one new profile only.
 - The place Guide, the tour and the setups open in Guide instead of Coding, with your sessions listed on the left.
+- Presentations, Explainers, Terminal and Artifacts are there too. Adding one of the drawing plugins adds Artifacts first.

@@ -19,10 +19,11 @@ import {
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 } from "@earendil-works/pi-roam/v1/testing";
+import { inMacWindow, isClearOfWindow, noErrors, press, reads, sessionSaying } from "../../../testing/session-page.ts";
+import { STARTERS } from "../../../testing/starters.ts";
 import { howToDraw } from "../src/guide.ts";
-import { STARTERS } from "../src/starters.ts";
-import { noErrors, press, reads, sessionSaying } from "./session-page.ts";
 
+const ARTIFACTS = fileURLToPath(new URL("../../artifacts/", import.meta.url));
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const VIEW = { width: 1440, height: 900, phone: false };
 const LARGE = "[data-large]";
@@ -31,6 +32,9 @@ const EYES_SKIP = BROWSER_SKIP === false && !hasAgentBrowser() ? "agent-browser 
 
 const tool = (path: string, args: object): string =>
 	`await tools.pedroklein__mockups__${path}(${JSON.stringify(args)})`;
+
+const systemTool = (verb: string, args: object): string =>
+	`await tools.pedroklein__artifacts__system__${verb}(${JSON.stringify(args)})`;
 
 const GUIDE_VALUES = howToDraw("roam").match(/--semantic(-\w+)+/gu) ?? [];
 
@@ -41,7 +45,10 @@ let site: Server | undefined;
 
 beforeEach(async () => {
 	if (BROWSER_SKIP === false) {
-		page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport: VIEW }, context);
+		page = await openPage(
+			{ plugins: [ARTIFACTS, ROOT, TEST_MODEL_PROVIDER, TEST_PLACES], as: owner, viewport: VIEW },
+			context,
+		);
 	}
 });
 
@@ -108,6 +115,12 @@ it("carries what people type from screen to screen in Play", { skip: BROWSER_SKI
 	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
 	await press(browser, "Play");
 	await browser.wait(`document.querySelector("[data-player=name] iframe[data-drawn=true]")`);
+	await inMacWindow(browser);
+	await browser.size({ width: 1440, height: 560, phone: false });
+	await browser.settled("[data-player] iframe");
+	assert.ok(await isClearOfWindow(browser, "[data-player] iframe"), "the window's buttons cover the screen");
+	await browser.size(VIEW);
+	await browser.settled("[data-player] iframe");
 
 	const { x, y } = await browser.evaluate<{ readonly x: number; readonly y: number }>(`(() => {
 		const { x, y, width, height } = document.querySelector("[data-player] iframe").getBoundingClientRect();
@@ -224,7 +237,7 @@ it("keeps a look for a whole project, and changes it there", { skip: BROWSER_SKI
 
 	const { browser } = await sessionSaying(opened(), [
 		script(
-			tool("system__make", {
+			systemTool("make", {
 				name: "Trail look",
 				from: "work",
 				rules: [{ kind: "never", text: "Two main buttons." }],

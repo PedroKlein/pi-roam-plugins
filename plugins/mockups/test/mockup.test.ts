@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
+	type EpochMs,
 	idOf,
 	type PiRoamPrincipal,
 	participant,
@@ -29,10 +30,10 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { MentionExpanders } from "@earendil-works/pi-roam/v1/worker/mentions";
-import { CommentsMention, type MockupId, MockupKind, type Style, SystemKind } from "../contract.ts";
-import { dressFor } from "../src/dress.ts";
-import { STARTERS } from "../src/starters.ts";
+import { CommentsMention, Talk } from "../artifacts/contract.ts";
+import { type MockupId, MockupKind } from "../contract.ts";
 
+const ARTIFACTS = fileURLToPath(new URL("../../artifacts/", import.meta.url));
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 /** Pi Roam's own, which reads the mentions of a message to the agent. */
 const MENTIONS = builtInPlugin("mentions");
@@ -45,8 +46,8 @@ let h: TestHarness;
 let owner: PagePerson;
 
 beforeEach(async () => {
-	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
-	h = await testHarness(t, { plugins: [ROOT, MENTIONS] }, context);
+	t = await testServer({ plugins: [ARTIFACTS, ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+	h = await testHarness(t, { plugins: [ARTIFACTS, ROOT, MENTIONS] }, context);
 	owner = await machineOwner(t, context);
 });
 
@@ -59,15 +60,6 @@ afterEach(async () => {
 });
 
 describe("looks", () => {
-	it("leaves the fonts of a screen without a look alone", () => {
-		const kit = { icons: {}, aliases: {}, fonts: { Figtree: "AAAA" } };
-		const html = "<style>body{font-family:Figtree,sans-serif}</style>";
-		const none: Style = { from: { kind: "none" }, name: "", look: null, tuned: [] };
-		const work: Style = { ...none, from: { kind: "starter", starter: "work" }, look: STARTERS.work };
-		assert.doesNotMatch(dressFor(none, html, "light", kit).css, /@font-face/u);
-		assert.match(dressFor(work, html, "light", kit).css, /@font-face/u);
-	});
-
 	it("draws with the session's design system, and changes with it", async () => {
 		await run(system("make", { name: "Trail look", from: "phone" }));
 		await make();
@@ -91,22 +83,6 @@ describe("looks", () => {
 		assert.match(await run(call("look", {})), /--main #0b6b50 \(tried here/u);
 		assert.doesNotMatch(await run(system("read", {})), /#0b6b50 \(tried/u);
 		assert.match(await refused(call("style", { values: [{ name: "mian", value: "red" }] })), /no token "mian"/u);
-	});
-
-	it("lets a Viewer see a design system but not change it", async () => {
-		await run(system("make", { name: "Trail look", from: "work" }));
-		const vera = await person(t, { name: "Vera", in: [h.workspace], role: viewer }, context);
-
-		await (await t.client(vera, context)).root(async (ctx) => {
-			const { list } = await ctx.get(ThingsList, { workspace: h.workspace, kind: SystemKind.name, from: "" });
-			const { rows } = await until(list, (each) => each.rows.length > 0, within("the system's row", ctx));
-			const row = rows[0];
-			const thing = row === undefined ? undefined : idOf(SystemKind, row);
-			assert.ok(thing);
-			const ref = await ctx.get(SystemKind.contract, { workspace: h.workspace, thing });
-			assert.ok(withTicks(ref, "read"));
-			assert.equal(withTicks(ref, "edit"), undefined);
-		}, context);
 	});
 });
 
@@ -156,7 +132,7 @@ describe("drawing", () => {
 		assert.match(api, /mockup__parts\(args:/u);
 
 		assert.match(
-			await run('return await api("pedroklein__mockups__system");'),
+			await run('return await api("pedroklein__artifacts__system");'),
 			/`read\(\{ how: true \}\)` says how/u,
 		);
 
@@ -258,29 +234,28 @@ describe("a round", () => {
 });
 
 describe("comments", () => {
-	it("wait until they are sent, then stay with the agent until it answers", async () => {
+	it("wait until they are sent, and then come with a message, not in the prompt", async () => {
 		await make();
 		await run(screen("map", { option: "B" }));
 		const ana = await participantNamed("Ana");
 
-		await as(ana, async (ref, ctx) => {
-			await ref.comment({ id: "c1", ...on("map"), text: "Say what it costs" }, ctx);
-			await ref.comment({ id: "c2", ...on("map"), text: "And when" }, ctx);
+		await said(ana, async (talk, ctx) => {
+			await talk.comment({ id: "c1", ...on("map"), text: "Say what it costs" }, ctx);
+			await talk.comment({ id: "c2", ...on("map"), text: "And when" }, ctx);
 		});
 
-		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1|what it costs/);
+		const before = await promptAfter();
+		assert.doesNotMatch(before ?? "", /c1|what it costs/);
 		assert.equal((await now(owner)).comments[0]?.heard, false);
 
 		const first = await bring("c1");
 		assert.match(first, /Comment c1 on the part "Book button" of map \(B\):\nAna: Say what it costs/);
 		assert.doesNotMatch(first, /And when/);
-		assert.match((await promptAfter()) ?? "", /- comment c1 on the part "Book button" of map \(B\)/);
-		assert.doesNotMatch((await promptAfter()) ?? "", /comment c2/);
+		assert.equal(await promptAfter(), before);
+		assert.match(await run(call("read", {})), /Comment c1 (?!.*not sent).*\nComment c2 .*not sent to you yet/);
 		await run(call("reply", { comment: "c1", text: "Done." }));
-		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1/);
 
-		await as(ana, async (ref, ctx) => ref.reply({ comment: "c1", text: "With the euro sign" }, ctx));
-		assert.doesNotMatch((await promptAfter()) ?? "", /comment c1/);
+		await said(ana, async (talk, ctx) => talk.reply({ comment: "c1", text: "With the euro sign" }, ctx));
 		const both = await bring("c1", "c2", "gone");
 		assert.match(both, /Ana: Say what it costs\nyou: Done\.\nAna: With the euro sign\nComment c2 .*\nAna: And when$/);
 		assert.match(await bring("c1", "c2"), /^Nothing new/);
@@ -289,9 +264,9 @@ describe("comments", () => {
 	it("keep unsent words unsent when the agent answers earlier ones", async () => {
 		await make();
 		await run(screen("map"));
-		await as(owner, async (ref, ctx) => ref.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx));
+		await said(owner, async (talk, ctx) => talk.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx));
 		await bring("c1");
-		await as(owner, async (ref, ctx) => ref.reply({ comment: "c1", text: "And bold" }, ctx));
+		await said(owner, async (talk, ctx) => talk.reply({ comment: "c1", text: "And bold" }, ctx));
 		await run(call("reply", { comment: "c1", text: "Bigger now." }));
 		assert.equal((await now(owner)).comments[0]?.heard, false);
 		assert.match(await bring("c1"), /And bold/);
@@ -302,19 +277,19 @@ describe("comments", () => {
 		await run(screen("map"));
 		const long = "word ".repeat(700);
 
-		await as(owner, async (ref, ctx) => {
-			await ref.comment({ id: "c1", ...on("map"), text: `Start ${long}` }, ctx);
+		await said(owner, async (talk, ctx) => {
+			await talk.comment({ id: "c1", ...on("map"), text: `Start ${long}` }, ctx);
 
 			for (let each = 2; each <= 200; each += 1) {
-				await ref.reply({ comment: "c1", text: `Message ${String(each)} ${long}` }, ctx);
+				await talk.reply({ comment: "c1", text: `Message ${String(each)} ${long}` }, ctx);
 			}
 
-			await assert.rejects(ref.reply({ comment: "c1", text: "One more" }, ctx), /full: it holds 200 messages/);
+			await assert.rejects(talk.reply({ comment: "c1", text: "One more" }, ctx), /full: it holds 200 messages/);
 
-			const some = await withTicks(ref, "read")?.thread({ comment: "c1", last: 10 }, ctx);
+			const some = await withTicks(talk, "read")?.thread({ comment: "c1", last: 10 }, ctx);
 			assert.deepEqual([some?.earlier, some?.last.length], [189, 10]);
 			assert.match(some?.last.at(-1)?.text ?? "", /^Message 200 /);
-			const all = await withTicks(ref, "read")?.thread({ comment: "c1", last: 200 }, ctx);
+			const all = await withTicks(talk, "read")?.thread({ comment: "c1", last: 200 }, ctx);
 			assert.ok(JSON.stringify(all).length < 300_000);
 			assert.ok((all?.earlier ?? 0) > 100);
 		});
@@ -333,15 +308,93 @@ describe("comments", () => {
 		await make();
 		await run(screen("map"));
 
-		await as(owner, async (ref, ctx) => {
-			await ref.comment({ id: "c1", ...on("map"), text: "Hm" }, ctx);
-
-			return ref.pick({ page: "p", section: "s", screen: "map" }, ctx);
+		await said(owner, async (talk, ctx) => {
+			await talk.comment({ id: "c1", ...on("map"), text: "Hm" }, ctx);
 		});
+
+		await as(owner, async (ref, ctx) => ref.pick({ page: "p", section: "s", screen: "map" }, ctx));
 
 		await run(call("remove", { screen: "map" }));
 		const { comments, picks, screens } = await now(owner);
 		assert.deepEqual([comments, picks, screens], [[], [], []]);
+	});
+
+	it("come again once their words were changed", async () => {
+		await make();
+		await run(screen("map"));
+
+		await said(owner, async (talk, ctx) => {
+			await talk.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx);
+			await talk.reply({ comment: "c1", text: "And bold" }, ctx);
+		});
+
+		await bring("c1");
+		const { first, last } = await threadOf("c1");
+		assert.ok(last.at > first.at);
+		await said(owner, async (talk, ctx) => talk.change({ comment: "c1", at: first.at, text: "Smaller" }, ctx));
+		const [line] = (await now(owner)).comments;
+		assert.deepEqual([line?.first.text, line?.last.text, line?.heard], ["Smaller", "And bold", false]);
+		assert.ok(line?.edited);
+		assert.match(await bring("c1"), / \(edited\): Smaller\n[^\n(]*: And bold$/);
+	});
+
+	it("are changed only by who wrote them, and removed by them or who may change the mockup", async () => {
+		await make();
+		await run(screen("map"));
+		const [ana, ben] = await Promise.all([participantNamed("Ana"), participantNamed("Ben")]);
+		await said(ana, async (talk, ctx) => talk.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx));
+		await said(ben, async (talk, ctx) => talk.reply({ comment: "c1", text: "No" }, ctx));
+		const { first, last } = await threadOf("c1");
+		const start = { comment: "c1", at: first.at };
+		const reply = { comment: "c1", at: last.at };
+		const onlyOwn = /Only who wrote this/;
+
+		await assert.rejects(
+			said(owner, async (talk, ctx) => talk.change({ ...start, text: "Hm" }, ctx)),
+			onlyOwn,
+		);
+
+		await assert.rejects(
+			said(ana, async (talk, ctx) => talk.takeBack(reply, ctx)),
+			onlyOwn,
+		);
+
+		await assert.rejects(
+			said(ana, async (talk, ctx) => talk.takeBack(start, ctx)),
+			/Others replied/,
+		);
+
+		await said(ben, async (talk, ctx) => talk.takeBack(reply, ctx));
+
+		await assert.rejects(
+			said(ben, async (talk, ctx) => talk.takeBack(reply, ctx)),
+			/removed meanwhile/,
+		);
+
+		assert.equal((await now(owner)).comments[0]?.count, 1);
+		await said(ana, async (talk, ctx) => talk.takeBack(start, ctx));
+		assert.deepEqual((await now(owner)).comments, []);
+
+		await said(ana, async (talk, ctx) => talk.comment({ id: "c2", ...on("map"), text: "Bigger" }, ctx));
+		await said(ben, async (talk, ctx) => talk.reply({ comment: "c2", text: "No" }, ctx));
+		const again = await threadOf("c2");
+		assert.equal(await removes(ana, "c2", again.first.at), false);
+		assert.equal(await removes(owner, "c2", again.first.at), true);
+		assert.deepEqual((await now(owner)).comments, []);
+	});
+
+	it("are answered again once a reply the agent hasn't heard is removed", async () => {
+		await make();
+		await run(screen("map"));
+		await said(owner, async (talk, ctx) => talk.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx));
+		await bring("c1");
+		await run(call("reply", { comment: "c1", text: "Done." }));
+		await said(owner, async (talk, ctx) => talk.reply({ comment: "c1", text: "Hm" }, ctx));
+		assert.equal((await now(owner)).comments[0]?.heard, false);
+		const { last } = await threadOf("c1");
+		await said(owner, async (talk, ctx) => talk.takeBack({ comment: "c1", at: last.at }, ctx));
+		const [line] = (await now(owner)).comments;
+		assert.deepEqual([line?.last.text, line?.heard], ["Done.", true]);
 	});
 
 	it("of the agent stand on a part that is there", async () => {
@@ -365,21 +418,50 @@ describe("a question to someone in a comment", () => {
 			["Ana"],
 		);
 
-		await as(ana, async (ref, ctx) => ref.reply({ comment: "c1", text: "Two weeks" }, ctx));
+		await said(ana, async (talk, ctx) => talk.reply({ comment: "c1", text: "Two weeks" }, ctx));
 		assert.deepEqual((await now(ana)).comments[0]?.asks, []);
 		assert.deepEqual(await inboxOf(ana), []);
 	});
 
 	it("is taken back by the one who asked", async () => {
 		const { ana } = await asking();
-		await as(owner, async (ref, ctx) => ref.stopWaiting({ comment: "c1" }, ctx));
+		await said(owner, async (talk, ctx) => talk.stopWaiting({ comment: "c1" }, ctx));
 		assert.deepEqual((await now(owner)).comments[0]?.asks, []);
 		assert.deepEqual(await inboxOf(ana), []);
 	});
 
 	it("is over when the comment is resolved", async () => {
 		const { ana } = await asking();
-		await as(owner, async (ref, ctx) => ref.resolve({ comment: "c1", resolved: true }, ctx));
+		await said(owner, async (talk, ctx) => talk.resolve({ comment: "c1", resolved: true }, ctx));
+		assert.deepEqual((await now(owner)).comments[0]?.asks, []);
+		assert.deepEqual(await inboxOf(ana), []);
+	});
+
+	it("is over when the words that ask are removed", async () => {
+		const { ana } = await asking();
+		const { first } = await threadOf("c1");
+		await said(owner, async (talk, ctx) => talk.takeBack({ comment: "c1", at: first.at }, ctx));
+		assert.deepEqual((await now(owner)).comments, []);
+		assert.deepEqual(await inboxOf(ana), []);
+	});
+
+	it("is over when the reply that asks is removed, and stays with another reply gone", async () => {
+		await make();
+		await run(screen("map"));
+		const ana = await participantNamed("Ana");
+		const asks = [{ person: ana.person, name: "Ana" }];
+
+		await said(owner, async (talk, ctx) => {
+			await talk.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx);
+			await talk.reply({ comment: "c1", text: "@Ana how big?", asks }, ctx);
+			await talk.reply({ comment: "c1", text: "And bold" }, ctx);
+		});
+
+		const { last: bold } = await threadOf("c1");
+		await said(owner, async (talk, ctx) => talk.takeBack({ comment: "c1", at: bold.at }, ctx));
+		assert.deepEqual(await inboxOf(ana), ["@Ana how big?"]);
+		const { last: ask } = await threadOf("c1");
+		await said(owner, async (talk, ctx) => talk.takeBack({ comment: "c1", at: ask.at }, ctx));
 		assert.deepEqual((await now(owner)).comments[0]?.asks, []);
 		assert.deepEqual(await inboxOf(ana), []);
 	});
@@ -390,8 +472,8 @@ describe("a question to someone in a comment", () => {
 		const vic = await person(t, { name: "Vic", in: [h.workspace], role: viewer }, context);
 
 		await assert.rejects(
-			as(owner, async (ref, ctx) =>
-				ref.comment({ id: "c1", ...on("map"), text: "@Vic?", asks: [{ person: vic.person, name: "Vic" }] }, ctx),
+			said(owner, async (talk, ctx) =>
+				talk.comment({ id: "c1", ...on("map"), text: "@Vic?", asks: [{ person: vic.person, name: "Vic" }] }, ctx),
 			),
 		);
 
@@ -452,7 +534,7 @@ describe("several people", () => {
 type Asked = Record<string, unknown>;
 
 function on(id: string) {
-	return { screen: id, part: PART, spot: SPOT };
+	return { on: id, part: PART, spot: SPOT };
 }
 
 function call(tool: string, args: Asked): string {
@@ -460,7 +542,7 @@ function call(tool: string, args: Asked): string {
 }
 
 function system(tool: string, args: Asked): string {
-	return `return await tools.pedroklein__mockups__system__${tool}(${JSON.stringify(args)});`;
+	return `return await tools.pedroklein__artifacts__system__${tool}(${JSON.stringify(args)});`;
 }
 
 function screen(id: string, more: Asked = {}): string {
@@ -518,7 +600,7 @@ async function bring(...comments: string[]): Promise<string> {
 		const expander = (await h.host.registry(MentionExpanders, ctx)).value.get(CommentsMention.name)?.value;
 		assert.ok(mockup && expander);
 		const budget = { bytes: 50_000, lines: 2000, images: 1 };
-		const subject = { workspace: h.workspace, mockup, comments };
+		const subject = { workspace: h.workspace, artifact: mockup, kind: MockupKind.name, comments };
 		const at = {} as Parameters<typeof expander.worker.expand>[1];
 		const read = await expander.worker.expand(subject, at, budget, ctx);
 		assert.equal(read.kind, "expanded");
@@ -534,8 +616,8 @@ async function asking(): Promise<{ readonly ana: PagePerson; readonly ask: strin
 	const ana = await participantNamed("Ana");
 	const ask = "@Ana how long do we keep it?";
 
-	await as(owner, async (ref, ctx) =>
-		ref.comment({ id: "c1", ...on("map"), text: ask, asks: [{ person: ana.person, name: "Ana" }] }, ctx),
+	await said(owner, async (talk, ctx) =>
+		talk.comment({ id: "c1", ...on("map"), text: ask, asks: [{ person: ana.person, name: "Ana" }] }, ctx),
 	);
 
 	return { ana, ask };
@@ -549,14 +631,22 @@ async function inboxOf(who: PagePerson): Promise<string[]> {
 	}, context);
 }
 
-async function mockupAs(ctx: Ctx<PiRoamPrincipal>) {
+async function mockupIn(ctx: Ctx<PiRoamPrincipal>): Promise<MockupId> {
 	const { list } = await ctx.get(ThingsList, { workspace: h.workspace, kind: MockupKind.name, from: "" });
 	const { rows } = await until(list, (each) => each.rows.length > 0, within("the mockup's row", ctx));
 	const row = rows.at(-1);
 	const thing: MockupId | undefined = row === undefined ? undefined : idOf(MockupKind, row);
 	assert.ok(thing);
 
-	return ctx.get(MockupKind.contract, { workspace: h.workspace, thing });
+	return thing;
+}
+
+async function mockupAs(ctx: Ctx<PiRoamPrincipal>) {
+	return ctx.get(MockupKind.contract, { workspace: h.workspace, thing: await mockupIn(ctx) });
+}
+
+async function talkAs(ctx: Ctx<PiRoamPrincipal>) {
+	return ctx.get(Talk, { workspace: h.workspace, artifact: await mockupIn(ctx) });
 }
 
 type Joined = NonNullable<ReturnType<typeof joinOf>>;
@@ -574,17 +664,52 @@ async function as<T>(who: PagePerson, act: (ref: Joined, ctx: Ctx<PiRoamPrincipa
 	}, context);
 }
 
+type Talking = NonNullable<ReturnType<typeof talkingOf>>;
+
+function talkingOf(talk: Awaited<ReturnType<typeof talkAs>>) {
+	return withTicks(talk, "join");
+}
+
+/** What `who` says on the mockup. */
+async function said<T>(who: PagePerson, act: (talk: Talking, ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> {
+	return (await t.client(who, context)).root(async (ctx) => {
+		const talk = talkingOf(await talkAs(ctx));
+		assert.ok(talk);
+
+		return act(talk, ctx);
+	}, context);
+}
+
+/** How a thread begins and ends. */
+async function threadOf(id: string) {
+	const line = (await now(owner)).comments.find((each) => each.id === id);
+	assert.ok(line);
+
+	return line;
+}
+
+/** Whether `who` may remove what others said, and did. */
+async function removes(who: PagePerson, comment: string, at: EpochMs): Promise<boolean> {
+	return (await t.client(who, context)).root(async (ctx) => {
+		const talk = withTicks(await talkAs(ctx), "edit");
+		await talk?.remove({ comment, at }, ctx);
+
+		return talk !== undefined;
+	}, context);
+}
+
 async function now(who: PagePerson) {
 	return (await t.client(who, context)).root(async (ctx) => {
 		const ref = withTicks(await mockupAs(ctx), "read");
-		assert.ok(ref);
+		const talk = withTicks(await talkAs(ctx), "read");
+		assert.ok(ref && talk);
 
 		return {
 			round: ref.round.value,
 			pages: ref.pages.value,
 			screens: ref.screens.value,
 			notes: ref.notes.value,
-			comments: ref.comments.value,
+			comments: talk.comments.value,
 			picks: ref.picks.value,
 		};
 	}, context);

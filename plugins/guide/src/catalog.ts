@@ -6,6 +6,9 @@ export const PluginId = oneOf(
 	"ask",
 	"plan",
 	"mockups",
+	"presentations",
+	"explainers",
+	"artifacts",
 	"findings",
 	"tree",
 	"annotate",
@@ -20,6 +23,7 @@ export const PluginId = oneOf(
 	"pets",
 	"places",
 	"repos",
+	"terminal",
 	"gateway",
 	"titles",
 	"oidc",
@@ -30,12 +34,26 @@ export const PluginId = oneOf(
 export type PluginId = Static<typeof PluginId>;
 
 export const GROUPS = [
-	{ group: "decide", plugins: ["ask", "plan", "mockups", "findings", "tree", "annotate", "adhd"] },
+	{
+		group: "decide",
+		plugins: [
+			"ask",
+			"plan",
+			"mockups",
+			"presentations",
+			"explainers",
+			"artifacts",
+			"findings",
+			"tree",
+			"annotate",
+			"adhd",
+		],
+	},
 	{
 		group: "work",
 		plugins: ["guard", "sandboxes", "coordinator", "routines", "web", "browser", "away", "pets"],
 	},
-	{ group: "own", plugins: ["places", "repos", "gateway", "titles", "oidc", "themes"] },
+	{ group: "own", plugins: ["places", "repos", "terminal", "gateway", "titles", "oidc", "themes"] },
 ] as const satisfies readonly { readonly group: string; readonly plugins: readonly PluginId[] }[];
 
 export const PLUGINS: readonly PluginId[] = GROUPS.flatMap(({ plugins }) => plugins);
@@ -52,6 +70,8 @@ export type Need = Static<typeof Need>;
 export const NEEDS: Readonly<Partial<Record<PluginId, readonly Need[]>>> = {
 	sandboxes: ["docker"],
 	mockups: ["agentBrowser"],
+	presentations: ["agentBrowser"],
+	explainers: ["agentBrowser"],
 	browser: ["agentBrowser"],
 	away: ["mac", "swift"],
 	themes: ["themesCli"],
@@ -60,12 +80,21 @@ export const NEEDS: Readonly<Partial<Record<PluginId, readonly Need[]>>> = {
 	oidc: ["oidcLibrary"],
 };
 
+/** The plugins that don't run without another one of these. */
+export const BASES: Readonly<Partial<Record<PluginId, readonly PluginId[]>>> = {
+	mockups: ["artifacts"],
+	presentations: ["artifacts"],
+	explainers: ["artifacts"],
+};
+
 /** The plugins that need something of the person before they are of use, as Guide lists them. */
 export const SETUPS = [
 	"sandboxes",
 	"web",
 	"browser",
 	"mockups",
+	"presentations",
+	"explainers",
 	"gateway",
 	"places",
 	"away",
@@ -89,6 +118,9 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 	ask: "ask/form",
 	plan: "plan/plan",
 	mockups: "mockups/large",
+	presentations: "presentations/large",
+	explainers: "explainers/large",
+	artifacts: "mockups/comments",
 	findings: "findings/findings",
 	tree: "tree/tree",
 	annotate: "annotate/notes",
@@ -103,6 +135,7 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 	pets: "pets/ask",
 	places: "places/workstream",
 	repos: "repos/page",
+	terminal: "terminal/window",
 	gateway: "guide/setup",
 	titles: "titles/title",
 	oidc: "oidc/sign-in",

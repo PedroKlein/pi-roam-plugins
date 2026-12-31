@@ -1,0 +1,29 @@
+.frame {
+	position: absolute;
+	inline-size: 100%;
+	block-size: 100%;
+	border: 0;
+	inset: 0;
+	pointer-events: none;
+}
+
+.frame[data-pressed] {
+	pointer-events: auto;
+}
+
+/* Safari and the Mac app give the wheel to what scrolls inside a frame, even to one that takes no pointer. */
+.cover {
+	position: absolute;
+	inset: 0;
+	pointer-events: auto;
+}
+
+.broken {
+	display: grid;
+	block-size: 100%;
+	margin: 0;
+	place-items: center;
+	color: #5a5a5a;
+	font: var(--semantic-typography-ui-primary);
+	font-size: calc(15px * var(--u, 1));
+}
