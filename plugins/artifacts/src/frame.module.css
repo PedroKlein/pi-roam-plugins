@@ -11,6 +11,13 @@
 	pointer-events: auto;
 }
 
+/* Safari and the Mac app give the wheel to what scrolls inside a frame, even to one that takes no pointer. */
+.cover {
+	position: absolute;
+	inset: 0;
+	pointer-events: auto;
+}
+
 .broken {
 	display: grid;
 	block-size: 100%;

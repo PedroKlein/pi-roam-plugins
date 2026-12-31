@@ -18,6 +18,7 @@
 	gap: 0;
 	padding: 0;
 	border-radius: 4px;
+	outline: none;
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-primary);

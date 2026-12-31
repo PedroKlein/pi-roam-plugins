@@ -45,11 +45,9 @@ export interface PlacedSection {
 }
 
 /** A page laid out: `unit` is what the distances, texts and notes grow with. */
-export interface Placed {
+export interface Placed extends Rect {
 	readonly unit: number;
 	readonly sections: readonly PlacedSection[];
-	readonly w: number;
-	readonly h: number;
 }
 
 /**
@@ -105,7 +103,14 @@ export function stack(
 		y = Math.max(line, tall === 0 ? 0 : noteTop + tall) + BETWEEN * unit;
 	}
 
-	return { unit, sections, w: Math.max(0, columns * step - (GAP / 2) * unit), h: Math.max(0, y - BETWEEN * unit) };
+	return {
+		unit,
+		sections,
+		x: 0,
+		y: 0,
+		w: Math.max(0, columns * step - (GAP / 2) * unit),
+		h: Math.max(0, y - BETWEEN * unit),
+	};
 }
 
 /** Lays a page out, one row for each section; `sizeOf` says how large a screen shows. */
@@ -158,12 +163,33 @@ export function layOut(
 		y = top + h + BETWEEN * unit;
 	}
 
-	return {
-		unit,
-		sections,
-		w: Math.max(0, ...sections.map(({ w, column }) => (column.h > 0 ? column.x + column.w : w))),
-		h: Math.max(0, y - BETWEEN * unit),
-	};
+	const moved = sections.flatMap((section) =>
+		section.moved.flatMap(({ text, spot }) =>
+			spot === undefined
+				? []
+				: [
+						{
+							x: section.x + spot.x * unit,
+							y: section.y + spot.y * unit,
+							w: NOTE_WIDTH * unit,
+							h: noteHeight(text) * unit,
+						},
+					],
+		),
+	);
+
+	const left = Math.min(0, ...moved.map(({ x }) => x));
+	const top = Math.min(0, ...moved.map((note) => note.y));
+
+	const right = Math.max(
+		0,
+		...sections.map(({ w, column }) => (column.h > 0 ? column.x + column.w : w)),
+		...moved.map(({ x, w }) => x + w),
+	);
+
+	const foot = Math.max(0, y - BETWEEN * unit, ...moved.map((note) => note.y + note.h));
+
+	return { unit, sections, x: left, y: top, w: right - left, h: foot - top };
 }
 
 /** The screen at a point of the canvas. */
