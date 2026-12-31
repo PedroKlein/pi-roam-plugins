@@ -2,15 +2,19 @@
 // themselves once.
 import { Button } from "@earendil-works/elanor-react";
 import { bool, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { CallSplitIcon, plugin, useMessages, usePageSlot } from "@earendil-works/pi-roam/v1/web";
+import { CallSplitIcon, plugin, useMessages, usePageSlot, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { type ComposerButtonProps, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ReactNode, useEffect } from "react";
+import type { Thread } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { coordinatorPlugin } from "../plugin.ts";
 import styles from "./coordinator.module.css";
 import { useDesk } from "./threads.ts";
 import { ThreadsPane } from "./threads-pane.tsx";
 import { useWaiting } from "./waiting.ts";
+
+const INFO = ["info"] as const;
+const CHILDREN = ["children"] as const;
 
 const Opened = plugin(coordinatorPlugin.name).pageSlot("opened", {
 	initial: false,
@@ -53,8 +57,23 @@ function InSession({ session }: { readonly session: SessionId }): ReactNode {
 				side.open(ThreadsPane);
 			}}
 		>
-			{t("threads")} <span className={styles["quiet"]}>{threads.length}</span>
+			{t("threads")} <Count session={session} threads={threads} />
 			{asking === 0 ? null : <span className={styles["needsYou"]} />}
 		</Button>
 	);
+}
+
+/** How many threads there are; the archived ones don't count. */
+function Count({ session, threads }: { readonly session: SessionId; readonly threads: readonly Thread[] }): ReactNode {
+	const own = useWorkspace(session as string as WorkspaceId, INFO);
+	const parent = own.kind === "ready" ? own.held.data.info.parent : undefined;
+	const place = useWorkspace(parent ?? undefined, CHILDREN);
+
+	if (place.kind !== "ready") {
+		return null;
+	}
+
+	const here = new Set<string>(place.held.data.children.rows.map(({ workspace }) => workspace));
+
+	return <span className={styles["quiet"]}>{threads.filter((thread) => here.has(thread.session)).length}</span>;
 }

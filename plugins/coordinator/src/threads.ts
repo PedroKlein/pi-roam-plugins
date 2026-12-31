@@ -7,8 +7,9 @@ import { useMemo } from "react";
 import { Desk, Desks, type Thread } from "../contract.ts";
 import { useWaiting } from "./waiting.ts";
 
-/** The groups in the order they show; `others` don't report. */
-export const GROUPS = ["waiting", "waitingOther", "working", "done", "others"] as const;
+/** The groups in the order they show: `attention` asks this person something, failed or was stopped; `others` don't
+ * report. */
+export const GROUPS = ["attention", "waitingOther", "working", "done", "others"] as const;
 
 export type Group = (typeof GROUPS)[number];
 
@@ -98,18 +99,29 @@ export function useThreads(place: WorkspaceId, threads: readonly Thread[]): Thre
 	}, [here, coordinators, threads, waiting]);
 }
 
-function groupOf({ thread, requests, mark }: ThreadRow): Group {
+function groupOf({ thread, requests, mark, status }: ThreadRow): Group {
 	if (thread === undefined) {
 		return "others";
 	}
 
 	if (requests.length > 0) {
-		return "waiting";
+		return "attention";
 	}
 
 	if (mark === "working") {
 		return "working";
 	}
 
+	if (endOf(status) !== undefined) {
+		return "attention";
+	}
+
 	return thread.asking ? "waitingOther" : "done";
+}
+
+/** How the last run ended, where that wasn't with an answer. */
+export function endOf({ summary }: RowStatus): "failed" | "stopped" | undefined {
+	const run = summary?.["run"];
+
+	return run === "failed" || run === "stopped" ? run : undefined;
 }

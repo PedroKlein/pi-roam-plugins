@@ -5,6 +5,7 @@ import {
 	BACKGROUND_CONTEXT as context,
 	type SessionId,
 	type ThingId,
+	Workspace,
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
@@ -13,7 +14,7 @@ import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/ser
 import { SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
 import { callAnswer, targetPath } from "@earendil-works/pi-roam/v1/testing";
 import { liveModel } from "../plugins/coordinator/test/live-model.ts";
-import { addDesk, answersWith, chat, start } from "../plugins/coordinator/test/world.ts";
+import { addDesk, answersWith, as, chat, manage, start } from "../plugins/coordinator/test/world.ts";
 import { Workstream } from "../plugins/places/contract.ts";
 import { folderNamed, homeWith, modelIn, PHONE, pluginFolder, type Stage, script, stage, WINDOW } from "./stage.ts";
 
@@ -75,7 +76,7 @@ async function atWork(t: TestContext) {
 	const world = { server: page.server, owner: page.as, place };
 	await chat(world, "Try the new date picker");
 	const session = await chat(world, "Coordinator");
-	await addDesk(page.server, page.as, session);
+	const desk = await addDesk(page.server, page.as, session);
 
 	const begin = (name: string, repo: string, branch: string): string =>
 		`await ${start({ name, task: name, repo, branch })};`;
@@ -93,8 +94,20 @@ async function atWork(t: TestContext) {
 		"The order page asks you one thing: should customers see the reason for a refund?",
 	]);
 
+	for (const name of ["Store what was refunded", "Refund reasons in Portuguese"]) {
+		const finished = await chat(world, name);
+		await manage({ ...world, session, desk }, page.as, async (held, ctx) => held.follow({ session: finished }, ctx));
+
+		await as(world, page.as, async (ctx) =>
+			withTicks(await ctx.get(Workspace, { workspace: place }), "move")?.archiveWorkspace(
+				{ workspace: finished, archived: true },
+				ctx,
+			),
+		);
+	}
+
 	await openAt(at, place, session);
-	await at.reads("No threads yet");
+	await at.reads("Archived");
 	const said = at.say(SAID, "The order page asks you one thing");
 
 	for (const [index, model] of later.entries()) {

@@ -28,6 +28,24 @@
 	margin-block-end: 4px;
 }
 
+.foldHead {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.foldHead h3 {
+	margin: 0;
+	font: var(--semantic-typography-ui-primary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.failed {
+	color: var(--semantic-color-icon-negative);
+}
+
 .toggle {
 	display: flex;
 	align-items: center;

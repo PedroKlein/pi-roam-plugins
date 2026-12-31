@@ -7,8 +7,15 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, it } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, sessionOf, Workspace } from "@earendil-works/pi-roam/v1";
+import {
+	BACKGROUND_CONTEXT as context,
+	type SessionId,
+	sessionOf,
+	Workspace,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { callAnswer, person, testHarness } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
@@ -21,6 +28,7 @@ import {
 	chat,
 	endWorld,
 	manage,
+	must,
 	newWorld,
 	PLUGINS,
 	say,
@@ -189,6 +197,101 @@ it("follows a person's own session once they let it report, from then on", async
 	assert.match(talk, /Thread "Mine" .*\n<report>\nAfter\./);
 	assert.match(talk, /: Two\.\n/);
 	await assert.rejects(manage(world, world.owner, async (desk, ctx) => desk.follow({ session: world.session }, ctx)));
+});
+
+/** An answer that runs `code`, which has the coordinator's threads as `threads`. */
+const withThreads = (code: string): string =>
+	callAnswer("codemode", { code: `const threads = await tools.list_threads({});\n${code}` });
+
+const ARCHIVE = "tools.archive_threads({ sessions: threads.map((each) => each.session) })";
+
+const setArchived = async (world: World, session: SessionId, archived: boolean): Promise<unknown> =>
+	as(world, world.owner, async (ctx) => {
+		const move = withTicks(await ctx.get(Workspace, { workspace: world.place }), "move");
+
+		return must(move).archiveWorkspace({ workspace: session, archived }, ctx);
+	});
+
+it("archives a finished thread, and brings it back with more work for it, also after a restart", async () => {
+	const world = await started(
+		["First.", "Second."],
+		[
+			script(start(task("T"))),
+			"Started.",
+			"Heard one.",
+			withThreads(
+				`return [await ${ARCHIVE}, await tools.list_threads({}), await tools.list_threads({ archived: true })];`,
+			),
+			"Put away.",
+			callAnswer("codemode", {
+				code: `const [{ session }] = await tools.list_threads({ archived: true });
+return await tools.tell_thread({ session, message: "One more thing." });`,
+			}),
+			"Told it.",
+			"Heard two.",
+		],
+	);
+
+	await say(world, world.session, "Go.");
+	await talkWith(world, world.session, "Heard one.");
+	const thread = await sessionCalled(world, "T");
+	await say(world, world.session, "It's fine.");
+	const away = await talkWith(world, world.session, "Put away.");
+	assert.match(away, /"names":\s*\[\s*"T"\s*\]/);
+	assert.match(away, /"task":\s*"Do T\."/);
+	assert.doesNotMatch(away, /"state"/);
+	await assert.rejects(as(world, world.owner, async (ctx) => ctx.get(Workspace, { workspace: thread })));
+	world.server = await world.server.restart(context);
+	await say(world, world.session, "One more thing.");
+	const talk = await talkWith(world, world.session, "Heard two.");
+	assert.match(talk, /"broughtBack":\s*true/);
+	assert.equal(count(talk, "<report>\nSecond."), 1);
+	assert.match(await talkWith(world, thread, "Second."), /First\.\n.*One more thing\./);
+	assert.deepEqual(world.server.errors, []);
+});
+
+it("hears a thread that a person brought back after a restart", async () => {
+	const world = await started(
+		["First.", "Second."],
+		[script(start(task("T"))), "Started.", "Heard one.", "Heard two."],
+	);
+
+	await say(world, world.session, "Go.");
+	await talkWith(world, world.session, "Heard one.");
+	const thread = await sessionCalled(world, "T");
+	await setArchived(world, thread, true);
+
+	world.server = await world.server.restart(context);
+	await setTimeout(1000);
+	await setArchived(world, thread, false);
+	await say(world, thread, "More.");
+
+	assert.match(await talkWith(world, world.session, "Heard two."), /<report>\nSecond\./);
+	assert.deepEqual(world.server.errors, []);
+});
+
+it("doesn't archive a thread that works, and doesn't bring one back without its folder", async () => {
+	const folder = await mkdtemp(join(tmpdir(), "northwind-"));
+
+	const world = await started(
+		[callAnswer("bash", { command: "sleep 3" }), "Done."],
+		[
+			script(start({ ...task("T"), folder })),
+			withThreads(`return await ${ARCHIVE}.then(() => "ok", (e) => "NO " + e);`),
+			"Tried.",
+			withThreads(`await ${ARCHIVE};`),
+			callAnswer("codemode", {
+				code: `const [{ session }] = await tools.list_threads({ archived: true });
+return await tools.tell_thread({ session, message: "More." }).then(() => "ok", (e) => "NO " + e);`,
+			}),
+			"Tried again.",
+		],
+	);
+
+	await say(world, world.session, "Go.");
+	assert.match(await talkWith(world, world.session, "Tried."), /NO .*"T" works now/);
+	await rm(folder, { recursive: true });
+	assert.match(await talkWith(world, world.session, "Tried again."), /NO .*its folder \S+ is gone/);
 });
 
 it("keeps a private coordinator's threads private", async () => {

@@ -315,10 +315,10 @@ export const answerFirst = async (w: World, answer: unknown): Promise<JsonValue>
 
 /** What a person does with the coordinator from its page. */
 export const manage = async <T>(
-	w: World,
+	w: Pick<World, "server" | "session" | "desk">,
 	who: PagePerson,
 	work: (desk: NonNullable<Awaited<ReturnType<typeof managed>>>, ctx: Client) => Promise<T>,
 ): Promise<T> => as(w, who, async (ctx) => work(must(await managed(w, ctx)), ctx));
 
-const managed = async ({ session, desk }: World, ctx: Client) =>
+const managed = async ({ session, desk }: Pick<World, "session" | "desk">, ctx: Client) =>
 	withTicks(await ctx.get(Desk.contract, { workspace: session as string as WorkspaceId, thing: desk }), "manage");

@@ -15,6 +15,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import {
 	BROWSER_SKIP,
+	callAnswer,
 	DESKTOP,
 	type OpenedPage,
 	openPage,
@@ -102,7 +103,7 @@ it("shows its threads beside the chat, and takes the answer to a question there"
 	await browser.wait(shows("No threads yet"));
 	await browser.type(FIELD, "Customers should see their refund in the order page.");
 	await browser.click('button[aria-label="Send"]');
-	await browser.wait(`${inGroup("waiting", "[data-asked]")}?.innerText.includes("Also the reason")`);
+	await browser.wait(`${inGroup("attention", "[data-asked]")}?.innerText.includes("Also the reason")`);
 	await browser.wait(`${inGroup("others", "button")}?.innerText === "Let it report"`);
 	await browser.wait(shows("The thread asks you one thing"));
 	await shot("asked");
@@ -119,10 +120,72 @@ it("shows its threads beside the chat, and takes the answer to a question there"
 	await browser.wait(`document.querySelector('${DONE}')?.ariaExpanded === "false"`);
 	assert.equal(await browser.evaluate(`${inGroup("done", "[data-thread]")} === null`), true);
 	await shot("done-folded");
+	await browser.evaluate(`${button("Archive all")}.click()`);
+	await browser.wait(`${inGroup("archived", "[aria-expanded]")}?.innerText.includes("2")`);
+	assert.equal(await browser.evaluate(`document.querySelector('${DONE}')`), null);
+	await browser.click("[data-group=archived] [aria-expanded]");
+	await browser.wait(`document.querySelectorAll("[data-archived]").length === 2`);
+	await shot("archived");
+	await browser.evaluate(`${button("Bring back")}.click()`);
+	await browser.wait(`document.querySelectorAll("[data-archived]").length === 1`);
 	await browser.click(DONE);
-	await browser.wait(`document.querySelectorAll("[data-group=done] [data-thread]").length === 2`);
+	await browser.wait(`document.querySelectorAll("[data-group=done] [data-thread]").length === 1`);
 	noErrors();
 });
+
+it(
+	"shows a stopped thread on top, and says when one is archived and brought back",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		const { browser } = page;
+		const script30 = callAnswer("bash", { command: "sleep 30" });
+		const other = await newProject(page.server, page.as, [script30, "It refunds now."], "Refunds");
+		({ place } = other);
+		const world = { server: page.server, owner: page.as, place };
+		const session = await chat(world, "Coordinator");
+		await addDesk(page.server, page.as, session);
+
+		const on = (archived: boolean, call: string): string =>
+			callAnswer("codemode", {
+				code: `const [{ session }] = await tools.list_threads({ archived: ${String(archived)} }); await tools.${call};`,
+			});
+
+		await answersWith(world, session, [
+			script(start({ name: "Refund endpoint", task: "Add an endpoint for refunds." })),
+			"I started it.",
+			on(false, "stop_thread({ session })"),
+			"Stopping.",
+			"It was stopped.",
+			on(false, "archive_threads({ sessions: [session] })"),
+			"Put away.",
+			on(true, 'tell_thread({ session, message: "Go on." })'),
+			"It goes on.",
+			"It is done.",
+		]);
+
+		const tell = async (text: string, until: string): Promise<void> => {
+			await browser.type(FIELD, text);
+			await browser.click('button[aria-label="Send"]');
+			await browser.wait(shows(until));
+		};
+
+		await page.open(await pathTo(session));
+		await browser.wait(shows("No threads yet"));
+		await tell("Refunds, please.", "I started it.");
+		await tell("Stop it.", "It was stopped.");
+		await browser.wait(`${inGroup("attention", "[data-thread]")}?.innerText.includes("Stopped.")`);
+		await shot("attention");
+		await tell("Put it away.", "Put away.");
+		await browser.wait(shows("Archived the thread Refund endpoint"));
+		await browser.wait(`${inGroup("archived", "[aria-expanded]")} !== null`);
+		await tell("Go on after all.", "It is done.");
+		await browser.wait(shows("Brought back the thread Refund endpoint"));
+		await browser.wait(`${inGroup("done", "[data-thread]")} !== null`);
+		await shot("brought-back");
+		noErrors();
+		await rm(other.folder, { recursive: true, force: true });
+	},
+);
 
 it("sends a message to another coordinator as the person changed it", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = page;
@@ -189,6 +252,9 @@ it("is a Workstream's own, made by the first message to it", { skip: BROWSER_SKI
 });
 
 const DONE = "[data-group=done] [aria-expanded]";
+
+const button = (label: string): string =>
+	`[...document.querySelectorAll("[data-threads] button")].find((b) => b.innerText === ${JSON.stringify(label)})`;
 
 const sendTo = (label: string): string =>
 	`[...document.querySelectorAll("[data-send-to] button")].find((b) => b.innerText === ${JSON.stringify(label)})`;
