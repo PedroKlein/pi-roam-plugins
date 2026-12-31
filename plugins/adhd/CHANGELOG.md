@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.2]
+
+- What opens beside the chat during a focus, such as **Read what changed**, keeps its tabs, with the × to close it and
+  the + to open another.
+
 ## [0.4.1]
 
 - A session that never answers no longer leaves the notes at "Writing down where you were…", nor holds up those of the

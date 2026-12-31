@@ -45,7 +45,7 @@
 
 /* A lone chat needs no tabs, and on a desktop nothing else at the top either. */
 .on:root [data-coding-strip]:has([data-coding-strip-views]:empty),
-.on:root [data-pane-tabs][data-pane-solo],
+.on:root [data-pane-tabs][data-pane-solo="transcript"],
 .on:root:has([data-coding-app="desktop"]) [data-title-bar-slot="end"] {
 	visibility: hidden;
 }
