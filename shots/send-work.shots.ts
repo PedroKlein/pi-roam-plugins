@@ -51,11 +51,13 @@ async function desk(t: TestContext, height: number): Promise<Desk> {
 	});
 
 	const { server, as } = at.page;
+
 	await testModelProvider(
 		server,
 		{ workspace: at.pi, by: as, script: [JSON.stringify(UNSURE)], name: "Demo" },
 		context,
 	);
+
 	const known = [];
 
 	for (const { name, about, repo, answer } of PLACES) {
