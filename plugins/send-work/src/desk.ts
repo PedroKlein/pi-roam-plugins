@@ -258,6 +258,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 						tx.deleteWhere(rows, (each) =>
 							and(eq(each.person, person), lt(each.at, epochPlus(row.at, -WEEK_MS))),
 						);
+
 						tx.put(rows, { ...row, options: [] });
 					}
 				}, ctx);
@@ -354,8 +355,10 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 		Desk,
 		(_params, _principal, { person }, self) => {
 			const office = self.get(Office, {});
+			const temporary = self.get(TemporaryStore, {});
 
 			return {
+				home: async (_args, ctx) => (await temporary.home({ person }, ctx)).workspace,
 				sent: self.derive([self.liveQuery(office.rows.of, { person }, { first: SHOWN_MAX })], ([{ rows }]) =>
 					rows
 						.toSorted((a, b) => b.at - a.at)

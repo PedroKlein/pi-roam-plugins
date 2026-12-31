@@ -1,6 +1,7 @@
 // Where a piece of work belongs: from a repo it names, or from what a model says of it.
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { Found, Option, Reason } from "../contract.ts";
+import { repoName } from "./words.ts";
 
 const ABOUT_MAX = 600;
 const WHY_MAX = 120;
@@ -46,8 +47,8 @@ export function named(text: string, places: readonly Place[]): readonly Option[]
 
 	return places.flatMap((place) =>
 		place.repos
-			.filter((repo) => /[-_.\d]/.test(nameOf(repo)) && isIn(nameOf(repo).toLowerCase(), said))
-			.map((repo) => optionOf(place, repo, { kind: "named", name: nameOf(repo) })),
+			.filter((repo) => /[-_.\d]/.test(repoName(repo)) && isIn(repoName(repo).toLowerCase(), said))
+			.map((repo) => optionOf(place, repo, { kind: "named", name: repoName(repo) })),
 	);
 }
 
@@ -66,8 +67,6 @@ export function optionOf({ workspace, name, path }: Place, repo: string, reason:
 	return { to: { kind: "place", workspace, repo }, name, path, reason };
 }
 
-export const nameOf = (repo: string): string => repo.slice(repo.lastIndexOf("/") + 1);
-
 function pick(at: unknown, repo: unknown, why: unknown, places: readonly Place[]): Option | undefined {
 	const place = typeof at === "number" ? places[at - 1] : undefined;
 
@@ -76,7 +75,7 @@ function pick(at: unknown, repo: unknown, why: unknown, places: readonly Place[]
 	}
 
 	const wanted = typeof repo === "string" ? repo : "";
-	const known = place.repos.find((each) => each === wanted) ?? place.repos.find((each) => nameOf(each) === wanted);
+	const known = place.repos.find((each) => each === wanted) ?? place.repos.find((each) => repoName(each) === wanted);
 	const words = typeof why === "string" ? why.slice(0, WHY_MAX) : "";
 
 	return optionOf(place, known ?? "", { kind: "words", words });

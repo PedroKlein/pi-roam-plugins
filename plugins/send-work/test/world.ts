@@ -25,9 +25,12 @@ import { AgentKind, SessionControl, SessionWorkspace } from "@earendil-works/pi-
 import {
 	ids,
 	owner as machineOwner,
+	type OpenedPage,
+	openPage,
 	type PagePerson,
 	type TestServer,
 	testServer,
+	type Viewport,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { BackendKind } from "../../../testing/gateway-backend/contract.ts";
@@ -43,10 +46,19 @@ export const PLUGINS = [
 
 type Client = Ctx<PiRoamPrincipal>;
 
+interface Options {
+	/** Folders of other plugins. */
+	readonly more?: readonly string[];
+	/** Opens a browser. */
+	readonly viewport?: Viewport;
+}
+
 export interface World {
 	server: TestServer;
+	readonly page: OpenedPage | undefined;
 	readonly owner: PagePerson;
 	readonly folder: string;
+	readonly pi: WorkspaceId;
 	readonly setup: WorkspaceId;
 	readonly shop: WorkspaceId;
 	/** What the model says when it is asked where work belongs, from what it was asked. */
@@ -61,7 +73,7 @@ export interface World {
 
 const REPOS = { tools: "github.com/ada/my-tools", site: "github.com/northwind/storefront" } as const;
 
-export async function newWorld(more: readonly string[] = []): Promise<World> {
+export async function newWorld({ more = [], viewport }: Options = {}): Promise<World> {
 	const folder = await mkdtemp(join(tmpdir(), "send-work-"));
 	const notes = join(folder, "notes.json");
 	process.env["PLACE_NOTES"] = notes;
@@ -85,25 +97,29 @@ export async function newWorld(more: readonly string[] = []): Promise<World> {
 	await once(model, "listening");
 	const baseUrl = `http://127.0.0.1:${String((model.address() as AddressInfo).port)}`;
 
-	const server = await testServer({ plugins: [...PLUGINS, ...more], bases: "installed" }, context);
-	const owner = await machineOwner(server, context);
+	const plugins = [...PLUGINS, ...more];
+
+	const page = viewport === undefined ? undefined : await openPage({ plugins, as: machineOwner, viewport }, context);
+
+	const server = page?.server ?? (await testServer({ plugins, bases: "installed" }, context));
+	const owner = page?.as ?? (await machineOwner(server, context));
 	const by = { kind: "person", person: owner.person } as const;
 
-	const [setup, shop] = await server.host.root(async (ctx) => {
+	const [pi, setup, shop] = await server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
-		const pi = await things.pi({}, ctx);
+		const root = await things.pi({}, ctx);
 		const input = { baseUrl, key: "test", models: [ids.model("faux-1")] };
-		await makeThing(things, BackendKind, { workspace: pi, name: "Test", input, by }, ctx);
+		await makeThing(things, BackendKind, { workspace: root, name: "Test", input, by }, ctx);
 		const made: WorkspaceId[] = [];
 
 		for (const name of ["My setup", "Shop"]) {
 			const at = join(folder, name);
 			await mkdir(at);
-			const place = { workspace: pi, name, input: { folder: ids.folder(at) }, by };
+			const place = { workspace: root, name, input: { folder: ids.folder(at) }, by };
 			made.push((await makeWorkspace(things, Project, place, ctx)).workspace);
 		}
 
-		return [must(made[0]), must(made[1])];
+		return [root, must(made[0]), must(made[1])];
 	}, context);
 
 	await mkdir(join(folder, "my-tools"));
@@ -118,8 +134,10 @@ export async function newWorld(more: readonly string[] = []): Promise<World> {
 
 	const world: World = {
 		server,
+		page,
 		owner,
 		folder,
+		pi,
 		setup,
 		shop,
 		finds: () => ({ place: 0 }),
@@ -139,7 +157,7 @@ export async function newWorld(more: readonly string[] = []): Promise<World> {
 			}
 		},
 		close: async () => {
-			await world.server.close(context);
+			await (page ?? world.server).close(context);
 			model.closeAllConnections();
 			model.close();
 			await rm(folder, { recursive: true, force: true });

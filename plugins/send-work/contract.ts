@@ -87,6 +87,8 @@ export const Desk = sendWorkPlugin.remote("desk", {
 	admission: obj({ person: PersonId }),
 	state: { sent: arr(Sent) },
 	methods: {
+		/** The person's `Temporary`, made the first time: its page is where they send work. */
+		home: method(obj({}), WorkspaceId),
 		/** Everywhere the person may send work: places with their repos, then open sessions, the last used first. */
 		places: method(obj({}), arr(Option)),
 		find: method(obj({ text: Text }), Found),
@@ -105,6 +107,8 @@ export const Sessions = sendWorkPlugin.selection("sessions", {
 	depth: "everything",
 	sort: [{ by: "touchedAt", dir: "desc" }],
 });
+
+export const SendView = sendWorkPlugin.view("send");
 
 /** A person's place for sessions that are deleted, and for the one that finds places. */
 export const Temporary = sendWorkPlugin.workspace("temporary", {
