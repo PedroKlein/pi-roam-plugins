@@ -252,7 +252,7 @@ export const MockupKind = mockupsPlugin.thing("mockup", {
 				"leaveCard",
 				"hear",
 			],
-			atLeast: editor,
+			atLeast: { people: editor, agents: participant },
 		},
 	},
 });

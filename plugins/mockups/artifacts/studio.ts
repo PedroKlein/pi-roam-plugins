@@ -107,6 +107,20 @@ export function studioFrom(studio: Studio | undefined): Studio {
 	return studio;
 }
 
+/** What an artifact is drawn with, for whoever may see it. */
+export async function styleOf(
+	at: { readonly workspace: WorkspaceId; readonly artifact: ThingId },
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<Style> {
+	const look = withTicks(await ctx.get(Look, at), "read");
+
+	if (look === undefined) {
+		throw forbidden("You may not see this.");
+	}
+
+	return look.style.value;
+}
+
 /** An artifact's look, for agents who may change it. */
 export async function lookOf(
 	at: { readonly workspace: WorkspaceId; readonly artifact: ThingId },

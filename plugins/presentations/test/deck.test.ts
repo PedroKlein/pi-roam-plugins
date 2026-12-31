@@ -26,6 +26,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { makeAbove, onlyLook } from "../../../testing/above.ts";
 import { Talk } from "../artifacts/contract.ts";
 import { type DeckId, DeckKind, Presenter } from "../contract.ts";
 
@@ -91,6 +92,19 @@ describe("a deck", () => {
 		});
 
 		assert.match(await run(call("read", {})), /Comment c1 on the whole of cover \(not sent to you yet\)/u);
+	});
+});
+
+describe("a deck above the session, as on its workstream", () => {
+	it("is read and changed by the session's agent, or only read", async () => {
+		const deck = await makeAbove(t, h, DeckKind);
+		await run(call("look", {}));
+		await run(slide("cover", { deck }));
+		assert.match(await run(call("read", { deck })), /cover/u);
+		await onlyLook(t, h);
+		assert.match(await run(call("read", { deck })), /cover/u);
+		assert.match(await run(call("source", { slide: "cover", deck })), /<h1>cover/u);
+		assert.match(await refused(slide("chart", { deck })), /but not edit it/u);
 	});
 });
 

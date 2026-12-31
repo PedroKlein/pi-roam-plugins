@@ -7,3 +7,4 @@
 - Recordings of real runs, which the parts draw from.
 - Below each part: what was recorded or read for it, and a warning when that changed.
 - Comments, threads, mentions, design systems and looks as in Mockups and Presentations.
+- The agent of a session in a workstream or project reads and changes the explainers that live there, without asking for more access. People still need to be Editors there to change them by hand.

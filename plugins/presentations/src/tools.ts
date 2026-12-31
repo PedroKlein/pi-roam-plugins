@@ -38,10 +38,11 @@ import {
 	STYLE_ARGS,
 	type Studio,
 	studioFrom,
+	styleOf,
 	Wrong,
 	wantedLook,
 } from "../artifacts/studio.ts";
-import { commentsText, newestOf, type RunOf, talkAbout, threadText } from "../artifacts/worker.ts";
+import { commentsText, newestOf, type RunOf, talkAbout } from "../artifacts/worker.ts";
 import { DeckId, DeckKind, Minutes, SLIDE, type Slide, SlideDraft, SlideId, Title } from "../contract.ts";
 import { GOOD_SLIDES } from "./good-slides.ts";
 import { HOW_TO } from "./guide.ts";
@@ -57,10 +58,14 @@ const SMALLEST = 16;
 const Long = opt(described(Minutes, "How many minutes the talk takes to give, with what is said."));
 
 type ToolApi = Pick<Parameters<CodeModeTool["execute"]>[1], "env" | "conversationId">;
-type Edit = Awaited<ReturnType<typeof open>>;
+type Read = Awaited<ReturnType<typeof openToRead>>;
 
 async function open(deck: DeckId, ctx: Ctx<PiRoamPrincipal>) {
 	return getThingWith(DeckKind, deck, "edit", ctx);
+}
+
+async function openToRead(deck: DeckId, ctx: Ctx<PiRoamPrincipal>) {
+	return getThingWith(DeckKind, deck, "read", ctx);
 }
 
 export function deckTools(
@@ -68,16 +73,21 @@ export function deckTools(
 	runOf: RunOf,
 	studioOf: () => Studio | undefined,
 ): readonly CodeModeTool[] {
-	const on = async <T>(
-		deck: DeckId | undefined,
-		act: (ref: Edit, ctx: Ctx<PiRoamPrincipal>, id: DeckId) => Promise<T>,
-		context: Context,
-	): Promise<T> =>
-		chord(async (ctx) => {
-			const id = deck ?? (await newestOf(DeckKind, here.info.value.workspace, ctx));
+	const opening =
+		<Ref>(openIt: (deck: DeckId, ctx: Ctx<PiRoamPrincipal>) => Promise<Ref>) =>
+		async <T>(
+			deck: DeckId | undefined,
+			act: (ref: Ref, ctx: Ctx<PiRoamPrincipal>, id: DeckId) => Promise<T>,
+			context: Context,
+		): Promise<T> =>
+			chord(async (ctx) => {
+				const id = deck ?? (await newestOf(DeckKind, here.info.value.workspace, ctx));
 
-			return act(await open(id, ctx), ctx, id);
-		}, context);
+				return act(await openIt(id, ctx), ctx, id);
+			}, context);
+
+	const on = opening(open);
+	const reading = opening(openToRead);
 
 	const talkOf = async (deck: DeckId, ctx: Ctx<PiRoamPrincipal>) => {
 		const talk = await talkAbout({ workspace: here.info.value.workspace, artifact: deck }, ctx);
@@ -92,15 +102,18 @@ export function deckTools(
 	const lookAt = async (deck: DeckId, ctx: Ctx<PiRoamPrincipal>) =>
 		lookOf({ workspace: here.info.value.workspace, artifact: deck }, ctx);
 
+	const styleAt = async (deck: DeckId, ctx: Ctx<PiRoamPrincipal>) =>
+		styleOf({ workspace: here.info.value.workspace, artifact: deck }, ctx);
+
 	const studio = (): Studio => studioFrom(studioOf());
 
 	const drawn = async (deck: DeckId | undefined, slide: string, isOther: boolean, context: Context) =>
-		on(
+		reading(
 			deck,
 			async (ref, ctx, id) => {
 				const { html } = await ref.source({ slide }, ctx);
 
-				return studio().draw(asSlide(html), (await lookAt(id, ctx)).style.value, isOther);
+				return studio().draw(asSlide(html), await styleAt(id, ctx), isOther);
 			},
 			context,
 		);
@@ -247,7 +260,7 @@ export function deckTools(
 			structuredOutputSchema: str(),
 			execute: async ({ deck, slide, ...asked }, { conversationId }, context) =>
 				answered(
-					await on(
+					await reading(
 						deck,
 						async (_ref, ctx, id) => {
 							const finished = (slide ?? []).map((each) => `<!-- ${each} -->\n${GOOD_SLIDES[each]}`);
@@ -259,8 +272,8 @@ export function deckTools(
 								return finished.join("\n\n");
 							}
 
-							const { style } = await lookAt(id, ctx);
-							const brief = studio().brief(withoutScreens(style.value), isAll ? {} : asked);
+							const style = await styleAt(id, ctx);
+							const brief = studio().brief(withoutScreens(style), isAll ? {} : asked);
 
 							return [...(isAll ? [HOW_TO] : []), brief, ...finished].join("\n\n");
 						},
@@ -347,16 +360,15 @@ export function deckTools(
 				deck: Which,
 			}),
 			structuredOutputSchema: str(),
-			execute: async ({ deck, comment, last = 30 }, _api, context) =>
+			execute: async ({ deck, ...asked }, _api, context) =>
 				answered(
-					await on(
+					await reading(
 						deck,
 						async (ref, ctx, id) => {
-							const talk = await talkOf(id, ctx);
+							const at = { workspace: here.info.value.workspace, artifact: id, kind: DeckKind.name };
+							const said = await commentsText(at, asked, ctx);
 
-							return comment === undefined
-								? [outline(ref), ...commentsText(talk.comments.value)].join("\n")
-								: threadText(DeckKind.name, comment, await talk.thread({ comment, last }, ctx));
+							return (asked.comment === undefined ? [outline(ref), ...said] : said).join("\n");
 						},
 						context,
 					),
@@ -368,7 +380,7 @@ export function deckTools(
 			parameters: obj({ slide: SlideId, version: opt(int({ min: 1 })), deck: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ deck, ...asked }, _api, context) =>
-				answered(await on(deck, async (ref, ctx) => (await ref.source(asked, ctx)).html, context)),
+				answered(await reading(deck, async (ref, ctx) => (await ref.source(asked, ctx)).html, context)),
 		}),
 		defineTool({
 			name: "reply",
@@ -477,7 +489,7 @@ function tooSmall(parts: readonly ReadPart[]): string[] {
 			];
 }
 
-function outline(ref: Edit): string {
+function outline(ref: Read): string {
 	const slides: readonly Slide[] = ref.slides.value;
 	const minutes = ref.minutes.value;
 

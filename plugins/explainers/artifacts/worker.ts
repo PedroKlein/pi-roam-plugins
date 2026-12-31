@@ -47,7 +47,7 @@ export function runsOf(harness: () => OpenHarness | undefined): RunOf {
 		(await harness()?.durable.snapshot(LiveDoc, conversation, context))?.run?.inputs.join();
 }
 
-/** The artifact a tool means when none is given: the newest of its kind there. */
+/** The artifact a tool means when none is given: the newest of its kind there, or else from above. */
 export async function newestOf<K extends AnyKind>(
 	Kind: K,
 	workspace: WorkspaceId,
@@ -55,7 +55,7 @@ export async function newestOf<K extends AnyKind>(
 ): Promise<IdOf<K>> {
 	const { list } = await ctx.get(ThingsList, { workspace, kind: Kind.name, from: "" });
 	const { rows } = await until(list, () => true, ctx);
-	const row = rows.at(-1);
+	const row = rows.findLast(({ from }) => from === null || from === workspace) ?? rows.at(-1);
 	const id = row === undefined ? undefined : idOf(Kind, row);
 
 	if (id === undefined) {
@@ -94,13 +94,32 @@ export function answeringText(kind: string): string {
 	);
 }
 
-/** Every comment in a line, for an outline of the artifact. */
-export function commentsText(comments: readonly Line[]): string[] {
-	return comments.map(
-		({ id, on, part, first, count, resolved, heard }) =>
-			`Comment ${id} on ${part.name || "the whole"} of ${on}${resolved ? " (resolved)" : ""}` +
-			`${heard || resolved ? "" : " (not sent to you yet)"}: ${first.by.name}: ${first.text}` +
-			(count === 1 ? "" : ` (${String(count - 1)} replies)`),
+/** Every comment in a line, or `comment`'s thread with its `last` words. */
+export async function commentsText(
+	{
+		workspace,
+		artifact,
+		kind,
+	}: { readonly workspace: WorkspaceId; readonly artifact: ThingId; readonly kind: string },
+	{ comment, last = 30 }: { readonly comment?: string | undefined; readonly last?: number | undefined },
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<string[]> {
+	const talk = withTicks(await ctx.get(Talk, { workspace, artifact }), "read");
+
+	if (talk === undefined) {
+		return [];
+	}
+
+	return comment === undefined
+		? talk.comments.value.map(lineText)
+		: [threadText(kind, comment, await talk.thread({ comment, last }, ctx))];
+}
+
+function lineText({ id, on, part, first, count, resolved, heard }: Line): string {
+	return (
+		`Comment ${id} on ${part.name || "the whole"} of ${on}${resolved ? " (resolved)" : ""}` +
+		`${heard || resolved ? "" : " (not sent to you yet)"}: ${first.by.name}: ${first.text}` +
+		(count === 1 ? "" : ` (${String(count - 1)} replies)`)
 	);
 }
 

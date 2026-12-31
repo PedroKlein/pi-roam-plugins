@@ -30,6 +30,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { MentionExpanders } from "@earendil-works/pi-roam/v1/worker/mentions";
+import { makeAbove, onlyLook } from "../../../testing/above.ts";
 import { CommentsMention, Talk } from "../artifacts/contract.ts";
 import { type MockupId, MockupKind } from "../contract.ts";
 
@@ -478,6 +479,47 @@ describe("a question to someone in a comment", () => {
 		);
 
 		assert.deepEqual((await now(owner)).comments, []);
+	});
+});
+
+describe("a mockup above the session, as on its workstream", () => {
+	it("is read, drawn on and answered by the session's agent", async () => {
+		const mockup = await makeAbove(t, h, MockupKind);
+		await run(call("look", {}));
+		await run(screen("map", { mockup }));
+		await run(call("screen", { screen: "map", edits: [{ old: "One", new: "Two" }], mockup }));
+		await run(call("note", { screen: "map", text: "Search is left out.", mockup }));
+		await run(call("style", { style: "phone", mockup }));
+		assert.match(await run(call("source", { screen: "map", mockup })), /Two/u);
+		assert.match(await run(call("read", { mockup })), /map: Map.*version 2[\s\S]*Search is left out/u);
+
+		await said(owner, async (talk, ctx) => talk.comment({ id: "c1", ...on("map"), text: "Bigger.", asks: [] }, ctx));
+		assert.match(await bring("c1"), /Bigger\./u);
+		await run(call("reply", { comment: "c1", text: "Made it bigger.", mockup }));
+		assert.match(await run(call("read", { comment: "c1", mockup })), /Bigger\.[\s\S]*you: Made it bigger\./u);
+	});
+
+	it("isn't drawn on by default once the session has its own", async () => {
+		await make();
+		const mockup = await makeAbove(t, h, MockupKind);
+		await run(screen("map"));
+		assert.doesNotMatch(await run(call("read", { mockup })), /map/u);
+		assert.match(await run(call("read", {})), /map/u);
+	});
+
+	it("is only read by agents who may only look", async () => {
+		const mockup = await makeAbove(t, h, MockupKind);
+		await run(call("look", {}));
+		await run(screen("map", { mockup }));
+		await onlyLook(t, h);
+		assert.match(await run(call("read", { mockup })), /map/u);
+		assert.match(await run(call("source", { screen: "map", mockup })), /One/u);
+		assert.match(await refused(screen("map", { mockup, html: "<p>Two</p>" })), /but not edit it/u);
+	});
+
+	it("is still drawn on only by people who are Editors", async () => {
+		await makeAbove(t, h, MockupKind);
+		assert.deepEqual([await gives(await participantNamed("Ana")), await gives(owner)], ["join", "edit"]);
 	});
 });
 
