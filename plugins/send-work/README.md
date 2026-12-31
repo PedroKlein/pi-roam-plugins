@@ -55,7 +55,7 @@ Hold the shortcut to talk, and let go to stop. You read the words before you sen
 1. **You name a repo.** `payments-api` or `github.com/you/payments-api` in the text is enough, and no model is asked. A repo
    whose name is a plain word, such as `website`, doesn't count, as you may mean something else.
 2. **You don't.** A model reads your text, the names of your places and, with [Places](../places/README.md), what each is for
-   and its repos. With a small model that takes 3 to 4 seconds and about 3,300 tokens for a dozen places.
+   and its repos. With a small model that takes 1 to 4 seconds and about 3,300 tokens for a dozen places.
 3. **It isn't sure.** You pick. Nothing is sent before that.
 
 It only looks at places you may start sessions in. Choose the model under **Finds the place with** in your preferences.
@@ -105,5 +105,5 @@ Pi should start on now.
 - Only a page opened on that Mac shows the microphone, as it is the Mac's own that listens. A dictation ends by itself
   after ten minutes.
 - To ask the model, the plugin starts a session called **Finding the place** in Temporary, and deletes it a minute after
-  the last question. Meanwhile it takes about 100 MB of memory.
+  the last question. Meanwhile it takes about 130 MB of memory.
 - What you sent stays in the list for a week.
