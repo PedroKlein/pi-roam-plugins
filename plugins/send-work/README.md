@@ -37,6 +37,8 @@ puts your words back in the box.
 
 **⌥⇧Space** opens the box over whatever you are looking at.
 
+![The box over other apps, with the place it found](images/mac.webp)
+
 | Key | What it does |
 | --- | --- |
 | Enter | Sends it. When it asks, takes the first place. |
