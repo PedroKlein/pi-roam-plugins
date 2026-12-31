@@ -33,7 +33,7 @@ import {
 import type { Page, Screen } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { BesideScreen } from "./beside-screen.tsx";
-import type { Camera } from "./camera.ts";
+import { type Camera, ZOOM_STEP } from "./camera.ts";
 import styles from "./canvas.module.css";
 import { STAGES, type Stage, sizeOn } from "./drawn.ts";
 import { layOut, type Placed, type PlacedScreen, type PlacedSection, screenAt, stack } from "./layout.ts";
@@ -57,7 +57,6 @@ const WHEEL_ZOOM = 300;
 /** How small the distances get, in the window's pixels, before what stands in them no longer fits. */
 const ROOM = { picks: 0.43, names: 0.33, headings: 0.24 } as const;
 const ARROW = 80;
-const KEY_ZOOM = 1.25;
 const SMALL_MARGIN = 24;
 const SMALL_COLUMN = 185;
 /** Wider than a phone or a small tablet: such screens stand below each other in the tab. */
@@ -788,20 +787,7 @@ function listenOn(
 		target instanceof Element &&
 		target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])") !== null;
 
-	// Zoom mode, while ⌘/Ctrl is held or after a tap of it alone, until Esc or another tap:
-	// drag a box to zoom onto it, click to zoom in (Alt: out); the wheel zooms with ⌘/Ctrl as always.
-	let isHeld = false;
-	let isSticky = false;
-	let isTap = false;
 	let box: { readonly from: Point; readonly id: number; readonly drawn: HTMLDivElement } | undefined;
-
-	const shown = (): void => {
-		if (isHeld || isSticky) {
-			element.dataset["zooming"] = "";
-		} else {
-			delete element.dataset["zooming"];
-		}
-	};
 
 	const drawBox = (from: Point, to: Point, drawn: HTMLDivElement): void => {
 		drawn.style.left = `${String(Math.min(from.x, to.x))}px`;
@@ -815,60 +801,29 @@ function listenOn(
 		box = undefined;
 	};
 
-	const isHere = (): boolean => element.matches(":hover") || element.contains(document.activeElement);
-	const isModifier = (event: KeyboardEvent): boolean => event.key === "Meta" || event.key === "Control";
-
-	const zoomKey = (event: KeyboardEvent): void => {
-		if (event.type === "keyup") {
-			if (isModifier(event)) {
-				if (isTap && isHere()) {
-					isSticky = !isSticky;
-				}
-
-				isHeld = false;
-				isTap = false;
-				shown();
-			}
-
-			return;
-		}
-
-		if (isModifier(event)) {
-			if (!event.repeat && !isTyping(event.target) && isHere()) {
-				isHeld = true;
-				isTap = !event.shiftKey && !event.altKey;
-				shown();
-			}
-
-			return;
-		}
-
-		isTap = false;
-
-		if (event.key === "Escape" && (isSticky || box !== undefined)) {
-			event.preventDefault();
-			isSticky = false;
-			dropBox();
-			shown();
-		}
+	const showsZoom = (isOn: boolean): void => {
+		element.toggleAttribute("data-zooming", isOn);
 	};
 
-	const stopZooming = (): void => {
-		isHeld = false;
-		isTap = false;
-		shown();
+	const holds = (event: KeyboardEvent): void => {
+		showsZoom((event.metaKey || event.ctrlKey) && !isTyping(event.target));
+
+		if (event.key === "Escape" && box !== undefined) {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			dropBox();
+		}
 	};
 
 	const menu = (event: MouseEvent): void => {
-		if (event.ctrlKey || isSticky) {
+		if (event.ctrlKey) {
 			event.preventDefault();
 		}
 	};
 
 	const down = (event: globalThis.PointerEvent): void => {
-		if ((event.metaKey || event.ctrlKey || isSticky) && event.button === 0 && !isOwn(event.target)) {
-			isTap = false;
-			event.preventDefault();
+		if ((event.metaKey || event.ctrlKey) && event.button === 0 && pointers.size === 0 && !isOwn(event.target)) {
+			dropBox();
 			element.setPointerCapture(event.pointerId);
 			const drawn = document.createElement("div");
 			drawn.className = styles["zoomBox"] ?? "";
@@ -928,10 +883,9 @@ function listenOn(
 
 	const up = (event: globalThis.PointerEvent): void => {
 		if (box?.id === event.pointerId) {
-			const { from, drawn } = box;
+			const { from } = box;
 			const to = at(event);
-			box = undefined;
-			drawn.remove();
+			dropBox();
 
 			if (event.type === "pointerup") {
 				if (distance(from, to) > DRAGGED) {
@@ -939,7 +893,7 @@ function listenOn(
 					const b = camera.toWorld({ x: Math.max(from.x, to.x), y: Math.max(from.y, to.y) });
 					camera.show({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y });
 				} else {
-					camera.zoom(event.altKey ? 1 / KEY_ZOOM : KEY_ZOOM, to);
+					camera.zoom(event.altKey ? 1 / ZOOM_STEP : ZOOM_STEP, to);
 				}
 
 				on.moved();
@@ -969,7 +923,6 @@ function listenOn(
 		const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
 
 		if (event.ctrlKey || event.metaKey) {
-			isTap = false;
 			camera.zoom(Math.exp((-event.deltaY * lines) / WHEEL_ZOOM), at(event));
 		} else {
 			const isSideways = event.shiftKey && event.deltaX === 0;
@@ -995,8 +948,7 @@ function listenOn(
 
 	const key = (event: KeyboardEvent): void => {
 		if (!isTyping(event.target) && !event.altKey) {
-			// + / = zooms in, - zooms out, 0 shows everything; with or without ⌘/Ctrl, like design tools.
-			const zoom = { "+": KEY_ZOOM, "=": KEY_ZOOM, "-": 1 / KEY_ZOOM, _: 1 / KEY_ZOOM }[event.key];
+			const zoom = { "+": ZOOM_STEP, "=": ZOOM_STEP, "-": 1 / ZOOM_STEP, _: 1 / ZOOM_STEP }[event.key];
 
 			if (zoom !== undefined) {
 				event.preventDefault();
@@ -1008,6 +960,7 @@ function listenOn(
 
 			if (event.key === "0" && !event.shiftKey) {
 				event.preventDefault();
+				on.moved();
 				camera.showAll();
 
 				return;
@@ -1040,15 +993,23 @@ function listenOn(
 	element.addEventListener("gesturestart", pinch, { signal });
 	element.addEventListener("gesturechange", pinch, { signal });
 	element.addEventListener("keydown", key, { signal });
-	window.addEventListener("keydown", zoomKey, { signal });
-	window.addEventListener("keyup", zoomKey, { signal });
-	window.addEventListener("blur", stopZooming, { signal });
+	window.addEventListener("keydown", holds, { signal, capture: true });
+	window.addEventListener("keyup", holds, { signal, capture: true });
+
+	window.addEventListener(
+		"blur",
+		() => {
+			showsZoom(false);
+		},
+		{ signal },
+	);
+
 	element.addEventListener("contextmenu", menu, { signal });
 
 	return () => {
 		undo.abort();
 		dropBox();
-		delete element.dataset["zooming"];
+		showsZoom(false);
 	};
 }
 

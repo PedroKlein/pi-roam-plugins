@@ -35,7 +35,8 @@ changed.
 
 **Make small** puts the mockup in a tab beside the chat. In the large view, drag to move around, or scroll. Hold ⌘ (Ctrl outside
 a Mac) and scroll, or pinch, to zoom. Any edge can be brought to the middle of the view. Press the percentage to see everything
-again. A mockup can have several pages, named at the top, and each stays where you left it. Drag the line beside the chat to
+again. With ⌘ or Ctrl held, drag a box around a part to zoom onto it, or click to zoom in (with Alt, out). Once you have
+clicked on the canvas, **+** and **-** zoom too, and **0** shows everything. A mockup can have several pages, named at the top, and each stays where you left it. Drag the line beside the chat to
 make the chat wider or narrower, or press the arrow keys on it. Double-click the line for the first width. Your browser
 remembers the width for every mockup.
 

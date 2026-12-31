@@ -2,6 +2,9 @@
 import { useState, useSyncExternalStore } from "react";
 import type { Area } from "../artifacts/contract.ts";
 
+/** What one press of a key or button zooms by. */
+export const ZOOM_STEP = 1.25;
+
 const NEAREST = 3;
 const FARTHEST = 0.04;
 /** The room around everything, with the tools at the foot. */
@@ -178,7 +181,7 @@ export function createCamera(): Camera {
 			const { w, h } = size();
 			const k = Math.min(NEAREST, Math.max(FARTHEST, Math.min(w / area.w, h / area.h)));
 			isMoved = true;
-			set({ k, x: w / 2 - (area.x + area.w / 2) * k, y: h / 2 - (area.y + area.h / 2) * k });
+			set(kept({ k, x: w / 2 - (area.x + area.w / 2) * k, y: h / 2 - (area.y + area.h / 2) * k }));
 		},
 		reveal: ({ x, y, w, h }, room) => {
 			const whole = size();
