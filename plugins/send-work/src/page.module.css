@@ -245,6 +245,12 @@
 	inline-size: 100%;
 }
 
+.railKeys {
+	margin-inline-start: auto;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
 @media (width < 640px) {
 	.page {
 		min-block-size: 100%;

@@ -13,6 +13,7 @@ import { DAY_MS, FindsWith, KeptFor, OpensWith, type Shortcut, Speaks } from "..
 import { messages } from "../messages.ts";
 import { useMac } from "./mac-here.ts";
 import styles from "./settings.module.css";
+import { keysOf } from "./words.ts";
 
 const EVERY_PLACE = { under: PI_WORKSPACE, kind: "", containers: true, makes: "", activity: false } as const;
 const LIST = ["list"] as const;
@@ -90,10 +91,7 @@ function Keys({ shortcut, none }: { readonly shortcut: Shortcut | null; readonly
 		return none;
 	}
 
-	const { control, option, shift, command, code } = shortcut;
-	const signs = `${control ? "⌃" : ""}${option ? "⌥" : ""}${shift ? "⇧" : ""}${command ? "⌘" : ""}`;
-
-	return <KeyboardKey>{`${signs} ${code.replace(/^(?:Key|Digit)/, "")}`}</KeyboardKey>;
+	return <KeyboardKey>{keysOf(shortcut)}</KeyboardKey>;
 }
 
 export function LanguageRow(props: PreferenceControlProps): ReactNode {

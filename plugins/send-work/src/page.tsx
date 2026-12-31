@@ -211,7 +211,7 @@ function Standing({
 
 	return (
 		<span className={styles["standing"]} data-standing={session.attention}>
-			<SessionMark reason={reasonOf(session)} status={markOf(session)} />
+			{session.attention === "none" ? null : <SessionMark reason={reasonOf(session)} status={markOf(session)} />}
 			{words[session.attention]}
 		</span>
 	);

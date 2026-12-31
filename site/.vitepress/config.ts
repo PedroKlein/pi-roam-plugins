@@ -50,6 +50,7 @@ const groups = [
 		items: [
 			{ text: "Guard", link: "/guard" },
 			{ text: "Sandboxes", link: "/sandboxes" },
+			{ text: "Send work", link: "/send-work" },
 			{ text: "Coordinator", link: "/coordinator" },
 			{ text: "Routines", link: "/routines" },
 			{ text: "Web", link: "/web" },

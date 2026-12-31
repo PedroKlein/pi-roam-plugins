@@ -1,6 +1,6 @@
 // How places, reasons and times read.
 import type { Messages, Translator } from "@earendil-works/pi-roam/v1";
-import { DAY_MS, type Option, type Reason } from "../contract.ts";
+import { DAY_MS, type Option, type Reason, type Shortcut } from "../contract.ts";
 import type { messages } from "../messages.ts";
 
 export type Words = typeof messages extends Messages<infer N, infer M> ? Translator<N, M> : never;
@@ -48,4 +48,11 @@ export function leftOf(ms: number, t: Words): string {
 	}
 
 	return ms > 2 * DAY_MS ? t("daysLeft", Math.round(ms / DAY_MS)) : t("hoursLeft", Math.round(ms / HOUR_MS));
+}
+
+/** A shortcut as a Mac writes it. */
+export function keysOf({ control, option, shift, command, code }: Shortcut): string {
+	const signs = `${control ? "⌃" : ""}${option ? "⌥" : ""}${shift ? "⇧" : ""}${command ? "⌘" : ""}`;
+
+	return `${signs} ${code.replace(/^(?:Key|Digit)/, "")}`;
 }
