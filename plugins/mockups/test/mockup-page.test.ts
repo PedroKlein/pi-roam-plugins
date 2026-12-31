@@ -228,6 +228,68 @@ it("brings any edge to the middle, and never loses the screens", { skip: BROWSER
 	noErrors(opened(), browser);
 });
 
+it("zooms by keys, and onto a box dragged with Ctrl", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
+	const zoom = async () => Number.parseInt(await browser.evaluate<string>(ZOOM), 10);
+	const first = await zoom();
+	const whole = await inCanvas(browser, "[data-screen]");
+	await browser.evaluate(`document.querySelector("${LARGE} [data-canvas]").focus()`);
+
+	await pressKey(browser, "+", 187);
+	assert.ok(Math.abs((await zoom()) / first - 1.25) < 0.05, "+ doesn't zoom in");
+	await pressKey(browser, "-", 189);
+	await pressKey(browser, "-", 189);
+	assert.ok(Math.abs((await zoom()) / first - 0.8) < 0.05, "- doesn't zoom out");
+	await pressKey(browser, "0", 48);
+	assert.deepEqual(await inCanvas(browser, "[data-screen]"), whole);
+
+	const canvas = await browser.box(`${LARGE} [data-canvas]`);
+	const pay = `${LARGE} [data-screen="pay"]`;
+	const { x, y, width, height } = await browser.box(pay);
+
+	const drag = async (...types: readonly string[]): Promise<void> => {
+		for (const type of types) {
+			const isEnd = type !== "mousePressed";
+
+			await browser.call("Input.dispatchMouseEvent", {
+				type,
+				x: x + (isEnd ? width : 0),
+				y: y + (isEnd ? height : 0),
+				button: "left",
+				buttons: type === "mouseReleased" ? 0 : 1,
+				clickCount: 1,
+				modifiers: 2,
+			});
+		}
+	};
+
+	await drag("mousePressed", "mouseMoved");
+	await pressEscape(browser);
+	await drag("mouseReleased");
+	assert.equal(await zoom(), first, "Escape didn't take the box away");
+	assert.ok(await browser.evaluate<boolean>(`document.querySelector("${LARGE}") !== null`), "Escape closed the view");
+
+	await drag("mousePressed", "mouseMoved", "mouseReleased");
+	const shown = await browser.box(pay);
+
+	assert.ok(
+		Math.abs(Math.max(shown.width / canvas.width, shown.height / canvas.height) - 1) < 0.02,
+		"it doesn't fill it",
+	);
+
+	assert.ok(Math.abs(shown.x + shown.width / 2 - canvas.x - canvas.width / 2) < 2, "it isn't in the middle");
+	assert.ok(await browser.evaluate<boolean>(`document.querySelector("[data-aside]") === null`), "it opened a comment");
+
+	await comment(browser, "pay", { x: 0.5, y: 0.5 }, "2 + 2 - 0");
+	const after = await zoom();
+	await browser.click(`${LARGE} [data-comment]`);
+	await reply(browser, "1 + 0 - 1");
+	assert.equal(await zoom(), after, "typing zoomed");
+	noErrors(opened(), browser);
+});
+
 it("keeps names, picks and headings apart, however small it is drawn", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);

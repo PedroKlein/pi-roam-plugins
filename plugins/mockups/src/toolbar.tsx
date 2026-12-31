@@ -2,12 +2,10 @@ import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 import { Tools } from "../artifacts/web.tsx";
 import { messages } from "../messages.ts";
-import { type Camera, useZoom } from "./camera.ts";
+import { type Camera, useZoom, ZOOM_STEP } from "./camera.ts";
 import type { Tool } from "./canvas.tsx";
 import { CommentIcon, MoveIcon, NoteIcon, PlayIcon } from "./icons.tsx";
 import styles from "./large.module.css";
-
-const STEP = 1.25;
 
 /** What people do on the canvas, at its foot. Who only looks moves and plays. */
 export function Toolbar({
@@ -66,7 +64,7 @@ export function Toolbar({
 			<button
 				aria-label={t("zoomOut")}
 				onClick={() => {
-					camera.zoom(1 / STEP);
+					camera.zoom(1 / ZOOM_STEP);
 				}}
 				type="button"
 			>
@@ -78,7 +76,7 @@ export function Toolbar({
 			<button
 				aria-label={t("zoomIn")}
 				onClick={() => {
-					camera.zoom(STEP);
+					camera.zoom(ZOOM_STEP);
 				}}
 				type="button"
 			>

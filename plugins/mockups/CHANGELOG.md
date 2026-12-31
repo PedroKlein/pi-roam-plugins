@@ -23,3 +23,4 @@
 - A trackpad's pinch in WebKit zooms the canvas as far as the fingers move, not a third of it. The canvas moves with the pointer over any screen.
 - Any edge of a mockup can be brought to the middle, and the canvas stops there instead of leaving the screens far behind. Each page stays where one left it.
 - An open comment stays in the window while the canvas moves. Zoomed out, names, picks and headings no longer cover each other.
+- The canvas zooms from the keyboard: + and - zoom, 0 shows everything. Holding ⌘ or Ctrl, a dragged box zooms onto that part and a click zooms in (with Alt, out).

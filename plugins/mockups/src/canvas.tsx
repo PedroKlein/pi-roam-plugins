@@ -33,7 +33,7 @@ import {
 import type { Page, Screen } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { BesideScreen } from "./beside-screen.tsx";
-import type { Camera } from "./camera.ts";
+import { type Camera, ZOOM_STEP } from "./camera.ts";
 import styles from "./canvas.module.css";
 import { STAGES, type Stage, sizeOn } from "./drawn.ts";
 import { layOut, type Placed, type PlacedScreen, type PlacedSection, screenAt, stack } from "./layout.ts";
@@ -783,7 +783,57 @@ function listenOn(
 	const isOwn = (target: EventTarget | null): boolean =>
 		target instanceof Element && target.closest("button, fieldset, textarea, input, [role=note]") !== null;
 
+	const isTyping = (target: EventTarget | null): boolean =>
+		target instanceof Element &&
+		target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])") !== null;
+
+	let box: { readonly from: Point; readonly id: number; readonly drawn: HTMLDivElement } | undefined;
+
+	const drawBox = (from: Point, to: Point, drawn: HTMLDivElement): void => {
+		drawn.style.left = `${String(Math.min(from.x, to.x))}px`;
+		drawn.style.top = `${String(Math.min(from.y, to.y))}px`;
+		drawn.style.width = `${String(Math.abs(to.x - from.x))}px`;
+		drawn.style.height = `${String(Math.abs(to.y - from.y))}px`;
+	};
+
+	const dropBox = (): void => {
+		box?.drawn.remove();
+		box = undefined;
+	};
+
+	const showsZoom = (isOn: boolean): void => {
+		element.toggleAttribute("data-zooming", isOn);
+	};
+
+	const holds = (event: KeyboardEvent): void => {
+		showsZoom((event.metaKey || event.ctrlKey) && !isTyping(event.target));
+
+		if (event.key === "Escape" && box !== undefined) {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			dropBox();
+		}
+	};
+
+	const menu = (event: MouseEvent): void => {
+		if (event.ctrlKey) {
+			event.preventDefault();
+		}
+	};
+
 	const down = (event: globalThis.PointerEvent): void => {
+		if ((event.metaKey || event.ctrlKey) && event.button === 0 && pointers.size === 0 && !isOwn(event.target)) {
+			dropBox();
+			element.setPointerCapture(event.pointerId);
+			const drawn = document.createElement("div");
+			drawn.className = styles["zoomBox"] ?? "";
+			element.append(drawn);
+			box = { from: at(event), id: event.pointerId, drawn };
+			drawBox(box.from, box.from, drawn);
+
+			return;
+		}
+
 		if (isOwn(event.target) || event.button > 1) {
 			return;
 		}
@@ -795,6 +845,13 @@ function listenOn(
 
 	const move = (event: globalThis.PointerEvent): void => {
 		const now = at(event);
+
+		if (box?.id === event.pointerId) {
+			drawBox(box.from, now, box.drawn);
+
+			return;
+		}
+
 		const before = pointers.get(event.pointerId);
 
 		if (before === undefined) {
@@ -825,6 +882,26 @@ function listenOn(
 	};
 
 	const up = (event: globalThis.PointerEvent): void => {
+		if (box?.id === event.pointerId) {
+			const { from } = box;
+			const to = at(event);
+			dropBox();
+
+			if (event.type === "pointerup") {
+				if (distance(from, to) > DRAGGED) {
+					const a = camera.toWorld({ x: Math.min(from.x, to.x), y: Math.min(from.y, to.y) });
+					const b = camera.toWorld({ x: Math.max(from.x, to.x), y: Math.max(from.y, to.y) });
+					camera.show({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y });
+				} else {
+					camera.zoom(event.altKey ? 1 / ZOOM_STEP : ZOOM_STEP, to);
+				}
+
+				on.moved();
+			}
+
+			return;
+		}
+
 		if (!pointers.delete(event.pointerId) || pointers.size > 0) {
 			return;
 		}
@@ -870,6 +947,26 @@ function listenOn(
 	};
 
 	const key = (event: KeyboardEvent): void => {
+		if (!isTyping(event.target) && !event.altKey) {
+			const zoom = { "+": ZOOM_STEP, "=": ZOOM_STEP, "-": 1 / ZOOM_STEP, _: 1 / ZOOM_STEP }[event.key];
+
+			if (zoom !== undefined) {
+				event.preventDefault();
+				camera.zoom(zoom);
+				on.moved();
+
+				return;
+			}
+
+			if (event.key === "0" && !event.shiftKey) {
+				event.preventDefault();
+				on.moved();
+				camera.showAll();
+
+				return;
+			}
+		}
+
 		const by = { ArrowLeft: [ARROW, 0], ArrowRight: [-ARROW, 0], ArrowUp: [0, ARROW], ArrowDown: [0, -ARROW] }[
 			event.key
 		];
@@ -896,9 +993,23 @@ function listenOn(
 	element.addEventListener("gesturestart", pinch, { signal });
 	element.addEventListener("gesturechange", pinch, { signal });
 	element.addEventListener("keydown", key, { signal });
+	window.addEventListener("keydown", holds, { signal, capture: true });
+	window.addEventListener("keyup", holds, { signal, capture: true });
+
+	window.addEventListener(
+		"blur",
+		() => {
+			showsZoom(false);
+		},
+		{ signal },
+	);
+
+	element.addEventListener("contextmenu", menu, { signal });
 
 	return () => {
 		undo.abort();
+		dropBox();
+		showsZoom(false);
 	};
 }
 
