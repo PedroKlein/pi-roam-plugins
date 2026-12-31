@@ -1,10 +1,16 @@
 // A place's coordinators, and the sessions beside one, by what they need.
-import { type IdOf, type RequestView, type SessionId, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	PI_WORKSPACE,
+	type RequestView,
+	type SessionId,
+	sessionOf,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { type Held, useSelection, useThing, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { markOf, type RowStatus, type SessionStatus } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useMemo } from "react";
-import { Desk, Desks, type Thread } from "../contract.ts";
+import { Desk, type DeskId, Desks, type Thread } from "../contract.ts";
 import { useWaiting } from "./waiting.ts";
 
 /** The groups in the order they show: `attention` asks this person something, failed or was stopped; `others` don't
@@ -36,17 +42,21 @@ export type DeskHeld = Held<typeof Desk.contract, typeof THREADS>;
 
 /** What makes `session` a coordinator; `undefined` for another session, or until it is there. */
 export function useDesk(session: SessionId): DeskHeld | undefined {
-	const workspace = session as string as WorkspaceId;
-	const list = useThings(workspace, DESK);
-	const row = list.kind === "ready" ? list.rows[0] : undefined;
-	const hold = useThing(Desk, workspace, row?.thing as IdOf<typeof Desk> | undefined, THREADS);
+	const hold = useThing(Desk, session as string as WorkspaceId, useDeskId(session), THREADS);
 
 	return hold.kind === "ready" ? hold.held : undefined;
 }
 
-/** The coordinators right in `place`, the oldest first; `undefined` until known. */
-export function useCoordinators(place: WorkspaceId): readonly SessionId[] | undefined {
-	const desks = useSelection(Desks, { workspace: place });
+export function useDeskId(session: SessionId): DeskId | undefined {
+	const list = useThings(session as string as WorkspaceId, DESK);
+
+	return list.kind === "ready" ? (list.rows[0]?.thing as DeskId | undefined) : undefined;
+}
+
+/** The coordinators right in `place`; `undefined` until known. The place's own is the first: the oldest that isn't
+ * Private, else the oldest. */
+export function useCoordinators(place: WorkspaceId | undefined): readonly SessionId[] | undefined {
+	const desks = useSelection(Desks, { workspace: place ?? PI_WORKSPACE });
 	const here = useWorkspace(place, CHILDREN);
 
 	return useMemo(() => {
@@ -54,9 +64,17 @@ export function useCoordinators(place: WorkspaceId): readonly SessionId[] | unde
 			return undefined;
 		}
 
-		const children = new Set(here.held.data.children.rows.map(({ workspace }) => workspace));
+		const hidden = new Map(
+			here.held.data.children.rows.map(({ workspace, presence }) => [
+				workspace,
+				presence.kind === "present" && presence.access.private,
+			]),
+		);
 
-		return desks.rows.flatMap(({ parent }) => (children.has(parent) ? [sessionOf(parent)] : []));
+		return desks.rows
+			.filter(({ parent }) => hidden.has(parent))
+			.toSorted((a, b) => Number(hidden.get(a.parent)) - Number(hidden.get(b.parent)))
+			.map(({ parent }) => sessionOf(parent));
 	}, [desks, here]);
 }
 

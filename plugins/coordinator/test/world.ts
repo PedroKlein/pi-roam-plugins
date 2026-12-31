@@ -152,7 +152,7 @@ const backend = async (
 	workspace: WorkspaceId,
 	baseUrl: string,
 ) => {
-	const input = { baseUrl, key: "test", models: [ids.model("faux-1")] };
+	const input = { baseUrl, key: "test", models: [ids.model("faux-1"), ids.model("million-1")] };
 
 	return server.host.root(async (ctx) => {
 		const { thing } = await makeThing(
@@ -210,8 +210,9 @@ export async function answersWith(
 	w: Pick<World, "server" | "owner">,
 	session: SessionId,
 	says: readonly string[] | { readonly baseUrl: string },
+	name = "faux-1",
 ): Promise<void> {
-	const model = await modelOf(w.server, w.owner, says);
+	const model = { ...(await modelOf(w.server, w.owner, says)), model: ids.model(name) };
 
 	await as(w, w.owner, async (ctx) =>
 		must(withTicks(await agentOf(session, ctx), "configure")).setModel({ model }, ctx),
@@ -322,3 +323,26 @@ export const manage = async <T>(
 
 const managed = async ({ session, desk }: Pick<World, "session" | "desk">, ctx: Client) =>
 	withTicks(await ctx.get(Desk.contract, { workspace: session as string as WorkspaceId, thing: desk }), "manage");
+
+/** Summarizes all but the last words of `session`, as a person with `/compact`. */
+export const compact = async (w: World, session: SessionId, instructions?: string): Promise<void> =>
+	as(w, w.owner, async (ctx) => {
+		const agent = await agentOf(session, ctx);
+		const conversation = must(agent.main.value);
+		const compaction = { keepRecentTokens: 10 };
+		await must(withTicks(agent, "configure")).setCompaction({ conversation, compaction }, ctx);
+		await must(withTicks(await feedOf(session, ctx), "configure")).compact({ instructions }, ctx);
+	});
+
+/** Archives `session` or brings it back, as the owner. */
+export const archive = async (
+	w: Pick<World, "server" | "owner" | "place">,
+	session: SessionId,
+	archived: boolean,
+): Promise<unknown> =>
+	as(w, w.owner, async (ctx) =>
+		must(withTicks(await ctx.get(Workspace, { workspace: w.place }), "move")).archiveWorkspace(
+			{ workspace: session, archived },
+			ctx,
+		),
+	);

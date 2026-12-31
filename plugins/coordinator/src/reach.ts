@@ -5,9 +5,7 @@ import {
 	type KindName,
 	type PersonId,
 	PI_WORKSPACE,
-	SelectionList,
 	type SessionId,
-	sessionOf,
 	type ThingId,
 	ThingsList,
 	until,
@@ -15,8 +13,8 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { People, RolePersons, Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
-import { Desks, type Reader } from "../contract.ts";
-import { coordinatorPlugin } from "../plugin.ts";
+import type { Reader } from "../contract.ts";
+import { desksBelow } from "./roster.ts";
 import { placed, type ServerCtx } from "./standing.ts";
 
 /** Roam's own rule for which sessions may write to each other: those that share one of these. */
@@ -55,35 +53,17 @@ export async function titleOf(session: SessionId, other: SessionId, ctx: ServerC
 
 /** Every coordinator but `session` itself. A Private one takes no messages, so nobody learns of it here. */
 async function others(session: SessionId, ctx: ServerCtx): Promise<readonly Coordinator[]> {
-	const desks = await ctx.get(SelectionList, {
-		screen: `${coordinatorPlugin.id("others")}:${session}`,
-		selection: Desks.name,
-		workspace: PI_WORKSPACE,
-	});
+	const found = await Promise.all(
+		(await desksBelow(PI_WORKSPACE, ctx)).map(async ({ session: each }) => {
+			const at = each === session ? undefined : await placed(each, ctx);
 
-	const list = await desks.list.watch(ctx);
-	list.start(async () => Promise.resolve());
+			return at === undefined || at.hidden
+				? []
+				: [{ session: each, name: at.name, title: await titleOf(each, session, ctx) }];
+		}),
+	);
 
-	try {
-		while (list.value.moreAfter) {
-			await desks.more(ctx);
-		}
-
-		const found = await Promise.all(
-			list.value.rows.map(async ({ parent }) => {
-				const each = sessionOf(parent);
-				const at = each === session ? undefined : await placed(each, ctx);
-
-				return at === undefined || at.hidden
-					? []
-					: [{ session: each, name: at.name, title: await titleOf(each, session, ctx) }];
-			}),
-		);
-
-		return found.flat();
-	} finally {
-		await list.stop();
-	}
+	return found.flat();
 }
 
 /** The coordinators `session` may write to. */

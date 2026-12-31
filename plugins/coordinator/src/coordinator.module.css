@@ -203,6 +203,11 @@
 	text-decoration: none;
 }
 
+.open svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
 .open:hover {
 	color: var(--semantic-color-text-primary);
 }
@@ -278,4 +283,42 @@
 	padding-inline-start: 12px;
 	border-inline-start: 3px solid var(--semantic-color-background-fill-primary-warning);
 	font: var(--semantic-typography-ui-secondary);
+}
+
+.note {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 6px 8px 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.note svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+.second {
+	display: grid;
+	gap: 8px;
+	padding: 16px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.second h3 {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.second h3 svg {
+	inline-size: 16px;
+	block-size: 16px;
+}
+
+.second .actions {
+	flex-wrap: wrap;
 }

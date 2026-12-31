@@ -48,7 +48,7 @@ function definitionOf(id: ModelId, baseUrl: string) {
 		reasoning: false,
 		input: ["text" as const],
 		cost: { input: 3, output: 15, cacheRead: 0, cacheWrite: 0 },
-		contextWindow: 128_000,
+		contextWindow: id.startsWith("million") ? 1_000_000 : 128_000,
 		maxTokens: 16_384,
 	};
 }

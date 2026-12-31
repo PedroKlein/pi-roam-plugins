@@ -20,6 +20,7 @@ import {
 	str,
 	union,
 	viewer,
+	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { ControlAnswer } from "@earendil-works/pi-roam/v1/sessions";
 import { messages } from "./messages.ts";
@@ -148,6 +149,19 @@ export const Shelf = coordinatorPlugin.remote("shelf", {
 		/** Changes nothing for one that isn't archived. */
 		bringBack: method(obj({ session: SessionId }), Told),
 		archived: method(obj({}), arr(OnShelf)),
+	},
+});
+
+/** What the page asks of a place's coordinator. */
+export const PlaceCoordinator = coordinatorPlugin.remote("place-coordinator", {
+	version: 1,
+	params: { place: str<WorkspaceId>() },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: {},
+	methods: {
+		/** The one that was archived last. */
+		archived: method(obj({}), union([obj({ session: SessionId, name: str(), archivedAt: int() }), nul()])),
 	},
 });
 

@@ -26,6 +26,7 @@ import {
 import {
 	addDesk,
 	answersWith,
+	archive,
 	as,
 	chat,
 	must,
@@ -190,10 +191,11 @@ it(
 it("sends a message to another coordinator as the person changed it", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = page;
 	const world = { server: page.server, owner: page.as, place };
-	const [session, other] = [await chat(world, "Checkout"), await chat(world, "Search")];
+	const session = await chat(world, "Checkout");
+	const search = await newProject(page.server, page.as, ["I will look."], "Search");
+	const other = await chat({ ...world, place: search.place }, "Coordinator");
 	await addDesk(page.server, page.as, session);
 	await addDesk(page.server, page.as, other);
-	await answersWith(world, other, ["I will look."]);
 	const letter = JSON.stringify({ to: "Search", message: "Refunds are" });
 	await answersWith(world, session, [script(`tools.write_coordinator(${letter})`), "Send it if it is right."]);
 	await page.open(await pathTo(session));
@@ -206,23 +208,19 @@ it("sends a message to another coordinator as the person changed it", { skip: BR
 	await browser.type("[data-letter] textarea", " new.");
 	await browser.click("[data-letter-send]");
 	await browser.wait(shows("Sent to Search. The answer will come here."));
+	({ place } = search);
 	await page.open(await pathTo(other));
 	await browser.wait(shows("I will look."));
-	assert.equal(await browser.evaluate(shows("The coordinator of Checkout, sent by")), true);
-	assert.equal(await browser.evaluate(shows("Refunds are new.")), true);
+	await browser.wait(shows("The coordinator of Home, sent by"));
+	await rm(search.folder, { recursive: true, force: true });
+	await browser.wait(shows("Refunds are new."));
 	noErrors();
 });
 
 it("is a Workstream's own, made by the first message to it", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = page;
 
-	place = await as(page, page.as, async (ctx) => {
-		const above = must(withTicks(await ctx.get(Workspace, { workspace: place }), "make"));
-		const kind = "pedroklein.places.workstream" as KindName;
-
-		return (await above.makeWorkspace({ kind, name: "New checkout", input: {} }, ctx)).workspace;
-	});
-
+	place = await workstream();
 	await page.open(await pathTo(place));
 	await browser.wait('document.querySelector("[data-send-to=session]") !== null');
 	await shot("workstream-before");
@@ -250,6 +248,88 @@ it("is a Workstream's own, made by the first message to it", { skip: BROWSER_SKI
 	await browser.wait(shows("And the mails?"));
 	noErrors();
 });
+
+it("opens the coordinator a place has instead of making another", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = page;
+	const world = { server: page.server, owner: page.as, place };
+	const session = await chat(world, "Coordinator");
+	await addDesk(page.server, page.as, session);
+	await chat(world, "Try the new date picker");
+	await page.open(`${await pathTo(place)}?modal=pedroklein.coordinator.new/${place}`);
+	await browser.wait(shows("Home has a coordinator"));
+	await shot("has-one");
+	await browser.click("[data-open-it]");
+	await browser.wait(`location.pathname.endsWith("${session}")`);
+	await browser.wait(`${mark(session)}.content === '""'`);
+	const rows = `[...document.querySelectorAll('[data-coding-item-of=session]')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)`;
+	assert.equal(await browser.evaluate(`${rows}[0].dataset.codingItem`), session);
+	await shot("sidebar");
+	noErrors();
+});
+
+it("brings an archived coordinator back with the next message to it", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = page;
+	place = await workstream();
+	const world = { server: page.server, owner: page.as, place };
+	const session = await chat(world, "Coordinator");
+	await addDesk(page.server, page.as, session);
+	await answersWith(world, session, ["I am back."]);
+	await archive(world, session, true);
+	await page.open(await pathTo(place));
+	await browser.wait(shows("It is archived. Your message brings it back."));
+	await shot("archived-coordinator");
+	await browser.type(FIELD, "How far are we?");
+	await browser.click('button[aria-label="Send"]');
+	await browser.wait(`location.pathname.endsWith("${session}")`);
+	await browser.wait(shows("I am back."));
+	noErrors();
+});
+
+it("makes a second coordinator from before a normal session", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = page;
+	const world = { server: page.server, owner: page.as, place };
+	const session = await chat(world, "Coordinator");
+	await addDesk(page.server, page.as, session);
+	const elsewhere = await newProject(page.server, page.as, ["ok"], "Elsewhere");
+	const second = await chat({ ...world, place: elsewhere.place }, "Main");
+	await addDesk(page.server, page.as, second);
+
+	await as(page, page.as, async (ctx) =>
+		must(withTicks(await ctx.get(Workspace, { workspace: elsewhere.place }), "move")).moveWorkspace(
+			{ workspace: second, to: place },
+			ctx,
+		),
+	);
+
+	await page.open(await pathTo(session));
+	await browser.wait(shows("No threads yet"));
+	assert.equal(await browser.evaluate('document.querySelector("[data-second]")'), null);
+	await page.open(await pathTo(second));
+	await browser.wait(shows("Home already has a coordinator"));
+	await shot("second");
+	await browser.evaluate(`${button("Make this a normal session")}.click()`);
+	await browser.wait(shows("Make this a normal session?"));
+
+	await browser.evaluate(
+		'[...document.querySelectorAll("button")].find((b) => b.innerText === "Make it normal").click()',
+	);
+
+	await browser.wait('document.querySelector("[data-threads]") === null');
+	await browser.wait('document.querySelector("[data-open-threads]") === null');
+	await rm(elsewhere.folder, { recursive: true, force: true });
+	noErrors();
+});
+
+const workstream = async (): Promise<WorkspaceId> =>
+	as(page, page.as, async (ctx) => {
+		const above = must(withTicks(await ctx.get(Workspace, { workspace: place }), "make"));
+		const kind = "pedroklein.places.workstream" as KindName;
+
+		return (await above.makeWorkspace({ kind, name: "New checkout", input: {} }, ctx)).workspace;
+	});
+
+const mark = (session: SessionId): string =>
+	`getComputedStyle(document.querySelector('[data-coding-row="${session}"] [data-coding-row-name]') ?? document.body, "::before")`;
 
 const DONE = "[data-group=done] [aria-expanded]";
 

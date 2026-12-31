@@ -3,7 +3,7 @@
 
 import { SegmentedControl } from "@earendil-works/elanor-react";
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { CallSplitIcon, plugin, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { ArchiveIcon, plugin, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import {
 	AttachDrop,
 	Composer,
@@ -15,9 +15,11 @@ import { createContext, type ReactNode, useContext, useMemo, useRef, useState } 
 import { messages } from "../messages.ts";
 import styles from "./coordinator.module.css";
 import { DoneFold } from "./fold.tsx";
+import { CoordinatorIcon } from "./icons.tsx";
 import { useMakeCoordinator } from "./make-coordinator.ts";
+import { type Found, usePlaceCoordinator } from "./place-coordinator.ts";
 import { Line, Row } from "./thread-row.tsx";
-import { GROUPS, useCoordinators, useDesk, useThreads } from "./threads.ts";
+import { GROUPS, useDesk, useThreads } from "./threads.ts";
 
 interface StartProps {
 	readonly workspace: WorkspaceId;
@@ -33,17 +35,26 @@ type To = "session" | "coordinator";
 const Switch = createContext<{ readonly to: To; readonly change: (to: To) => void } | undefined>(undefined);
 
 export function WorkstreamStart({ workspace, start }: StartProps): ReactNode {
-	const coordinators = useCoordinators(workspace);
+	const found = usePlaceCoordinator(workspace);
 	const make = useMakeCoordinator(workspace);
-	const own = coordinators?.[0];
+	const own = found?.isArchived === false ? found.session : undefined;
+	const archived = found?.isArchived === true ? found : undefined;
 	const [picked, setPicked] = useState<To | undefined>(undefined);
-	const isOffered = own !== undefined || make !== undefined;
-	const to = picked ?? (own === undefined ? "session" : "coordinator");
+
+	const isOffered =
+		own !== undefined ||
+		(archived === undefined ? found === null && make !== undefined : archived.bringBack !== undefined);
+
+	const to = picked ?? (own === undefined && archived === undefined ? "session" : "coordinator");
 	const value = useMemo(() => (isOffered ? { to, change: setPicked } : undefined), [isOffered, to]);
 
 	return (
 		<Switch value={value}>
-			{isOffered && to === "coordinator" ? <Message coordinator={own} make={make} place={workspace} /> : start}
+			{isOffered && to === "coordinator" ? (
+				<Message archived={archived} coordinator={own} make={make} place={workspace} />
+			) : (
+				start
+			)}
 			{own === undefined ? null : <Threads coordinator={own} place={workspace} />}
 		</Switch>
 	);
@@ -81,10 +92,12 @@ export function SendTo(): ReactNode {
 function Message({
 	place,
 	coordinator,
+	archived,
 	make,
 }: {
 	readonly place: WorkspaceId;
 	readonly coordinator: SessionId | undefined;
+	readonly archived: Found | undefined;
 	readonly make: ReturnType<typeof useMakeCoordinator>;
 }): ReactNode {
 	const { t } = useMessages(messages);
@@ -93,7 +106,8 @@ function Message({
 	const where = useMemo(() => ({ workspace: place }), [place]);
 
 	const send: ComposerProps["send"] = async (_parts, _how, context, handOver) => {
-		const session = coordinator ?? (await make?.({ name: t("coordinator") }, context));
+		await archived?.bringBack?.(context);
+		const session = coordinator ?? archived?.session ?? (await make?.({ name: t("coordinator") }, context));
 
 		if (session === undefined) {
 			throw new Error(t("cantMake"));
@@ -115,6 +129,11 @@ function Message({
 							send={send}
 							where={where}
 						/>
+						{archived === undefined ? null : (
+							<p className={styles["note"]} data-archived-coordinator="">
+								<ArchiveIcon /> {t("archivedNote")}
+							</p>
+						)}
 					</div>
 				</TranscriptColumn>
 			</AttachDrop>
@@ -139,7 +158,7 @@ function Threads({ place, coordinator }: { readonly place: WorkspaceId; readonly
 			<div className={styles["head"]}>
 				<h2>{t("threads")}</h2>
 				<a className={styles["open"]} href={links.href({ kind: "workspace", workspace: coordinator })}>
-					<CallSplitIcon /> {t("openCoordinator")}
+					<CoordinatorIcon /> {t("openCoordinator")}
 				</a>
 			</div>
 			<div className={styles["list"]} hidden={shown.length === 0}>

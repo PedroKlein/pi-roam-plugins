@@ -26,6 +26,17 @@ In a place's **⋯** menu in the sidebar, choose **New…**, then **Coordinator*
 
 To make a session you already have a coordinator, press the **+** beside its tabs, then **New…**, **Coordinator**.
 
+### One in each place
+
+A place has one coordinator. It is on top of its place in the sidebar, with an icon of its own. **New…**, **Coordinator** opens
+the one that is there instead of making another.
+
+- **Archived.** Your next message brings it back, with its chat and its threads. It then hears what they did in the meantime.
+- **Deleted.** The place is free for a new one.
+- **Private.** A Private coordinator counts only for the people who can open it. Others can still make one, and don't learn
+  that yours exists.
+- **A second one**, from before this rule or moved there, keeps working. Its Threads tab offers to make it a normal session.
+
 ### In a Workstream
 
 With the [Places](../places/README.md) plugin there is nothing to make. The message box of a Workstream has a switch:
@@ -57,6 +68,19 @@ is back: the coordinator does that by itself, and **Bring back** does it for you
 
 The coordinator hears of each run once, when it ends: with its answer, or because it failed, was stopped or waits for you.
 Reports are kept when Pi restarts.
+
+## Long chats
+
+A coordinator's chat can go on for weeks. When it gets too long for the model, its older part is replaced by a summary, and
+the last messages stay word for word. A coordinator's summary keeps what you asked for in your words, what was decided and
+why, what is still open and what it promised you. The real list of its threads is added below. You can still scroll up and
+read everything.
+
+- **When.** Near 400,000 tokens on models that hold more, since each answer costs as much as the chat is long. On other models
+  when Pi Roam does it. Your own settings for the chat win.
+- **By hand.** Type `/compact`, and what matters to you if you like.
+- **Decisions last longer than the chat.** When you decide something, the coordinator saves it in the place's memory at
+  once, if the place has one, as a Workstream does.
 
 ## Coordinators that write to each other
 
