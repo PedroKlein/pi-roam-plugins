@@ -168,7 +168,7 @@ export const ExplainerKind = explainersPlugin.thing("explainer", {
 		edit: {
 			label: messages.message("tickEdit"),
 			gives: ["join", "draw", "record", "removePiece", "leaveCard", "hear"],
-			atLeast: editor,
+			atLeast: { people: editor, agents: participant },
 		},
 	},
 });

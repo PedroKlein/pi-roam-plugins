@@ -74,6 +74,9 @@ A short guide to explaining well, which it reads once before the first part, and
 | `reply` | answers a comment that needs no new part |
 | `remove` | removes a part and what is below it |
 
+An explainer can also live on a workstream or a project. The agent of every session in there can read and change it, and uses it when it is
+named or when the session has none of its own. People still need to be Editors there to change it by hand.
+
 ## Limits
 
 - A recording shows one run, not every case. It says so by naming the command and the day.

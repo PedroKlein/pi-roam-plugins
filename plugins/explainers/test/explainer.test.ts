@@ -31,6 +31,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import { makeAbove, onlyLook } from "../../../testing/above.ts";
 import { Talk } from "../artifacts/contract.ts";
 import { Checking, type ExplainerId, ExplainerKind, type Piece } from "../contract.ts";
 
@@ -103,6 +104,19 @@ describe("an explainer", () => {
 		await run(call("part", { part: "plug", edits: [{ old: "plug", new: "Pull it" }] }));
 		assert.match(await run(call("source", { part: "plug" })), /Pull it/u);
 		assert.match(await run(call("source", { part: "plug", version: 1 })), /<p>plug/u);
+	});
+});
+
+describe("an explainer above the session, as on its workstream", () => {
+	it("is read and changed by the session's agent, or only read", async () => {
+		const explainer = await makeAbove(t, h, ExplainerKind);
+		await run(call("look", {}));
+		await run(part("saves", { explainer }));
+		assert.match(await run(call("read", { explainer })), /saves/u);
+		await onlyLook(t, h);
+		assert.match(await run(call("read", { explainer })), /saves/u);
+		assert.match(await run(call("source", { part: "saves", explainer })), /<p>saves/u);
+		assert.match(await refused(part("restarts", { explainer })), /but not edit it/u);
 	});
 });
 

@@ -38,7 +38,8 @@ belong to each kind of artifact.
 
 An artifact is any thing whose kind has the ticks `read`, `join` and `edit`. Artifacts knows no kind by name. It keeps comments and
 looks by the thing they are on, and asks the kind's own tools to read and answer them. A kind keeps its own content, its page and its
-tools, and decides which of the shared parts it uses.
+tools, and decides which of the shared parts it uses. Let agents `edit` as Participants, since that is all a session's agents are on
+what lives above their session, such as on its workstream.
 
 1. Require `pedroklein.artifacts` in `plugin.json`.
 2. Copy `share/` into your plugin as `artifacts/`. It holds the contracts and small helpers a kind builds with. In this repository

@@ -129,7 +129,7 @@ export const DeckKind = presentationsPlugin.thing("deck", {
 		edit: {
 			label: messages.message("tickEdit"),
 			gives: ["join", "draw", "plan", "removeSlide", "start", "leaveCard", "hear"],
-			atLeast: editor,
+			atLeast: { people: editor, agents: participant },
 		},
 	},
 });

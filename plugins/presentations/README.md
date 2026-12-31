@@ -84,6 +84,9 @@ A short guide to good slides, which it reads once before the first one, and thes
 | `reply`, `ask` | answers a comment, or asks you something on a part of a slide |
 | `remove` | removes a slide |
 
+A deck can also live on a workstream or a project. The agent of every session in there can read and change it, and uses it when it is
+named or when the session has none of its own. People still need to be Editors there to change it by hand.
+
 ## Limits
 
 - It doesn't open or make PowerPoint or Keynote files.

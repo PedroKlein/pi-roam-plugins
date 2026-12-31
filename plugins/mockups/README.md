@@ -169,6 +169,9 @@ Design systems have their own, named `pedroklein__artifacts__system__…`: `make
 A button with `data-to="pay"` leads to the screen `pay` in **Play**. A `data-name` on a part gives it a name, which is how a
 comment finds it again.
 
+A mockup can also live on a workstream or a project. The agent of every session in there can read and change it, and uses it when it is
+named or when the session has none of its own. People still need to be Editors there to change it by hand.
+
 ## Limits
 
 - Screens are drawn in a sandboxed frame. They can load pictures, styles and scripts from `https` addresses, but reach nothing

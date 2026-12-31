@@ -17,6 +17,7 @@ import {
 	str,
 	uuidv7,
 	type WorkspaceId,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
@@ -40,10 +41,11 @@ import {
 	STYLE_ARGS,
 	type Studio,
 	studioFrom,
+	styleOf,
 	Wrong,
 	wantedLook,
 } from "../artifacts/studio.ts";
-import { commentsText, newestOf, type RunOf, talkAbout, threadText } from "../artifacts/worker.ts";
+import { commentsText, newestOf, type RunOf, talkAbout } from "../artifacts/worker.ts";
 import { type Difference, MockupId, MockupKind, type Screen, ScreenDraft, ScreenId, Title } from "../contract.ts";
 import { compare } from "./compare.ts";
 import { howToDraw } from "./guide.ts";
@@ -58,10 +60,15 @@ const ROAM_SIZE = { width: 1280, height: 860 };
 
 type ToolApi = Pick<Parameters<CodeModeTool["execute"]>[1], "env" | "conversationId">;
 
-type Edit = Awaited<ReturnType<typeof open>>["ref"];
+type Edit = Awaited<ReturnType<typeof open>>;
+type Read = Awaited<ReturnType<typeof openToRead>>;
 
 async function open(mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) {
-	return { mockup, ref: await getThingWith(MockupKind, mockup, "edit", ctx) };
+	return getThingWith(MockupKind, mockup, "edit", ctx);
+}
+
+async function openToRead(mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) {
+	return getThingWith(MockupKind, mockup, "read", ctx);
 }
 
 export function mockupTools(
@@ -69,17 +76,21 @@ export function mockupTools(
 	runOf: RunOf,
 	studioOf: () => Studio | undefined,
 ): readonly CodeModeTool[] {
-	const on = async <T>(
-		mockup: MockupId | undefined,
-		act: (ref: Edit, ctx: Ctx<PiRoamPrincipal>, id: MockupId) => Promise<T>,
-		context: Parameters<typeof chord>[1],
-	): Promise<T> =>
-		chord(async (ctx) => {
-			const id = mockup ?? (await newestOf(MockupKind, here.info.value.workspace, ctx));
-			const { ref } = await open(id, ctx);
+	const opening =
+		<Ref>(openIt: (mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) => Promise<Ref>) =>
+		async <T>(
+			mockup: MockupId | undefined,
+			act: (ref: Ref, ctx: Ctx<PiRoamPrincipal>, id: MockupId) => Promise<T>,
+			context: Context,
+		): Promise<T> =>
+			chord(async (ctx) => {
+				const id = mockup ?? (await newestOf(MockupKind, here.info.value.workspace, ctx));
 
-			return act(ref, ctx, id);
-		}, context);
+				return act(await openIt(id, ctx), ctx, id);
+			}, context);
+
+	const on = opening(open);
+	const reading = opening(openToRead);
 
 	const talkOf = async (mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) => {
 		const talk = await talkAbout({ workspace: here.info.value.workspace, artifact: mockup }, ctx);
@@ -94,21 +105,30 @@ export function mockupTools(
 	const lookAt = async (mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) =>
 		lookOf({ workspace: here.info.value.workspace, artifact: mockup }, ctx);
 
+	const styleAt = async (mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) =>
+		styleOf({ workspace: here.info.value.workspace, artifact: mockup }, ctx);
+
 	const studio = (): Studio => studioFrom(studioOf());
 
 	const eyesOf = ({ env, conversationId }: ToolApi, context: Context) =>
 		studio().eyes(env, `${here.info.value.workspace}-${conversationKey(conversationId)}`, context);
 
-	const sightOf = async (ref: Edit, id: MockupId, screen: Screen, isOther: boolean, ctx: Ctx<PiRoamPrincipal>) => {
+	const sightOf = async (ref: Read, id: MockupId, screen: Screen, isOther: boolean, ctx: Ctx<PiRoamPrincipal>) => {
 		if (screen.look === "roam") {
-			const { packed, faults } = await ref.drawing({ screen: screen.id }, ctx);
+			const can = withTicks(ref, "edit");
+
+			if (can === undefined) {
+				throw forbidden("Only who may change this mockup sees a screen of Pi Roam's own parts.");
+			}
+
+			const { packed, faults } = await can.drawing({ screen: screen.id }, ctx);
 
 			return { html: gunzipSync(Buffer.from(packed, "base64")).toString(), faults };
 		}
 
 		const { html } = await ref.source({ screen: screen.id }, ctx);
 
-		return studio().draw(html, (await lookAt(id, ctx)).style.value, isOther);
+		return studio().draw(html, await styleAt(id, ctx), isOther);
 	};
 
 	const seeing = async (
@@ -118,7 +138,7 @@ export function mockupTools(
 		api: ToolApi,
 		context: Context,
 	) => {
-		const { screen, html, faults } = await on(
+		const { screen, html, faults } = await reading(
 			mockup,
 			async (ref, ctx, at) => {
 				const wanted = found(ref.screens.value, id);
@@ -142,7 +162,7 @@ export function mockupTools(
 			mockup,
 			async (ref, ctx, id) => ({
 				html: (await ref.source({ screen: screen.id }, ctx)).html,
-				style: (await lookAt(id, ctx)).style.value,
+				style: await styleAt(id, ctx),
 				isOpen: (await talkOf(id, ctx)).here.value.length > 0,
 			}),
 			context,
@@ -211,7 +231,7 @@ export function mockupTools(
 						const id = await makeAsAgents(here, undefined, MockupKind, { name: title, input: {} }, ctx);
 						const run = await runOf(conversationId, context);
 
-						const { ref } = await open(id, ctx);
+						const ref = await open(id, ctx);
 						const from = wantedLook(style, "work");
 
 						await (await lookAt(id, ctx)).restyle(
@@ -305,13 +325,13 @@ export function mockupTools(
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, ...asked }, { conversationId }, context) =>
 				answered(
-					await on(
+					await reading(
 						mockup,
 						async (_ref, ctx, id) => {
-							const { style } = await lookAt(id, ctx);
+							const style = await styleAt(id, ctx);
 							const how = Object.keys(asked).length === 0 ? howTo(conversationId, "plain") : "";
 
-							return how + studio().brief(style.value, asked);
+							return how + studio().brief(style, asked);
 						},
 						context,
 					),
@@ -354,7 +374,7 @@ export function mockupTools(
 					mockup,
 					async (ref, ctx, at) => {
 						const wanted = found(ref.screens.value, id);
-						const tokens = (await lookAt(at, ctx)).style.value.look?.tokens ?? [];
+						const tokens = (await styleAt(at, ctx)).look?.tokens ?? [];
 
 						return {
 							screen: wanted,
@@ -455,16 +475,15 @@ export function mockupTools(
 				mockup: Which,
 			}),
 			structuredOutputSchema: str(),
-			execute: async ({ mockup, comment, last = 30 }, _api, context) =>
+			execute: async ({ mockup, ...asked }, _api, context) =>
 				answered(
-					await on(
+					await reading(
 						mockup,
 						async (ref, ctx, id) => {
-							const talk = await talkOf(id, ctx);
+							const at = { workspace: here.info.value.workspace, artifact: id, kind: MockupKind.name };
+							const said = await commentsText(at, asked, ctx);
 
-							return comment === undefined
-								? [outline(ref), ...commentsText(talk.comments.value)].join("\n")
-								: threadText(MockupKind.name, comment, await talk.thread({ comment, last }, ctx));
+							return (asked.comment === undefined ? [outline(ref), ...said] : said).join("\n");
 						},
 						context,
 					),
@@ -476,7 +495,7 @@ export function mockupTools(
 			parameters: obj({ screen: ScreenId, version: opt(int({ min: 1 })), mockup: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, ...asked }, _api, context) =>
-				answered(await on(mockup, async (ref, ctx) => (await ref.source(asked, ctx)).html, context)),
+				answered(await reading(mockup, async (ref, ctx) => (await ref.source(asked, ctx)).html, context)),
 		}),
 		defineTool({
 			name: "reply",
@@ -671,7 +690,7 @@ function found(screens: readonly Screen[], id: string): Screen {
 	return screen;
 }
 
-function outline(ref: Edit): string {
+function outline(ref: Read): string {
 	const screens = ref.screens.value;
 
 	const sections = (page: string): string[] =>

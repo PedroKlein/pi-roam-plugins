@@ -38,10 +38,11 @@ import {
 	STYLE_ARGS,
 	type Studio,
 	studioFrom,
+	styleOf,
 	Wrong,
 	wantedLook,
 } from "../artifacts/studio.ts";
-import { commentsText, newestOf, type RunOf, talkAbout, threadText } from "../artifacts/worker.ts";
+import { commentsText, newestOf, type RunOf, talkAbout } from "../artifacts/worker.ts";
 import {
 	type Drawing,
 	ExplainerId,
@@ -74,10 +75,14 @@ const Given = obj({
 
 type Given = Static<typeof Given>;
 type ToolApi = Pick<Parameters<CodeModeTool["execute"]>[1], "env" | "conversationId">;
-type Edit = Awaited<ReturnType<typeof open>>;
+type Read = Awaited<ReturnType<typeof openToRead>>;
 
 async function open(explainer: ExplainerId, ctx: Ctx<PiRoamPrincipal>) {
 	return getThingWith(ExplainerKind, explainer, "edit", ctx);
+}
+
+async function openToRead(explainer: ExplainerId, ctx: Ctx<PiRoamPrincipal>) {
+	return getThingWith(ExplainerKind, explainer, "read", ctx);
 }
 
 export function explainerTools(
@@ -85,16 +90,21 @@ export function explainerTools(
 	runOf: RunOf,
 	studioOf: () => Studio | undefined,
 ): readonly CodeModeTool[] {
-	const on = async <T>(
-		explainer: ExplainerId | undefined,
-		act: (ref: Edit, ctx: Ctx<PiRoamPrincipal>, id: ExplainerId) => Promise<T>,
-		context: Context,
-	): Promise<T> =>
-		chord(async (ctx) => {
-			const id = explainer ?? (await newestOf(ExplainerKind, here.info.value.workspace, ctx));
+	const opening =
+		<Ref>(openIt: (explainer: ExplainerId, ctx: Ctx<PiRoamPrincipal>) => Promise<Ref>) =>
+		async <T>(
+			explainer: ExplainerId | undefined,
+			act: (ref: Ref, ctx: Ctx<PiRoamPrincipal>, id: ExplainerId) => Promise<T>,
+			context: Context,
+		): Promise<T> =>
+			chord(async (ctx) => {
+				const id = explainer ?? (await newestOf(ExplainerKind, here.info.value.workspace, ctx));
 
-			return act(await open(id, ctx), ctx, id);
-		}, context);
+				return act(await openIt(id, ctx), ctx, id);
+			}, context);
+
+	const on = opening(open);
+	const reading = opening(openToRead);
 
 	const talkOf = async (explainer: ExplainerId, ctx: Ctx<PiRoamPrincipal>) => {
 		const talk = await talkAbout({ workspace: here.info.value.workspace, artifact: explainer }, ctx);
@@ -109,22 +119,21 @@ export function explainerTools(
 	const lookAt = async (explainer: ExplainerId, ctx: Ctx<PiRoamPrincipal>) =>
 		lookOf({ workspace: here.info.value.workspace, artifact: explainer }, ctx);
 
+	const styleAt = async (explainer: ExplainerId, ctx: Ctx<PiRoamPrincipal>) =>
+		styleOf({ workspace: here.info.value.workspace, artifact: explainer }, ctx);
+
 	const studio = (): Studio => studioFrom(studioOf());
 
 	/** A part's page, and what is wrong with it as far as its text tells. */
 	const drawn = async (explainer: ExplainerId | undefined, id: string, isOther: boolean, context: Context) =>
-		on(
+		reading(
 			explainer,
 			async (ref, ctx, at) => {
 				const { html, recordings } = await ref.source({ piece: id }, ctx);
 				const piece = ref.pieces.value.find((each) => each.id === id);
-				const { style } = await lookAt(at, ctx);
+				const style = await styleAt(at, ctx);
 
-				return studio().draw(
-					drawingOf(piece ?? { title: id, under: null }, html, recordings),
-					style.value,
-					isOther,
-				);
+				return studio().draw(drawingOf(piece ?? { title: id, under: null }, html, recordings), style, isOther);
 			},
 			context,
 		);
@@ -326,7 +335,7 @@ export function explainerTools(
 			parameters: obj({ explainer: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ explainer }, { env }, context) => {
-				const { pieces, recordings } = await on(
+				const { pieces, recordings } = await reading(
 					explainer,
 					async (ref) => Promise.resolve({ pieces: ref.pieces.value, recordings: ref.recordings.value }),
 					context,
@@ -390,7 +399,7 @@ export function explainerTools(
 			structuredOutputSchema: str(),
 			execute: async ({ explainer, part, ...asked }, { conversationId }, context) =>
 				answered(
-					await on(
+					await reading(
 						explainer,
 						async (_ref, ctx, id) => {
 							const finished = (part ?? []).map((each) => `<!-- ${each} -->\n${GOOD_PARTS[each]}`);
@@ -402,7 +411,7 @@ export function explainerTools(
 								return finished.join("\n\n");
 							}
 
-							const style = (await lookAt(id, ctx)).style.value;
+							const style = await styleAt(id, ctx);
 							// Its good screens are pages of an app, nothing to explain with.
 							const own = style.look === null ? style : { ...style, look: { ...style.look, screens: [] } };
 							const brief = studio().brief(own, isAll ? {} : asked);
@@ -464,16 +473,15 @@ export function explainerTools(
 				explainer: Which,
 			}),
 			structuredOutputSchema: str(),
-			execute: async ({ explainer, comment, last = 30 }, _api, context) =>
+			execute: async ({ explainer, ...asked }, _api, context) =>
 				answered(
-					await on(
+					await reading(
 						explainer,
 						async (ref, ctx, id) => {
-							const talk = await talkOf(id, ctx);
+							const at = { workspace: here.info.value.workspace, artifact: id, kind: ExplainerKind.name };
+							const said = await commentsText(at, asked, ctx);
 
-							return comment === undefined
-								? [outline(ref), ...commentsText(talk.comments.value)].join("\n")
-								: threadText(ExplainerKind.name, comment, await talk.thread({ comment, last }, ctx));
+							return (asked.comment === undefined ? [outline(ref), ...said] : said).join("\n");
 						},
 						context,
 					),
@@ -486,7 +494,7 @@ export function explainerTools(
 			structuredOutputSchema: str(),
 			execute: async ({ explainer, part, version }, _api, context) =>
 				answered(
-					await on(
+					await reading(
 						explainer,
 						async (ref, ctx) =>
 							(await ref.source({ piece: part, ...(version === undefined ? {} : { version }) }, ctx)).html,
@@ -565,7 +573,7 @@ function placeUnder(piece: string | undefined): Drawing["under"] {
 	return piece === undefined ? undefined : { piece, at: { name: "", path: "", text: "" } };
 }
 
-function outline(ref: Edit): string {
+function outline(ref: Read): string {
 	const pieces: readonly Piece[] = ref.pieces.value;
 
 	const of = (piece: string | undefined, depth: number): string[] =>

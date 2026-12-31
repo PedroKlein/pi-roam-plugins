@@ -24,3 +24,4 @@
 - Any edge of a mockup can be brought to the middle, and the canvas stops there instead of leaving the screens far behind. Each page stays where one left it.
 - An open comment stays in the window while the canvas moves. Zoomed out, names, picks and headings no longer cover each other.
 - The canvas zooms from the keyboard: + and - zoom, 0 shows everything. Holding ⌘ or Ctrl, a dragged box zooms onto that part and a click zooms in (with Alt, out).
+- The agent of a session in a workstream or project reads and changes the mockups that live there, without asking for more access. People still need to be Editors there to change them by hand.
