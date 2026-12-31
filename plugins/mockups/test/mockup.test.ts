@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
+	type EpochMs,
 	idOf,
 	type PiRoamPrincipal,
 	participant,
@@ -318,6 +319,84 @@ describe("comments", () => {
 		assert.deepEqual([comments, picks, screens], [[], [], []]);
 	});
 
+	it("come again once their words were changed", async () => {
+		await make();
+		await run(screen("map"));
+
+		await said(owner, async (talk, ctx) => {
+			await talk.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx);
+			await talk.reply({ comment: "c1", text: "And bold" }, ctx);
+		});
+
+		await bring("c1");
+		const { first, last } = await threadOf("c1");
+		assert.ok(last.at > first.at);
+		await said(owner, async (talk, ctx) => talk.change({ comment: "c1", at: first.at, text: "Smaller" }, ctx));
+		const [line] = (await now(owner)).comments;
+		assert.deepEqual([line?.first.text, line?.last.text, line?.heard], ["Smaller", "And bold", false]);
+		assert.ok(line?.edited);
+		assert.match(await bring("c1"), / \(edited\): Smaller\n[^\n(]*: And bold$/);
+	});
+
+	it("are changed only by who wrote them, and removed by them or who may change the mockup", async () => {
+		await make();
+		await run(screen("map"));
+		const [ana, ben] = await Promise.all([participantNamed("Ana"), participantNamed("Ben")]);
+		await said(ana, async (talk, ctx) => talk.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx));
+		await said(ben, async (talk, ctx) => talk.reply({ comment: "c1", text: "No" }, ctx));
+		const { first, last } = await threadOf("c1");
+		const start = { comment: "c1", at: first.at };
+		const reply = { comment: "c1", at: last.at };
+		const onlyOwn = /Only who wrote this/;
+
+		await assert.rejects(
+			said(owner, async (talk, ctx) => talk.change({ ...start, text: "Hm" }, ctx)),
+			onlyOwn,
+		);
+
+		await assert.rejects(
+			said(ana, async (talk, ctx) => talk.takeBack(reply, ctx)),
+			onlyOwn,
+		);
+
+		await assert.rejects(
+			said(ana, async (talk, ctx) => talk.takeBack(start, ctx)),
+			/Others replied/,
+		);
+
+		await said(ben, async (talk, ctx) => talk.takeBack(reply, ctx));
+
+		await assert.rejects(
+			said(ben, async (talk, ctx) => talk.takeBack(reply, ctx)),
+			/removed meanwhile/,
+		);
+
+		assert.equal((await now(owner)).comments[0]?.count, 1);
+		await said(ana, async (talk, ctx) => talk.takeBack(start, ctx));
+		assert.deepEqual((await now(owner)).comments, []);
+
+		await said(ana, async (talk, ctx) => talk.comment({ id: "c2", ...on("map"), text: "Bigger" }, ctx));
+		await said(ben, async (talk, ctx) => talk.reply({ comment: "c2", text: "No" }, ctx));
+		const again = await threadOf("c2");
+		assert.equal(await removes(ana, "c2", again.first.at), false);
+		assert.equal(await removes(owner, "c2", again.first.at), true);
+		assert.deepEqual((await now(owner)).comments, []);
+	});
+
+	it("are answered again once a reply the agent hasn't heard is removed", async () => {
+		await make();
+		await run(screen("map"));
+		await said(owner, async (talk, ctx) => talk.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx));
+		await bring("c1");
+		await run(call("reply", { comment: "c1", text: "Done." }));
+		await said(owner, async (talk, ctx) => talk.reply({ comment: "c1", text: "Hm" }, ctx));
+		assert.equal((await now(owner)).comments[0]?.heard, false);
+		const { last } = await threadOf("c1");
+		await said(owner, async (talk, ctx) => talk.takeBack({ comment: "c1", at: last.at }, ctx));
+		const [line] = (await now(owner)).comments;
+		assert.deepEqual([line?.last.text, line?.heard], ["Done.", true]);
+	});
+
 	it("of the agent stand on a part that is there", async () => {
 		await make();
 		await run(screen("pay", { html: '<input data-name="Card number">' }));
@@ -354,6 +433,35 @@ describe("a question to someone in a comment", () => {
 	it("is over when the comment is resolved", async () => {
 		const { ana } = await asking();
 		await said(owner, async (talk, ctx) => talk.resolve({ comment: "c1", resolved: true }, ctx));
+		assert.deepEqual((await now(owner)).comments[0]?.asks, []);
+		assert.deepEqual(await inboxOf(ana), []);
+	});
+
+	it("is over when the words that ask are removed", async () => {
+		const { ana } = await asking();
+		const { first } = await threadOf("c1");
+		await said(owner, async (talk, ctx) => talk.takeBack({ comment: "c1", at: first.at }, ctx));
+		assert.deepEqual((await now(owner)).comments, []);
+		assert.deepEqual(await inboxOf(ana), []);
+	});
+
+	it("is over when the reply that asks is removed, and stays with another reply gone", async () => {
+		await make();
+		await run(screen("map"));
+		const ana = await participantNamed("Ana");
+		const asks = [{ person: ana.person, name: "Ana" }];
+
+		await said(owner, async (talk, ctx) => {
+			await talk.comment({ id: "c1", ...on("map"), text: "Bigger" }, ctx);
+			await talk.reply({ comment: "c1", text: "@Ana how big?", asks }, ctx);
+			await talk.reply({ comment: "c1", text: "And bold" }, ctx);
+		});
+
+		const { last: bold } = await threadOf("c1");
+		await said(owner, async (talk, ctx) => talk.takeBack({ comment: "c1", at: bold.at }, ctx));
+		assert.deepEqual(await inboxOf(ana), ["@Ana how big?"]);
+		const { last: ask } = await threadOf("c1");
+		await said(owner, async (talk, ctx) => talk.takeBack({ comment: "c1", at: ask.at }, ctx));
 		assert.deepEqual((await now(owner)).comments[0]?.asks, []);
 		assert.deepEqual(await inboxOf(ana), []);
 	});
@@ -569,6 +677,24 @@ async function said<T>(who: PagePerson, act: (talk: Talking, ctx: Ctx<PiRoamPrin
 		assert.ok(talk);
 
 		return act(talk, ctx);
+	}, context);
+}
+
+/** How a thread begins and ends. */
+async function threadOf(id: string) {
+	const line = (await now(owner)).comments.find((each) => each.id === id);
+	assert.ok(line);
+
+	return line;
+}
+
+/** Whether `who` may remove what others said, and did. */
+async function removes(who: PagePerson, comment: string, at: EpochMs): Promise<boolean> {
+	return (await t.client(who, context)).root(async (ctx) => {
+		const talk = withTicks(await talkAs(ctx), "edit");
+		await talk?.remove({ comment, at }, ctx);
+
+		return talk !== undefined;
 	}, context);
 }
 

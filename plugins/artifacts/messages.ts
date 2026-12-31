@@ -22,6 +22,17 @@ export const messages = artifactsPlugin.messages({
 		cancel: "Cancel",
 		reply: "Reply",
 		resolve: "Resolve",
+		edit: "Edit",
+		edited: "edited",
+		save: "Save",
+		remove: "Remove",
+		keep: "Keep",
+		removeReply: "Remove this reply?",
+		removeComment: (replies: number) =>
+			replies === 0
+				? "Remove this comment?"
+				: `Remove this comment and its ${replies === 1 ? "reply" : `${String(replies)} replies`}?`,
+		piAgain: "Pi has the old words. It gets the new ones when the comment is sent again.",
 		openAgain: "Open again",
 		replyHint: "Reply. Type @ to ask someone.",
 		commentHint: "Your comment. Type @ to ask someone.",

@@ -146,7 +146,42 @@
 }
 
 .said > div {
+	position: relative;
+	flex: 1;
 	min-inline-size: 0;
+}
+
+.by {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	padding-inline-end: 110px;
+}
+
+.own {
+	position: absolute;
+	display: flex;
+	gap: 10px;
+	inset-block-start: 0;
+	inset-inline-end: 4px;
+}
+
+@media (hover: hover) {
+	.own {
+		opacity: 0;
+	}
+
+	.said:hover .own,
+	.said:focus-within .own {
+		opacity: 1;
+	}
+}
+
+.change {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-block-start: 4px;
 }
 
 .said p[data-cut] {

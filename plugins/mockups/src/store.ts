@@ -6,6 +6,7 @@ import {
 	bool,
 	type Columns,
 	type Context,
+	EpochMs,
 	epochNow,
 	eq,
 	evolveTable,
@@ -30,7 +31,7 @@ import {
 	union,
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
-import { Author, Comment, Part, Place, RowId, Said, Spot, Words } from "../artifacts/contract.ts";
+import { Author, Comment, Part, Place, RowId, Spot, Words } from "../artifacts/contract.ts";
 import { edited } from "../artifacts/edits.ts";
 import {
 	Drawing,
@@ -63,7 +64,7 @@ const OldComment = obj({
 	screen: ScreenId,
 	part: Part,
 	spot: Spot,
-	said: arr(Said, { min: 1, max: 200 }),
+	said: arr(obj({ by: Author, text: Words, at: EpochMs }), { min: 1, max: 200 }),
 	resolved: bool(),
 	heard: bool(),
 });

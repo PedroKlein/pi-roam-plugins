@@ -35,6 +35,7 @@ export function Write({
 	people,
 	isPiHere,
 	now,
+	written = "",
 	onWritten,
 	onCancel,
 }: {
@@ -48,6 +49,8 @@ export function Write({
 	readonly isPiHere: boolean;
 	/** Comes first, and Enter does it: it goes to Pi at once, and says `otherwise` when nothing was written. */
 	readonly now?: { readonly action: string; readonly otherwise: string } | undefined;
+	/** What it says already, to change it. */
+	readonly written?: string;
 	/** Whether it was taken: the box is emptied then. */
 	readonly onWritten: (written: Written) => Promise<boolean>;
 	readonly onCancel: (() => void) | undefined;
@@ -55,12 +58,12 @@ export function Write({
 	const { t } = useMessages(messages);
 	const field = useRef<HTMLTextAreaElement>(null);
 	const list = useId();
-	const [text, setText] = useState("");
+	const [text, setText] = useState(written);
 	const [caret, setCaret] = useState(0);
 	const [active, setActive] = useState(0);
 	const [dismissed, setDismissed] = useState<number>();
 	const [chosen, setChosen] = useState<readonly Who[]>([]);
-	const moveTo = useRef<number>(undefined);
+	const moveTo = useRef<number | undefined>(written.length);
 	const pi = t("pi");
 
 	useLayoutEffect(() => {

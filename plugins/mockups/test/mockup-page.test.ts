@@ -143,6 +143,46 @@ it("keeps a comment closed that was closed while it was being added", { skip: BR
 	assert.ok(await browser.evaluate<boolean>(`document.querySelector("[data-aside]") === null`), "the comment opened");
 });
 
+it("lets people change and remove what they said", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
+	await browser.click(`${LARGE} [data-comment]`);
+	await reply(browser, "In euros.");
+	await pressKey(browser, "Enter", 13);
+	await reads(browser, "[data-aside]", "In euros.");
+
+	await press(browser, "Edit", "[data-aside]");
+	const field = `document.querySelector("[data-aside] textarea")`;
+	await browser.wait(`${field}?.value === "Say what it costs, too."`);
+	await pressEscape(browser);
+	await browser.wait(`${field} === null && document.querySelector("[data-aside]")`);
+	await press(browser, "Edit", "[data-aside]");
+	await browser.wait(field);
+	await browser.type("[data-aside] textarea", " Per night.");
+	await browser.screenshot(join(SHOTS, "mockup-comment-edit.png"));
+	await press(browser, "Save", "[data-aside]");
+	await reads(browser, "[data-aside] [data-said]", "edited");
+	await reads(browser, "[data-aside] [data-said]", "Per night.");
+	assert.ok(await browser.evaluate<boolean>(`${field} === null`), "it is still being changed");
+
+	const said = `[...document.querySelectorAll("[data-aside] [data-said]")].map((e) => e.innerText)`;
+	await press(browser, "Remove", "[data-aside] [data-said]:last-child");
+	await reads(browser, "[data-aside]", "Remove this reply?");
+	await browser.screenshot(join(SHOTS, "mockup-comment-remove.png"));
+	await press(browser, "Remove", "[data-aside] [data-said]:last-child");
+	await browser.wait(`${said}.length === 1 && ${said}[0].includes("Per night.")`);
+
+	await press(browser, "Remove", "[data-aside]");
+	await reads(browser, "[data-aside]", "Remove this comment?");
+	await press(browser, "Keep", "[data-aside]");
+	await press(browser, "Remove", "[data-aside]");
+	await reads(browser, "[data-aside]", "Remove this comment?");
+	await press(browser, "Remove", "[data-aside]");
+	await browser.wait(`!document.querySelector("[data-aside], ${LARGE} [data-comment], ${LARGE} [data-unsent]")`);
+	noErrors(opened(), browser);
+});
+
 it("sends a comment and a pick with a message, and shows what changed", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [
 		...HUT_BOOKING,
