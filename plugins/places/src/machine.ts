@@ -171,7 +171,7 @@ export async function localRepos(): Promise<LocalRepo[]> {
 }
 
 /** `localRepos`, kept for a minute: resolving config folders shouldn't run `repos` on every prompt. */
-async function cachedLocalRepos(): Promise<LocalRepo[]> {
+export async function cachedLocalRepos(): Promise<LocalRepo[]> {
 	if (localCache === undefined || Date.now() - localCache.at > LOCAL_TTL_MS) {
 		const repos = localRepos();
 		localCache = { at: Date.now(), repos };

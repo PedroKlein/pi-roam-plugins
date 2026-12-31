@@ -53,6 +53,7 @@ import { MemoryTexts } from "./src/memory-text.ts";
 import { offeredRepos, serveOffered } from "./src/offered.ts";
 import { startFor, startRules } from "./src/participants.ts";
 import { fingerprintOf, instructionsItem, parsePlaceFile, type WantedLink } from "./src/place-file.ts";
+import { servePlaceNotes } from "./src/place-notes.ts";
 import { livePlace, server } from "./src/roam.ts";
 import { isSandbox, reposInSandboxes } from "./src/sandbox.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
@@ -76,6 +77,7 @@ const ToolSwitches = placesPlugin.thingValue(ToolsKind, "switches", {
 export default defineFacet((host) => {
 	serveStore(host);
 	serveOffered(host);
+	servePlaceNotes(host);
 	serveToolSwitches(host, ToolsKind, TOOL_SWITCHES, ToolSwitches);
 
 	workspaceServer(host, Profile, {

@@ -209,7 +209,7 @@ An Editor who can't use This device can add these too, as nothing is cloned. You
 `ctx.principal`: return only what they may know of.
 
 As with every plugin, copy the contract instead of importing this one: `RepoSources`, a registry, and
-`WorkstreamRepos`, a server-only `local`, both in [contract.server.ts](https://github.com/PedroKlein/pi-roam-plugins/blob/main/plugins/places/contract.server.ts).
+`WorkstreamRepos` and `PlaceNotes` (what each place is for), server-only `local`s, all in [contract.server.ts](https://github.com/PedroKlein/pi-roam-plugins/blob/main/plugins/places/contract.server.ts).
 [testing/repo-sources](https://github.com/PedroKlein/pi-roam-plugins/blob/main/testing/repo-sources/server.ts) is a small example.
 
 ```ts

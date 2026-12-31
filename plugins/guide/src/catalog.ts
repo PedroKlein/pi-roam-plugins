@@ -15,6 +15,7 @@ export const PluginId = oneOf(
 	"adhd",
 	"guard",
 	"sandboxes",
+	"send-work",
 	"coordinator",
 	"routines",
 	"web",
@@ -51,7 +52,7 @@ export const GROUPS = [
 	},
 	{
 		group: "work",
-		plugins: ["guard", "sandboxes", "coordinator", "routines", "web", "browser", "away", "pets"],
+		plugins: ["guard", "sandboxes", "send-work", "coordinator", "routines", "web", "browser", "away", "pets"],
 	},
 	{ group: "own", plugins: ["places", "repos", "terminal", "gateway", "titles", "oidc", "themes"] },
 ] as const satisfies readonly { readonly group: string; readonly plugins: readonly PluginId[] }[];
@@ -131,6 +132,7 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 	routines: "routines/routines",
 	web: "web/sources",
 	browser: "browser/pane",
+	"send-work": "send-work/page",
 	away: "away/menu",
 	pets: "pets/ask",
 	places: "places/workstream",

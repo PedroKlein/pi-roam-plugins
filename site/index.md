@@ -8,7 +8,7 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Twenty-six plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others, except
+Twenty-seven plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others, except
 Mockups, Presentations and Explainers, which need Artifacts.
 
 **New here? [Install](/install#install-a-plugin) [Guide](/guide) first.** It shows what each of the others is for, lets you
@@ -42,6 +42,7 @@ try seven of them in a practice session, and adds the ones you want.
 <a href="./sandboxes"><img src="../plugins/sandboxes/images/sandbox.webp" alt=""><strong>Sandboxes</strong><span>Sessions that work in a container of their own, on a copy of your code.</span></a>
 <a href="./web"><img src="../plugins/web/images/sources.webp" alt=""><strong>Web</strong><span>Web search with the providers you choose, and the passage behind each answer.</span></a>
 <a href="./browser"><img src="../plugins/browser/images/pane.webp" alt=""><strong>Browser</strong><span>A browser for agents, which you can watch and take over.</span></a>
+<a href="./send-work"><img src="../plugins/send-work/images/page.webp" alt=""><strong>Send work</strong><span>One box for all your work, over any app or in Pi. Write or say it, and it starts in the right place.</span></a>
 <a href="./coordinator"><img src="../plugins/coordinator/images/coordinator.webp" alt=""><strong>Coordinator</strong><span>One long chat that hands work to sessions of their own and gets their results back.</span></a>
 <a href="./routines"><img src="../plugins/routines/images/routines.webp" alt=""><strong>Routines</strong><span>Work that starts by itself, with limits on what each run may do.</span></a>
 <a href="./away"><img src="../plugins/away/images/menu.webp" alt=""><strong>Away</strong><span>Mac notifications when an agent needs you, and a Mac that stays awake.</span></a>

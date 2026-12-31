@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.places",
+	"version": "0.0.1",
+	"title": "Places stand-in",
+	"description": "Stands in for Places in tests: says what places are for, from the file in PLACE_NOTES."
+}

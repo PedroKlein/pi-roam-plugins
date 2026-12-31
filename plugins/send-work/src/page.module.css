@@ -1,0 +1,279 @@
+.page {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: 840px;
+	margin-inline: auto;
+	padding: 40px;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.box {
+	border: 1px solid var(--semantic-color-text-information);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-surface);
+}
+
+.field {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 16px 16px 16px 20px;
+}
+
+.field textarea {
+	flex: 1;
+	min-inline-size: 0;
+	min-block-size: 28px;
+	max-block-size: 40dvh;
+	padding: 0;
+	border: 0;
+	outline: 0;
+	background: none;
+	color: inherit;
+	font-family: inherit;
+	font-size: 1.1875rem;
+	line-height: 1.75rem;
+	resize: none;
+	field-sizing: content;
+}
+
+.box footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 14px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.why {
+	display: flex;
+	flex: 1 1 0;
+	align-items: center;
+	gap: 12px;
+	min-inline-size: 0;
+	color: var(--semantic-color-text-secondary);
+	overflow-wrap: anywhere;
+}
+
+.why svg,
+.place svg,
+.picker svg,
+.rail svg {
+	flex: none;
+	inline-size: 18px;
+	block-size: 18px;
+}
+
+.place {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-block-size: 36px;
+	padding-inline: 12px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.which {
+	padding: 0 20px 16px;
+}
+
+.which p {
+	margin: 0 0 10px;
+}
+
+.which div {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+	gap: 10px;
+}
+
+.which button {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 12px 14px;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.which button:first-child {
+	border-color: var(--semantic-color-text-information);
+}
+
+.which span {
+	color: var(--semantic-color-text-secondary);
+}
+
+.lists {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+}
+
+.lists h2 {
+	margin: 0 0 10px;
+	font-size: 1.0625rem;
+	line-height: 1.5rem;
+}
+
+.lists p {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+}
+
+.lists ul,
+.picker ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.lists li {
+	padding-block: 14px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.lists .which {
+	padding: 12px 0 0;
+}
+
+.what {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.what > :first-child {
+	overflow: hidden;
+	color: inherit;
+	font-weight: inherit;
+	text-decoration: none;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.what a:hover {
+	text-decoration: underline;
+}
+
+.what small,
+.standing,
+.picker small {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.standing {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 10px;
+}
+
+.picker {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-block-size: min(26rem, 60vh);
+}
+
+.picker button {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: 48px;
+	padding: 6px 12px;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: var(--semantic-typography-ui-primary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.picker button:hover {
+	background: var(--semantic-color-background-secondary);
+}
+
+.picker button > span {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.picker button > small {
+	flex: 0 1 auto;
+	text-align: end;
+}
+
+.page button:focus-visible,
+.page a:focus-visible,
+.picker button:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.rail {
+	inline-size: 100%;
+}
+
+.railKeys {
+	margin-inline-start: auto;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+@media (width < 640px) {
+	.page {
+		min-block-size: 100%;
+		padding: 20px 16px;
+	}
+
+	.page .box {
+		position: sticky;
+		inset-block-end: 12px;
+		order: 1;
+		margin-block-start: auto;
+	}
+
+	.row {
+		flex-wrap: wrap;
+		row-gap: 4px;
+	}
+
+	.what {
+		flex-basis: 100%;
+	}
+
+	.why {
+		flex-basis: 60%;
+	}
+}

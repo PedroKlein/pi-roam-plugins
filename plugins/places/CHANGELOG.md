@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- With the [Send work](../send-work/README.md) plugin, work goes to the workstream or profile whose memory, instructions and
+  repos fit it (`PlaceNotes`). Nothing changes without that plugin.
 - An Admin can let Participants start sessions from a workstream's page, always in the sandbox of its Session defaults and
   never on This device ([how](README.md#let-participants-start-sessions)). Off by default. The index goes to version 6.
 - Other plugins can offer repos in **Add**, each in a group with the plugin's name, and learn on the server which repos a

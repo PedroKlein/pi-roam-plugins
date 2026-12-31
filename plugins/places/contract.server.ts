@@ -8,6 +8,7 @@ import {
 	SessionId,
 	type Static,
 	str,
+	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import type { RemoteRepo } from "./contract.ts";
 import { placesPlugin } from "./plugin.ts";
@@ -33,5 +34,20 @@ export const WorkstreamRepos = placesPlugin.local("workstream-repos", {
 		of: method(obj({ session: SessionId }), arr(str())),
 		/** Those of every workstream, each once. */
 		all: method(obj({}), arr(str())),
+	},
+});
+
+/**
+ * What every profile and workstream is for, each repo with its folder on This device (`""`: not there). It checks no
+ * caller: only for the server's own code.
+ */
+export const PlaceNotes = placesPlugin.local("place-notes", {
+	version: 1,
+	params: {},
+	members: {
+		all: method(
+			obj({}),
+			arr(obj({ workspace: WorkspaceId, about: str(), repos: arr(obj({ identity: str(), path: str() })) })),
+		),
 	},
 });

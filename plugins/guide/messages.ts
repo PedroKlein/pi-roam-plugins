@@ -404,6 +404,18 @@ export const messages = guidePlugin.messages({
 		sandboxesLimit:
 			"The agent can’t push from inside, because it has none of your keys. For a quick question, a normal session starts faster.",
 		sandboxesAlt: "A session in a sandbox, with the commits only the sandbox has and a Bring back button",
+		"send-workName": "Send work",
+		"send-workWhy":
+			"You think of work in one place and it belongs in another. One box takes it, and Pi finds where it goes.",
+		"send-workHead":
+			"You notice a bug, and by the time you found the right place for a session, you lost your thread.",
+		"send-workDoes":
+			"Send work starts a session where your work belongs, from its page in Pi or from a box over any app on your Mac. You can say it instead of writing.",
+		"send-workGood1": "A bug you see while you do something else",
+		"send-workGood2": "Many places, when you don’t want to look for the right one",
+		"send-workGood3": "A quick question, in a session that deletes itself after a day",
+		"send-workLimit": "The box over other apps and dictation need Pi on a Mac, with Apple’s Command Line Tools.",
+		"send-workAlt": "The page to send work from, with what was sent today below the box",
 		coordinatorName: "Coordinator",
 		coordinatorWhy: "Work in several repos gets a thread for each, and one short chat that keeps you up to date.",
 		coordinatorHead: "Big work in one chat gets long, slow and hard to follow.",
