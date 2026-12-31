@@ -35,10 +35,27 @@
 	position: absolute;
 	display: flex;
 	min-inline-size: max-content;
-	align-items: center;
+	align-items: flex-end;
 	justify-content: space-between;
 	gap: calc(16px / var(--k));
 	block-size: calc(26px * var(--u));
+	/* Texts get no smaller than one can read, so zoomed out it makes room for what is below it. */
+	translate: 0 min(0px, calc(var(--above) * var(--u) - var(--needed) / var(--k)));
+
+	--above: 8px;
+	--needed: 3px;
+}
+
+.heading[data-above] {
+	--above: 36px;
+}
+
+.heading[data-above="names"] {
+	--needed: 18px;
+}
+
+.heading[data-above="picks"] {
+	--needed: 26px;
 }
 
 .heading h2 {
@@ -98,7 +115,7 @@
 	position: absolute;
 	display: flex;
 	inline-size: 100%;
-	block-size: calc(28px * var(--u));
+	block-size: max(calc(28px * var(--u)), calc(15px / var(--k)));
 	inset-block-end: 100%;
 	align-items: center;
 	justify-content: space-between;
@@ -107,6 +124,10 @@
 	font-size: clamp(calc(11px / var(--k)), calc(15px * var(--u)), calc(15px / var(--k)));
 	line-height: 1.2;
 	white-space: nowrap;
+}
+
+.label[data-option] {
+	block-size: max(calc(28px * var(--u)), calc(24px / var(--k)));
 }
 
 .name {
@@ -131,7 +152,7 @@
 	min-block-size: 2em;
 	align-items: center;
 	gap: 0.4em;
-	margin-block-end: calc(6px / var(--k));
+	margin-block-end: calc(2px / var(--k));
 	padding: 0 0.7em;
 	border: calc(1px / var(--k)) solid var(--semantic-color-text-information);
 	border-radius: 2em;
@@ -238,4 +259,18 @@
 	pointer-events: auto;
 	transform: scale(calc(1 / var(--k)));
 	transform-origin: 0 0;
+}
+
+.world[data-no-picks] .pill,
+.world[data-no-names] .label,
+.world[data-no-headings] .heading {
+	display: none;
+}
+
+.world[data-no-picks] .heading[data-above] {
+	--needed: 18px;
+}
+
+.world[data-no-names] .heading[data-above] {
+	--needed: 3px;
 }

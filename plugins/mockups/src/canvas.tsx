@@ -9,6 +9,7 @@ import {
 	useCallback,
 	useEffect,
 	useEffectEvent,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -53,6 +54,8 @@ const CURSOR_MS = 33;
 const SEES_MS = 60;
 const SEES_AGAIN_MS = 1000;
 const WHEEL_ZOOM = 300;
+/** How small the distances get, in the window's pixels, before what stands in them no longer fits. */
+const ROOM = { picks: 0.43, names: 0.33, headings: 0.24 } as const;
 const ARROW = 80;
 const SMALL_MARGIN = 24;
 const SMALL_COLUMN = 185;
@@ -213,6 +216,7 @@ export function Canvas(props: CanvasProps): ReactNode {
 					<div data-section={section.title} key={section.title}>
 						<div
 							className={styles["heading"]}
+							data-above={aboveOf(section)}
 							style={{ left: section.x, top: section.y, width: section.w === 0 ? undefined : section.w }}
 						>
 							<h2>{section.title}</h2>
@@ -258,6 +262,15 @@ export function Canvas(props: CanvasProps): ReactNode {
 			) : null}
 		</div>
 	);
+}
+
+/** What stands between a section's heading and its screens. */
+function aboveOf({ isNamed, screens }: PlacedSection): "picks" | "names" | undefined {
+	if (!isNamed) {
+		return undefined;
+	}
+
+	return screens.some(({ screen }) => screen.option !== undefined) ? "picks" : "names";
 }
 
 /** Which of Pi Roam's pages the plugin's parts are shown on. */
@@ -353,7 +366,7 @@ function OneScreen({
 			style={{ left: x, top: y, width: w, height: h }}
 		>
 			{isNamed ? (
-				<header className={styles["label"]}>
+				<header className={styles["label"]} data-option={screen.option === undefined ? undefined : ""}>
 					<span className={styles["name"]}>
 						{screen.option === undefined ? null : <strong>{screen.option}</strong>} {screen.title}
 					</span>
@@ -697,6 +710,24 @@ function useCanvas({
 		};
 	}, [camera, frame, pageId]);
 
+	const { unit } = placed;
+
+	useLayoutEffect(() => {
+		const element = world.current;
+
+		const drop = (): void => {
+			const space = camera.now().k * unit;
+
+			for (const [what, least] of Object.entries(ROOM)) {
+				element?.toggleAttribute(`data-no-${what}`, space < least);
+			}
+		};
+
+		drop();
+
+		return camera.listen(drop);
+	}, [camera, unit]);
+
 	useEffect(() => {
 		if (!people.isShared) {
 			return undefined;
@@ -741,6 +772,7 @@ function listenOn(
 	const pointers = new Map<number, Point>();
 	let started: Point | undefined;
 	let isDragging = false;
+	let pinched = 1;
 
 	const at = (event: { readonly clientX: number; readonly clientY: number }): Point => {
 		const { left, top } = element.getBoundingClientRect();
@@ -823,6 +855,20 @@ function listenOn(
 		on.moved();
 	};
 
+	// WebKit's pinch. Left alone it also comes as a wheel with Ctrl, which zooms a third as far as the fingers move.
+	const pinch = (event: Event): void => {
+		event.preventDefault();
+		const { scale, clientX, clientY } = event as Pinch;
+
+		// A touch screen's fingers are pointers too.
+		if (event.type === "gesturechange" && pointers.size === 0) {
+			camera.zoom(scale / pinched, at({ clientX, clientY }));
+			on.moved();
+		}
+
+		pinched = scale;
+	};
+
 	const key = (event: KeyboardEvent): void => {
 		const by = { ArrowLeft: [ARROW, 0], ArrowRight: [-ARROW, 0], ArrowUp: [0, ARROW], ArrowDown: [0, -ARROW] }[
 			event.key
@@ -847,11 +893,20 @@ function listenOn(
 	element.addEventListener("pointercancel", up, { signal });
 	element.addEventListener("pointerleave", leave, { signal });
 	element.addEventListener("wheel", wheel, { signal, passive: false });
+	element.addEventListener("gesturestart", pinch, { signal });
+	element.addEventListener("gesturechange", pinch, { signal });
 	element.addEventListener("keydown", key, { signal });
 
 	return () => {
 		undo.abort();
 	};
+}
+
+/** WebKit's own event: how large the fingers' distance is, next to where they began. */
+interface Pinch extends Event {
+	readonly scale: number;
+	readonly clientX: number;
+	readonly clientY: number;
 }
 
 /** Whether it is in a list or a thread that scrolls by itself. */

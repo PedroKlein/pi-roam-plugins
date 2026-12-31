@@ -1,10 +1,11 @@
 // Where a canvas looks: moved straight on the element, so a pan draws nothing again; only what follows the zoom does.
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { Area } from "../artifacts/contract.ts";
 
 const NEAREST = 3;
 const FARTHEST = 0.04;
-const HOME = { left: 34, top: 28, right: 34, bottom: 96 } as const;
+/** The room around everything, with the tools at the foot. */
+const HOME = { left: 56, top: 56, right: 56, bottom: 112 } as const;
 /** The first look shows everything, but never so small that no heading can be read. */
 const FIRST_FARTHEST = 0.16;
 
@@ -33,8 +34,11 @@ export interface Camera {
 	readonly size: () => Size;
 	readonly pan: (dx: number, dy: number) => void;
 	readonly zoom: (factor: number, at?: Point) => void;
-	/** Shows a canvas of this size, or its whole width with this `margin` however long it is, until someone moves it. */
-	readonly fit: (content: Size, margin?: number) => void;
+	/**
+	 * Shows all of `content`, or its whole width with this `margin` however long it is, until someone moves it. However
+	 * far they do, the window's middle stays within it: any edge can be brought there, but none goes farther.
+	 */
+	readonly fit: (content: Area, margin?: number) => void;
 	/** Leaves the view as it is while the window's size changes, until the answer is called. */
 	readonly hold: () => () => void;
 	/** Shows everything again after someone moved it. */
@@ -55,7 +59,7 @@ export function createCamera(): Camera {
 	let world: HTMLElement | undefined;
 	let isMoved = false;
 	let isHeld = false;
-	let everything: { readonly content: Size; readonly margin: number | undefined } | undefined;
+	let everything: { readonly content: Area; readonly margin: number | undefined } | undefined;
 
 	const draw = (): void => {
 		if (world !== undefined) {
@@ -86,11 +90,36 @@ export function createCamera(): Camera {
 
 		if (margin === undefined) {
 			const { left, top, right, bottom } = HOME;
-			const whole = Math.min(1, (w - left - right) / content.w, (h - top - bottom) / content.h);
-			set({ x: left, y: top, k: Math.max(farthest, whole) });
+			const room = { w: w - left - right, h: h - top - bottom };
+			const k = Math.max(farthest, Math.min(1, room.w / content.w, room.h / content.h));
+
+			set({
+				x: left + Math.max(0, room.w - content.w * k) / 2 - content.x * k,
+				y: top + Math.max(0, room.h - content.h * k) / 2 - content.y * k,
+				k,
+			});
 		} else {
-			set({ x: margin, y: margin, k: (w - 2 * margin) / content.w });
+			const k = (w - 2 * margin) / content.w;
+			set({ x: margin - content.x * k, y: margin - content.y * k, k });
 		}
+	};
+
+	const kept = (next: View): View => {
+		const { w, h } = size();
+
+		if (everything === undefined || w === 0 || everything.content.w === 0) {
+			return next;
+		}
+
+		const { content, margin = Number.POSITIVE_INFINITY } = everything;
+
+		const within = (at: number, from: number, length: number, room: number): number => {
+			const start = Math.min(room / 2, Math.max(Math.min(room / 2 - length * next.k, margin), at + from * next.k));
+
+			return start - from * next.k;
+		};
+
+		return { k: next.k, x: within(next.x, content.x, content.w, w), y: within(next.y, content.y, content.h, h) };
 	};
 
 	return {
@@ -108,19 +137,25 @@ export function createCamera(): Camera {
 		},
 		pan: (dx, dy) => {
 			isMoved = true;
-			set({ ...view, x: view.x + dx, y: view.y + dy });
+			set(kept({ ...view, x: view.x + dx, y: view.y + dy }));
 		},
 		zoom: (factor, at) => {
 			const { w, h } = size();
 			const { x, y } = at ?? { x: w / 2, y: h / 2 };
 			const k = Math.min(NEAREST, Math.max(FARTHEST, view.k * factor));
 			isMoved = true;
-			set({ k, x: x - ((x - view.x) * k) / view.k, y: y - ((y - view.y) * k) / view.k });
+			set(kept({ k, x: x - ((x - view.x) * k) / view.k, y: y - ((y - view.y) * k) / view.k }));
 		},
 		fit: (content, margin) => {
 			everything = { content, margin };
 
-			if (!isMoved && !isHeld) {
+			if (isHeld) {
+				return;
+			}
+
+			if (isMoved) {
+				set(kept(view));
+			} else {
 				fitted(FIRST_FARTHEST);
 			}
 		},
@@ -178,6 +213,20 @@ function inside(from: number, to: number, low: number, high: number): number {
 	const back = to > high ? high - to : 0;
 
 	return from + back < low ? low - from : back;
+}
+
+/** Each page's own camera, which stays where the person left it. */
+export function useCameraOf(page: string | undefined): Camera {
+	const [cameras] = useState(() => new Map<string | undefined, Camera>());
+	const camera = cameras.get(page) ?? createCamera();
+	cameras.set(page, camera);
+
+	return camera;
+}
+
+/** Where the canvas is, for what has to stay in the window. */
+export function useView({ listen, now }: Camera): View {
+	return useSyncExternalStore(listen, now);
 }
 
 /** How large the canvas is drawn, for what follows it. */

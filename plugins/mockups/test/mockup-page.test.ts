@@ -130,6 +130,7 @@ it("keeps a comment closed that was closed while it was being added", { skip: BR
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 	await pressPart(browser, "map-first", { x: 0.5, y: 0.9 });
 	await browser.type("[data-aside] textarea", "Say what it costs, too.");
 
@@ -141,6 +142,104 @@ it("keeps a comment closed that was closed while it was being added", { skip: BR
 	await reads(browser, "[data-chat]", "1 comment not sent");
 	await sleep(500);
 	assert.ok(await browser.evaluate<boolean>(`document.querySelector("[data-aside]") === null`), "the comment opened");
+});
+
+it("zooms as far as the fingers pinch in WebKit, where they are", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
+	const before = await inCanvas(browser, "[data-screen]");
+	assert.ok(before.left > 40 && before.top > 40 && before.right < before.width - 40, "there is no room around them");
+
+	// Chromium has no such events.
+	await browser.evaluate(`(() => {
+		const canvas = document.querySelector("${LARGE} [data-canvas]");
+		const { left, top } = document.querySelector('${LARGE} [data-screen="list-first"]').getBoundingClientRect();
+		for (const [type, scale] of [["gesturestart", 1], ["gesturechange", 1.5], ["gesturechange", 2], ["gestureend", 2]]) {
+			canvas.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { scale, clientX: left, clientY: top }));
+		}
+	})()`);
+
+	const after = await inCanvas(browser, "[data-screen]");
+	assert.ok(Math.abs((after.right - after.left) / (before.right - before.left) - 2) < 0.02, "it isn't twice as large");
+	assert.ok(Math.abs(after.left - before.left) < 1 && Math.abs(after.top - before.top) < 1, "it moved away");
+	noErrors(opened(), browser);
+});
+
+it("brings any edge to the middle, and never loses the screens", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
+	const all = "[data-screen], h2, [data-note]";
+	await wheel(browser, { deltaY: -200, modifiers: 2 });
+
+	for (const [deltaX, deltaY, edge, whole] of [
+		[-20_000, 0, "left", "width"],
+		[20_000, 0, "right", "width"],
+		[0, -20_000, "top", "height"],
+		[0, 20_000, "bottom", "height"],
+	] as const) {
+		await wheel(browser, { deltaX, deltaY });
+		const now = await inCanvas(browser, all);
+		assert.ok(Math.abs(now[edge] - now[whole] / 2) < 30, `its ${edge} isn't in the middle: ${JSON.stringify(now)}`);
+	}
+
+	noErrors(opened(), browser);
+});
+
+it("keeps names, picks and headings apart, however small it is drawn", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+
+	for (let step = 0; step < 12; step += 1) {
+		const over = await browser.evaluate<readonly string[]>(`(() => {
+			const boxes = [...document.querySelectorAll("${LARGE} [data-canvas] :is(h2, header > span, header > button, [data-drawn])")]
+				.filter((e) => e.checkVisibility())
+				.map((e) => ({ name: e.innerText || e.title, box: e.getBoundingClientRect() }));
+			return boxes.flatMap((a, at) => boxes.slice(at + 1).filter((b) =>
+				Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+				Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 1).map((b) => a.name + " / " + b.name));
+		})()`);
+
+		assert.deepEqual(over, [], `at ${await browser.evaluate<string>(ZOOM)}`);
+		await wheel(browser, { deltaY: 60, modifiers: 2 });
+	}
+
+	noErrors(opened(), browser);
+});
+
+it("keeps each page where one left it, and a comment in the window", { skip: BROWSER_SKIP }, async () => {
+	const [hut] = HUTS;
+
+	const { browser } = await sessionSaying(opened(), [
+		...HUT_BOOKING,
+		script(call("screen", { ...hut, screen: "map-page", page: "Map" })),
+		"I’d take B.",
+	]);
+
+	await reads(browser, "[data-chat]", "I’d take B.");
+	await press(browser, "Page 1", LARGE);
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
+	await browser.click(`${LARGE} [data-comment]`);
+	await reads(browser, "[data-aside]", "Resolve");
+
+	for (const deltaX of [-400, 400, 400, 300]) {
+		await wheel(browser, { deltaX });
+		const { left, right, width } = await inCanvas(browser, "[data-aside]");
+		assert.ok(left >= 0 && right <= width, `it is cut off: ${JSON.stringify({ left, right, width })}`);
+	}
+
+	await wheel(browser, { deltaY: -400, modifiers: 2 });
+	const zoom = await browser.evaluate<string>(ZOOM);
+	await press(browser, "Map", LARGE);
+	await browser.wait(`document.querySelector('${LARGE} [data-screen="map-page"] [data-drawn=true]')`);
+	assert.notEqual(await browser.evaluate<string>(ZOOM), zoom);
+	const { left, right, top, bottom, width, height } = await inCanvas(browser, "[data-screen]");
+	assert.ok(left >= 0 && top >= 0 && right <= width && bottom <= height, "the other page isn't in view");
+	await press(browser, "Page 1", LARGE);
+	await browser.wait(`${ZOOM} === ${JSON.stringify(zoom)}`);
+	noErrors(opened(), browser);
 });
 
 it("sends a comment and a pick with a message, and shows what changed", { skip: BROWSER_SKIP }, async () => {
@@ -557,6 +656,7 @@ it("shows people each other, and lets a viewer only look", { skip: BROWSER_SKIP 
 it("stands in one column on a phone", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+	await reads(browser, "[data-chat]", "I’d take B.");
 	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
 	await press(browser, "Make small");
 	await browser.size(PHONE);
@@ -625,6 +725,42 @@ async function pressPart(
 	}
 
 	await browser.wait(`document.querySelector("[data-aside] textarea")`);
+}
+
+/** What these take together of the canvas, in its own pixels. */
+async function inCanvas(browser: Browser, selector: string) {
+	return browser.evaluate<Readonly<Record<"left" | "top" | "right" | "bottom" | "width" | "height", number>>>(`(() => {
+		const canvas = document.querySelector("${LARGE} [data-canvas]");
+		const { left, top, width, height } = canvas.getBoundingClientRect();
+		const boxes = [...canvas.querySelectorAll(${JSON.stringify(selector)})].map((e) => e.getBoundingClientRect());
+		return {
+			left: Math.min(...boxes.map((e) => e.left)) - left,
+			top: Math.min(...boxes.map((e) => e.top)) - top,
+			right: Math.max(...boxes.map((e) => e.right)) - left,
+			bottom: Math.max(...boxes.map((e) => e.bottom)) - top,
+			width,
+			height,
+		};
+	})()`);
+}
+
+/** Turns the wheel over the canvas's corner, and waits until the canvas was drawn with it. */
+async function wheel(
+	browser: Browser,
+	by: { readonly deltaX?: number; readonly deltaY?: number; readonly modifiers?: number },
+): Promise<void> {
+	const { x, y } = await browser.box(`${LARGE} [data-canvas]`);
+
+	await browser.call("Input.dispatchMouseEvent", {
+		type: "mouseWheel",
+		x: x + 20,
+		y: y + 20,
+		deltaX: 0,
+		deltaY: 0,
+		...by,
+	});
+
+	await browser.evaluate("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))");
 }
 
 /** Writes a comment on a part of a screen, and closes it. */

@@ -11,7 +11,7 @@ import { type MockupId, MockupKind, type Page } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { mockupsPlugin } from "../plugin.ts";
 import { BuiltPage } from "./built-page.tsx";
-import { createCamera } from "./camera.ts";
+import { useCameraOf } from "./camera.ts";
 import { Canvas, type Tool } from "./canvas.tsx";
 import styles from "./large.module.css";
 import { Player } from "./player.tsx";
@@ -61,7 +61,6 @@ function Whole({
 }: LargePiece & { readonly held: HeldMockup; readonly style: Style; readonly close: () => void }): ReactNode {
 	const { t } = useMessages(messages);
 	const isNarrow = useNarrowViewport();
-	const [camera] = useState(createCamera);
 	const [chosen, setChosen] = useState<string>();
 	const [tool, setTool] = useState<Tool>("comment");
 	const [isBefore, setBefore] = useState(false);
@@ -71,6 +70,7 @@ function Whole({
 	const [isOther, setOther] = useState(false);
 	const { name, pages, screens, round } = held.data;
 	const page = pages.find(({ id }) => id === chosen) ?? pages[0];
+	const camera = useCameraOf(page?.id);
 	const shown = shownOf(held, style, chosen);
 
 	const isRedrawn =
