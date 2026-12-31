@@ -4,5 +4,13 @@
 	"version": "0.1.0",
 	"title": "Send work",
 	"description": "One box for all your work: write or say what should get done, from any app on your Mac or in Roam, and it starts in the right place. Quick questions get a temporary session that deletes itself.",
-	"requires": ["pi.coding", "pi.harness", "pi.providers", "pi.sessions", "pi.transcript"]
+	"requires": [
+		"pi.chrome",
+		"pi.coding",
+		"pi.harness",
+		"pi.preferences",
+		"pi.providers",
+		"pi.sessions",
+		"pi.transcript"
+	]
 }

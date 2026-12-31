@@ -243,6 +243,8 @@ final class Work: ObservableObject {
 	var hide: () -> Void = {}
 	/// Gives the keyboard back to the app below, the box still in sight.
 	var stepBack: () -> Void = {}
+	/// A field that gets the keyboard selects its words, and the next key would replace them.
+	var caretToEnd: () -> Void = {}
 	var isKeeping = false
 	/// The shortcut is held down to talk.
 	var isHeld = false
@@ -595,19 +597,20 @@ struct Cards: View {
 						HStack {
 							Text(place.name).fontWeight(.semibold)
 							Spacer()
-							Text("⌘" + String(index + 1)).font(.system(size: 13)).foregroundStyle(Look.quiet)
+							if picked >= 0 { Text("⌘" + String(index + 1)).font(.system(size: 13)).foregroundStyle(Look.quiet) }
 						}
 						if !place.detail.isEmpty { Text(place.detail) }
 						Text(place.why).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
 					}
 					.font(.system(size: 15)).foregroundStyle(Look.words).multilineTextAlignment(.leading)
-					.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+					.padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 					.overlay(RoundedRectangle(cornerRadius: 6).stroke(index == picked ? Look.accent : Look.line, lineWidth: index == picked ? 2 : 1))
 					.contentShape(Rectangle())
 				}
 				.buttonStyle(.plain)
 			}
 		}
+		.fixedSize(horizontal: false, vertical: true)
 	}
 }
 
@@ -624,7 +627,7 @@ struct Said: View {
 		let fence = String(repeating: "\u{60}", count: 3)
 		return text.components(separatedBy: fence).enumerated().compactMap { index, part in
 			let code = index % 2 == 1
-			let body = code ? part.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).dropFirst().joined() : part
+			let body = code && part.contains("\n") ? part.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).dropFirst().joined() : part
 			let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
 			return trimmed.isEmpty ? nil : Piece(code: code, text: trimmed)
 		}
@@ -680,11 +683,18 @@ struct Box: View {
 			if work.stage == .write && !work.isListening && work.unsure == nil { hints }
 			Spacer(minLength: 0)
 		}
-		.padding(.horizontal, 40).padding(.top, 20)
-		.frame(width: 800, height: 720)
-		.onChange(of: work.stage) { _, stage in focus = stage }
-		.onAppear { focus = work.stage }
-		.onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in focus = work.stage }
+		.padding(.horizontal, 40).padding(.top, 56)
+		.frame(width: 800, height: 760)
+		.onChange(of: work.stage) { takeKeys() }
+		.onChange(of: work.isListening) { takeKeys() }
+		.onChange(of: focus) { DispatchQueue.main.async { work.caretToEnd() } }
+		.onAppear { takeKeys() }
+		.onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in takeKeys() }
+	}
+
+	private func takeKeys() {
+		focus = work.stage
+		DispatchQueue.main.async { work.caretToEnd() }
 	}
 
 	private var hints: some View {
@@ -697,9 +707,9 @@ struct Box: View {
 		.background(RoundedRectangle(cornerRadius: 8).fill(Look.surface))
 	}
 
-	private func foot<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+	private func foot<Content: View>(inset: CGFloat = 23, @ViewBuilder _ content: () -> Content) -> some View {
 		HStack(spacing: 12, content: content)
-			.padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 66)
+			.padding(.horizontal, inset).frame(maxWidth: .infinity, minHeight: 66)
 			.background(Look.foot)
 			.overlay(alignment: .top) { Rectangle().fill(Look.line).frame(height: 1) }
 	}
@@ -709,10 +719,19 @@ struct Box: View {
 		return Text((hearing?.before ?? "") + (hearing?.settled ?? "")) + Text(hearing?.live ?? "").foregroundColor(Look.quiet)
 	}
 
+	/// The last words stay in sight, however long somebody talks.
+	private func hearing(upTo height: CGFloat) -> some View {
+		ViewThatFits(in: .vertical) {
+			spoken
+			ScrollView { spoken.frame(maxWidth: .infinity, alignment: .leading) }.defaultScrollAnchor(.bottom)
+		}
+		.frame(maxHeight: height).fixedSize(horizontal: false, vertical: true)
+	}
+
 	private var head: some View {
 		HStack(alignment: .top, spacing: 16) {
 			Group {
-				if work.isListening { spoken } else {
+				if work.isListening { hearing(upTo: 200) } else {
 					TextField("What should get done?", text: $work.text, axis: .vertical)
 						.textFieldStyle(.plain).lineLimit(1...8).focused($focus, equals: .write)
 				}
@@ -721,7 +740,7 @@ struct Box: View {
 			.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
 			Mic(work: work)
 		}
-		.padding(.leading, 23).padding(.trailing, 19).padding(.vertical, 18)
+		.padding(.horizontal, 23).padding(.vertical, 18)
 	}
 
 	@ViewBuilder private var writing: some View {
@@ -735,11 +754,11 @@ struct Box: View {
 				Cards(options: unsure.options, picked: work.card) { work.send(to: $0) }
 			}
 			.padding(.horizontal, 23).padding(.bottom, 20)
-			foot {
+			foot(inset: 15) {
 				Button("Another place") { work.choose() }.buttonStyle(Link())
 				Button("Make it temporary") { work.makeTemporary() }.buttonStyle(Link())
 				Spacer()
-				Text("Nothing is sent yet").font(.system(size: 15)).foregroundStyle(Look.quiet)
+				Text("Nothing is sent yet").font(.system(size: 15)).foregroundStyle(Look.quiet).padding(.trailing, 8)
 			}
 		} else if work.isListening {
 			foot {
@@ -773,7 +792,7 @@ struct Box: View {
 		Text(work.isKeeping ? "Keep it where?" : work.trimmed.isEmpty ? "Where should it go?" : work.trimmed)
 			.font(.system(size: 21)).lineSpacing(4).lineLimit(3)
 			.padding(.horizontal, 23).padding(.vertical, 22)
-		Rectangle().fill(Look.line).frame(height: 1).padding(.horizontal, 19)
+		Rectangle().fill(Look.line).frame(height: 1).padding(.horizontal, 23)
 		VStack(spacing: 0) {
 			ForEach(Array(work.shown.enumerated()), id: \.element.key) { index, place in
 				Button { work.take(place) } label: {
@@ -792,7 +811,7 @@ struct Box: View {
 			}
 			if work.shown.isEmpty { Text("Nothing found").foregroundStyle(Look.quiet).frame(height: 52) }
 		}
-		.padding(10)
+		.padding(.horizontal, 9).padding(.vertical, 10)
 		foot {
 			Key(name: "↑ ↓", does: "choose")
 			Key(name: "Enter", does: "take it")
@@ -823,7 +842,7 @@ struct Box: View {
 				}
 			}
 			HStack {
-				if work.isListening { spoken.frame(maxWidth: .infinity, alignment: .leading) } else {
+				if work.isListening { hearing(upTo: 72).frame(maxWidth: .infinity, alignment: .leading) } else {
 					TextField("Ask more…", text: $work.more).textFieldStyle(.plain).focused($focus, equals: .answer)
 				}
 				Mic(work: work, size: 30)
@@ -904,7 +923,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 	func applicationDidFinishLaunching(_ notification: Notification) {
 		NSApp.mainMenu = editMenu()
 		panel = Panel(
-			contentRect: NSRect(x: 0, y: 0, width: 800, height: 720),
+			contentRect: NSRect(x: 0, y: 0, width: 800, height: 760),
 			styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
 		)
 		panel.level = .floating
@@ -917,6 +936,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 		panel.delegate = self
 		work.hide = { [weak self] in self?.panel.orderOut(nil) }
 		work.stepBack = { [weak self] in self?.stepBack() }
+		work.caretToEnd = { [weak self] in (self?.panel.firstResponder as? NSTextView)?.moveToEndOfDocument(nil) }
 		NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
 			self?.pressed(event) == true ? nil : event
 		}
@@ -962,7 +982,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 		panel.takesKeys = true
 		let mouse = NSEvent.mouseLocation
 		if let area = (NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main)?.visibleFrame {
-			panel.setFrameTopLeftPoint(NSPoint(x: area.midX - 400, y: area.maxY - area.height * 0.16))
+			panel.setFrameTopLeftPoint(NSPoint(x: area.midX - 400, y: area.maxY - area.height * 0.16 + 36))
 		}
 		panel.makeKeyAndOrderFront(nil)
 	}

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { afterEach, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { BROWSER_SKIP, DESKTOP, PHONE, SHOTS, targetPath } from "@earendil-works/pi-roam/v1/testing";
-import { atDesk, must, newWorld, sentNow, type World } from "./world.ts";
+import { type FakeMac, fakeMac } from "./fake-mac.ts";
+import { atDesk, must, newWorld, send, sentNow, type World } from "./world.ts";
 
+const MESSAGE = "[contenteditable=true]";
 const BOX = "[data-box] textarea";
 
 let w: World | undefined;
@@ -67,6 +69,73 @@ it("works on a phone, where a temporary session can be kept", { skip: BROWSER_SK
 	await press("Shop", "[data-picker]");
 	await browser.wait(`document.querySelector("[data-sent=sent]")?.innerText.includes("Shop")`);
 	assert.deepEqual(browser.errors, []);
+});
+
+describe("on a Mac", () => {
+	let mac: FakeMac;
+
+	beforeEach(async () => {
+		mac = await fakeMac();
+	});
+
+	afterEach(async () => {
+		await w?.close();
+		w = undefined;
+		await mac.close();
+	});
+
+	it("writes what is said into a session's message box, and into the page's", { skip: BROWSER_SKIP }, async () => {
+		const { w: here, browser } = await at(DESKTOP);
+		const { session } = await send(here, "Fix the build of my-tools");
+		const path = [here.pi, here.setup, must(session)];
+		await must(here.page).open(targetPath(path, { kind: "workspace", workspace: must(session) }));
+		await browser.click("[data-mic]");
+		const id = await mac.told("talk");
+		await mac.says({ kind: "heard", id, text: "Yes, but only for guests,", live: " and" });
+
+		for (const level of [20, 60, 90, 40, 70, 30, 80, 50]) {
+			await mac.says({ kind: "heard", id, level });
+		}
+
+		await browser.wait(`document.querySelector("${MESSAGE}")?.innerText.includes("Yes, but only for guests,")`);
+		await browser.screenshot(join(SHOTS, "send-mic.png"));
+		await browser.click("[data-mic]");
+		await mac.told("hush", (hushed) => hushed === id);
+		await mac.says({ kind: "ended", id, text: "Yes, but only for guests, and write a test" });
+
+		await browser.wait(
+			`document.querySelector("${MESSAGE}").innerText.trim() === "Yes, but only for guests, and write a test"`,
+		);
+
+		await browser.click("[data-send-work-row]");
+		await browser.type(BOX, "Look at");
+		await browser.click("[data-box] [data-mic]");
+		const other = await mac.told("talk", (each) => each !== id);
+		await mac.says({ kind: "ended", id: other, text: "the backup job" });
+		await browser.wait(`document.querySelector("${BOX}").value === "Look at the backup job"`);
+		assert.deepEqual(browser.errors, []);
+	});
+
+	it("has the shortcut and the rest in the person's settings", { skip: BROWSER_SKIP }, async () => {
+		const { w: here, browser } = await at(DESKTOP);
+		const place = targetPath([here.pi, here.setup], { kind: "workspace", workspace: here.setup });
+		await must(here.page).open(`${place}?modal=pi.chrome.me/preferences`);
+		await browser.wait(`document.querySelector("[data-shortcut]")?.innerText.includes("Space")`);
+		await browser.wait(`document.body.innerText.includes("Dictation language")`);
+		await browser.evaluate(`document.querySelector("[data-shortcut]").scrollIntoView()`);
+		await browser.wait(`document.body.innerText.includes("Choose a model")`);
+		await browser.screenshot(join(SHOTS, "send-settings.png"));
+		await browser.click("[data-shortcut]");
+
+		await browser.evaluate(
+			`document.querySelector("[data-shortcut]").dispatchEvent(new KeyboardEvent("keydown", { code: "KeyJ", key: "j", metaKey: true, ctrlKey: true, bubbles: true }))`,
+		);
+
+		await mac.told("config", ({ shortcut }) => shortcut?.code === 38);
+		await mac.says({ kind: "shortcut", error: "Another app uses this shortcut." });
+		await browser.wait(`document.body.innerText.includes("Another app uses this shortcut.")`);
+		assert.deepEqual(browser.errors, []);
+	});
 });
 
 /** Presses the button in `where` whose words begin with `name`. */

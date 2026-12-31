@@ -172,8 +172,8 @@ const Heard = obj({
 	/** The words that stay, and those that may still change. */
 	text: str(),
 	live: str(),
-	/** How loud it is, up to 100. */
-	level: int(),
+	/** How loud it was, up to 100, the newest last. */
+	levels: arr(int()),
 });
 
 /** What the owner's pages know of the Mac this runs on. */

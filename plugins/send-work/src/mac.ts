@@ -37,6 +37,7 @@ const LOOK_MS = 400;
 const SILENT_MS = 20_000;
 /** Open sessions shown in the box before anything is searched for. */
 const RECENT = 3;
+const LEVELS = 16;
 
 const STARTING: MacNow = { box: "starting", shortcut: "", languages: [], heard: null, opened: null };
 
@@ -74,9 +75,10 @@ export function serveMac(host: FacetHost<PiRoamPrincipal>): void {
 
 			if (!isOver) {
 				const { heard } = now.value;
-				const last = heard?.id === id ? heard : { id, text: "", live: "", level: 0 };
+				const last = heard?.id === id ? heard : { id, text: "", live: "", levels: [] };
 				const said = text === undefined ? {} : { text, live: live ?? "" };
-				set({ heard: { ...last, ...said, level: level ?? last.level } });
+				const levels = level === undefined ? last.levels : [...last.levels, level].slice(-LEVELS);
+				set({ heard: { ...last, ...said, levels } });
 
 				return;
 			}

@@ -19,6 +19,14 @@ export function HourglassIcon(): ReactNode {
 	);
 }
 
+export function MicIcon(): ReactNode {
+	return (
+		<Icon>
+			<path d="M12 4a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0v-5A2.5 2.5 0 0 1 12 4ZM6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3.5" />
+		</Icon>
+	);
+}
+
 function Icon({ children }: { readonly children: ReactNode }): ReactNode {
 	return (
 		<svg

@@ -7,6 +7,8 @@ import { type Found, type Option, TEXT_MAX } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { DeskHere } from "./desk-here.ts";
 import { SendIcon } from "./icons.tsx";
+import { useDictation } from "./mac-here.ts";
+import { Mic } from "./mic.tsx";
 import styles from "./page.module.css";
 import { Picker } from "./picker.tsx";
 import { nameOf, whyOf } from "./words.ts";
@@ -28,6 +30,11 @@ export function Box({ desk, text, onText }: BoxProps): ReactNode {
 	const [picked, setPicked] = useState<Option>();
 	const [isChoosing, setChoosing] = useState(false);
 	const sending = useAction();
+
+	const dictation = useDictation((words) => {
+		onText(text === "" || /\s$/.test(text) ? `${text}${words.trimStart()}` : `${text} ${words.trimStart()}`);
+	});
+
 	const wanted = text.trim();
 	const { found, isFinding } = useFound(desk, picked === undefined ? wanted : "");
 	const [first] = found?.options ?? [];
@@ -81,6 +88,7 @@ export function Box({ desk, text, onText }: BoxProps): ReactNode {
 					rows={1}
 					value={text}
 				/>
+				{dictation === undefined ? null : <Mic dictation={dictation} />}
 			</div>
 			{isUnsure ? <Which found={found} onPick={(option) => void send(option)} /> : null}
 			<ErrorLine text={sending.error} />
