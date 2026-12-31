@@ -554,6 +554,22 @@ it("says when the time is up and gives more", { skip: BROWSER_SKIP }, async () =
 	assert.equal(await browser.evaluate(`document.querySelector("[data-focus-page]")`), null);
 });
 
+it("keeps the tabs of what opens beside the chat", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server, session } = await at(DESKTOP, callAnswer("bash", { command: "sleep 20" }));
+	await begin(GOAL);
+	await browser.click("[data-begin-start]");
+	await reads("[data-focus-goal]", GOAL);
+	assert.equal(await isVisible("[data-pane-tabs]"), false);
+	await say(session, "Run the tests.");
+	await press("Read what changed", "[data-meanwhile]");
+	await reads("[data-pane-tabs]", "Changes");
+	assert.equal(await isVisible("[data-pane-solo^=side] [data-pane-group-end] button"), true);
+	await browser.screenshot(join(SHOTS, "focus-changes.png"));
+	await browser.click("[data-pane-solo^=side] [data-pane-close]");
+	await browser.wait(`document.querySelectorAll("[data-pane-tabs]").length === 1`);
+	assert.deepEqual(server.errors, []);
+});
+
 it("rests until Pi is done, with a sound at the end", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server, session } = await at(DESKTOP, callAnswer("bash", { command: "sleep 6" }));
 	await begin(GOAL);
