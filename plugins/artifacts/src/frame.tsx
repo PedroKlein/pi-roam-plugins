@@ -45,6 +45,7 @@ export function Frame(props: FrameProps): ReactNode {
 					}}
 				/>
 			))}
+			{props.isPressed === true ? null : <div className={styles["cover"]} />}
 		</>
 	);
 }

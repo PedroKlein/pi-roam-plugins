@@ -1,7 +1,7 @@
 // Where a thread stands: beside its screen, at its part's height, as large as ever however far the canvas is zoomed.
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { Box } from "../artifacts/web.tsx";
-import { type Camera, useZoom } from "./camera.ts";
+import { type Camera, useView } from "./camera.ts";
 import styles from "./canvas.module.css";
 import type { PlacedScreen } from "./layout.ts";
 
@@ -28,7 +28,7 @@ export function BesideScreen({
 	readonly children: ReactNode;
 }): ReactNode {
 	const aside = useRef<HTMLDivElement>(null);
-	const zoom = useZoom(camera);
+	const { x, y, k } = useView(camera);
 	const [size, setSize] = useState({ w: WIDTH, h: 160 });
 
 	useLayoutEffect(() => {
@@ -49,17 +49,16 @@ export function BesideScreen({
 		};
 	}, []);
 
-	const { x, y, k } = camera.now();
 	const window = camera.size();
 	const right = x + (placed.x + placed.w) * k + ASIDE;
 	const left = x + placed.x * k - size.w - ASIDE;
 	const top = y + (placed.y + box.y) * k - ABOVE;
 	const foot = isSmall ? EDGE : TOOLBAR;
-	const isRoomRight = right + size.w + EDGE <= window.w;
-	const other = left >= EDGE ? left : Math.max(EDGE, window.w - size.w - EDGE);
+	// Chosen once: it would jump across the screen while someone moves the canvas.
+	const [isLeft] = useState(right + WIDTH + EDGE > window.w && left >= EDGE);
 
 	const at = {
-		x: isRoomRight ? right : other,
+		x: Math.max(EDGE, Math.min(isLeft ? left : right, window.w - size.w - EDGE)),
 		y: Math.max(EDGE, Math.min(top, window.h - size.h - foot)),
 	};
 
@@ -68,8 +67,8 @@ export function BesideScreen({
 			className={styles["aside"]}
 			ref={aside}
 			style={{
-				left: (at.x - x) / zoom - placed.x,
-				top: (at.y - y) / zoom - placed.y,
+				left: (at.x - x) / k - placed.x,
+				top: (at.y - y) / k - placed.y,
 				inlineSize: Math.min(WIDTH, window.w - 2 * EDGE),
 				maxBlockSize: Math.min(HIGHEST, window.h - EDGE - foot),
 			}}

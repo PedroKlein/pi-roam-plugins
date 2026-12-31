@@ -6,3 +6,4 @@
   artifacts can use them too. What Mockups kept moves over by itself.
 - People change and remove what they said in a comment. Changed words are marked, and go to the agent again when the comment is sent.
 - The finished looks and icons, and a check that tells the agent what is wrong with a drawing.
+- What scrolls inside a drawing no longer takes the wheel from the page around it in Safari and the Mac app.

@@ -9,7 +9,7 @@ import { Small } from "../artifacts/web.tsx";
 import type { MockupKind } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { BuiltPage } from "./built-page.tsx";
-import { createCamera } from "./camera.ts";
+import { useCameraOf } from "./camera.ts";
 import { Canvas } from "./canvas.tsx";
 import { CommentIcon, PlayIcon } from "./icons.tsx";
 import { MockupRoom, openLarge, PageTabs, pageOf, shownOf } from "./large.tsx";
@@ -27,12 +27,12 @@ export function SmallView(props: Props): ReactNode {
 
 function Shown({ held, workspace, thing, style }: Props & { readonly style: Style }): ReactNode {
 	const { t } = useMessages(messages);
-	const [camera] = useState(createCamera);
 	const [chosen, setChosen] = useState<string>();
 	const [isCommenting, setCommenting] = useState(false);
 	const [isPlaying, setPlaying] = useState(false);
 	const { name, pages } = held.data;
 	const page = pages.find(({ id }) => id === chosen) ?? pages[0];
+	const camera = useCameraOf(page?.id);
 	const shown = shownOf(held, style, chosen);
 
 	return (
