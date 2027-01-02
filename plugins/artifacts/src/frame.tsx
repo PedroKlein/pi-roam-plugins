@@ -105,15 +105,17 @@ function Layer({
 	const onSaid = useEffectEvent((message: FromFrame): void => {
 		switch (message.kind) {
 			case "ready": {
-				void drawing(props).then((drawn) => {
-					if (drawn === undefined) {
-						setFailed(true);
-						onSettled();
-					} else {
-						faults.current = drawn.faults;
-						say({ kind: "draw", html: drawn.html, head: drawn.css, scheme: drawn.scheme, values });
-					}
-				});
+				void drawing(props)
+					.catch(() => undefined)
+					.then((drawn) => {
+						if (drawn === undefined) {
+							setFailed(true);
+							onSettled();
+						} else {
+							faults.current = drawn.faults;
+							say({ kind: "draw", html: drawn.html, head: drawn.css, scheme: drawn.scheme, values });
+						}
+					});
 
 				break;
 			}
