@@ -9,12 +9,16 @@ import {
 	BACKGROUND_CONTEXT as context,
 	type PiRoamPrincipal,
 	type ThingId,
+	Workspace,
 	type WorkspaceId,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
 import { SkillsKind } from "@earendil-works/pi-roam/v1/prompt";
-import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { type TestServer, testServer } from "@earendil-works/pi-roam/v1/testing";
+import type { ProviderId } from "@earendil-works/pi-roam/v1/providers";
+import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
+import { ids, type TestServer, testServer } from "@earendil-works/pi-roam/v1/testing";
 import { Profile, Workstream } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
 import { applyPlaceFile } from "../src/apply.ts";
@@ -170,6 +174,38 @@ describe("applying place.json again", () => {
 		assert.equal(third.applied.length, 2);
 		assert.deepEqual(await managedKinds(workspace), [McpServerKind.name]);
 	});
+});
+
+it("gives a workstream that was moved the model of the place it is in now", async () => {
+	const model = (name: string) =>
+		({ provider: "faux" as ProviderId, model: ids.model(name), thinking: "off" }) as const;
+
+	const read = await asServer(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const pi = await things.pi({}, ctx);
+
+		const place = async (kind: typeof Profile | typeof Workstream, name: string, at: WorkspaceId) => {
+			const { workspace } = await makeWorkspace(things, kind, { workspace: at, name, input: {}, by: BY }, ctx);
+			const defaults = { model: model(name), location: null, shared: true, opensWith: null };
+			const own = { workspace, name: "Session defaults", input: { defaults }, by: BY };
+
+			return { workspace, defaults: (await makeThing(things, SessionDefaultsKind, own, ctx)).thing };
+		};
+
+		const before = await place(Profile, "before", pi);
+		const now = await place(Profile, "now", pi);
+		const shop = await place(Workstream, "before", before.workspace);
+		const above = withTicks(await ctx.get(Workspace, { workspace: before.workspace }), "move");
+		await above?.moveWorkspace({ workspace: shop.workspace, to: now.workspace }, ctx);
+		const deps = { things, store: await ctx.get(PlacesStore, {}) };
+		await applyPlaceFile({ workspace: now.workspace, folder }, deps, ctx);
+
+		const at = { workspace: shop.workspace, thing: shop.defaults };
+
+		return (await ctx.get(SessionDefaultsKind.contract, at)).defaults?.value.model;
+	});
+
+	assert.deepEqual(read, model("now"));
 });
 
 async function apply(workspace: WorkspaceId): Promise<{ applied: string[]; problems: string[] }> {

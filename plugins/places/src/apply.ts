@@ -62,6 +62,7 @@ const TOOL_KINDS: ReadonlyMap<string, { readonly Kind: AnyKind; readonly name: s
 	);
 
 import type { ManagedRow, PlacesStore } from "./store.ts";
+import { presentRows } from "./visible.ts";
 
 /** What an apply did. */
 export interface ApplyResult {
@@ -217,7 +218,8 @@ async function nameOf(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promis
  * by hand (neither the one given last nor the one above) is left as it is, as is one its `place.json` sets.
  */
 export async function followModels(root: WorkspaceId, store: Store, ctx: Ctx<PiRoamPrincipal>): Promise<string[]> {
-	const rows = await store.all({}, ctx);
+	// Without those still being made, which are stored before they exist: their own apply follows.
+	const rows = await presentRows(await store.all({}, ctx), ctx);
 	const lines: string[] = [];
 	const queue: string[] = [root];
 
@@ -225,8 +227,7 @@ export async function followModels(root: WorkspaceId, store: Store, ctx: Ctx<PiR
 		queue.push(...rows.filter((r) => r.parent === at).map((r) => r.workspace));
 		const row = rows.find((r) => r.workspace === at);
 
-		// A workstream still being made is stored before it exists; its own apply follows once it's made.
-		if (row?.kind !== "workstream" || (await livePlace(at, ctx)) === undefined) {
+		if (row?.kind !== "workstream") {
 			continue;
 		}
 
