@@ -9,7 +9,7 @@ import {
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useState } from "react";
-import type { Destination, Option } from "../contract.ts";
+import { type Destination, type Option, TEMPORARY } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { DeskHere } from "./desk-here.ts";
 import { HourglassIcon } from "./icons.tsx";
@@ -18,8 +18,6 @@ import { meansOf, nameOf } from "./words.ts";
 
 /** Sessions shown before anything is searched for. */
 const RECENT = 5;
-
-const TEMPORARY: Option = { to: { kind: "temporary" }, name: "", path: "", reason: { kind: "chosen" } };
 
 const ICONS = { place: FolderIcon, session: ChatBubbleIcon, temporary: HourglassIcon } as const;
 

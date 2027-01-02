@@ -23,7 +23,18 @@ import {
 import { MyPreferences, readPreferenceValue } from "@earendil-works/pi-roam/v1/preferences";
 import { admitOwner, ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
-import { Desk, Destination, KeptFor, Mac, MacNow, OpensWith, type Option, type Sent, Speaks } from "../contract.ts";
+import {
+	Desk,
+	Destination,
+	KeptFor,
+	Mac,
+	MacNow,
+	OpensWith,
+	type Option,
+	type Sent,
+	Speaks,
+	TEMPORARY,
+} from "../contract.ts";
 import { sendWorkPlugin } from "../plugin.ts";
 import { type MacCommand, type MacEvent, type MacPlace, startMacApp } from "./mac-app.ts";
 import { carbonOf } from "./mac-keys.ts";
@@ -434,11 +445,7 @@ function arranged(options: readonly Option[]): readonly MacPlace[] {
 		}
 	}
 
-	return [
-		...places,
-		...[...rest].map((session) => macPlace(session, recent.has(session))),
-		macPlace({ to: { kind: "temporary" }, name: "Temporary", path: "", reason: { kind: "chosen" } }, true),
-	];
+	return [...places, ...[...rest].map((session) => macPlace(session, recent.has(session))), macPlace(TEMPORARY)];
 }
 
 function macPlace({ to, name, path, reason }: Option, first = true): MacPlace {

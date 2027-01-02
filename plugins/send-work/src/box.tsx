@@ -3,7 +3,7 @@ import { Button } from "@earendil-works/elanor-react";
 import { uuidv7 } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, KeyboardArrowDownIcon, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useState } from "react";
-import { type Found, type Option, TEXT_MAX } from "../contract.ts";
+import { type Found, type Option, TEMPORARY, TEXT_MAX } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { DeskHere } from "./desk-here.ts";
 import { SendIcon } from "./icons.tsx";
@@ -62,7 +62,7 @@ export function Box({ desk, text, onText }: BoxProps): ReactNode {
 	};
 
 	const temporary = () => {
-		pick({ to: { kind: "temporary" }, name: "", path: "", reason: { kind: "chosen" } });
+		pick(TEMPORARY);
 	};
 
 	const choose = () => {

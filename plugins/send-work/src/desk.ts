@@ -35,7 +35,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
-import { Desk, Destination, Found, Option, type Sent } from "../contract.ts";
+import { Desk, Destination, Found, Option, type Sent, TEMPORARY } from "../contract.ts";
 import { sendWorkPlugin } from "../plugin.ts";
 import { answered, named, optionOf, questionOf, SYSTEM } from "./finding.ts";
 import type { Root } from "./people.ts";
@@ -150,7 +150,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 
 		const optionFor = async (person: PersonId, to: Destination, ctx: Root): Promise<Option> => {
 			if (to.kind === "temporary") {
-				return { to, name: "", path: "", reason: { kind: "chosen" } };
+				return TEMPORARY;
 			}
 
 			const wanted = JSON.stringify(to);

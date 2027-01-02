@@ -49,6 +49,8 @@ export const Option = obj({ to: Destination, name: str(), path: str(), reason: R
 
 export type Option = Static<typeof Option>;
 
+export const TEMPORARY: Option = { to: { kind: "temporary" }, name: "", path: "", reason: { kind: "chosen" } };
+
 /** Where a text belongs: the best first. Unless `sure`, the person picks. */
 export const Found = obj({
 	sure: bool(),
