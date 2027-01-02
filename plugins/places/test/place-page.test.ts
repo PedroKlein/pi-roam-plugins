@@ -101,8 +101,33 @@ afterEach(async () => {
 	await rm(folder, { recursive: true, force: true });
 });
 
-it("starts a session from a workstream's page", { skip: BROWSER_SKIP }, async () => {
+it("shows what sessions get level by level, and starts one on a phone", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await openShop();
+	await browser.wait(shows("Code, then Shop"));
+	await press("Instructions");
+	await browser.wait(`document.querySelector("[role=dialog]") !== null`);
+	const text = await browser.evaluate<string>(`document.querySelector("[role=dialog]").innerText`);
+	assert.ok(text.indexOf("Small changes.") < text.indexOf("Ask before a release."));
+	await closeSheet();
+
+	await press("References");
+	await browser.wait(`document.querySelector('[role=dialog] a[href="https://status.example.com"]') !== null`);
+	await browser.wait(shows("What is down."));
+	await closeSheet();
+
+	await browser.size(PHONE);
+	await browser.wait(`document.querySelector("main, body").clientWidth < 500`);
+
+	assert.equal(
+		await browser.evaluate(
+			`[...document.querySelectorAll("button")].some((b) => b.textContent === "Map" && b.offsetParent !== null)`,
+		),
+		false,
+	);
+
+	assert.equal(await browser.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
+	await browser.screenshot(join(SHOTS, "places-phone.png"));
+
 	await browser.type('[contenteditable="true"]', "Check the cart.");
 	await browser.click('button[aria-label="Send"]');
 	await browser.wait(shows("The cart works."));
@@ -112,6 +137,10 @@ it("starts a session from a workstream's page", { skip: BROWSER_SKIP }, async ()
 it("edits a workstream's memory and connections in place", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await openShop();
 	assert.equal(await browser.evaluate(`document.querySelectorAll("[role=tab]").length`), 0);
+	await browser.wait(shows("infra deploys to api"));
+	await press("Hosting");
+	await browser.wait(shows("Every merge."));
+	await browser.wait(shows("Open Hosting"));
 
 	await press("Edit");
 	await typeMemory("# Decisions");
@@ -129,39 +158,14 @@ it("edits a workstream's memory and connections in place", { skip: BROWSER_SKIP 
 	noErrors();
 });
 
-it("lists the workstreams its repos connect with, whichever side recorded it", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await openShop();
-	await browser.wait(shows("infra deploys to api"));
-	await press("Hosting");
-	await browser.wait(shows("Every merge."));
-	await browser.wait(shows("Open Hosting"));
-	noErrors();
-});
-
-it("connects a workstream by hand and removes it again", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await open(targetPath([pi, code, hosting], { kind: "workspace", workspace: hosting }));
-	await press("Connect");
-	await browser.wait(`document.querySelector("[role=dialog] input:not([aria-hidden])") !== null`);
-	await browser.type("[role=dialog] input:not([aria-hidden])", "Its runbooks");
-	await press("Connect");
-	await browser.wait(shows("Its runbooks"));
-	await browser.wait(`document.querySelector("[role=dialog]") === null`);
-	await press("Docs");
-	await browser.wait(shows("Connected by hand"));
-	await browser.click('button[aria-label="Remove the connection with Docs"]');
-	await browser.wait(`!(${shows("Its runbooks")})`);
-	noErrors();
-});
-
-it("adds a link, opens it in a new tab and removes it again", { skip: BROWSER_SKIP }, async () => {
+it("adds and removes links, and shows one about a repo with that repo", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await openShop();
 	await openLinkSheet();
 	await browser.type('[data-field="0"]', "javascript:alert(1)");
 	await browser.type('[data-field="1"]', "SHOP tickets");
 	await browser.wait(shows("Give an address that starts with"));
 	assert.equal(await browser.evaluate(`document.querySelector("[role=dialog] [type=submit]").disabled`), true);
-	await browser.click('[role=dialog] button[aria-label="Close"]');
-	await browser.wait(`document.querySelector("[role=dialog]") === null`);
+	await closeSheet();
 
 	await openLinkSheet();
 	await browser.type('[data-field="0"]', "https://tickets.example.com/projects/SHOP");
@@ -174,17 +178,11 @@ it("adds a link, opens it in a new tab and removes it again", { skip: BROWSER_SK
 	const link = `document.querySelector('a[href="https://tickets.example.com/projects/SHOP"]')`;
 	assert.equal(await browser.evaluate(`${link}.target`), "_blank");
 	assert.equal(await browser.evaluate(`${link}.innerText.includes("tickets.example.com")`), true);
-
 	await browser.click('button[aria-label="Remove the link SHOP tickets"]');
 	await browser.wait(shows("No links yet."));
-	noErrors();
-});
 
-it("shows a link about one repo with that repo, in the list and beside the map", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await openShop();
 	const site = `[...document.querySelectorAll("[role=option]")].find((o) => o.textContent === "site")`;
 	const shown = `[...document.querySelectorAll('ul[aria-label="Links"] a')].some((a) => a.offsetParent !== null && a.href === "https://dash.example.com/site")`;
-
 	await openLinkSheet();
 	await browser.type('[data-field="0"]', "https://dash.example.com/site");
 	await browser.type('[data-field="1"]', "Site errors");
@@ -210,16 +208,11 @@ it("shows a link about one repo with that repo, in the list and beside the map",
 	noErrors();
 });
 
-it("lists a profile's links in what the sessions below it get", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await openShop();
-	await press("References");
-	await browser.wait(`document.querySelector('[role=dialog] a[href="https://status.example.com"]') !== null`);
-	await browser.wait(shows("What is down."));
-	noErrors();
-});
-
-it("maps a profile's workstreams, and a workstream's repos with whose they are", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await open(targetPath([pi, code], { kind: "workspace", workspace: code }));
+it("maps a profile's workstreams, connects one by hand and makes another", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await openCode();
+	await browser.wait(shows("2 repos"));
+	await browser.screenshot(join(SHOTS, "places-profile.png"));
+	assert.equal(await browser.evaluate(shows("Memory")), false);
 	await press("Map");
 	await browser.wait(shows("Workstreams and how they connect"));
 	await browser.click('button[title="Hosting"]');
@@ -227,51 +220,26 @@ it("maps a profile's workstreams, and a workstream's repos with whose they are",
 	await browser.wait(shows("Not connected here: Docs"));
 
 	await open(targetPath([pi, code, hosting], { kind: "workspace", workspace: hosting }));
+	await press("Connect");
+	await browser.wait(`document.querySelector("[role=dialog] input:not([aria-hidden])") !== null`);
+	await browser.type("[role=dialog] input:not([aria-hidden])", "Its runbooks");
+	await press("Connect");
+	await browser.wait(shows("Its runbooks"));
+	await browser.wait(`document.querySelector("[role=dialog]") === null`);
+	await press("Docs");
+	await browser.wait(shows("Connected by hand"));
+	await browser.click('button[aria-label="Remove the connection with Docs"]');
+	await browser.wait(`!(${shows("Its runbooks")})`);
 	await press("Map");
 	await browser.click(`button[title="${API}"]`);
 	await browser.wait(shows("One of the repos of Shop."));
-	noErrors();
-});
 
-it("shows what sessions get, level by level", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await openShop();
-	await browser.wait(shows("Code, then Shop"));
-	await press("Instructions");
-	await browser.wait(`document.querySelector("[role=dialog]") !== null`);
-
-	const text = await browser.evaluate<string>(`document.querySelector("[role=dialog]").innerText`);
-	assert.ok(text.indexOf("Small changes.") < text.indexOf("Ask before a release."));
-	noErrors();
-});
-
-it("lists a profile's workstreams and makes one by name", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await open(targetPath([pi, code], { kind: "workspace", workspace: code }));
-	await browser.wait(shows("2 repos"));
-	await browser.screenshot(join(SHOTS, "places-profile.png"));
-	assert.equal(await browser.evaluate(shows("Memory")), false);
-
+	await openCode();
 	await press("New workstream");
 	await browser.type("[role=dialog] input", "Billing");
 	await press("Create");
 	await browser.wait(shows("Workstream in Code"));
 	await browser.wait(`[...document.querySelectorAll("h1")].some((h) => h.textContent === "Billing")`);
-	noErrors();
-});
-
-it("fits a phone, without the map", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await openShop();
-	await browser.size(PHONE);
-	await browser.wait(`document.querySelector("main, body").clientWidth < 500`);
-
-	assert.equal(
-		await browser.evaluate(
-			`[...document.querySelectorAll("button")].some((b) => b.textContent === "Map" && b.offsetParent !== null)`,
-		),
-		false,
-	);
-
-	assert.equal(await browser.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
-	await browser.screenshot(join(SHOTS, "places-phone.png"));
 	noErrors();
 });
 
@@ -293,6 +261,10 @@ async function openShop(): Promise<OpenedPage> {
 	return open(targetPath([pi, code, shop], { kind: "workspace", workspace: shop }));
 }
 
+async function openCode(): Promise<OpenedPage> {
+	return open(targetPath([pi, code], { kind: "workspace", workspace: code }));
+}
+
 const shows = (text: string): string => `document.body.innerText.includes(${JSON.stringify(text)})`;
 
 /** Clicks the visible button whose text starts with `label`. */
@@ -300,6 +272,11 @@ async function press(label: string): Promise<void> {
 	const found = `[...document.querySelectorAll("button")].filter((b) => b.offsetParent !== null && !b.disabled && b.textContent.startsWith(${JSON.stringify(label)})).at(-1)`;
 	await page?.browser.wait(`${found} !== undefined`);
 	await page?.browser.evaluate(`${found}.click()`);
+}
+
+async function closeSheet(): Promise<void> {
+	await page?.browser.click('[role=dialog] button[aria-label="Close"]');
+	await page?.browser.wait(`document.querySelector("[role=dialog]") === null`);
 }
 
 /** Opens the sheet that adds a link, its address, name and reason marked `data-field` 0, 1 and 2. */

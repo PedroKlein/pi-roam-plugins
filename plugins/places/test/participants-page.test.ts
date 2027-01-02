@@ -58,21 +58,16 @@ it("lets a Participant start a session in the sandbox and talk in it", { skip: B
 	await openAs("participant", { sandbox: true, on: true, model: false });
 	await page.browser.wait(shows("the only choice for participants"));
 	assert.equal(await runsOn(), "Team sandbox");
+	await page.browser.size(PHONE);
+	assert.equal(await page.browser.evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+	await page.browser.screenshot(join(SHOTS, "places-participant-phone.png"));
+	await page.browser.size(DESKTOP);
 	await page.browser.type(FIELD, "Fix the retry bug in orders-api");
 	await page.browser.screenshot(join(SHOTS, "places-participant.png"));
 	await page.browser.click('button[aria-label="Send"]');
 	await page.browser.wait(shows("On it."));
 	await page.browser.screenshot(join(SHOTS, "places-participant-session.png"));
 	assert.equal(await machineOfSession(), at.sandbox);
-	noErrors();
-});
-
-it("fits a phone", { skip: BROWSER_SKIP }, async () => {
-	await openAs("participant", { sandbox: true, on: true });
-	await page.browser.size(PHONE);
-	await page.browser.wait(shows("Runs on"));
-	assert.equal(await page.browser.evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
-	await page.browser.screenshot(join(SHOTS, "places-participant-phone.png"));
 	noErrors();
 });
 

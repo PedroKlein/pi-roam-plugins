@@ -52,15 +52,10 @@ async function managedKinds(workspace: WorkspaceId): Promise<string[]> {
 		const store = await ctx.get(PlacesStore, {});
 		const things = await ctx.get(Things, {});
 
-		try {
-			const rows = await store.managedOf({ workspace }, ctx);
-			const kinds = await Promise.all(rows.map(async (row) => things.kindOf({ thing: row.thing as ThingId }, ctx)));
+		const rows = await store.managedOf({ workspace }, ctx);
+		const kinds = await Promise.all(rows.map(async (row) => things.kindOf({ thing: row.thing as ThingId }, ctx)));
 
-			return kinds.map((kind) => kind ?? "").sort((a, b) => a.localeCompare(b));
-		} finally {
-			store.release();
-			things.release();
-		}
+		return kinds.map((kind) => kind ?? "").sort((a, b) => a.localeCompare(b));
 	});
 }
 
@@ -90,20 +85,16 @@ describe("a profile with a config folder", () => {
 		const workspace = await asServer(async (ctx) => {
 			const things = await ctx.get(Things, {});
 
-			try {
-				const pi = await things.pi({}, ctx);
+			const pi = await things.pi({}, ctx);
 
-				const made = await makeWorkspace(
-					things,
-					Profile,
-					{ workspace: pi, name: "Work", input: { configFolder: folder }, by: BY },
-					ctx,
-				);
+			const made = await makeWorkspace(
+				things,
+				Profile,
+				{ workspace: pi, name: "Work", input: { configFolder: folder }, by: BY },
+				ctx,
+			);
 
-				return made.workspace;
-			} finally {
-				things.release();
-			}
+			return made.workspace;
 		});
 
 		const kinds = await eventually(
@@ -130,20 +121,16 @@ describe("applying place.json again", () => {
 		const workspace = await asServer(async (ctx) => {
 			const things = await ctx.get(Things, {});
 
-			try {
-				const pi = await things.pi({}, ctx);
+			const pi = await things.pi({}, ctx);
 
-				return (
-					await makeWorkspace(
-						things,
-						Profile,
-						{ workspace: pi, name: "W", input: { configFolder: folder }, by: BY },
-						ctx,
-					)
-				).workspace;
-			} finally {
-				things.release();
-			}
+			return (
+				await makeWorkspace(
+					things,
+					Profile,
+					{ workspace: pi, name: "W", input: { configFolder: folder }, by: BY },
+					ctx,
+				)
+			).workspace;
 		});
 
 		await eventually(
@@ -213,12 +200,7 @@ async function apply(workspace: WorkspaceId): Promise<{ applied: string[]; probl
 		const store = await ctx.get(PlacesStore, {});
 		const things = await ctx.get(Things, {});
 
-		try {
-			return await applyPlaceFile({ workspace, folder }, { things, store }, ctx);
-		} finally {
-			store.release();
-			things.release();
-		}
+		return await applyPlaceFile({ workspace, folder }, { things, store }, ctx);
 	});
 }
 
@@ -230,20 +212,16 @@ describe("nesting", () => {
 			asServer(async (ctx) => {
 				const things = await ctx.get(Things, {});
 
-				try {
-					const pi = await things.pi({}, ctx);
+				const pi = await things.pi({}, ctx);
 
-					const { workspace } = await makeWorkspace(
-						things,
-						Workstream,
-						{ workspace: pi, name: "kms", input: {}, by: BY },
-						ctx,
-					);
+				const { workspace } = await makeWorkspace(
+					things,
+					Workstream,
+					{ workspace: pi, name: "kms", input: {}, by: BY },
+					ctx,
+				);
 
-					return await makeWorkspace(things, Profile, { workspace, name: "Inner", input: {}, by: BY }, ctx);
-				} finally {
-					things.release();
-				}
+				return await makeWorkspace(things, Profile, { workspace, name: "Inner", input: {}, by: BY }, ctx);
 			}),
 			/profile can't live inside a workstream/,
 		);

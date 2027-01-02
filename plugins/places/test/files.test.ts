@@ -48,12 +48,7 @@ async function withDeps<T>(
 		const store = await ctx.get(PlacesStore, {});
 		const things = await ctx.get(Things, {});
 
-		try {
-			return await fn({ things, store, pi: await things.pi({}, ctx) }, ctx);
-		} finally {
-			store.release();
-			things.release();
-		}
+		return await fn({ things, store, pi: await things.pi({}, ctx) }, ctx);
 	}, context);
 }
 

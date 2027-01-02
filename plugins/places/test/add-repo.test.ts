@@ -62,31 +62,30 @@ it("offers the repos of other plugins next to those on this machine", { skip: BR
 	noErrors();
 });
 
-it("offers only the repos of other plugins to an Editor without This device", { skip: BROWSER_SKIP }, async () => {
-	await openSheet("editor");
-	await page.browser.type(SEARCH, "ledger");
-	await page.browser.wait(shows("Nothing found."));
-	assert.deepEqual(await headings(), []);
-	await page.browser.evaluate(`document.querySelector(${JSON.stringify(SEARCH)}).select()`);
-	await page.browser.call("Input.insertText", { text: "payments" });
-	await page.browser.wait(shows("Northwind GitHub"));
-	assert.deepEqual(await headings(), ["Northwind GitHub"]);
-	assert.deepEqual(await rows(), ["payments-api", "payments-web"]);
-	assert.equal(await page.browser.evaluate(shows("Search my GitHub repos")), false);
-	await page.browser.screenshot(join(SHOTS, "places-add-repo-editor.png"));
-	await add("payments-web");
-	await page.browser.wait(onPage("payments-web"));
-	noErrors();
-});
+it(
+	"offers an Editor without This device the repos of other plugins, or a pasted URL",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		await openSheet("editor");
+		await page.browser.type(SEARCH, "ledger");
+		await page.browser.wait(shows("Nothing found."));
+		assert.deepEqual(await headings(), []);
+		await search("payments");
+		await page.browser.wait(shows("Northwind GitHub"));
+		assert.deepEqual(await headings(), ["Northwind GitHub"]);
+		assert.deepEqual(await rows(), ["payments-api", "payments-web"]);
+		assert.equal(await page.browser.evaluate(shows("Search my GitHub repos")), false);
+		await page.browser.screenshot(join(SHOTS, "places-add-repo-editor.png"));
+		await add("payments-web");
+		await page.browser.wait(onPage("payments-web"));
 
-it("adds a pasted URL without cloning for an Editor without This device", { skip: BROWSER_SKIP }, async () => {
-	await openSheet("editor");
-	await page.browser.type(SEARCH, "https://github.com/northwind/ledger");
-	await page.browser.wait(shows("Add this URL"));
-	await page.browser.evaluate(`${button("Add this URL")}.click()`);
-	await page.browser.wait(onPage("ledger"));
-	noErrors();
-});
+		await search("https://github.com/northwind/ledger");
+		await page.browser.wait(shows("Add this URL"));
+		await page.browser.evaluate(`${button("Add this URL")}.click()`);
+		await page.browser.wait(onPage("ledger"));
+		noErrors();
+	},
+);
 
 async function openSheet(as: "owner" | "editor"): Promise<void> {
 	folder = await mkdtemp(join(tmpdir(), "places-add-"));
@@ -141,6 +140,12 @@ async function editorWithoutDevice(server: TestServer, [pi, shop]: WorkspaceId[]
 	}, context);
 
 	return ana;
+}
+
+/** Types `text` in place of what the search field holds. */
+async function search(text: string): Promise<void> {
+	await page.browser.evaluate(`document.querySelector(${JSON.stringify(SEARCH)}).select()`);
+	await page.browser.call("Input.insertText", { text });
 }
 
 async function add(repo: string): Promise<void> {

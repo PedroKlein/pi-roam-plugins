@@ -1,6 +1,6 @@
 // Where a session started from a workstream's page works: the repo its message names, or the one the person picks.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -95,7 +95,7 @@ beforeEach(async () => {
 		];
 	}, context);
 
-	await testModelProvider(page.server, { workspace: pi, by: page.as, script: ["On it."] }, context);
+	await testModelProvider(page.server, { workspace: pi, by: page.as, script: ["On it.", "On it."] }, context);
 	await page.open(targetPath([pi, shop], { kind: "workspace", workspace: shop }));
 });
 
@@ -109,65 +109,28 @@ afterEach(async () => {
 	await rm(folder, { recursive: true, force: true });
 });
 
-it("starts in the first repo when the message names none", { skip: BROWSER_SKIP }, async () => {
+it("starts in the repo the message names, unless the person picks another", { skip: BROWSER_SKIP }, async () => {
 	await startsIn("storefront");
-	await say("Make it faster");
-	assert.equal((await sessionLocation()).folder, join(folder, "storefront"));
-	noErrors();
-});
-
-it("starts in the repo the message names", { skip: BROWSER_SKIP }, async () => {
-	await startsIn("storefront");
+	assert.equal(await page.browser.evaluate(`document.querySelector("${RUNS_ON}") === null`), true);
 	await page.browser.type(FIELD, "Fix the retry bug in orders-api");
 	await startsIn("orders-api");
 	await page.browser.wait(shows("Named in your message"));
-	await page.browser.screenshot(join(SHOTS, "places-start-named.png"));
+	await page.browser.type(FIELD, ", not in mailer");
+	await page.browser.wait(shows("First of the 2 repos you name"));
+	await pick("mailer");
+	await page.browser.wait(shows("You chose it"));
+
+	await page.browser.evaluate(
+		`[...document.querySelectorAll("button")].find((b) => b.textContent === "Undo").click()`,
+	);
+
+	await startsIn("orders-api");
 	await send();
 	assert.equal((await sessionLocation()).folder, join(folder, "orders-api"));
 	noErrors();
 });
 
-it(
-	"starts in the repo the person picks, whatever the message names, until undone",
-	{ skip: BROWSER_SKIP },
-	async () => {
-		await startsIn("storefront");
-		await page.browser.type(FIELD, "Move mailer off orders-api");
-		await startsIn("mailer");
-		await page.browser.wait(shows("First of the 2 repos you name"));
-		await pick("orders-api");
-		await page.browser.wait(shows("You chose it"));
-
-		await page.browser.evaluate(
-			`[...document.querySelectorAll("button")].find((b) => b.textContent === "Undo").click()`,
-		);
-
-		await startsIn("mailer");
-		await pick("storefront");
-		await send();
-		assert.equal((await sessionLocation()).folder, join(folder, "storefront"));
-		noErrors();
-	},
-);
-
-it("clones a repo that isn't on this machine when the session starts", { skip: BROWSER_SKIP }, async () => {
-	await startsIn("storefront");
-	await page.browser.type(FIELD, "Look at infra");
-	await startsIn("storefront");
-	await page.browser.click(STARTS_IN);
-	await page.browser.wait(shows("On GitHub, cloned when the session starts"));
-	await page.browser.screenshot(join(SHOTS, "places-start-menu.png"));
-	await page.browser.evaluate(`${item("infra")}.click()`);
-	await startsIn("infra");
-	await page.browser.click('button[aria-label="Send"]');
-	await page.browser.wait(shows("Cloning infra…"));
-	await page.browser.screenshot(join(SHOTS, "places-cloning.png"));
-	await page.browser.wait(shows("On it."));
-	assert.equal((await sessionLocation()).folder, join(folder, "infra"));
-	noErrors();
-});
-
-it("says that it is checking while the repos of this machine are read", { skip: BROWSER_SKIP }, async () => {
+it("offers the repos of this machine, and clones another when the session starts", { skip: BROWSER_SKIP }, async () => {
 	await writeFile(join(folder, "slow"), "");
 	await page.browser.evaluate("location.reload()");
 	await page.browser.wait(`document.querySelector("${STARTS_IN}") !== null`);
@@ -178,42 +141,33 @@ it("says that it is checking while the repos of this machine are read", { skip: 
 	await rm(join(folder, "slow"));
 	await page.browser.wait(shows("On GitHub, cloned when the session starts"));
 	await page.browser.wait(`!${shows("checking…")}`);
-	noErrors();
-});
 
-it("keeps the message and says why when the repo can't be cloned", { skip: BROWSER_SKIP }, async () => {
+	await page.browser.evaluate(`${item("Find another repo")}.click()`);
+	await page.browser.wait(`${addButton("docs")} !== undefined`);
+	await page.browser.evaluate(`${addButton("docs")}.click()`);
+	await startsIn("docs");
+	noErrors();
+
+	const answer = await readFile(join(folder, "infra.json"), "utf8");
 	await rm(join(folder, "infra.json"));
-	await startsIn("storefront");
 	await page.browser.type(FIELD, "Why does the backup skip Sundays?");
 	await pick("infra");
 	await page.browser.click('button[aria-label="Send"]');
 	await page.browser.wait(shows("infra not found"));
 	await page.browser.wait(`document.querySelector('${FIELD}').innerText.includes("skip Sundays?")`);
 	await startsIn("infra");
-	await page.browser.screenshot(join(SHOTS, "places-clone-failed.png"));
-});
 
-it("finds a repo the workstream doesn't have yet, and starts in it", { skip: BROWSER_SKIP }, async () => {
-	await startsIn("storefront");
-	await page.browser.click(STARTS_IN);
-	await page.browser.wait(`${item("Find another repo")} !== undefined`);
-	await page.browser.evaluate(`${item("Find another repo")}.click()`);
-	await page.browser.wait(`${addButton("docs")} !== undefined`);
-	await page.browser.evaluate(`${addButton("docs")}.click()`);
-	await startsIn("docs");
-	await say("Hi");
-	assert.equal((await sessionLocation()).folder, join(folder, "docs"));
-	noErrors();
-});
-
-it("doesn't ask what to run on without a sandbox", { skip: BROWSER_SKIP }, async () => {
-	await startsIn("storefront");
-	assert.equal(await page.browser.evaluate(`document.querySelector("${RUNS_ON}") === null`), true);
+	await writeFile(join(folder, "infra.json"), answer);
+	await page.browser.click('button[aria-label="Send"]');
+	await page.browser.wait(shows("Cloning infra…"));
+	await page.browser.screenshot(join(SHOTS, "places-cloning.png"));
+	await page.browser.wait(shows("On it."));
+	assert.equal((await sessionLocation()).folder, join(folder, "infra"));
 });
 
 it("starts in the sandbox the person picks, in the repo the message names", { skip: BROWSER_SKIP }, async () => {
 	await addSandbox("Sandbox");
-	const go = await addSandbox("Sandbox with Go");
+	const go = await addSandbox("Sandbox with Go and Postgres");
 	await runsOn("This device");
 	await page.browser.type(FIELD, "Fix the retry bug in orders-api");
 	await startsIn("orders-api");
@@ -222,56 +176,35 @@ it("starts in the sandbox the person picks, in the repo the message names", { sk
 	await page.browser.wait(`${item("Sandbox with Go")}?.innerText.includes("On a copy")`);
 	await page.browser.screenshot(join(SHOTS, "places-runs-on.png"));
 	await page.browser.evaluate(`${item("Sandbox with Go")}.click()`);
-	await runsOn("Sandbox with Go");
+	await runsOn("Sandbox with Go and Postgres");
 	await startsIn("orders-api");
+	await page.browser.size(PHONE);
+	assert.equal(await page.browser.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
+	await page.browser.screenshot(join(SHOTS, "places-start-phone.png"));
 	await send();
 	assert.deepEqual(await sessionLocation(), { machine: go, folder: join(folder, "orders-api") });
 	noErrors();
 });
 
-it("keeps the sandbox of the session defaults when a repo is named", { skip: BROWSER_SKIP }, async () => {
-	const sandbox = await addSandbox("Sandbox");
-	await defaultsAt({ kind: "scratch", machine: sandbox });
-	await runsOn("Sandbox");
-	await say("Fix the retry bug in orders-api");
-	assert.deepEqual(await sessionLocation(), { machine: sandbox, folder: join(folder, "orders-api") });
-	noErrors();
-});
-
-it("starts a new workstream in the sandbox of the defaults above it", { skip: BROWSER_SKIP }, async () => {
-	const sandbox = await addSandbox("Sandbox");
-	await defaultsAt({ kind: "scratch", machine: sandbox }, pi);
-	const tools = await makeWorkstream("Tools");
-	await page.open(targetPath([pi, tools], { kind: "workspace", workspace: tools }));
-	await startsIn("storefront");
-	await runsOn("Sandbox");
-	await say("Hi");
-	assert.deepEqual(await sessionLocation(), { machine: sandbox, folder: join(folder, "storefront") });
-	noErrors();
-});
-
-it("offers only the sandbox where This device is disabled", { skip: BROWSER_SKIP }, async () => {
+it("starts in the sandbox of the session defaults, its own or those above it", { skip: BROWSER_SKIP }, async () => {
 	const sandbox = await addSandbox("Team sandbox");
 	await defaultsAt({ kind: "scratch", machine: sandbox });
+	await runsOn("Team sandbox");
 	await disableThisDevice();
 	await page.browser.wait(shows("the only machine here"));
-	await runsOn("Team sandbox");
 	await page.browser.type(FIELD, "Fix the retry bug in orders-api");
 	await startsIn("orders-api");
 	await page.browser.screenshot(join(SHOTS, "places-only-sandbox.png"));
 	await send();
 	assert.deepEqual(await sessionLocation(), { machine: sandbox, folder: join(folder, "orders-api") });
-	noErrors();
-});
 
-it("fits a phone", { skip: BROWSER_SKIP }, async () => {
-	await addSandbox("Sandbox with Go and Postgres");
-	await page.browser.size(PHONE);
+	await defaultsAt({ kind: "scratch", machine: sandbox }, pi);
+	const tools = await makeWorkstream("Tools");
+	await page.open(targetPath([pi, tools], { kind: "workspace", workspace: tools }));
 	await startsIn("storefront");
-	await page.browser.type(FIELD, "Fix the retry bug in orders-api");
-	await startsIn("orders-api");
-	assert.equal(await page.browser.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
-	await page.browser.screenshot(join(SHOTS, "places-start-phone.png"));
+	await runsOn("Team sandbox");
+	await say("Hi");
+	assert.deepEqual(await sessionLocation(), { machine: sandbox, folder: join(folder, "storefront") });
 	noErrors();
 });
 
