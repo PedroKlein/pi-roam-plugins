@@ -3,6 +3,7 @@
 ## [0.9.2]
 
 - Others in a session get only the look and the name of your pet, not its character, its lines and its tricks.
+- A long chat scrolls smoothly while a pet sits on a message.
 
 ## [0.9.1]
 

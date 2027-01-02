@@ -429,7 +429,6 @@ function planned(going: Going, goal: Goal, { grounds, isMoved, width, pet }: Way
 	const [current] = at.legs;
 	const isInAir = current?.kind === "hop" || current?.kind === "fall";
 	const legs: Leg[] = isInAir ? [current] : [];
-	const ledges = isLedge(at.ground) || isLedge(goal.ground.name) ? (goal.look?.() ?? []) : [];
 	const end = { x: goal.x, bottom: goal.ground.bottom };
 
 	const spot =
@@ -490,7 +489,10 @@ function planned(going: Going, goal: Goal, { grounds, isMoved, width, pet }: Way
 		add("stand", last, ground, "calm", BEAT_MS);
 	}
 
-	const isLost = isLedge(ground) && ledges.every(({ name }) => name !== ground);
+	const isElsewhere = ground !== goal.ground.name;
+	// Looking reads the whole page, too much for each step of a scroll that only carries it along.
+	const ledges = isElsewhere && (isLedge(ground) || isLedge(goal.ground.name)) ? (goal.look?.() ?? []) : [];
+	const isLost = isElsewhere && isLedge(ground) && ledges.every(({ name }) => name !== ground);
 
 	if (isLost) {
 		const { rail, box } = grounds;
