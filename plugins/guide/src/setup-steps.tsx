@@ -5,7 +5,7 @@ import { CheckIcon, ErrorLine, homePath, useLinks, useMessages } from "@earendil
 import type { ReactNode } from "react";
 import { GuideApp } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { type PluginId, readmeOf, type SetupId } from "./catalog.ts";
+import { NEEDS, type PluginId, readmeOf, type SetupId } from "./catalog.ts";
 import { GatewayNames } from "./gateway-names.tsx";
 import { GatewaySetup } from "./gateway-setup.tsx";
 import styles from "./guide.module.css";
@@ -62,26 +62,34 @@ function useSteps(id: SetupId, standings: Standings): readonly Step[] {
 	const { t } = useMessages(messages);
 	const { checks } = standings;
 
-	const looked = (checks.of(id) ?? []).map(
-		({ need, here }): Step => ({
-			key: need,
-			title: t(`${need}Need`),
-			text: here ? t("youHaveIt") : t(`${need}Missing`),
-			done: here,
-			action: here ? undefined : (
-				<Button
-					data-check-again=""
-					hierarchy="secondary"
-					onClick={() => {
-						checks.again(id);
-					}}
-					pending={checks.pending}
-				>
-					{t("checkAgain")}
-				</Button>
-			),
-		}),
-	);
+	const looked = (NEEDS[id] ?? []).flatMap((need): Step[] => {
+		const here = checks.isHere(need);
+
+		if (here === undefined) {
+			return [];
+		}
+
+		return [
+			{
+				key: need,
+				title: t(`${need}Need`),
+				text: here ? t("youHaveIt") : t(`${need}Missing`),
+				done: here,
+				action: here ? undefined : (
+					<Button
+						data-check-again=""
+						hierarchy="secondary"
+						onClick={() => {
+							checks.again(need);
+						}}
+						pending={checks.pending}
+					>
+						{t("checkAgain")}
+					</Button>
+				),
+			},
+		];
+	});
 
 	return [{ key: "added", title: t("isAdded", t(`${id}Name`)), done: true }, ...looked, ...useOwnSteps(id, standings)];
 }
@@ -231,7 +239,7 @@ export function SetupList({
 function SetupRow({ id, standings }: Shown): ReactNode {
 	const { t } = useMessages(messages);
 	const standing = standings.of(id);
-	const lack = standings.checks.of(id)?.find(({ here }) => !here)?.need;
+	const lack = standings.lackOf(id);
 	const isReady = standing === "on";
 	const missing = lack === undefined ? t(`${id}Setup`) : t("lacks", t(`${lack}Need`), t(`${lack}Missing`));
 

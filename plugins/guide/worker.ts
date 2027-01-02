@@ -21,7 +21,7 @@ export default defineFacet((_host, self) => {
 	});
 
 	thingTools(self, Run, {
-		description: "Guide, which shows the person how far you are while you set something up with them.",
+		description: "For Guide's own setup sessions.",
 		tools: () => [stepTool(() => session)],
 	});
 });

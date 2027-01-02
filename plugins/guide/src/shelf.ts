@@ -24,7 +24,7 @@ import {
 } from "@earendil-works/pi-roam/v1/server";
 import { Bench, type GatewayName, Shelf } from "../contract.ts";
 import { guidePlugin } from "../plugin.ts";
-import { GATEWAY, NEEDS, nameOf, PLUGINS, WEB } from "./catalog.ts";
+import { GATEWAY, nameOf, PLUGINS, WEB } from "./catalog.ts";
 import { folderOf, isHere, pictureOf } from "./device.ts";
 import { Store } from "./store.ts";
 
@@ -89,11 +89,7 @@ export function serveBench(host: FacetHost<PiRoamPrincipal>): void {
 
 			return {
 				folder: async ({ id }) => folderOf(id, guideFolder(runtime.value)),
-				check: async ({ id }) => {
-					const folder = await folderOf(id, guideFolder(runtime.value));
-
-					return Promise.all((NEEDS[id] ?? []).map(async (need) => ({ need, here: await isHere(need, folder) })));
-				},
+				check: async ({ need }) => isHere(need, guideFolder(runtime.value)),
 				names: async ({ thing }, given) => {
 					const contract = kinds.value.get(GATEWAY)?.value.contract;
 

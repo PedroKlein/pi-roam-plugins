@@ -22,6 +22,8 @@ export interface Standings {
 	readonly added: number;
 	readonly unset: readonly PluginId[];
 	readonly absent: readonly PluginId[];
+	/** The first thing `id` needs that isn't on this device; also `undefined` until it is known. */
+	readonly lackOf: (id: PluginId) => Need | undefined;
 	/** What was looked up on this device. Nothing for somebody who isn't an owner. */
 	readonly checks: Checks;
 	/** The first thing of each for the whole Pi. */
@@ -48,7 +50,7 @@ export function useStandings(): Standings | undefined {
 
 	const cannotSearch = useCannotSearch(web);
 	const held = shelf.kind === "ready" ? shelf.held.data.plugins : [];
-	const checks = useChecks(held.flatMap(({ id, state }) => (state === "on" && NEEDS[id] !== undefined ? [id] : [])));
+	const checks = useChecks(held.flatMap(({ id, state }) => (state === "on" ? (NEEDS[id] ?? []) : [])));
 
 	if (
 		pi === undefined ||
@@ -65,6 +67,8 @@ export function useStandings(): Standings | undefined {
 	const runs = (rows as readonly { readonly provider: string }[]).some(({ provider }) => provider === gateway);
 	const states = new Map(held.map(({ id, state }) => [id, state]));
 
+	const lackOf = (id: PluginId) => NEEDS[id]?.find((need) => checks.isHere(need) === false);
+
 	const of = (id: PluginId): Standing => {
 		const state = states.get(id) ?? "missing";
 
@@ -76,10 +80,10 @@ export function useStandings(): Standings | undefined {
 			return "notSetUp";
 		}
 
-		const lack = checks.of(id)?.find(({ here }) => !here);
+		const lack = lackOf(id);
 
 		if (lack !== undefined) {
-			return LACKS[lack.need] ?? "needsProgram";
+			return LACKS[lack] ?? "needsProgram";
 		}
 
 		return id === "web" && cannotSearch ? "needsKey" : "on";
@@ -90,6 +94,7 @@ export function useStandings(): Standings | undefined {
 	return {
 		pi,
 		of,
+		lackOf,
 		checks,
 		added: stands.filter(([, standing]) => standing !== "missing" && standing !== "off").length,
 		unset: stands.flatMap(([id, standing]) => (isUnset(standing) ? [id] : [])),

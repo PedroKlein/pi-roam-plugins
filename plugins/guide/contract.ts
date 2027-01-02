@@ -44,13 +44,11 @@ export const Shelf = guidePlugin.remote("shelf", {
 	},
 });
 
-export const Checked = obj({ need: Need, here: bool() });
-
 export const GatewayName = obj({ alias: str(), providers: arr(str()) });
 
 /** What Guide looks up on this device. For owners. */
 export const Bench = guidePlugin.remote("bench", {
-	version: 2,
+	version: 3,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -58,7 +56,8 @@ export const Bench = guidePlugin.remote("bench", {
 	methods: {
 		/** The plugin's folder beside Guide's, to install it from; `null` where there is none. */
 		folder: method(obj({ id: PluginId }), union([str(), nul()])),
-		check: method(obj({ id: PluginId }), arr(Checked)),
+		/** Whether `need` is there. */
+		check: method(obj({ need: Need }), bool()),
 		/** The names the gateway `thing` gives, each with the providers that answer for it, in their order. */
 		names: method(obj({ thing: ThingId }), arr(GatewayName)),
 	},

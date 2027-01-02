@@ -1,20 +1,21 @@
 // The tour above the message box of a practice session: one thing at a time, with the control it is about ringed.
 import { Button } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ReactNode, type RefCallback, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Step } from "../contract.ts";
+import { Shelf, type Step } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { useEnding } from "./ending.ts";
 import styles from "./guide.module.css";
 import { Ring } from "./ring.tsx";
 import { useRun } from "./run-here.ts";
-import { useStandings } from "./standing.ts";
 import { TOUR, type TourPlugin } from "./stops.ts";
 import { useTouring } from "./touring.ts";
+
+const PLUGINS_READ = ["plugins"] as const;
 
 export function TourPart({ where: { session, conversation } }: ComposerButtonProps): ReactNode {
 	return session === undefined || conversation === undefined ? null : (
@@ -33,9 +34,10 @@ function InSession({ session, conversation }: Where): ReactNode {
 }
 
 function Tour({ session, step }: { readonly session: SessionId; readonly step: Step }): ReactNode {
-	const standings = useStandings();
+	const shelf = useHeld(Shelf, {}, PLUGINS_READ);
 	const { top, ref } = useTopOfDock();
-	const plugins = standings === undefined ? [] : TOUR.filter((id) => !standings.absent.includes(id));
+	const on = shelf.kind === "ready" ? shelf.held.data.plugins.filter(({ state }) => state === "on") : [];
+	const plugins = TOUR.filter((plugin) => on.some(({ id }) => id === plugin));
 
 	return (
 		<>

@@ -73,12 +73,7 @@ it("looks things up on this device for owners only", async () => {
 
 	await assert.rejects(as(world, ben, async (ctx) => ctx.get(Bench, {})));
 
-	const checked = await as(world, world.owner, async (ctx) => (await ctx.get(Bench, {})).check({ id: "repos" }, ctx));
-
-	assert.deepEqual(
-		checked.map(({ need }) => need),
-		["git", "reposCli"],
-	);
+	assert.ok(await as(world, world.owner, async (ctx) => (await ctx.get(Bench, {})).check({ need: "git" }, ctx)));
 });
 
 it("knows a person's own place until it is gone", async () => {

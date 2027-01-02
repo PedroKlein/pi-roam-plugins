@@ -43,13 +43,15 @@ const COMMANDS: Readonly<Record<Exclude<Need, "mac" | "oidcLibrary">, string>> =
 	git: "command -v git",
 };
 
-/** Whether `need` is there: a program as the person's login shell sees it, a library beside the plugin in `folder`. */
-export async function isHere(need: Need, folder: string | null): Promise<boolean> {
+/** Whether `need` is there: a program as the person's login shell sees it, a library in its plugin's folder beside `guide`. */
+export async function isHere(need: Need, guide: string): Promise<boolean> {
 	if (need === "mac") {
 		return process.platform === "darwin";
 	}
 
 	if (need === "oidcLibrary") {
+		const folder = await folderOf("oidc", guide);
+
 		return folder !== null && existsSync(join(folder, "node_modules"));
 	}
 
