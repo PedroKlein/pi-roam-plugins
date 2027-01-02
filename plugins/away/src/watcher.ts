@@ -425,7 +425,7 @@ class Watcher {
 
 	async #placeName(workspace: WorkspaceId): Promise<string> {
 		try {
-			return (await (await this.#ctx.get(Workspace, { workspace })).info.watch(this.#ctx)).value.name;
+			return (await this.#ctx.get(Workspace, { workspace })).info.value.name;
 		} catch {
 			return "";
 		}
