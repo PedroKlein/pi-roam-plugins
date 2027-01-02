@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, afterEach, before, beforeEach, it } from "node:test";
+import { after, afterEach, before, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import {
@@ -31,9 +31,6 @@ before(async () => {
 	await makeTheme("night", themeFile({ bg: "#101020" }));
 	await makeTheme("forest", themeFile({ bg: "#102010" }));
 	await makeTheme("broken", "{");
-});
-
-beforeEach(async () => {
 	await switchTo("night");
 });
 
@@ -71,17 +68,8 @@ async function open(as: OpenPageOptions["as"]): Promise<OpenedPage> {
 	return page;
 }
 
-it("draws the active theme and follows a switch", { skip: BROWSER_SKIP }, async () => {
+it("draws the active theme, also while a reload connects, and follows it", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await open(owner);
-	await browser.wait(`${CANVAS} === "#101020"`);
-	await switchTo("forest");
-	await browser.wait(`${CANVAS} === "#102010"`);
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("draws the last theme before a reload connects", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await open(owner);
 	await browser.wait(`${CANVAS} === "#101020"`);
 
 	await browser.call("Page.addScriptToEvaluateOnNewDocument", {
@@ -93,14 +81,16 @@ it("draws the last theme before a reload connects", { skip: BROWSER_SKIP }, asyn
 	await browser.reload();
 	await browser.wait("window.firstCanvas !== undefined");
 	assert.equal(await browser.evaluate("window.firstCanvas"), "#101020");
-});
 
-it("goes back to Pi's own colours when the theme can't be read", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await open(owner);
-	await browser.wait(`${CANVAS} === "#101020"`);
+	await switchTo("forest");
+	await browser.wait(`${CANVAS} === "#102010"`);
+
+	// A theme that can't be read leaves Pi's own colours.
 	await switchTo("broken");
 	await browser.wait(`document.documentElement.style.length === 0`);
 	assert.equal(await browser.evaluate("localStorage.getItem('pedroklein.themes.remembered')"), null);
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
 });
 
 it("leaves Pi's own colours to someone who isn't the owner", { skip: BROWSER_SKIP }, async () => {
