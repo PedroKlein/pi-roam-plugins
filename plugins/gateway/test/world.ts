@@ -5,7 +5,6 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
@@ -133,8 +132,13 @@ function stream(response: ServerResponse, text: string): void {
 	response.write(`data: ${JSON.stringify({ id: "1", choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`);
 }
 
+/** What ends a world: a test, or what several share. */
+export interface Cleaning {
+	after(clean: () => unknown): void;
+}
+
 /** A world on a server of its own, or on `opened` (a page's), which its opener closes. */
-export async function world(t: TestContext, opened?: TestServer): Promise<World> {
+export async function world(t: Cleaning, opened?: TestServer): Promise<World> {
 	const folder = await mkdtemp(join(tmpdir(), "pi-roam-gateway-"));
 	t.after(async () => rm(folder, { recursive: true, force: true }));
 	const server = opened ?? (await testServer({ plugins: PLUGINS }, context));

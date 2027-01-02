@@ -29,11 +29,18 @@ const BOTH = {
 };
 
 it("writes a new file with the gateway as it is, then each change but the pin", async (t) => {
-	const { w, path, read } = await kept(t);
+	const { w, folder, read } = await kept(t);
+	const home = process.env["HOME"];
+	process.env["HOME"] = folder;
+
+	t.after(() => {
+		process.env["HOME"] = home;
+	});
 
 	await w.gatewayAs(async (ref, ctx) => {
-		const keepIn = must(ref.keepIn);
-		await keepIn({ path }, ctx);
+		await must(ref.keepIn)({ path: "~/gateway.json" }, ctx);
+		// As it was typed, so it reads the same on every Pi.
+		await until(ref.file, ({ path }) => path === "~/gateway.json", within("the path", ctx));
 		assert.deepEqual(await read(), BOTH);
 
 		await ref.pin({ provider: w.second.provider }, ctx);
@@ -69,25 +76,6 @@ it("takes the settings of a file that exists, and follows its changes", async (t
 		await put(BOTH);
 		await until(ref.setup, (now) => now.providers[0]?.provider === w.first.provider, within("the change", ctx));
 		assert.equal((await session.ask("Hi")).model, "first-large");
-	});
-});
-
-it("follows a link that is changed to point to another file", async (t) => {
-	const { w, folder, path, put } = await kept(t);
-	const link = join(folder, "link.json");
-	const elsewhere = await mkdtemp(join(tmpdir(), "gateway-file-"));
-	t.after(async () => rm(elsewhere, { recursive: true, force: true }));
-	await put(BOTH);
-	await symlink(path, link);
-
-	await w.gatewayAs(async (ref, ctx) => {
-		await must(ref.keepIn)({ path: link }, ctx);
-
-		const other = join(elsewhere, "gateway.json");
-		await writeFile(other, JSON.stringify({ ...BOTH, order: ["second", "first"] }));
-		await rm(link);
-		await symlink(other, link);
-		await until(ref.setup, (now) => now.providers[0]?.provider === w.second.provider, within("the change", ctx));
 	});
 });
 
@@ -165,38 +153,27 @@ it("keeps the last good settings while the file is broken, and doesn't write ove
 	});
 });
 
-it("writes through a link, and leaves the file alone once it is let go of", async (t) => {
-	const { w, folder, path, read } = await kept(t);
+it("writes through a link, follows it to another file, and leaves that alone once it is let go of", async (t) => {
+	const { w, folder, path, read, put } = await kept(t);
 	const link = join(folder, "link.json");
+	const other = join(folder, "other.json");
+	await symlink(path, link);
+	await put(BOTH);
+	await writeFile(other, JSON.stringify({ ...BOTH, order: ["second", "first"] }));
 
 	await w.gatewayAs(async (ref, ctx) => {
 		const keepIn = must(ref.keepIn);
 		await refused(keepIn({ path: "gateway.json" }, ctx), "invalid", "notAPath");
-		await keepIn({ path }, ctx);
-		await symlink(path, link);
 		await keepIn({ path: link }, ctx);
 		await ref.removeProvider({ provider: w.second.provider }, ctx);
-		const alone = { order: ["first"], aliases: { "heavy-1": { first: "first-large" } } };
-		assert.deepEqual(await read(), alone);
+		assert.deepEqual(await read(), { order: ["first"], aliases: { "heavy-1": { first: "first-large" } } });
+
+		await rm(link);
+		await symlink(other, link);
+		await until(ref.setup, (now) => now.providers[0]?.provider === w.second.provider, within("the other", ctx));
 
 		await keepIn({ path: "" }, ctx);
 		await ref.removeAlias({ alias: HEAVY }, ctx);
-		assert.deepEqual(await read(), alone);
-	});
-});
-
-it("keeps a path in the home folder as it was typed, so it reads the same on every Pi", async (t) => {
-	const { w, folder, read } = await kept(t);
-	const home = process.env["HOME"];
-	process.env["HOME"] = folder;
-
-	t.after(() => {
-		process.env["HOME"] = home;
-	});
-
-	await w.gatewayAs(async (ref, ctx) => {
-		await must(ref.keepIn)({ path: "~/gateway.json" }, ctx);
-		await until(ref.file, ({ path }) => path === "~/gateway.json", within("the path", ctx));
-		assert.deepEqual(await read(), BOTH);
+		assert.deepEqual(JSON.parse(await readFile(other, "utf8")), { ...BOTH, order: ["second", "first"] });
 	});
 });

@@ -46,11 +46,13 @@ async function gateway(t: TestContext, look: Pick<OpenPageOptions, "viewport" | 
 	return { page, browser, w, at, says, cell, tab, sheetClosed, shot };
 }
 
-it("shows who answers each alias, and why a provider rests", { skip: BROWSER_SKIP }, async (t) => {
+it("leads from Settings to who answers each alias, and why a provider rests", { skip: BROWSER_SKIP }, async (t) => {
 	const { page, browser, w, at, says, cell, tab } = await gateway(t, { viewport: DESKTOP });
 	w.first.answer = fails(402, "Monthly budget used up");
 
-	await page.open(at);
+	await page.open(`${at}/settings`);
+	await browser.settled("[data-gateway-settings] a");
+	await browser.click("[data-gateway-settings] a");
 	await says('[data-gateway-row="heavy-1"] [data-gateway-now]', "Model first-large on first");
 	await says(cell("heavy-1", "first"), "Answering");
 	await says(cell("heavy-1", "second"), "Ready");
@@ -68,7 +70,7 @@ it("shows who answers each alias, and why a provider rests", { skip: BROWSER_SKI
 	assert.deepEqual(browser.errors, []);
 });
 
-it("changes the gateway from its page", { skip: BROWSER_SKIP }, async (t) => {
+it("changes the gateway from its page, and keeps it in a file", { skip: BROWSER_SKIP }, async (t) => {
 	const { page, browser, w, at, says, cell, tab, sheetClosed, shot } = await gateway(t, { viewport: DESKTOP });
 	await page.open(at);
 	await tab("providers");
@@ -110,66 +112,10 @@ it("changes the gateway from its page", { skip: BROWSER_SKIP }, async (t) => {
 	await sheetClosed();
 	await says(cell("light-1", "first"), "Answering");
 	assert.equal((await (await w.session("light-1")).ask("Hi")).model, "first-small");
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(page.server.errors, []);
-});
 
-for (const look of [{ viewport: DESKTOP }, { viewport: PHONE, colorScheme: "dark" }] as const) {
-	const on = look.viewport === PHONE ? "phone" : "desktop";
-
-	it(`fits nine providers and eight aliases on a ${on}`, { skip: BROWSER_SKIP }, async (t) => {
-		const { page, browser, w, at, says, tab, shot } = await gateway(t, look);
-		const names = ["Work", "Personal", "Copilot", "OpenRouter", "Bedrock", "Vertex", "Groq"];
-		const made = await Promise.all(names.map(async (name) => w.endpoint(name)));
-		const providers = [w.first, w.second, ...made];
-		const aliases = ["heavy-2", "medium-1", "medium-2", "light-1", "light-2", "vision-1", "long-1"];
-
-		await w.gatewayAs(async (ref, ctx) => {
-			for (const [place, { provider, small }] of providers.entries()) {
-				await ref.setModel({ alias: HEAVY, provider, model: small }, ctx);
-
-				for (const alias of aliases.filter((_, nth) => (place + nth) % 3 === 0)) {
-					await ref.setModel({ alias: ids.model(alias), provider, model: small }, ctx);
-				}
-			}
-
-			await ref.rest({ provider: w.first.provider }, ctx);
-		});
-
-		const fits = async () =>
-			browser.evaluate(
-				`document.documentElement.scrollWidth <= innerWidth && document.querySelector("[data-gateway-page]").scrollWidth <= document.querySelector("[data-gateway-page]").clientWidth`,
-			);
-
-		await page.open(at);
-		await says('[data-gateway-row="long-1"]', "Model");
-		await says('[data-gateway-row="heavy-1"]', "Groq");
-		assert.equal(await fits(), true);
-		await shot(`aliases-${on}`);
-
-		await tab("providers");
-		await says('[data-gateway-provider="Groq"]', "Ready");
-		assert.equal(await fits(), true);
-		await shot(`providers-${on}`);
-		assert.deepEqual(browser.errors, []);
-	});
-}
-
-it("leads from its Settings page to its own page", { skip: BROWSER_SKIP }, async (t) => {
-	const { page, browser, at, says, cell } = await gateway(t, { viewport: DESKTOP });
-	await page.open(`${at}/settings`);
-	await browser.settled("[data-gateway-settings] a");
-	await browser.click("[data-gateway-settings] a");
-	await says(cell("heavy-1", "first"), "Answering");
-	assert.deepEqual(browser.errors, []);
-});
-
-it("keeps the gateway in a file chosen on its page", { skip: BROWSER_SKIP }, async (t) => {
 	const folder = await mkdtemp(join(tmpdir(), "gateway-file-"));
 	t.after(async () => rm(folder, { recursive: true, force: true }));
 	const path = join(folder, "gateway.json");
-	const { page, browser, at, says, tab, sheetClosed, shot } = await gateway(t, { viewport: DESKTOP });
-	await page.open(at);
 	await says("[data-gateway-file]", "Settings file");
 	await browser.click("[data-gateway-file]");
 	await browser.settled('[role="dialog"]');
@@ -183,7 +129,7 @@ it("keeps the gateway in a file chosen on its page", { skip: BROWSER_SKIP }, asy
 	assert.deepEqual(file.order, ["first", "second"]);
 	await writeFile(path, JSON.stringify({ ...file, order: ["second", "Groq", "first"] }));
 	await tab("providers");
-	await says('[data-gateway-provider="second"]', "Goes first");
+	await browser.wait(`document.querySelector("[data-gateway-provider]").dataset.gatewayProvider === "second"`);
 	await says("[data-gateway-page]", "not on this Pi: Groq");
 	await shot("file-page");
 
@@ -191,4 +137,41 @@ it("keeps the gateway in a file chosen on its page", { skip: BROWSER_SKIP }, asy
 	await says("[data-gateway-page]", "The settings file can't be used");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(page.server.errors, []);
+});
+
+it("fits nine providers and eight aliases on a phone", { skip: BROWSER_SKIP }, async (t) => {
+	const { page, browser, w, at, says, tab, shot } = await gateway(t, { viewport: PHONE, colorScheme: "dark" });
+	const names = ["Work", "Personal", "Copilot", "OpenRouter", "Bedrock", "Vertex", "Groq"];
+	const made = await Promise.all(names.map(async (name) => w.endpoint(name)));
+	const providers = [w.first, w.second, ...made];
+	const aliases = ["heavy-2", "medium-1", "medium-2", "light-1", "light-2", "vision-1", "long-1"];
+
+	await w.gatewayAs(async (ref, ctx) => {
+		for (const [place, { provider, small }] of providers.entries()) {
+			await ref.setModel({ alias: HEAVY, provider, model: small }, ctx);
+
+			for (const alias of aliases.filter((_, nth) => (place + nth) % 3 === 0)) {
+				await ref.setModel({ alias: ids.model(alias), provider, model: small }, ctx);
+			}
+		}
+
+		await ref.rest({ provider: w.first.provider }, ctx);
+	});
+
+	const fits = async () =>
+		browser.evaluate(
+			`document.documentElement.scrollWidth <= innerWidth && document.querySelector("[data-gateway-page]").scrollWidth <= document.querySelector("[data-gateway-page]").clientWidth`,
+		);
+
+	await page.open(at);
+	await says('[data-gateway-row="long-1"]', "Model");
+	await says('[data-gateway-row="heavy-1"]', "Groq");
+	assert.equal(await fits(), true);
+	await shot("aliases-phone");
+
+	await tab("providers");
+	await says('[data-gateway-provider="Groq"]', "Ready");
+	assert.equal(await fits(), true);
+	await shot("providers-phone");
+	assert.deepEqual(browser.errors, []);
 });

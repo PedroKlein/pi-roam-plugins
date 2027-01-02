@@ -64,27 +64,11 @@ async function configurable(w: World, gateway: GatewayId, ctx: Ctx<PiRoamPrincip
 	return must(withTicks(ref, "keep", "configure"));
 }
 
-it("asks for This device to choose the settings file, and for nothing else", async (t) => {
-	const { folder, change, withoutThisDevice } = await editor(t);
-	await withoutThisDevice();
-	const theirs = join(folder, "theirs.json");
-	await writeFile(theirs, JSON.stringify({ order: ["first"], aliases: {} }));
-
-	await change(async (ref, ctx) => {
-		await assert.rejects(ref.keepIn({ path: theirs }, ctx), NOT_HERE);
-		await assert.rejects(ref.keepIn({ path: join(folder, "new.json") }, ctx), NOT_HERE);
-		await ref.addAlias({ alias: HEAVY }, ctx);
-
-		assert.equal(ref.file.value.path, "");
-		assert.deepEqual(ref.setup.value.providers, []);
-	});
-
-	assert.deepEqual(await readdir(folder), ["theirs.json"]);
-});
-
-it("asks for This device for a change that is written to the file", async (t) => {
+it("asks for This device to choose the settings file and to write to it, and for nothing else", async (t) => {
 	const { folder, change, withoutThisDevice } = await editor(t);
 	const path = join(folder, "gateway.json");
+	const theirs = join(folder, "theirs.json");
+	await writeFile(theirs, JSON.stringify({ order: ["first"], aliases: {} }));
 
 	await change(async (ref, ctx) => {
 		await ref.keepIn({ path }, ctx);
@@ -98,11 +82,16 @@ it("asks for This device for a change that is written to the file", async (t) =>
 	await change(async (ref, ctx) => {
 		await assert.rejects(ref.removeAlias({ alias: HEAVY }, ctx), NOT_HERE);
 		await ref.pin({ provider: null }, ctx);
-		assert.equal(await readFile(path, "utf8"), kept);
 
 		await ref.keepIn({ path: "" }, ctx);
 		await ref.removeAlias({ alias: HEAVY }, ctx);
+
+		await assert.rejects(ref.keepIn({ path: theirs }, ctx), NOT_HERE);
+		await assert.rejects(ref.keepIn({ path: join(folder, "new.json") }, ctx), NOT_HERE);
+		assert.equal(ref.file.value.path, "");
+		assert.deepEqual(ref.setup.value, { providers: [], aliases: [], pinned: null });
 	});
 
 	assert.equal(await readFile(path, "utf8"), kept);
+	assert.deepEqual(await readdir(folder), ["gateway.json", "theirs.json"]);
 });

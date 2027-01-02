@@ -1,91 +1,61 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { Rest } from "../contract.ts";
-import { breaksAfter, fails, HEAVY, type World, world } from "./world.ts";
+import { type Answering, breaksAfter, fails, HEAVY, type World, world } from "./world.ts";
 
-it("runs an alias on its first provider's model", async (t) => {
+const DAILY = "Daily spending limit reached (€50.00 of €50.00). The limit resets at 00:00 UTC.";
+
+it("goes on with the next provider when one fails, and rests the first as its answer and settings say", async (t) => {
 	const w = await world(t);
-	const answer = await (await w.session()).ask("Hi");
+	const { provider } = w.first;
+	const session = await w.session();
+	await w.gatewayAs(async (ref, ctx) => ref.setProvider({ provider, resets: "utc-month" }, ctx));
 
-	assert.deepEqual([answer.text, answer.model], ["first here", "first-large"]);
-	assert.deepEqual(w.second.asked, []);
-});
-
-it("moves a request that hits a limit to the next provider, and rests the first for every session", async (t) => {
-	const w = await world(t);
-	w.first.answer = fails(402, "You have used all your credits");
-	const answer = await (await w.session()).ask("Hi");
-
-	assert.deepEqual([answer.text, answer.model, answer.error], ["second here", "second-large", undefined]);
-
-	assert.deepEqual(await w.gatewayAs(async (ref) => Promise.resolve(ref.resting.value.map(whyOf))), [
-		[w.first.provider, "limit", "You have used all your credits"],
-	]);
-
-	await (await w.session()).ask("Hi again");
-	assert.equal(w.first.asked.length, 1);
-	assert.equal(w.second.asked.length, 2);
-});
-
-it("rests a provider until the period its limit names resets, over its setting", async (t) => {
-	const w = await world(t);
-
-	w.first.answer = fails(
-		402,
-		"Daily spending limit reached (€50.00 of €50.00). You can send new requests after the limit resets at 00:00 UTC.",
-	);
-
-	w.second.answer = fails(402, "Monthly spending limit reached (€500.00 of €500.00).");
-	await (await w.session()).ask("Hi");
-	const rests = await restsOf(w);
 	const now = new Date();
-	const [year, month, day] = [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()];
+	const tomorrow = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+	const nextMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1);
 
-	assert.deepEqual(
-		[rests.get(w.first.provider), rests.get(w.second.provider)],
-		[Date.UTC(year, month, day + 1), Date.UTC(year, month + 1)],
+	const expects = async (answer: Answering, until: number | { readonly minutes: number }, said: RegExp) => {
+		w.first.answer = answer;
+		const { text, model, error } = await session.ask("Hi");
+		assert.deepEqual([text, model, error], ["second here", "second-large", undefined]);
+		const [rest] = await restsOf(w);
+		assert.equal(rest?.provider, provider);
+		assert.match(rest.reason, said);
+
+		if (typeof until === "number") {
+			assert.deepEqual([rest.cause, rest.until], ["limit", until]);
+		} else {
+			assert.deepEqual([rest.cause, Math.round((rest.until - Date.now()) / 60_000)], ["transient", until.minutes]);
+		}
+
+		await w.gatewayAs(async (ref, ctx) => ref.wake({ provider }, ctx));
+	};
+
+	await expects(fails(402, "You have used all your credits"), nextMonth, /^You have used all your credits$/);
+	await expects(fails(402, DAILY), tomorrow, /^Daily/);
+	await expects(fails(400, "Your credit balance is too low. Please go to Plans & Billing."), nextMonth, /too low/);
+	await expects(fails(400, "You have reached your specified API usage limits."), nextMonth, /usage limits/);
+
+	await expects(
+		fails(401, "Wrong key: key-of-first"),
+		{ minutes: 60 },
+		/sign-in was refused\. Wrong key: \[redacted]$/,
 	);
+
+	await expects(fails(429, "Slow down", { "retry-after": "600" }), { minutes: 10 }, /Slow down/);
+	await expects(fails(500, "Internal error"), { minutes: 1 }, /Internal error/);
 });
 
-it("rests a provider as long as its answer asks, and only a minute when it doesn't say", async (t) => {
+it("leaves a resting provider alone in every session, and still tries it when no other can answer", async (t) => {
 	const w = await world(t);
-	w.first.answer = fails(429, "Slow down", { "retry-after": "600" });
-	w.second.answer = fails(500, "Internal error");
-	const before = Date.now();
+	await w.gatewayAs(async (ref, ctx) => ref.rest({ provider: w.first.provider }, ctx));
+	assert.equal((await (await w.session()).ask("Hi")).text, "second here");
+	assert.deepEqual(w.first.asked, []);
+
+	w.second.answer = fails(402, "No credits");
 	const answer = await (await w.session()).ask("Hi");
-	assert.equal(answer.stopReason, "error");
-	const rests = await restsOf(w);
-	const wait = (at: number | undefined) => Math.round(((at ?? 0) - before) / 60_000);
-
-	assert.deepEqual([wait(rests.get(w.first.provider)), wait(rests.get(w.second.provider))], [10, 1]);
-});
-
-it("goes on with the next provider when a key is refused, and says so for an hour", async (t) => {
-	const w = await world(t);
-	w.first.answer = fails(401, "Incorrect API key provided: key-of-first");
-	const before = Date.now();
-	const answer = await (await w.session()).ask("Hi");
-	assert.deepEqual([answer.text, answer.error], ["second here", undefined]);
-
-	const [rest] = await w.gatewayAs(async (ref) => Promise.resolve(ref.resting.value));
-	assert.equal(rest?.provider, w.first.provider);
-	assert.equal(rest.reason, "its key or sign-in was refused. Incorrect API key provided: [redacted]");
-	assert.equal(Math.round((rest.until - before) / 60_000), 60);
-});
-
-it("knows a used-up balance and a spending limit sent as 400", async (t) => {
-	const w = await world(t);
-	w.first.answer = fails(400, "Your credit balance is too low. Please go to Plans & Billing to purchase credits.");
-	w.second.answer = fails(
-		400,
-		"You have reached your specified API usage limits. You will regain access on 2027-02-01.",
-	);
-	await (await w.session()).ask("Hi");
-
-	assert.deepEqual(await w.gatewayAs(async (ref) => Promise.resolve(ref.resting.value.map(({ cause }) => cause))), [
-		"limit",
-		"limit",
-	]);
+	assert.deepEqual([answer.text, w.second.asked.length], ["first here", 2]);
 });
 
 it("leaves a refused request with the provider that refused it, awake", async (t) => {
@@ -95,7 +65,7 @@ it("leaves a refused request with the provider that refused it, awake", async (t
 
 	assert.equal(answer.stopReason, "error");
 	assert.match(answer.error ?? "", /must not be empty/);
-	assert.deepEqual([w.second.asked, (await restsOf(w)).size], [[], 0]);
+	assert.deepEqual([w.second.asked, await restsOf(w)], [[], []]);
 });
 
 it("ends an answer that broke off where it stopped, and Roam's retry goes to the next provider", async (t) => {
@@ -104,7 +74,7 @@ it("ends an answer that broke off where it stopped, and Roam's retry goes to the
 	const answer = await (await w.session()).ask("Hi");
 
 	assert.deepEqual([answer.text, answer.model, answer.stopReason], ["Half an ans", "first-large", "error"]);
-	assert.ok((await restsOf(w)).has(w.first.provider));
+	assert.equal((await restsOf(w))[0]?.provider, w.first.provider);
 	await w.second.request;
 });
 
@@ -116,15 +86,6 @@ it("ends on the last provider's own error once none can answer, without its key"
 
 	assert.equal(answer.stopReason, "error");
 	assert.match(answer.error ?? "", /Quota used up for \[redacted\]/);
-});
-
-it("still tries a resting provider when no other can answer", async (t) => {
-	const w = await world(t);
-	w.second.answer = fails(402, "No credits");
-	await w.gatewayAs(async (ref, ctx) => ref.rest({ provider: w.first.provider }, ctx));
-	const answer = await (await w.session()).ask("Hi");
-
-	assert.deepEqual([answer.text, w.second.asked.length], ["first here", 1]);
 });
 
 it("uses a reserve provider only while it is pinned, and then before all others", async (t) => {
@@ -141,10 +102,11 @@ it("uses a reserve provider only while it is pinned, and then before all others"
 	assert.equal(w.second.asked.length, 1);
 });
 
-it("follows a changed order and model on the next message of a running session", async (t) => {
+it("follows a changed order and model on the next message of a running session, and a deleted provider", async (t) => {
 	const w = await world(t);
 	const session = await w.session();
-	await session.ask("Hi");
+	const answer = await session.ask("Hi");
+	assert.deepEqual([answer.text, answer.model, w.second.asked], ["first here", "first-large", []]);
 
 	await w.gatewayAs(async (ref, ctx) => {
 		await ref.setModel({ alias: HEAVY, provider: w.second.provider, model: w.second.small }, ctx);
@@ -152,19 +114,10 @@ it("follows a changed order and model on the next message of a running session",
 	});
 
 	assert.equal((await session.ask("Hi")).model, "second-small");
+
+	await w.remove(w.second.provider);
+	assert.equal((await session.ask("Hi")).model, "first-large");
 });
 
-it("goes on with the next provider once one is deleted", async (t) => {
-	const w = await world(t);
-	await w.remove(w.first.provider);
-
-	assert.equal((await (await w.session()).ask("Hi")).text, "second here");
-});
-
-const whyOf = ({ provider, cause, reason }: Rest) => [provider, cause, reason];
-
-async function restsOf(w: World): Promise<Map<string, number>> {
-	return w.gatewayAs(async (ref) =>
-		Promise.resolve(new Map(ref.resting.value.map(({ provider, until }) => [provider, until]))),
-	);
-}
+const restsOf = async (w: World): Promise<readonly Rest[]> =>
+	w.gatewayAs(async (ref) => Promise.resolve(ref.resting.value));

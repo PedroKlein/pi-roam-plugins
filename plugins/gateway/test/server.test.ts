@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { it } from "node:test";
+import { after, it } from "node:test";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
@@ -10,12 +10,36 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { CredentialSignIn, flowOf } from "@earendil-works/pi-roam/v1/auth";
 import { builtInModelProviders, type ProviderId } from "@earendil-works/pi-roam/v1/providers";
-import { ids, modelProviderCases, person, refused, within } from "@earendil-works/pi-roam/v1/testing";
+import {
+	ids,
+	type ModelProviderUnderTest,
+	modelProviderCases,
+	person,
+	refused,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
 import { GatewayKind, type NextRoute } from "../contract.ts";
 import { HEAVY, must, world } from "./world.ts";
 
-modelProviderCases("gateway", async (t) => {
-	const w = await world(t);
+const cleanups: (() => unknown)[] = [];
+
+after(async () => {
+	for (const clean of cleanups) {
+		await clean();
+	}
+});
+
+/** One gateway for all the cases of Roam's kit: each only reads it, but the last. */
+let held: Promise<ModelProviderUnderTest> | undefined;
+
+modelProviderCases("gateway", async () => {
+	held ??= underTest();
+
+	return held;
+});
+
+async function underTest(): Promise<ModelProviderUnderTest> {
+	const w = await world({ after: (clean) => cleanups.push(clean) });
 	const reader = await person(w.server, { name: "Ann" }, context);
 	const outsider = await person(w.server, { name: "Bo" }, context);
 
@@ -36,7 +60,7 @@ modelProviderCases("gateway", async (t) => {
 		outsider,
 		agent: { kind: "worker", session },
 	};
-});
+}
 
 it("offers an alias as its first provider's model, and not one no provider runs", async (t) => {
 	const w = await world(t);
@@ -61,26 +85,15 @@ it("offers an alias as its first provider's model, and not one no provider runs"
 	});
 });
 
-it("rests a provider by hand until its limit resets, and wakes it", async (t) => {
+it("refuses what can't be behind a gateway, and removes a provider with its models and its pin", async (t) => {
 	const w = await world(t);
-	const { provider } = w.first;
+	const missing = "01a2b01a-6bc2-7273-9778-e201307598e8" as ProviderId;
 
 	await w.gatewayAs(async (ref, ctx) => {
-		await ref.setProvider({ provider, resets: "utc-month" }, ctx);
-		await ref.rest({ provider }, ctx);
-		const [rest] = await until(ref.resting, (rests) => rests.length > 0, within("the rest", ctx));
-		const now = new Date();
-		assert.deepEqual([rest?.until, rest?.cause], [Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1), "hand"]);
+		await refused(ref.addProvider({ provider: w.gateway }, ctx), "invalid", "unroutable");
+		await assert.rejects(ref.addProvider({ provider: missing }, ctx));
+		await refused(ref.pin({ provider: missing }, ctx), "invalid", "notAProvider");
 
-		await ref.wake({ provider }, ctx);
-		await until(ref.resting, (rests) => rests.length === 0, within("the wake", ctx));
-	});
-});
-
-it("removes a provider with its models and its pin", async (t) => {
-	const w = await world(t);
-
-	await w.gatewayAs(async (ref, ctx) => {
 		await ref.pin({ provider: w.first.provider }, ctx);
 		await ref.removeProvider({ provider: w.first.provider }, ctx);
 		const setup = await until(ref.setup, ({ providers }) => providers.length === 1, within("the removal", ctx));
@@ -90,17 +103,6 @@ it("removes a provider with its models and its pin", async (t) => {
 		]);
 
 		assert.equal(setup.pinned, null);
-	});
-});
-
-it("refuses a gateway behind a gateway, a provider nobody has, and a pin outside its providers", async (t) => {
-	const w = await world(t);
-	const missing = "01a2b01a-6bc2-7273-9778-e201307598e8" as ProviderId;
-
-	await w.gatewayAs(async (ref, ctx) => {
-		await refused(ref.addProvider({ provider: w.gateway }, ctx), "invalid", "unroutable");
-		await assert.rejects(ref.addProvider({ provider: missing }, ctx));
-		await refused(ref.pin({ provider: missing }, ctx), "invalid", "notAProvider");
 	});
 });
 
