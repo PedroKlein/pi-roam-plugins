@@ -15,10 +15,10 @@ import { Decide, Meanwhile, Question, ToolsKind } from "../contract.ts";
 import { questionsProblem } from "./answers.ts";
 import { type Asked, raise, Waiting } from "./waiting.ts";
 
-/** The tool's line in every request. */
+/** The tool's line in every request, cut after some 120 characters in a Pi with many plugins. */
 export const ASK_DESCRIPTION =
-	"Ask people to choose or decide, with a form that doesn't block you. Always use it for that, instead of listing " +
-	"options in a message and instead of pi__things__workspace__ask.";
+	"Ask people to decide, with a form that doesn't block you. Use it instead of pi__things__workspace__ask, and " +
+	"instead of listing options in a message.";
 
 export const askTool: CodeModeTool = defineTool({
 	name: agentTool(ToolsKind.name, "ask"),

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Agents are told to use the form instead of Pi Roam's own question also where many plugins are installed.
 - **Try again** after a ready-made follow-up that failed asks that follow-up again.
 - The text of the questions and answers can be selected and copied.
 - An option can have a picture (a file structure, a diagram or a rough sketch of a screen), which opens beside the chat.
