@@ -1,4 +1,5 @@
-// A moving picture of a pet in a mood, small enough to live on every page: one strip of frames that CSS steps through.
+// A moving picture of a pet in a mood, cheap enough to live on every page: one strip of frames that
+// slides past a hole. The browser moves it without work for the page, which a moving background would cost at 60 a second.
 import { type CSSProperties, type ReactNode, useMemo } from "react";
 import { type Frame, frameCount, frameSize, framesOf } from "./frames.ts";
 import type { Mood, Pet } from "./pet.ts";
@@ -73,8 +74,8 @@ export function Sprite(props: {
 	}, [pet, mood]);
 
 	const style: CSSProperties & Record<`--${string}`, string> = {
-		inlineSize: width,
-		blockSize: height,
+		inlineSize: width * columns,
+		transformOrigin: `${String(width / 2)}px 0`,
 		backgroundImage: `url("${image}")`,
 		backgroundSize: `${String(width * columns)}px ${String(height * rows)}px`,
 		backgroundPositionY: -row * height,
@@ -88,7 +89,11 @@ export function Sprite(props: {
 	const named =
 		label === undefined ? ({ "aria-hidden": true } as const) : ({ role: "img", "aria-label": label } as const);
 
-	return <div {...named} className={styles["sprite"]} data-mood={mood} key={mood} style={style} />;
+	return (
+		<div {...named} className={styles["sprite"]} key={mood} style={{ inlineSize: width, blockSize: height }}>
+			<div className={styles["strip"]} data-mood={mood} style={style} />
+		</div>
+	);
 }
 
 function stripOf(pet: Exclude<Pet, { sheet: string }>, mood: Mood): { readonly url: string; readonly count: number } {

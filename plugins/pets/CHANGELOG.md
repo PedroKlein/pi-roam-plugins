@@ -4,6 +4,7 @@
 
 - Others in a session get only the look and the name of your pet, not its character, its lines and its tricks.
 - A long chat scrolls smoothly while a pet sits on a message.
+- A pet on the page takes less power: the browser moves its picture without work for the page.
 
 ## [0.9.1]
 

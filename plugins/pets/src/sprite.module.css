@@ -1,6 +1,10 @@
 .sprite {
 	flex: none;
-	background-position-x: 0;
+	overflow: hidden;
+}
+
+.strip {
+	block-size: 100%;
 	background-repeat: no-repeat;
 	image-rendering: pixelated;
 	animation: strip 1s infinite;
@@ -8,12 +12,12 @@
 
 @keyframes strip {
 	to {
-		background-position-x: var(--end);
+		transform: translateX(var(--end));
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.sprite {
+	.strip {
 		animation: none;
 	}
 }
