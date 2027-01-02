@@ -122,7 +122,14 @@ export const Check = obj({
 
 export type Check = Static<typeof Check>;
 
-export const ShipResult = obj({ from: str(), to: str(), before: opt(Shot), after: opt(Shot), checks: arr(Check) });
+export const ShipResult = obj({
+	from: str(),
+	to: str(),
+	before: opt(Shot),
+	beforeFailed: opt(str({ max: 4000 })),
+	after: opt(Shot),
+	checks: arr(Check),
+});
 
 export type ShipResult = Static<typeof ShipResult>;
 

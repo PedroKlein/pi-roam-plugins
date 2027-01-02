@@ -35,8 +35,16 @@ export async function whatIsMissing({ old, folder, root, roam, mentions, step }:
 	const before = old === undefined ? undefined : await pluginAt(old.folder);
 	step("pictures");
 
+	let beforeFailed: string | undefined;
+
 	const [was, is] = await Promise.all([
-		before === undefined ? undefined : lookOf(before).catch(() => undefined),
+		before === undefined
+			? undefined
+			: lookOf(before).catch((failure: unknown) => {
+					beforeFailed = String(failure);
+
+					return undefined;
+				}),
 		lookOf(plugin),
 	]);
 
@@ -70,6 +78,7 @@ export async function whatIsMissing({ old, folder, root, roam, mentions, step }:
 			from: before?.version ?? "",
 			to: plugin.version,
 			...(was === undefined ? {} : { before: was.picture.shot }),
+			...(beforeFailed === undefined ? {} : { beforeFailed: beforeFailed.slice(0, SAID_MAX) }),
 			after: is.picture.shot,
 			checks: checks.map((check) => ({ ...check, about: check.about.map((text) => text.slice(0, SAID_MAX)) })),
 		},

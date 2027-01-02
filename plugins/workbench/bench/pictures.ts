@@ -10,7 +10,7 @@ export interface Picture {
 	readonly image: string;
 }
 
-const WAIT_MS = 15_000;
+const WAIT_MS = 30_000;
 export const WINDOW: Viewport = { ...DESKTOP, width: 1120, height: 720 };
 
 /** Opens `view` and waits until the page stands still. */

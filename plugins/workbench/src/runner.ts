@@ -19,7 +19,14 @@ interface Ended {
 	readonly pictures: readonly Picture[];
 }
 
+interface Kept {
+	readonly at: EpochMs;
+	readonly runs: Runs;
+	readonly pictures: { readonly id: string; readonly image: string }[];
+}
+
 interface At {
+	last: Promise<unknown>;
 	live: Live;
 	/** The one whose test Pi is open. */
 	open: Bench | undefined;
@@ -58,18 +65,19 @@ export class Runner {
 		};
 	}
 
-	/** Runs it and answers what it found, with its pictures. */
-	async run(
-		options: RunOptions,
-	): Promise<{ readonly at: EpochMs; readonly runs: Runs; readonly pictures: { id: string; image: string }[] }> {
+	/** Runs it after the runs before it, and answers what it found, with its pictures. */
+	async run(options: RunOptions): Promise<Kept> {
+		const at = this.#at(options.bench);
+		const kept = at.last.then(async () => this.#run(options));
+		at.last = kept.catch(() => undefined);
+
+		return kept;
+	}
+
+	async #run(options: RunOptions): Promise<Kept> {
 		const { bench, folder, run, plugin } = options;
 		const { what } = run;
 		const at = this.#at(bench);
-
-		if (at.live.doing !== undefined) {
-			throw invalid("args", "This bench is still busy with the run before.");
-		}
-
 		const since = epochNow();
 		const roam = roamFolder(folder);
 
@@ -160,7 +168,13 @@ export class Runner {
 	}
 
 	#at(bench: BenchId): At {
-		const at = this.#benches.get(bench) ?? { live: IDLE, open: undefined, running: undefined };
+		const at = this.#benches.get(bench) ?? {
+			live: IDLE,
+			open: undefined,
+			running: undefined,
+			last: Promise.resolve(),
+		};
+
 		this.#benches.set(bench, at);
 
 		return at;

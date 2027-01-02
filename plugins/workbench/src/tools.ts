@@ -44,9 +44,9 @@ import { subjectOf, Told } from "./told.ts";
 
 const BY_NAME = (verb: string) => agentTool(BenchKind.name, verb);
 
-/** The prompt keeps only its first 120 characters. */
+/** The prompt cuts it near 110 characters. */
 export const WORKBENCH_DESCRIPTION =
-	"Tries a Pi Roam plugin you build in a test Pi: pictures, updates on old data, real models. Use it before you say done.";
+	"Before you say a Pi Roam plugin works, try it in a test Pi: pictures, updates on old data, real models.";
 
 /** An agent reads only its first 400 characters. */
 export const WORKBENCH_INSTRUCTIONS =
@@ -64,16 +64,26 @@ type Harness = () => OpenHarness | undefined;
 export function workbenchTools({ here }: SessionObjects, harness: Harness): readonly CodeModeTool[] {
 	const session = here.info.value.workspace;
 
-	/** The bench for a plugin: the session's own, else a new one. */
-	const benchFor = async (place: Place, ctx: Ctx<PiRoamPrincipal>): Promise<BenchId> =>
-		(await found(place.folder, ctx)) ??
-		makeAsAgents(
-			here,
-			undefined,
-			BenchKind,
-			{ name: await nameFor(place, ctx), input: { folder: place.folder } },
-			ctx,
+	let looking: Promise<unknown> = Promise.resolve();
+
+	/** The bench for a plugin: the session's own, else a new one. One call at a time, or two at once would make two. */
+	const benchFor = async (place: Place, ctx: Ctx<PiRoamPrincipal>): Promise<BenchId> => {
+		const bench = looking.then(
+			async () =>
+				(await found(place.folder, ctx)) ??
+				makeAsAgents(
+					here,
+					undefined,
+					BenchKind,
+					{ name: await nameFor(place, ctx), input: { folder: place.folder } },
+					ctx,
+				),
 		);
+
+		looking = bench.catch(() => undefined);
+
+		return bench;
+	};
 
 	const found = async (folder: string, ctx: Ctx<PiRoamPrincipal>): Promise<BenchId | undefined> => {
 		const { list } = await ctx.get(ThingsList, { workspace: session, kind: BenchKind.name, from: "" });

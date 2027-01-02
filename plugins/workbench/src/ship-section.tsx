@@ -22,7 +22,7 @@ export function ShipSection({ held, acts, allPlugins }: SectionProps & { readonl
 		return <Empty about={t("shipEmpty")} acts={acts} held={held} title={t("whatPeopleSee")} what="ship" />;
 	}
 
-	const { from, to, before, after, checks } = runs.ship.result;
+	const { from, to, before, beforeFailed, after, checks } = runs.ship.result;
 
 	const shot = (picture: Shot | undefined, label: string) =>
 		picture === undefined ? null : (
@@ -43,6 +43,7 @@ export function ShipSection({ held, acts, allPlugins }: SectionProps & { readonl
 					{shot(before, t("beforePicture", from))}
 					{shot(after, to)}
 				</div>
+				{beforeFailed === undefined ? null : <Quiet>{t("beforeFailed", from, firstLine(beforeFailed))}</Quiet>}
 				<ul className={styles["rows"]}>
 					{checks.map((check) => (
 						<Row

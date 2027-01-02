@@ -200,6 +200,7 @@ export const messages = workbenchPlugin.messages({
 		whatPeopleSee: "What people will see",
 		shipEmpty: "Check what is still missing before other people get it.",
 		beforePicture: (version: string) => `${version}, before`,
+		beforeFailed: (version: string, why: string) => `${version} couldn’t be shown: ${why}`,
 		checkUpdate: "Your data survives the update",
 		checkUpdateAbout: (kept: string) => (kept === "" ? "There was nothing saved to lose" : `Opened: ${kept}`),
 		checkUpdateNot: "Your data doesn’t survive the update",

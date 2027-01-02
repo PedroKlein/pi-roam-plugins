@@ -98,6 +98,22 @@ describe("the agents' tools", { skip: BROWSER_SKIP }, () => {
 		assert.ok(Number(size) > 1000, size);
 	});
 
+	it("keeps calls that come at once in one Workbench, one after the other", async () => {
+		const said = await script(
+			`const { pedroklein__workbench__bench__agents: agents, pedroklein__workbench__bench__try: look, pedroklein__workbench__bench__update: update } = tools;
+			const answers = await Promise.all([...Array.from({ length: 8 }, () => agents({ asks: [] })), look({}), update({})]);
+			return JSON.stringify(answers.map(({ told, failed }) => [told.bench, failed ?? ""]))`,
+		);
+
+		const answers = JSON.parse(said) as [string, string][];
+		assert.equal(new Set(answers.map(([bench]) => bench)).size, 1);
+
+		assert.deepEqual(
+			answers.slice(-2).map(([, failed]) => failed),
+			["", ""],
+		);
+	});
+
 	it("says which plain requests the session's models understood", async () => {
 		// The scripted model says only "ok".
 		const asks = [
@@ -144,6 +160,7 @@ describe("the agents' tools", { skip: BROWSER_SKIP }, () => {
 		const states = Object.fromEntries((ship?.checks ?? []).map(({ name, state }) => [name, state]));
 		assert.equal(states["update"], "missing");
 		assert.equal(states["version"], "done");
+		assert.equal(ship?.beforeFailed, undefined);
 		assert.ok(ship?.before !== undefined && ship.after !== undefined);
 	});
 });
