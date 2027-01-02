@@ -36,7 +36,6 @@ export const messages = guardPlugin.messages({
 		secretFilesHint: ".env, *.pem, *.key, auth.json",
 
 		runsIn: (folder: string) => `Runs in ${folder}`,
-		runsNowhere: "Runs in the session's folder",
 		runsAs: (agent: string, folder: string) => `Run by the subagent “${agent}” in ${folder}`,
 		typedInto: (terminal: string, folder: string) => `Typed into the terminal “${terminal}”, in ${folder}`,
 		typedBy: (agent: string, terminal: string, folder: string) =>
