@@ -116,16 +116,13 @@ export function workbenchTools({ here }: SessionObjects, harness: Harness): read
 		return getThingWith(BenchKind, bench, "use", ctx);
 	};
 
-	const placeOf = async (conversation: ConversationKey, folder: string | undefined, context: Context) =>
-		placeIn(harness, conversation, folder, context);
-
 	const perform = async <W extends What>(
-		{ what, ...options }: Run & { readonly what: W },
-		folder: string | undefined,
+		what: W,
+		{ folder, ...options }: Omit<Run, "what"> & { readonly folder?: string },
 		conversation: ConversationKey,
 		context: Context,
 	): Promise<Ran<W>> => {
-		const place = await placeOf(conversation, folder, context);
+		const place = await placeIn(harness, conversation, folder, context);
 
 		return chord(async (ctx): Promise<Ran<W>> => {
 			const bench = await benchFor(place, ctx);
@@ -154,8 +151,8 @@ export function workbenchTools({ here }: SessionObjects, harness: Harness): read
 			parameters: obj({ folder: Where }),
 			structuredOutputSchema: answerWith(TryResult),
 			subject: subjectOf,
-			execute: async ({ folder, ...options }, { conversationId }, context) =>
-				answered(await perform({ what: "try", ...options }, folder, conversationKey(conversationId), context)),
+			execute: async (args, { conversationId }, context) =>
+				answered(await perform("try", args, conversationKey(conversationId), context)),
 		}),
 		defineTool({
 			name: "update",
@@ -165,8 +162,8 @@ export function workbenchTools({ here }: SessionObjects, harness: Harness): read
 			parameters: obj({ folder: Where, from: Since }),
 			structuredOutputSchema: answerWith(UpdateResult),
 			subject: subjectOf,
-			execute: async ({ folder, ...options }, { conversationId }, context) =>
-				answered(await perform({ what: "update", ...options }, folder, conversationKey(conversationId), context)),
+			execute: async (args, { conversationId }, context) =>
+				answered(await perform("update", args, conversationKey(conversationId), context)),
 		}),
 		defineTool({
 			name: "agents",
@@ -180,8 +177,8 @@ export function workbenchTools({ here }: SessionObjects, harness: Harness): read
 			}),
 			structuredOutputSchema: answerWith(AgentsResult),
 			subject: subjectOf,
-			execute: async ({ folder, ...options }, { conversationId }, context) =>
-				answered(await perform({ what: "agents", ...options }, folder, conversationKey(conversationId), context)),
+			execute: async (args, { conversationId }, context) =>
+				answered(await perform("agents", args, conversationKey(conversationId), context)),
 		}),
 		defineTool({
 			name: "ship",
@@ -191,8 +188,8 @@ export function workbenchTools({ here }: SessionObjects, harness: Harness): read
 			parameters: obj({ folder: Where, from: Since }),
 			structuredOutputSchema: answerWith(ShipResult),
 			subject: subjectOf,
-			execute: async ({ folder, ...options }, { conversationId }, context) =>
-				answered(await perform({ what: "ship", ...options }, folder, conversationKey(conversationId), context)),
+			execute: async (args, { conversationId }, context) =>
+				answered(await perform("ship", args, conversationKey(conversationId), context)),
 		}),
 		defineTool({
 			name: "roam",
@@ -201,8 +198,8 @@ export function workbenchTools({ here }: SessionObjects, harness: Harness): read
 			parameters: obj({ folder: Where, version: opt(described(Version, "The newest without one.")) }),
 			structuredOutputSchema: answerWith(RoamResult),
 			subject: subjectOf,
-			execute: async ({ folder, ...options }, { conversationId }, context) =>
-				answered(await perform({ what: "roam", ...options }, folder, conversationKey(conversationId), context)),
+			execute: async (args, { conversationId }, context) =>
+				answered(await perform("roam", args, conversationKey(conversationId), context)),
 		}),
 		defineTool({
 			name: "picture",
@@ -211,7 +208,7 @@ export function workbenchTools({ here }: SessionObjects, harness: Harness): read
 			structuredOutputSchema: obj({ image: ImageBlock }),
 			replay: "safe",
 			execute: async ({ id, folder }, { conversationId }, context) => {
-				const place = await placeOf(conversationKey(conversationId), folder, context);
+				const place = await placeIn(harness, conversationKey(conversationId), folder, context);
 
 				const data = await chord(async (ctx) => (await known(place.folder, ctx)).picture({ id }, ctx), context);
 
@@ -230,7 +227,7 @@ export function workbenchTools({ here }: SessionObjects, harness: Harness): read
 			parameters: obj({ compared: Compared, folder: Where }),
 			structuredOutputSchema: nul(),
 			execute: async ({ folder, compared }, { conversationId }, context) => {
-				const place = await placeOf(conversationKey(conversationId), folder, context);
+				const place = await placeIn(harness, conversationKey(conversationId), folder, context);
 				await chord(async (ctx) => (await known(place.folder, ctx)).compared(compared, ctx), context);
 
 				return answered(null);

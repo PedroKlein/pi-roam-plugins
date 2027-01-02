@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { RoamResult, Tried } from "../src/results.ts";
 import { linkModules } from "./before.ts";
 import { besides, type Plugin } from "./plugins.ts";
-import { type Ran, run } from "./run.ts";
+import { checkTypes, run } from "./run.ts";
 import { forget, type Opened, type Saved } from "./update.ts";
 
 const AT_ONCE = 3;
@@ -102,21 +102,13 @@ async function tryOne({ plugin, root, copy, now, next }: OneOptions): Promise<Tr
 		return tell("needs", "page", pageErrors.join("\n"));
 	}
 
-	const types = await typesIn(join(copy, folder.slice(root.length)), copy);
+	const { code = 0, output = "" } = (await checkTypes(join(copy, folder.slice(root.length)), copy)) ?? {};
 
 	// What fails today too isn't the new version's doing.
-	return types.code !== 0 && (await typesIn(folder, root)).code === 0
-		? tell("needs", "types", types.output.replaceAll(copy, ""))
+	return code !== 0 && (await checkTypes(folder, root))?.code === 0
+		? tell("needs", "types", output.replaceAll(copy, ""))
 		: { name, title, state: "works" };
 }
-
-const typesIn = async (folder: string, root: string): Promise<Ran> => {
-	const tsc = join(root, "node_modules", ".bin", "tsc");
-
-	return existsSync(tsc) && existsSync(join(folder, "tsconfig.json"))
-		? run(tsc, ["--noEmit", "-p", folder], { cwd: root })
-		: { code: 0, output: "" };
-};
 
 /** Runs one command of the bench on the Pi Roam in `roam`, as a module is loaded only once in a process. */
 async function bench(roam: string, request: object): Promise<{ readonly result?: unknown; readonly error: string }> {

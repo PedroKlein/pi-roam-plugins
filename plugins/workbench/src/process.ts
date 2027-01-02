@@ -1,6 +1,6 @@
 // The bench's processes on this device. One that tried a plugin stays, with its test Pi, until nobody looked for a
 // while.
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -25,7 +25,7 @@ interface Waiting {
 type Line = Partial<{ step: string; result: unknown; error: string; ask: string; model: string; request: unknown }>;
 
 export class Bench {
-	readonly #child: ChildProcess;
+	readonly #child: ChildProcessWithoutNullStreams;
 	readonly #options: BenchOptions;
 	/** Answers come in the order of the requests. */
 	readonly #waiting: Waiting[] = [];
@@ -42,22 +42,19 @@ export class Bench {
 			{
 				cwd: options.roam,
 				env: { ...process.env, WORKBENCH_ROAM: options.roam, NODE_TEST_CONTEXT: undefined },
-				stdio: ["pipe", "pipe", "pipe"],
 			},
 		);
 
-		if (this.#child.stdout !== null) {
-			createInterface({ input: this.#child.stdout }).on("line", (line) => {
-				this.#read(line);
-			});
-		}
+		createInterface({ input: this.#child.stdout }).on("line", (line) => {
+			this.#read(line);
+		});
 
-		this.#child.stderr?.on("data", (data: Buffer) => {
+		this.#child.stderr.on("data", (data: Buffer) => {
 			this.#noise = (this.#noise + data.toString()).slice(-NOISE_MAX);
 		});
 
 		// What it still had to read when it ended is no news: `exit` tells it.
-		this.#child.stdin?.on("error", () => undefined);
+		this.#child.stdin.on("error", () => undefined);
 
 		this.#child.on("error", (error) => {
 			this.#end(error.message);
@@ -90,7 +87,7 @@ export class Bench {
 
 	stop(): void {
 		clearTimeout(this.#idle);
-		this.#child.stdin?.end();
+		this.#child.stdin.end();
 		const { onEnd } = this.#options;
 
 		// It closes its test Pi by itself; this is for one that hangs.
@@ -105,7 +102,7 @@ export class Bench {
 	}
 
 	#write(line: object): void {
-		this.#child.stdin?.write(`${JSON.stringify(line)}\n`);
+		this.#child.stdin.write(`${JSON.stringify(line)}\n`);
 	}
 
 	#read(line: string): void {

@@ -68,7 +68,6 @@ export const messages = workbenchPlugin.messages({
 		nothingAbout: (label: string) => `Pressing ${label} changes nothing for them, and something for you.`,
 		pageTitle: "The page reports an error",
 		serverTitle: "The server reports an error",
-		moreProblems: (more: number) => `${String(more)} more`,
 		compared: (mockup: string, parts: number, differ: number) =>
 			differ === 0
 				? `Same as the mockup “${mockup}”: all ${String(parts)} parts`

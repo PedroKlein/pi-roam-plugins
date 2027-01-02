@@ -79,8 +79,6 @@ export const Ask = obj({
 
 export type Ask = Static<typeof Ask>;
 
-export const Model = obj({ provider: str(), model: str() });
-
 export const Answer = obj({
 	right: bool(),
 	used: arr(str()),

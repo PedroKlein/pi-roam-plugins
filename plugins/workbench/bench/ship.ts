@@ -9,7 +9,7 @@ import type { Check, CheckName, ShipResult, UpdateResult } from "../src/results.
 import { isBroken } from "../src/standing.ts";
 import { greet, type Picture, show, takeLook } from "./pictures.ts";
 import { type Plugin, pluginAt, withBases } from "./plugins.ts";
-import { run } from "./run.ts";
+import { checkTypes, type Ran, run } from "./run.ts";
 import { tryUpdate } from "./update.ts";
 import { fill, SCENE, signedIn, start } from "./world.ts";
 
@@ -162,13 +162,9 @@ async function testsCheck(folder: string, root: string): Promise<Check> {
 }
 
 async function typesCheck(folder: string, root: string): Promise<Check> {
-	const tsc = join(root, "node_modules", ".bin", "tsc");
+	const types = await checkTypes(folder, root);
 
-	if (!existsSync(tsc)) {
-		return { name: "types", state: "untried", about: [] };
-	}
-
-	return toCheck("types", await run(tsc, ["--noEmit", "-p", folder], { cwd: root }));
+	return types === undefined ? { name: "types", state: "untried", about: [] } : toCheck("types", types);
 }
 
 const pluginCheck = async (folder: string, roam: string): Promise<Check> => {
@@ -181,7 +177,7 @@ const pluginCheck = async (folder: string, roam: string): Promise<Check> => {
 	return toCheck("check", { code, output: errors.length > 0 ? errors.join("\n") : output });
 };
 
-const toCheck = (name: CheckName, { code, output }: { readonly code: number; readonly output: string }): Check =>
+const toCheck = (name: CheckName, { code, output }: Ran): Check =>
 	code === 0 ? { name, state: "done", about: [] } : { name, state: "missing", about: [output.trim()] };
 
 async function versionCheck({ folder, version }: Plugin, before: string | undefined): Promise<Check> {

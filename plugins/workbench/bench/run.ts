@@ -1,5 +1,7 @@
 // Runs another program and keeps what it says.
 import { type ExecFileException, execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 export interface Ran {
 	readonly code: number;
@@ -33,4 +35,13 @@ export async function run(
 		child.stdin?.on("error", () => undefined);
 		child.stdin?.end(input ?? "");
 	});
+}
+
+/** Checks a plugin's types with the TypeScript of its repo; undefined when it has none. */
+export async function checkTypes(folder: string, root: string): Promise<Ran | undefined> {
+	const tsc = join(root, "node_modules", ".bin", "tsc");
+
+	return existsSync(tsc) && existsSync(join(folder, "tsconfig.json"))
+		? run(tsc, ["--noEmit", "-p", folder], { cwd: root })
+		: undefined;
 }

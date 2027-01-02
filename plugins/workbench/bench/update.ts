@@ -1,11 +1,9 @@
 // Whether data that one version of a plugin saved opens in the next: the old one fills a test Pi, the new one starts on
 // that Pi's data.
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { promisify } from "node:util";
 import {
 	BACKGROUND_CONTEXT as context,
 	type KindName,
@@ -18,6 +16,7 @@ import type { Kept, UpdateResult } from "../src/results.ts";
 import { Parts } from "./parts.ts";
 import { show } from "./pictures.ts";
 import { type Plugin, pluginAt, withBases } from "./plugins.ts";
+import { run } from "./run.ts";
 import { errorsOf, fill, kindsOf, SCENE, signedIn, start, type View } from "./world.ts";
 
 const OPEN_MS = 3000;
@@ -301,19 +300,8 @@ const shortOf = (name: string, plugin: string): string => (name.split(":").at(-1
 /** The lines that differ in what both versions store, leaving out tests and what people read. */
 async function diffOf(old: string, folder: string): Promise<string[]> {
 	for (const file of ["contract.ts", "server.ts"]) {
-		const diff = await promisify(execFile)("git", [
-			"diff",
-			"--no-index",
-			"-U0",
-			join(old, file),
-			join(folder, file),
-		]).then(
-			({ stdout }) => stdout,
-			// It exits with 1 when the files differ.
-			(error: unknown) => (error as { readonly stdout?: string }).stdout ?? "",
-		);
-
-		const lines = diff.split("\n").filter((line) => /^[+-](?![+-])/.test(line) && line.trim().length > 1);
+		const { output } = await run("git", ["diff", "--no-index", "-U0", join(old, file), join(folder, file)]);
+		const lines = output.split("\n").filter((line) => /^[+-](?![+-])/.test(line) && line.trim().length > 1);
 
 		if (lines.length > 0) {
 			return lines.slice(0, DIFF_LINES);
