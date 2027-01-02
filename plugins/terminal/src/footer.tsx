@@ -1,13 +1,12 @@
 // The line under a terminal: the repo and branch it is in, and how it stands.
 import { Button } from "@earendil-works/elanor-react";
-import type { TerminalId } from "@earendil-works/pi-roam/v1/terminals";
-import { useAction } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import type { ReactNode } from "react";
 import type { Place } from "../contract.ts";
 import { useNow } from "./clock.ts";
 import type { TerminalRow } from "./roam-terminals.ts";
 import type { SessionHere } from "./session-here.ts";
 import styles from "./terminal.module.css";
+import { useAnswer } from "./use-answer.ts";
 import { sinceWords, useWords, type Words } from "./words.ts";
 
 /** Someone may switch the branch in the terminal. */
@@ -24,9 +23,10 @@ interface FooterProps {
 
 export function TerminalFooter({ here, row, children, onAgain }: FooterProps): ReactNode {
 	const t = useWords();
-	const place = usePlace(here, row.terminal);
 	const machine = here.machineOf(row.location);
-	const { run } = row;
+	const { run, terminal } = row;
+	const read = here.runner?.can.read;
+	const place = useAnswer(read && (async (ctx) => read.place({ terminal }, ctx)), terminal, LOOK_MS);
 
 	return (
 		<footer className={styles["foot"]} data-terminal-foot="">
@@ -54,39 +54,4 @@ export function RunningFor({ row }: { readonly row: TerminalRow }): ReactNode {
 	const t = useWords();
 
 	return <span>{t("runningFor", sinceWords(useNow(LOOK_MS) - row.openedAt))}</span>;
-}
-
-function usePlace(here: SessionHere, terminal: TerminalId): Place | undefined {
-	const looking = useAction();
-	const [found, setFound] = useState<{ readonly terminal: TerminalId; readonly place: Place }>();
-	const read = here.runner?.can.read;
-	const canRead = read !== undefined;
-
-	const look = useEffectEvent((at: TerminalId): void => {
-		void looking
-			.overlap(async (ctx) => read?.place({ terminal: at }, ctx))
-			.then((looked) => {
-				if (looked.kind === "done" && looked.value !== undefined) {
-					setFound({ terminal: at, place: looked.value });
-				}
-			});
-	});
-
-	useEffect(() => {
-		if (!canRead) {
-			return undefined;
-		}
-
-		look(terminal);
-
-		const timer = setInterval(() => {
-			look(terminal);
-		}, LOOK_MS);
-
-		return () => {
-			clearInterval(timer);
-		};
-	}, [canRead, terminal]);
-
-	return found?.terminal === terminal ? found.place : undefined;
 }

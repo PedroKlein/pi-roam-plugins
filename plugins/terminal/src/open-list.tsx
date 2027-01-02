@@ -8,7 +8,6 @@ import {
 	KeyboardArrowDownIcon,
 	SearchIcon,
 	TerminalIcon,
-	useAction,
 	useCommandKeys,
 	useNarrowViewport,
 } from "@earendil-works/pi-roam/v1/web";
@@ -19,7 +18,7 @@ import {
 	openModalRoute,
 	useOverlayCommandScope,
 } from "@earendil-works/pi-roam/v1/web/kit";
-import { type KeyboardEvent, type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { App } from "../contract.ts";
 import { commandOf, ROAMS_SHELL } from "./app-commands.tsx";
 import { programOf } from "./apps.ts";
@@ -29,6 +28,7 @@ import { type Openable, runningAt, SHELL } from "./opening.ts";
 import { AppsRoute, type openRoute, showTerminal } from "./routes.ts";
 import { type SessionHere, useSessionHere } from "./session-here.ts";
 import styles from "./terminal.module.css";
+import { useAnswer } from "./use-answer.ts";
 import { useOpen } from "./use-open.ts";
 import { useWhere, WhereList } from "./where-list.tsx";
 import { nameOf, useWords, type Words } from "./words.ts";
@@ -460,26 +460,8 @@ function itemsOf({ here, places, query, missing, t }: Listing): readonly Item[] 
 
 /** The apps' programs that aren't on the machine Pi works on. */
 function useMissing({ runner, works }: SessionHere, places: readonly PlaceApps[]): ReadonlySet<string> {
-	const looking = useAction();
-	const [missing, setMissing] = useState<readonly string[]>([]);
 	const programs = [...new Set(places.flatMap(({ apps }) => apps.flatMap(({ command }) => programOf(command) ?? [])))];
-	const canLook = runner?.can.configure !== undefined && works !== null;
+	const look = works === null ? undefined : runner?.can.configure?.missing;
 
-	const look = useEffectEvent((): void => {
-		void looking
-			.overlap(async (ctx) => runner?.can.configure?.missing({ programs }, ctx))
-			.then((found) => {
-				if (found.kind === "done" && found.value !== undefined) {
-					setMissing(found.value);
-				}
-			});
-	});
-
-	useEffect(() => {
-		if (canLook) {
-			look();
-		}
-	}, [canLook]);
-
-	return new Set(missing);
+	return new Set(useAnswer(look && (async (ctx) => look({ programs }, ctx)), works?.machine ?? ""));
 }

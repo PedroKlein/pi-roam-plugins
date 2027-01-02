@@ -1,13 +1,14 @@
 // The folders to open an app in, by the names people know: repos and branches, not paths.
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
-import { ErrorLine, FolderIcon, useAction, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, FolderIcon, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { FolderPicker } from "@earendil-works/pi-roam/v1/web/files";
-import { type KeyboardEvent, type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useState } from "react";
 import type { Checkout, Checkouts } from "../contract.ts";
 import { BranchIcon } from "./icons.tsx";
 import { Rows, Search } from "./open-list.tsx";
 import type { SessionHere } from "./session-here.ts";
 import styles from "./terminal.module.css";
+import { useAnswer } from "./use-answer.ts";
 import { useWords, type Words } from "./words.ts";
 
 const INFO = ["info"] as const;
@@ -21,29 +22,15 @@ export interface Where {
 }
 
 export function useWhere({ runner, works, session }: SessionHere): Where {
-	const looking = useAction();
-	const [checkouts, setCheckouts] = useState<Checkouts>();
 	const own = useWorkspace(session, INFO);
 	const parent = own.kind === "ready" ? own.held.data.info.parent : null;
 	const around = useWorkspace(parent ?? undefined, INFO);
-	const canLook = runner?.can.configure !== undefined && works !== null;
+	const look = works === null ? undefined : runner?.can.configure?.checkouts;
 
-	const look = useEffectEvent((): void => {
-		void looking
-			.overlap(async (ctx) => runner?.can.configure?.checkouts({}, ctx))
-			.then((found) => {
-				if (found.kind === "done") {
-					setCheckouts(found.value);
-				}
-			});
-	});
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the folder isn't read, it says when to look again.
-	useEffect(() => {
-		if (canLook) {
-			look();
-		}
-	}, [canLook, works?.folder, works?.machine]);
+	const checkouts = useAnswer(
+		look && (async (ctx) => look({}, ctx)),
+		`${works?.machine ?? ""} ${works?.folder ?? ""}`,
+	);
 
 	const here = checkouts?.here;
 	const folder = works?.folder.split("/").at(-1);

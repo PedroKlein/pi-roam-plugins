@@ -19,6 +19,17 @@ interface Cloned {
 	readonly worktree?: string;
 }
 
+/** What git knows of the repo around a folder; little outside of one. */
+interface Repo {
+	readonly root: string | undefined;
+	/** `host/owner/repo`. */
+	readonly identity: string | undefined;
+	/** The repo's own name, or the folder's when it is in none. */
+	readonly name: string;
+	/** The repo's main folder is the first. */
+	readonly worktrees: readonly Worktree[];
+}
+
 /** Everything `folder`'s session can open in: its repo's worktrees, and `repos` of its workstream. */
 export async function checkoutsFrom(
 	env: ExecutionEnv,
@@ -26,36 +37,24 @@ export async function checkoutsFrom(
 	repos: readonly string[] | null,
 	context: Context,
 ): Promise<Checkouts> {
-	const [here, worktrees, own, cloned] = await Promise.all([
-		checkoutAt(env, folder, context),
-		worktreesOf(env, folder, context),
-		identityAt(env, folder, context),
+	const [repo, cloned] = await Promise.all([
+		repoAt(env, folder, context),
 		repos === null || repos.length === 0 ? [] : clonedOn(env, folder, context),
 	]);
 
-	const root = await rootOf(env, folder, context);
-	const others = worktrees.filter((worktree) => !worktree.isBare && worktree.folder !== root);
-	const name = here.name;
-
-	const more = await Promise.all(
-		others.slice(0, WORKTREES_MAX).map(async (worktree) => ({
-			...(await stateOf(env, worktree.folder, context)),
-			folder: worktree.folder,
-			name,
-			usual: worktree === worktrees[0],
-		})),
-	);
-
-	const rest = (repos ?? []).filter((repo) => own === undefined || !sameRepo(repo, own));
+	const { root, identity, worktrees } = repo;
+	const more = worktrees.filter((worktree) => !worktree.isBare && worktree.folder !== root).slice(0, WORKTREES_MAX);
+	const rest = (repos ?? []).filter((each) => identity === undefined || !sameRepo(each, identity));
 
 	return {
-		here,
-		more: more.toSorted((a, b) => Number(b.usual) - Number(a.usual)),
+		here: await checkoutIn(env, folder, repo, context),
+		more: await Promise.all(more.map(async ({ folder: at }) => checkoutIn(env, at, { ...repo, root: at }, context))),
 		repos: await Promise.all(
-			rest.map(async (repo) => {
-				const at = folderIn(cloned, repo);
+			rest.map(async (each) => {
+				const at = folderIn(cloned, each);
+				const checkout = at === undefined ? null : checkoutIn(env, at, await repoAt(env, at, context), context);
 
-				return { repo, checkout: at === undefined ? null : await checkoutAt(env, at, context) };
+				return { repo: each, checkout: await checkout };
 			}),
 		),
 		workstream: repos === null ? null : [...repos],
@@ -64,37 +63,35 @@ export async function checkoutsFrom(
 
 /** What `folder` is called, without its changes: a page asks again and again, and git is slow to tell them in a big repo. */
 export async function placeAt(env: ExecutionEnv, folder: string, context: Context): Promise<Place> {
-	const [identity, worktrees, branch = ""] = await Promise.all([
-		identityAt(env, folder, context),
-		worktreesOf(env, folder, context),
+	const [{ name }, branch = ""] = await Promise.all([
+		repoAt(env, folder, context),
 		git(env, folder, ["branch", "--show-current"], context),
 	]);
 
-	return {
-		name: lastOf(identity ?? worktrees[0]?.folder ?? folder),
-		...(branch.trim() !== "" && { branch: branch.trim() }),
-	};
+	return { name, ...(branch.trim() !== "" && { branch: branch.trim() }) };
 }
 
-/** What `folder` is a checkout of; the folder itself when it is in no repo. */
-async function checkoutAt(env: ExecutionEnv, folder: string, context: Context): Promise<Checkout> {
-	const root = await rootOf(env, folder, context);
-
-	if (root === undefined) {
-		return { folder, name: lastOf(folder), changed: 0, usual: false };
-	}
-
-	const [identity, state, worktrees] = await Promise.all([
+async function repoAt(env: ExecutionEnv, folder: string, context: Context): Promise<Repo> {
+	const [root, identity, worktrees] = await Promise.all([
+		git(env, folder, ["rev-parse", "--show-toplevel"], context),
 		identityAt(env, folder, context),
-		stateOf(env, folder, context),
 		worktreesOf(env, folder, context),
 	]);
 
+	return { root: root?.trim(), identity, worktrees, name: lastOf(identity ?? worktrees[0]?.folder ?? folder) };
+}
+
+async function checkoutIn(
+	env: ExecutionEnv,
+	folder: string,
+	{ root, name, worktrees }: Repo,
+	context: Context,
+): Promise<Checkout> {
 	return {
 		folder,
-		name: lastOf(identity ?? worktrees[0]?.folder ?? root),
-		usual: worktrees[0]?.folder === root,
-		...state,
+		name,
+		usual: root !== undefined && root === worktrees[0]?.folder,
+		...(await stateOf(env, folder, context)),
 	};
 }
 
@@ -128,10 +125,6 @@ async function clonedOn(env: ExecutionEnv, folder: string, context: Context): Pr
 	} catch {
 		return [];
 	}
-}
-
-async function rootOf(env: ExecutionEnv, folder: string, context: Context): Promise<string | undefined> {
-	return (await git(env, folder, ["rev-parse", "--show-toplevel"], context))?.trim();
 }
 
 /** The repo that `folder` is a checkout of, as `host/owner/repo`. */

@@ -2,14 +2,13 @@
 import { Button } from "@earendil-works/elanor-react";
 import { agentTool, type Context, checkValue, type FacetSelf, type SessionId } from "@earendil-works/pi-roam/v1";
 import type { TerminalId } from "@earendil-works/pi-roam/v1/terminals";
-import { useAction } from "@earendil-works/pi-roam/v1/web";
 import {
 	type EntryRendererProps,
 	entryRenderer,
 	type ItemCall,
 	toolCard,
 } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import type { ReactNode } from "react";
 import { AppsKind, type Wait, type Went, WentEntry } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { useNow } from "./clock.ts";
@@ -18,6 +17,7 @@ import { showTerminal } from "./routes.ts";
 import { type SessionHere, useSessionHere } from "./session-here.ts";
 import { Started } from "./started.ts";
 import styles from "./terminal.module.css";
+import { useAnswer } from "./use-answer.ts";
 import { sinceWords, useWords } from "./words.ts";
 import { tookWords } from "./words-for-pi.ts";
 
@@ -84,7 +84,10 @@ function Live({ session, started }: { readonly session: SessionId; readonly star
 function WaitCard({ here, wait }: { readonly here: SessionHere; readonly wait: Wait }): ReactNode {
 	const t = useWords();
 	const now = useNow(5000);
-	const lines = useTail(here, wait.terminal);
+	const { terminal } = wait;
+	const read = here.runner?.can.read;
+	const tail = read && (async (ctx: Context) => read.tail({ terminal, lines: LINES_LIVE }, ctx));
+	const lines = useAnswer(tail, terminal, LOOK_MS) ?? "";
 
 	return (
 		<section className={styles["card"]} data-terminal-card="waits">
@@ -94,7 +97,7 @@ function WaitCard({ here, wait }: { readonly here: SessionHere; readonly wait: W
 					<b>{t("isRunning", wait.name)}</b>
 					<span className={styles["quiet"]}>{t("startedAgo", sinceWords(now - wait.since))}</span>
 				</span>
-				<OpenIt session={here.session} terminal={wait.terminal} word="watch" />
+				<OpenIt session={here.session} terminal={terminal} word="watch" />
 			</header>
 			{lines === "" ? null : <pre>{lines}</pre>}
 		</section>
@@ -157,39 +160,4 @@ function OpenIt({ session, terminal, word }: OpenItProps): ReactNode {
 			{t(word)}
 		</Button>
 	);
-}
-
-/** The terminal's last lines, looked at while it is shown. */
-function useTail(here: SessionHere, terminal: TerminalId): string {
-	const looking = useAction();
-	const [tail, setTail] = useState("");
-	const canRead = here.runner?.can.read !== undefined;
-
-	const look = useEffectEvent((at: TerminalId): void => {
-		const read = async (ctx: Context) => here.runner?.can.read?.tail({ terminal: at, lines: LINES_LIVE }, ctx);
-
-		void looking.overlap(read).then((found) => {
-			if (found.kind === "done" && found.value !== undefined) {
-				setTail(found.value);
-			}
-		});
-	});
-
-	useEffect(() => {
-		if (!canRead) {
-			return undefined;
-		}
-
-		look(terminal);
-
-		const timer = setInterval(() => {
-			look(terminal);
-		}, LOOK_MS);
-
-		return () => {
-			clearInterval(timer);
-		};
-	}, [canRead, terminal]);
-
-	return tail;
 }
