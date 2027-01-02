@@ -293,9 +293,11 @@ export function deckTools(
 		}),
 		defineTool({
 			name: "show",
-			description: "Leaves a card of what you made since people last wrote. Call it once, when all is right.",
+			description:
+				"Leaves a card of what you made since people last wrote. Call it once, when all is right, and print its `wrong`: " +
+				"what people's pages found.",
 			parameters: obj({ minutes: Long, deck: Which }),
-			structuredOutputSchema: obj({ told: Told }),
+			structuredOutputSchema: obj({ told: Told, wrong: arr(str()) }),
 			subject: subjectOf,
 			execute: async ({ deck, minutes }, _api, context) =>
 				answered(
@@ -308,6 +310,9 @@ export function deckTools(
 
 							return {
 								told: { deck: id, ...(await ref.leaveCard({}, ctx)) },
+								wrong: ref.slides.value.flatMap(({ id: slide, faults }) =>
+									faults.map((fault) => `${slide}: ${fault}`),
+								),
 							};
 						},
 						context,

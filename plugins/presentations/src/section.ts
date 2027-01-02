@@ -1,5 +1,6 @@
-// The decks in the main agent's prompt, short: how to answer comments, and what a page found wrong. The comments
-// themselves come with messages.
+// The decks in the main agent's prompt, short: which there are, and how to answer comments. It stands before the
+// conversation, so each change of it makes the next request pay for all of that again: what comes and goes is in the
+// messages and the tools' answers instead.
 import { withTicks } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
@@ -32,19 +33,11 @@ export function deckSection(
 							return [];
 						}
 
-						const slides = can.slides.value;
-
 						if (run !== undefined) {
 							await chord(async (ctx) => can.hear({ run }, ctx), context);
 						}
 
-						return [
-							`Presentation "${ref.name.value}" (${thing}).`,
-							answeringText(DeckKind.name),
-							...slides
-								.filter(({ faults }) => faults.length > 0)
-								.map(({ id, faults }) => `- wrong on ${id}: ${faults.join("; ")}`),
-						];
+						return [`Presentation "${ref.name.value}" (${thing}).`, answeringText(DeckKind.name)];
 					}),
 			);
 

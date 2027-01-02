@@ -82,6 +82,21 @@ describe("a deck", () => {
 		assert.match(outline, /notes: Keep it short\./u);
 	});
 
+	it("tells the agent what a page found wrong with the card, and keeps its prompt the same", async () => {
+		await make("cover");
+		const before = h.sections().get("pedroklein-presentations");
+		assert.match(before ?? "", /Presentation "Late bus"/u);
+
+		await as(owner, async (deck, ctx) => {
+			const page = withTicks(await ctx.get(DeckKind.contract, { workspace: h.workspace, thing: deck }), "join");
+			await page?.faults({ slide: "cover", version: 1, faults: ["cut off on the right"] }, ctx);
+		});
+
+		const shown = await run(`${call("show", {}).replace("return", "const { wrong } =")} return wrong.join();`);
+		assert.match(shown, /cover.*cut off/u);
+		assert.equal(h.sections().get("pedroklein-presentations"), before);
+	});
+
 	it("stops saying that a slide is being changed when the agent never does", async (test) => {
 		await make("cover");
 		const waits = test.mock.method(globalThis, "setTimeout");
