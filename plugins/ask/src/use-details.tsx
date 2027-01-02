@@ -15,7 +15,7 @@ import { messages } from "../messages.ts";
 import styles from "./ask.module.css";
 import { Details } from "./details.tsx";
 import { DetailsPane, movers, type Spot } from "./details-spot.ts";
-import { fill, useFilling } from "./filling.ts";
+import { useFilling } from "./filling.ts";
 
 const SHEET = "details";
 
@@ -37,7 +37,7 @@ export function useDetails({ request, input, session }: Props): DetailsOpener {
 	const side = useSessionSide();
 	const isNarrow = useNarrowViewport();
 	const sheet = useSheet();
-	const { beside } = useFilling(request);
+	const [{ beside }, fill] = useFilling(request);
 	const [inSheet, setInSheet] = useState<Spot>();
 
 	const optionsOf = (question: number) => input.questions[question]?.options ?? [];
@@ -77,7 +77,7 @@ export function useDetails({ request, input, session }: Props): DetailsOpener {
 				? undefined
 				: () => {
 						const option = explainedOf(question, label);
-						fill(request, { explain: { question, option } });
+						fill({ explain: { question, option } });
 						open({ request, show: "explain", question, option });
 					},
 		follow: (question, label) => {

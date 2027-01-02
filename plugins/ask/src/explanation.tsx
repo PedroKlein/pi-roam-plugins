@@ -1,9 +1,18 @@
 import { Button, IconButton, Input, Stack } from "@earendil-works/elanor-react";
 import type { RequestId, SessionId } from "@earendil-works/pi-roam/v1";
-import { ArrowUpwardIcon, LockIcon, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	ArrowUpwardIcon,
+	LockIcon,
+	plugin,
+	useAction,
+	useHeld,
+	useMessages,
+	usePageSlot,
+} from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Explain, type ExplainArgs } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { askPlugin } from "../plugin.ts";
 import styles from "./ask.module.css";
 
 type Turn = ExplainArgs["turns"][number];
@@ -11,7 +20,7 @@ type Turn = ExplainArgs["turns"][number];
 const NOTHING = [] as const;
 
 /** What was explained in the forms of this page, so opening it again asks nothing. Gone with a reload. */
-const explanations = new Map<string, readonly Turn[]>();
+const Explained = plugin(askPlugin.name).pageSlot<readonly Turn[]>("explained", { initial: [] });
 
 interface Props {
 	readonly request: RequestId;
@@ -31,7 +40,7 @@ export function Explanation({ request: form, session, about, isAsked, onAsk, chi
 	const send = hold.kind === "ready" ? hold.held.can.send : undefined;
 	const action = useAction();
 	const key = JSON.stringify([form, about.question.label, about.option]);
-	const [turns, setTurns] = useState(explanations.get(key) ?? []);
+	const [turns, setTurns] = usePageSlot(Explained, key);
 	const [refused, setRefused] = useState<string>();
 	const [ask, setAsk] = useState("");
 	const last = useRef<HTMLDivElement>(null);
@@ -60,9 +69,7 @@ export function Explanation({ request: form, session, about, isAsked, onAsk, chi
 		}
 
 		setRefused(undefined);
-		const next = [...turns, { ask: follow, answer: value.text }];
-		explanations.set(key, next);
-		setTurns(next);
+		setTurns([...turns, { ask: follow, answer: value.text }]);
 		setAsk("");
 	};
 

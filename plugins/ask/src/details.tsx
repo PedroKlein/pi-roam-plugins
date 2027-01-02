@@ -20,7 +20,7 @@ import { emptyAnswer, withPicked } from "./answers.ts";
 import styles from "./ask.module.css";
 import { movers, type Spot } from "./details-spot.ts";
 import { Explanation } from "./explanation.tsx";
-import { fill, useFilling } from "./filling.ts";
+import { useFilling } from "./filling.ts";
 import { PictureView } from "./picture-view.tsx";
 import { useVoters } from "./voters.ts";
 import { votedRows } from "./votes.ts";
@@ -36,14 +36,15 @@ interface Pictured extends Option {
 export function DetailsTab({ session, route }: SidePartProps<Spot>): ReactNode {
 	const { value: spot, replace } = route;
 	const { request, show, question, option } = spot;
+	const [, fill] = useFilling(request);
 
 	useEffect(() => {
-		fill(request, { beside: { request, show, question, option } });
+		fill({ beside: { request, show, question, option } });
 
 		return () => {
-			fill(request, { beside: undefined });
+			fill({ beside: undefined });
 		};
-	}, [request, show, question, option]);
+	}, [fill, request, show, question, option]);
 
 	useEffect(() => {
 		movers.set(request, replace);
@@ -72,7 +73,7 @@ interface Props {
 export function Details({ spot, onSpot, session, titled = false }: Props): ReactNode {
 	const { t } = useMessages(messages);
 	const { shown, canAnswer, unavailable } = useRequest(spot.request);
-	const filling = useFilling(spot.request);
+	const [filling, fill] = useFilling(spot.request);
 	const voters = useVoters(shown?.answers);
 	const [onlyChanges, setOnlyChanges] = useState(false);
 	// The server checked both against the request type.
@@ -104,7 +105,7 @@ export function Details({ spot, onSpot, session, titled = false }: Props): React
 		const others = own.picked.filter((each) => each !== label);
 		const labels = question.type === "single" || others.length === own.picked.length ? [label] : [];
 		const next = withPicked(question, own, question.type === "single" ? labels : [...others, ...labels]);
-		fill(spot.request, { answer: { answers: answer.answers.with(spot.question, next) } });
+		fill({ answer: { answers: answer.answers.with(spot.question, next) } });
 	};
 
 	const pickButton = ({ label }: Option) => {
@@ -126,7 +127,7 @@ export function Details({ spot, onSpot, session, titled = false }: Props): React
 	};
 
 	const explain = (option: Spot["option"]) => {
-		fill(spot.request, { explain: { question: spot.question, option } });
+		fill({ explain: { question: spot.question, option } });
 		onSpot({ ...spot, show: "explain", option });
 	};
 

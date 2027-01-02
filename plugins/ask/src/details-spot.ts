@@ -3,13 +3,13 @@ import { plugin, type RouteShape } from "@earendil-works/pi-roam/v1/web";
 import { askPlugin } from "../plugin.ts";
 
 /** What the details show of a form's question: the picture or the explanation of one option, by their places in it. */
-export interface Spot {
-	readonly request: RequestId;
-	readonly show: "picture" | "explain";
-	readonly question: number;
+export type Spot = Readonly<{
+	request: RequestId;
+	show: "picture" | "explain";
+	question: number;
 	/** `all`: the pictures to compare, or the question itself explained. */
-	readonly option: number | "all";
-}
+	option: number | "all";
+}>;
 
 /** The details beside the chat. */
 export const DetailsPane = plugin(askPlugin.name).sidePart<Spot>("details");

@@ -1,40 +1,34 @@
 // What a person has filled in so far, by form: the form and its details beside the chat show and change the same. Pi
 // Roam drops a form's draft when the page leaves it, this stays. Gone with a reload.
 import type { RequestId } from "@earendil-works/pi-roam/v1";
-import { useSyncExternalStore } from "react";
+import { plugin, usePageSlot } from "@earendil-works/pi-roam/v1/web";
+import { useCallback } from "react";
 import type { AskAnswer } from "../contract.ts";
+import { askPlugin } from "../plugin.ts";
 import type { Spot } from "./details-spot.ts";
 
-interface Filling {
-	readonly answer?: AskAnswer;
+type Filling = Readonly<{
+	answer?: AskAnswer;
 	/** Whether a vote already sent is being changed. */
-	readonly again?: boolean;
+	again?: boolean;
 	/** What the details beside the chat show of the form, while they are open. */
-	readonly beside?: Spot | undefined;
+	beside?: Spot | undefined;
 	/** What the person last asked to have explained: only a press may spend a model request. */
-	readonly explain?: Pick<Spot, "question" | "option">;
-}
+	explain?: Pick<Spot, "question" | "option">;
+}>;
 
-const NOTHING: Filling = {};
-const fillings = new Map<RequestId, Filling>();
-const listeners = new Set<() => void>();
+const Fillings = plugin(askPlugin.name).pageSlot<Filling>("filling", { initial: {} });
 
-export function useFilling(request: RequestId): Filling {
-	return useSyncExternalStore(subscribe, () => fillings.get(request) ?? NOTHING);
-}
+/** What is filled in of `request`'s form, and what changes some of it. */
+export function useFilling(request: RequestId): readonly [Filling, (some: Filling) => void] {
+	const [filling, set] = usePageSlot(Fillings, request);
 
-export function fill(request: RequestId, filling: Filling): void {
-	fillings.set(request, { ...fillings.get(request), ...filling });
+	const fill = useCallback(
+		(some: Filling) => {
+			set((before) => ({ ...before, ...some }));
+		},
+		[set],
+	);
 
-	for (const listener of listeners) {
-		listener();
-	}
-}
-
-function subscribe(listener: () => void): () => void {
-	listeners.add(listener);
-
-	return () => {
-		listeners.delete(listener);
-	};
+	return [filling, fill];
 }

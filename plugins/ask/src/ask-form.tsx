@@ -8,7 +8,7 @@ import { messages } from "../messages.ts";
 import { answerProblem, emptyAnswer, settledRows } from "./answers.ts";
 import { AnswerRows } from "./answers-card.tsx";
 import styles from "./ask.module.css";
-import { fill, useFilling } from "./filling.ts";
+import { useFilling } from "./filling.ts";
 import { QuestionFields } from "./question-fields.tsx";
 import { useDetails } from "./use-details.tsx";
 import { Voted, VoteLine } from "./voted.tsx";
@@ -20,7 +20,7 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 	const { questions, meanwhile, conversation } = input;
 	const { t } = useMessages(messages);
 	const [step, setStep] = useState(0);
-	const filling = useFilling(request);
+	const [filling, fill] = useFilling(request);
 	const details = useDetails(props);
 	const vote = voteOf(input);
 	const voted = vote !== undefined && mine !== undefined;
@@ -42,7 +42,7 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 			<Voted
 				{...props}
 				onChange={() => {
-					fill(request, { again: true });
+					fill({ again: true });
 				}}
 			/>
 		);
@@ -51,12 +51,12 @@ export function AskForm(props: RequestFormProps<AskInput, AskAnswer>): ReactNode
 	const answer: AskAnswer = filling.answer ?? mine ?? emptyAnswer(input);
 
 	const change = (next: AskAnswer) => {
-		fill(request, { answer: next });
+		fill({ answer: next });
 		props.setDraft(next);
 	};
 
 	const done = () => {
-		fill(request, { again: false });
+		fill({ again: false });
 	};
 
 	const go = (next: number) => {
