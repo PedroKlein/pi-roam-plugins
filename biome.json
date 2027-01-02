@@ -19,5 +19,15 @@
 				"useLiteralKeys": "off"
 			}
 		}
-	}
+	},
+	"overrides": [
+		{
+			"includes": ["site/**/*.vue"],
+			"linter": {
+				"rules": {
+					"correctness": { "noUnusedImports": "off", "noUnusedVariables": "off", "useHookAtTopLevel": "off" }
+				}
+			}
+		}
+	]
 }

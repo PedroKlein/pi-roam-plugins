@@ -4,8 +4,12 @@
 		"module": "ESNext",
 		"moduleResolution": "Bundler",
 		"target": "ESNext",
-		"types": ["vitepress/client"],
+		"lib": ["ESNext", "DOM", "DOM.Iterable"],
+		"types": ["node", "vitepress/client"],
+		"allowImportingTsExtensions": true,
+		"resolveJsonModule": true,
+		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": [".vitepress/*.ts", ".vitepress/theme/*.ts"]
+	"include": [".vitepress/*.ts", ".vitepress/theme/**/*.ts"]
 }

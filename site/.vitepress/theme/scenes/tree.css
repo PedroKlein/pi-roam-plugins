@@ -1,0 +1,205 @@
+.scene-tree .pane.open {
+	width: 375px;
+}
+.scene-tree .pane > div {
+	width: 374px;
+	grid-template-columns: minmax(0, 1fr);
+	padding: 20px 16px;
+}
+.scene-tree.narrow .pane.open,
+.scene-tree.narrow .pane > div {
+	width: 100%;
+}
+.scene-tree.narrow .pane > div {
+	padding: 12px 16px;
+	gap: 8px;
+}
+.scene-tree .find {
+	background: #eee;
+	border: 1px solid #d5d9da;
+	border-radius: 3px;
+	padding: 5px 10px;
+	color: #54595c;
+}
+.scene-tree .counts {
+	font-size: 15px;
+}
+.scene-tree .rows {
+	position: relative;
+}
+.scene-tree .t {
+	position: relative;
+	height: 40px;
+	padding: 0 8px 0 48px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	border-radius: 3px;
+}
+.scene-tree .t span {
+	flex: 1;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.scene-tree .t em {
+	font-style: normal;
+	font-size: 14px;
+	color: #286585;
+	border: 1px solid;
+	border-radius: 20px;
+	padding: 1px 9px;
+	white-space: nowrap;
+}
+.scene-tree .t::before {
+	content: "";
+	position: absolute;
+	left: 14px;
+	top: 0;
+	bottom: 0;
+	border-left: 2.5px solid #286585;
+}
+.scene-tree .t:first-child::before {
+	top: 50%;
+}
+.scene-tree .t.here::before {
+	bottom: 50%;
+}
+.scene-tree .t > i {
+	position: absolute;
+	left: 9.5px;
+	top: 14px;
+	width: 12px;
+	height: 12px;
+	border-radius: 12px;
+	background: #286585;
+}
+.scene-tree .t.here {
+	background: #e8eef2;
+}
+.scene-tree .t.here span {
+	font-weight: 600;
+}
+.scene-tree .t.here > i {
+	box-shadow:
+		0 0 0 2px #e8eef2,
+		0 0 0 4px #286585;
+}
+.scene-tree .t.apart {
+	color: #54595c;
+}
+.scene-tree .t.apart > i {
+	left: 27px;
+	background: #fdfdfd;
+	border: 2px solid #54595c;
+	z-index: 1;
+}
+.scene-tree .t.apart::after {
+	content: "";
+	position: absolute;
+	left: 32px;
+	top: -20px;
+	height: 40px;
+	border-left: 2px solid #54595c;
+}
+.scene-tree .t.apart.first::after {
+	left: 16px;
+	top: -4px;
+	width: 18px;
+	height: 20px;
+	border: 0;
+	background:
+		radial-gradient(circle at 100% 0, #0000 11px, #54595c 11.5px 13px, #0000 13.5px) 0 0 / 11px 13px no-repeat,
+		linear-gradient(#54595c, #54595c) 11px 11px / 7px 2px no-repeat,
+		linear-gradient(#54595c, #54595c) 16px 11px / 2px 9px no-repeat;
+}
+.scene-tree .menu {
+	position: absolute;
+	top: 116px;
+	left: 0;
+	right: 0;
+	z-index: 2;
+	background: #fdfdfd;
+	border: 1px solid #dcdfe0;
+	box-shadow: 0 6px 20px #0003;
+	padding: 6px 12px;
+}
+.scene-tree.narrow .menu {
+	top: auto;
+	bottom: 0;
+}
+.scene-tree .menu div {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	padding: 6px 0;
+	background: #fdfdfd;
+}
+.scene-tree .menu small {
+	font-size: 14px;
+	line-height: 1.3;
+}
+.scene-tree .way {
+	display: grid;
+	gap: 16px;
+}
+.scene-tree .way .me {
+	justify-self: end;
+}
+.scene-tree .under {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	color: #54595c;
+	font-size: 15px;
+	margin-top: -10px;
+}
+.scene-tree .under .i {
+	width: 17px;
+	height: 17px;
+}
+.scene-tree .pager {
+	display: flex;
+	gap: 4px;
+	color: #286585;
+	margin-left: 6px;
+}
+.scene-tree .pager span {
+	display: flex;
+	align-items: center;
+	padding: 0 3px;
+}
+.scene-tree .pager b {
+	font-weight: 500;
+}
+.scene-tree [data-id="before"] .i {
+	transform: scaleX(-1);
+}
+.scene-tree .newb {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	background: #e8eef2;
+	padding: 9px 14px;
+	font-size: 15px;
+}
+.scene-tree .newb b {
+	font-weight: 600;
+}
+.scene-tree .composer .typed {
+	color: #16191b;
+}
+.scene-tree .composer .typed ~ .i:last-child {
+	color: #286585;
+}
+.scene-tree.narrow .pane.away,
+.scene-tree.narrow .find {
+	display: none;
+}
+.scene-tree.narrow .menu div:last-child {
+	display: none;
+}
+.scene-tree:not(.narrow) .chat:has(+ .open) {
+	padding-inline: 20px;
+}

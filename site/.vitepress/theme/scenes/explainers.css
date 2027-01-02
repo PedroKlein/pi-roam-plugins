@@ -1,0 +1,294 @@
+.scene-explainers {
+	height: 100%;
+}
+.scene-explainers .page {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+}
+.scene-explainers .parts {
+	width: 206px;
+	flex: none;
+	padding: 12px 8px;
+	border-right: 1px solid #dcdfe0;
+	display: grid;
+	align-content: start;
+	gap: 6px;
+}
+.scene-explainers .parts p {
+	padding: 8px 10px 8px 32px;
+	font-size: 16px;
+	line-height: 1.35;
+	position: relative;
+}
+.scene-explainers .parts b {
+	position: absolute;
+	left: 11px;
+	font-weight: 400;
+	color: #54595c;
+}
+.scene-explainers .parts .on {
+	background: #eee;
+	font-weight: 600;
+}
+.scene-explainers .parts .sub {
+	padding-left: 46px;
+}
+.scene-explainers .parts em {
+	font-style: normal;
+	font-size: 15px;
+	font-weight: 600;
+	color: #286585;
+}
+.scene-explainers .read {
+	flex: 1;
+	min-width: 0;
+	padding: 20px 28px 0;
+	overflow: hidden;
+}
+.scene-explainers .read h4 {
+	font-size: 26px;
+	line-height: 1.2;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+}
+.scene-explainers .intro {
+	margin: 6px 0 14px;
+}
+.scene-explainers .lane {
+	display: grid;
+	grid-template-columns: 116px 1fr;
+	gap: 12px;
+	align-items: center;
+	padding: 6px 0;
+}
+.scene-explainers .lane b {
+	display: block;
+	font-weight: 600;
+	line-height: 1.2;
+}
+.scene-explainers .lane small {
+	font-size: 14px;
+	line-height: 1.2;
+	color: #54595c;
+}
+.scene-explainers .cells {
+	display: grid;
+	grid-template-columns: repeat(13, 1fr);
+	align-items: center;
+}
+.scene-explainers .cells i {
+	grid-row: 1;
+	height: 23px;
+	background: #103fe0;
+}
+.scene-explainers .cells .todo {
+	background: none;
+	border: 2px solid #103fe0;
+	border-inline-end: 0;
+}
+.scene-explainers .cells .waiting {
+	background: #a3bcf8;
+}
+.scene-explainers .cells i:last-child {
+	border-right: 4px solid #16191b;
+}
+.scene-explainers .axis {
+	border-top: 1.5px solid #16191b;
+	padding-top: 0;
+}
+.scene-explainers .axis span {
+	position: relative;
+	height: 42px;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 42px;
+	text-align: center;
+	transition: 0.2s;
+}
+.scene-explainers .axis .at {
+	background: #16191b;
+	color: #fff;
+}
+.scene-explainers .axis .asked {
+	box-shadow:
+		0 0 0 3px #fdfdfd,
+		0 0 0 6px #286585;
+}
+.scene-explainers .axis em {
+	position: absolute;
+	right: -20px;
+	top: -20px;
+	width: 28px;
+	height: 28px;
+	border-radius: 28px;
+	background: #286585;
+	color: #fff;
+	font: 600 17px / 28px sans-serif;
+}
+.scene-explainers .now {
+	margin: 8px 0 12px;
+}
+.scene-explainers .busy {
+	padding: 9px 14px;
+	margin-bottom: 12px;
+	background: #e2eafc;
+}
+.scene-explainers .panel {
+	padding: 14px 18px 16px;
+	display: grid;
+	gap: 8px;
+	background: #e2eafc;
+}
+.scene-explainers .panel h5 {
+	font-size: 20px;
+	line-height: 1.2;
+	font-weight: 700;
+}
+.scene-explainers .records {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12px;
+}
+.scene-explainers .records div {
+	padding: 9px 12px;
+	background: #fff;
+	border: 1px solid #ccd6ee;
+	border-radius: 6px;
+	font-size: 16px;
+}
+.scene-explainers .records b {
+	display: block;
+	font-weight: 600;
+}
+.scene-explainers .records small {
+	display: block;
+	font-size: 15px;
+	line-height: 1.3;
+	color: #54595c;
+}
+.scene-explainers .source {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	margin: 10px 0;
+	font-size: 15px;
+	color: #54595c;
+}
+.scene-explainers .source i {
+	width: 9px;
+	height: 9px;
+	margin-right: -6px;
+	border: 1.5px solid #54595c;
+	border-radius: 9px;
+}
+.scene-explainers .next-part {
+	margin-top: 22px;
+}
+.scene-explainers .next-part p {
+	margin-top: 5px;
+}
+.scene-explainers.grown :is(.read > h4, .intro, .first) {
+	display: none;
+}
+.scene-explainers .work .writing {
+	left: 460px;
+	bottom: 60px;
+	width: 340px;
+}
+.scene-explainers .from {
+	position: absolute;
+	right: 24px;
+	bottom: 18px;
+	width: 350px;
+	padding: 14px 16px;
+	display: grid;
+	gap: 6px;
+	background: #fdfdfd;
+	border: 1px solid #d5d9da;
+	border-radius: 5px;
+	box-shadow: 0 10px 30px #0003;
+}
+.scene-explainers .from h5 {
+	display: flex;
+	justify-content: space-between;
+	padding-bottom: 8px;
+	border-bottom: 1px solid #dcdfe0;
+	font-size: 17px;
+	font-weight: 600;
+}
+.scene-explainers .from > b {
+	font-weight: 600;
+}
+.scene-explainers .from small {
+	font-size: 15px;
+	color: #54595c;
+}
+.scene-explainers .from a {
+	text-decoration: underline;
+}
+.narrow .scene-explainers .parts,
+.narrow .scene-explainers .panel > p,
+.narrow .scene-explainers .intro {
+	display: none;
+}
+.narrow .scene-explainers .read {
+	padding: 14px 16px 0;
+}
+.narrow .scene-explainers .read h4 {
+	font-size: 21px;
+}
+.narrow .scene-explainers .lane {
+	grid-template-columns: 1fr;
+	gap: 4px;
+	padding: 7px 0 0;
+}
+.narrow .scene-explainers .lane div:first-child {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+}
+.narrow .scene-explainers .axis {
+	margin-top: 10px;
+	padding: 0;
+}
+.narrow .scene-explainers .axis > b {
+	display: none;
+}
+.narrow .scene-explainers .axis .cells {
+	display: grid;
+	gap: 0;
+}
+.narrow .scene-explainers .axis span {
+	height: 34px;
+	line-height: 34px;
+}
+.narrow .scene-explainers .panel {
+	padding: 11px 12px 12px;
+}
+.narrow .scene-explainers .records {
+	gap: 7px;
+}
+.narrow .scene-explainers .records div {
+	padding: 7px 8px;
+	font-size: 14px;
+}
+.narrow .scene-explainers .records small {
+	font-size: 14px;
+}
+.narrow .scene-explainers .work .writing {
+	left: 40px;
+	right: 40px;
+	width: auto;
+	top: auto;
+	bottom: 16px;
+}
+.narrow .scene-explainers .from {
+	left: 40px;
+	right: 40px;
+	width: auto;
+	top: 62px;
+	bottom: auto;
+	gap: 3px;
+	padding: 10px 14px;
+}

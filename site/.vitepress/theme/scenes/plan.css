@@ -1,0 +1,150 @@
+.scene-plan .cols:has(.pane.open) .chat {
+	padding-inline: 20px;
+}
+.scene-plan .ring {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	border: 1.6px solid #54595c;
+	border-radius: 20px;
+}
+.scene-plan .ring.now {
+	border-color: #286585;
+	background: radial-gradient(#286585 0 4px, transparent 5px);
+}
+.scene-plan .ring.done {
+	border-color: #207245;
+	color: #207245;
+}
+.scene-plan .ring .i {
+	width: 13px;
+	height: 13px;
+	stroke-width: 2.6;
+}
+.scene-plan .ran > .i,
+.scene-plan .step > .i {
+	color: #8a5a00;
+}
+.scene-plan .planned {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 13px 18px;
+}
+.scene-plan .planned > .i {
+	color: #286585;
+}
+.scene-plan .planned > div {
+	flex: 1;
+}
+.scene-plan .about {
+	display: block;
+	font-size: 15px;
+	line-height: 1.3;
+}
+.scene-plan .line {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	margin-top: 12px;
+	padding: 8px 12px;
+	border: 1px solid #d5d9da;
+	border-radius: 4px;
+	white-space: nowrap;
+}
+.scene-plan .line span {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.scene-plan .line b {
+	color: #286585;
+	font-weight: 600;
+}
+.scene-plan .line.done b {
+	color: #207245;
+}
+.scene-plan .line small {
+	color: #54595c;
+	font-size: 15px;
+}
+.scene-plan .log {
+	gap: 13px;
+}
+.scene-plan .pane.open {
+	width: 330px;
+}
+.scene-plan .pane > div {
+	width: 329px;
+	padding: 20px 16px;
+	gap: 8px;
+}
+.scene-plan .pane h4 {
+	padding-left: 8px;
+}
+.scene-plan .pane h5 {
+	padding: 8px 8px 4px;
+	font-size: 15px;
+	font-weight: 600;
+	color: #54595c;
+}
+.scene-plan .count {
+	padding: 0 8px;
+}
+.scene-plan .count small {
+	font-size: 15px;
+}
+.scene-plan .bar {
+	display: flex;
+	gap: 4px;
+	margin: 2px 0 7px;
+}
+.scene-plan .bar i {
+	flex: 1;
+	height: 5px;
+	background: #dfe1e2;
+	transition: background 0.3s;
+}
+.scene-plan .bar i.on {
+	background: #207245;
+}
+.scene-plan .step {
+	display: flex;
+	gap: 10px;
+	padding: 7px 8px;
+	border-radius: 3px;
+	line-height: 1.3;
+}
+.scene-plan .step > div {
+	flex: 1;
+}
+.scene-plan .step b {
+	font-weight: 400;
+}
+.scene-plan .step.now {
+	background: #e9edf1;
+}
+.scene-plan .step.you {
+	background: #f6ebd6;
+}
+.scene-plan :is(.step.now, .step.you) b {
+	font-weight: 600;
+}
+.scene-plan .step .b {
+	align-self: start;
+	background: #fdfdfd;
+}
+.narrow.scene-plan .pane > div {
+	width: 100%;
+	padding: 16px 12px 14px;
+}
+.narrow.scene-plan .pane.open {
+	width: 100%;
+}
+.narrow.scene-plan .closed,
+.narrow.scene-plan .pane.over {
+	display: none;
+}

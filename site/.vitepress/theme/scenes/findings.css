@@ -1,0 +1,138 @@
+.scene-findings .pane.open {
+	width: 430px;
+}
+.scene-findings .pane > div {
+	width: 429px;
+	height: 100%;
+	padding: 20px 20px 0;
+	align-content: start;
+	gap: 0;
+}
+.scene-findings h5 {
+	display: flex;
+	justify-content: space-between;
+	font-size: 17px;
+	font-weight: 600;
+	padding: 11px 0 6px;
+	border-bottom: 1px solid #dcdfe0;
+}
+.scene-findings .flag {
+	color: #286585;
+}
+.scene-findings .found {
+	grid-template-columns: minmax(0, 1fr);
+	padding: 0;
+	gap: 0;
+}
+.scene-findings .found > div {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	padding: 10px 16px;
+}
+.scene-findings .found > div + div {
+	border-top: 1px solid #dcdfe0;
+}
+.scene-findings .found > div > :is(b, span) {
+	flex: 1;
+}
+.scene-findings .found small {
+	font-size: 15px;
+	white-space: nowrap;
+}
+.scene-findings .row {
+	display: flex;
+	gap: 12px;
+	padding: 9px 0;
+	line-height: 1.3;
+	border-bottom: 1px solid #dcdfe0;
+}
+.scene-findings .row > div:not(.side) {
+	flex: 1;
+	min-width: 0;
+}
+.scene-findings .row b,
+.scene-findings .total b {
+	font-weight: 600;
+}
+.scene-findings .pane small {
+	font-size: 15px;
+	font-weight: 400;
+}
+.scene-findings .found > div:last-child small {
+	flex: 1;
+	white-space: normal;
+}
+.scene-findings .row > .i {
+	color: #207245;
+	border: 1.5px solid;
+	border-radius: 20px;
+	padding: 2px;
+}
+.scene-findings .side {
+	flex: none;
+	display: grid;
+	gap: 4px;
+	align-content: start;
+	justify-items: end;
+}
+.scene-findings .pill {
+	display: flex;
+	background: #eee;
+	border-radius: 4px;
+	padding: 2px;
+	font-size: 15px;
+	color: #54595c;
+}
+.scene-findings .pill i {
+	font-style: normal;
+	padding: 3px 9px;
+	border-radius: 3px;
+}
+.scene-findings .pill .on {
+	background: #fff;
+	color: #16191b;
+	font-weight: 600;
+	box-shadow: 0 0 2px #0005;
+}
+.scene-findings .total {
+	position: absolute;
+	inset: auto 0 0 auto;
+	width: inherit;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 12px 20px;
+	border-top: 1px solid #dcdfe0;
+	background: #fdfdfd;
+}
+.scene-findings .pane,
+.scene-findings .pane > div {
+	position: relative;
+}
+.scene-findings .rest {
+	color: #54595c;
+}
+.scene-findings.narrow .pane > div {
+	width: 100%;
+	height: auto;
+	padding: 12px 18px 0;
+}
+.scene-findings.narrow .pane.open {
+	position: absolute;
+	width: 100%;
+}
+.scene-findings.narrow .total {
+	position: static;
+	margin: 0 -18px;
+	width: auto;
+}
+.scene-findings.narrow .row.clock {
+	display: none;
+}
+.scene-findings.narrow .row {
+	padding: 7px 0;
+}
+.scene-findings:not(.narrow) .chat:has(+ .open) {
+	padding-inline: 18px;
+}

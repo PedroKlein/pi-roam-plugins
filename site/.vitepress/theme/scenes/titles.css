@@ -1,0 +1,71 @@
+.scene-titles .app aside {
+	width: 336px;
+}
+.scene-titles .crumb {
+	display: none;
+}
+.scene-titles .r {
+	min-width: 0;
+}
+.scene-titles .name {
+	display: flex;
+	gap: 9px;
+	align-items: center;
+	min-width: 0;
+	font-size: 19px;
+	font-weight: 600;
+}
+.scene-titles .name b {
+	font-weight: 600;
+	max-width: 400px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.scene-titles .tab,
+.scene-titles .r > a {
+	flex: none;
+}
+.scene-titles .s b {
+	flex: 1;
+}
+.scene-titles .new {
+	font-size: inherit;
+	animation: title-in 0.5s ease-out;
+}
+.scene-titles .glow {
+	animation: title-glow 2s ease-out;
+}
+.scene-titles.narrow .tab,
+.scene-titles.narrow .plus,
+.scene-titles.narrow .name .i,
+.scene-titles.narrow .r > a {
+	display: none;
+}
+.scene-titles.narrow .crumb {
+	display: flex;
+	flex: none;
+	gap: 14px;
+	padding-left: 16px;
+	color: #54595c;
+}
+.scene-titles.narrow .r {
+	flex: 1;
+	margin-left: 6px;
+}
+.scene-titles.narrow .name {
+	flex: 1;
+	font-size: 18px;
+}
+@keyframes title-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes title-glow {
+	from,
+	60% {
+		background-color: #cfe3ec;
+		box-shadow: 0 0 0 5px #cfe3ec;
+	}
+}

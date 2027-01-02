@@ -1,0 +1,153 @@
+.scene-mockups {
+	height: 100%;
+}
+.scene-mockups .cell {
+	opacity: 0;
+	transform: translateY(14px);
+	transition:
+		opacity 0.4s,
+		transform 0.4s;
+}
+.scene-mockups.drawn .cell {
+	opacity: 1;
+	transform: none;
+}
+.scene-mockups.drawn .cell-b {
+	transition-delay: 0.2s;
+}
+.scene-mockups.drawn .cell-c {
+	transition-delay: 0.4s;
+}
+.scene-mockups .sticky,
+.scene-mockups.drawn .cell-pay {
+	transition: opacity 0.4s 0.6s;
+}
+.scene-mockups .blank:not(.drawn) .sticky {
+	opacity: 0;
+}
+.scene-mockups .cell-beds {
+	grid-area: 2 / 2;
+}
+.scene-mockups .label em {
+	font-style: normal;
+	font-weight: 600;
+	color: #286585;
+}
+.scene-mockups .pick {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	border: 1px solid #286585;
+	border-radius: 15px;
+	padding: 2px 11px;
+	background: #fdfdfd;
+	color: #286585;
+}
+.scene-mockups .pick.on {
+	background: #cfdce2;
+	padding-right: 4px;
+}
+.scene-mockups .pick i {
+	width: 20px;
+	height: 20px;
+	border-radius: 20px;
+	background: #276683;
+	color: #fff;
+	font: 600 14px / 20px sans-serif;
+	text-align: center;
+}
+.scene-mockups .cell .phone {
+	height: 256px;
+}
+.scene-mockups .screen {
+	position: relative;
+}
+.scene-mockups .changing {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	background: #fdfdfdc4;
+	font-size: 16px;
+	font-weight: 600;
+	color: #286585;
+}
+.scene-mockups .tools {
+	position: absolute;
+	left: 50%;
+	bottom: 14px;
+	transform: translateX(-50%);
+	display: flex;
+	background: #fdfdfd;
+	border-radius: 4px;
+	box-shadow: 0 6px 22px #0004;
+	z-index: 1;
+}
+.scene-mockups .tools span {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 8px 13px;
+}
+.scene-mockups .tools .on {
+	background: #cfdce2;
+}
+.scene-mockups .talk .log {
+	padding: 16px 14px 10px;
+}
+.scene-mockups .composer {
+	margin: 0 14px 14px;
+	height: auto;
+	min-height: 84px;
+}
+.scene-mockups .composer p {
+	width: 100%;
+	color: #16191b;
+}
+.scene-mockups .composer small {
+	display: flex;
+}
+.scene-mockups .given {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	width: auto;
+	margin-right: 4px;
+	padding: 0 8px;
+	border: 1px solid #cfd2d3;
+	border-radius: 14px;
+	background: #fdfdfd;
+	font-size: 15px;
+	white-space: nowrap;
+}
+.scene-mockups .given .i {
+	width: 16px;
+	height: 16px;
+}
+.narrow .scene-mockups .cell-pay,
+.narrow .scene-mockups.with-beds .cell-c,
+.narrow .scene-mockups .tools,
+.narrow .scene-mockups .talk .top {
+	display: none;
+}
+.narrow .scene-mockups .cell-beds {
+	grid-area: auto;
+}
+.narrow .scene-mockups .composer {
+	margin: 0 12px 10px;
+	min-height: 48px;
+	padding: 9px 12px;
+	flex-wrap: nowrap;
+	gap: 10px;
+	align-items: center;
+}
+.narrow .scene-mockups .composer small {
+	display: none;
+}
+.narrow .scene-mockups .talk .log {
+	padding: 12px 14px 10px;
+	gap: 10px;
+}
+.narrow .scene-mockups .cell .phone {
+	height: 250px;
+}

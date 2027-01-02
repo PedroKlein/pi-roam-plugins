@@ -1,60 +1,392 @@
+:root {
+	--vp-font-family-base: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+	--vp-font-family-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
+	--vp-c-brand-1: #286585;
+	--vp-c-brand-2: #1f5570;
+	--vp-c-brand-3: #286585;
+	--ink: #14272f;
+}
+
+.dark {
+	--vp-c-brand-1: #8cc4dc;
+	--vp-c-brand-2: #a9d3e0;
+}
+
 .vp-doc img {
 	border: 1px solid var(--vp-c-divider);
 	border-radius: 8px;
 }
 
-.plugins {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-	gap: 24px;
-	margin: 16px 0 40px;
+/* The player */
+.say {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	min-height: 60px;
+	padding-top: 12px;
+	font-size: 17px;
+	font-weight: 500;
+	line-height: 1.3;
 }
 
-.vp-doc .plugins a {
+.say button {
+	display: grid;
+	flex: none;
+	width: 44px;
+	height: 44px;
+	border: 2px solid currentColor;
+	border-radius: 50%;
+	place-items: center;
+}
+
+.say svg {
+	width: 15px;
+	fill: currentColor;
+}
+
+.beats {
+	display: flex;
+	gap: 6px;
+}
+
+.beats button {
+	flex: 1;
+	height: 40px;
+}
+
+.beats button::before {
 	display: block;
-	border: 1px solid var(--vp-c-divider);
+	height: 6px;
+	border-radius: 6px;
+	background: currentColor;
+	content: "";
+	opacity: 0.2;
+}
+
+.beats button[aria-current="true"]::before {
+	opacity: 1;
+}
+
+/* On top of a plugin's page */
+.plugin-top {
+	margin-bottom: 36px;
+	padding: clamp(20px, 4vw, 40px);
+	border-radius: 14px;
+	background: var(--ground);
+	color: var(--ink);
+}
+
+.plugin-top h1 {
+	font-size: clamp(36px, 5vw, 52px);
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	line-height: 1.05;
+}
+
+.plugin-top .promise {
+	margin: 10px 0 24px;
+	font-size: 21px;
+	line-height: 1.35;
+}
+
+.plugin-top blockquote {
+	max-width: 56ch;
+	margin: 10px 0 20px;
+	font-size: 18px;
+	line-height: 1.45;
+}
+
+.plugin-top .add,
+.home .go a {
+	display: inline-block;
+	padding: 12px 22px;
+	border: 2px solid var(--ink);
 	border-radius: 8px;
-	overflow: hidden;
-	color: inherit;
-	font-weight: inherit;
+	background: var(--ink);
+	color: #fff;
+	font-weight: 600;
 	text-decoration: none;
 }
 
-.vp-doc .plugins a:hover,
-.vp-doc .plugins a:focus-visible {
-	border-color: var(--vp-c-brand-1);
+/* The readme's own title, which the top already says */
+.plugin-top ~ main .vp-doc h1:first-of-type {
+	display: none;
 }
 
-.vp-doc .plugins img {
-	display: block;
-	width: 100%;
-	aspect-ratio: 16 / 10;
-	object-fit: cover;
-	object-position: top;
-	border: 0;
-	border-bottom: 1px solid var(--vp-c-divider);
-	border-radius: 0;
+.friends {
+	margin-bottom: 32px;
+	margin-top: 40px;
+	padding-top: 24px;
+	border-top: 1px solid var(--vp-c-divider);
 }
 
-.plugins strong,
-.plugins span {
-	display: block;
-	padding: 0 16px;
+.friends h2 {
+	font-size: 22px;
+	font-weight: 700;
 }
 
-.plugins strong {
-	padding-top: 12px;
+.friends li {
+	margin-top: 12px;
 }
 
-.plugins span {
-	padding-bottom: 14px;
-	color: var(--vp-c-text-2);
-	font-size: 14px;
+/* biome-ignore lint/style/noDescendingSpecificity: the selectors match different elements */
+.friends a {
+	margin-right: 10px;
+	color: var(--vp-c-brand-1);
+	font-weight: 700;
+}
+
+/* The homepage */
+.home {
+	font-size: 18px;
 	line-height: 1.5;
 }
 
-.home {
-	max-width: 1152px;
-	margin: 0 auto;
-	padding: 48px 24px 64px;
+.home h1,
+.home h2 {
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+
+.home h1 {
+	font-size: clamp(36px, 4.4vw, 58px);
+	line-height: 1.04;
+}
+
+.home h2 {
+	font-size: clamp(30px, 3.2vw, 42px);
+	line-height: 1.08;
+}
+
+.sky {
+	background: var(--sky);
+	color: var(--ink);
+	transition: background 0.8s;
+}
+
+.day,
+.all,
+.install {
+	padding-inline: max(24px, calc(50% - 640px));
+}
+
+.day {
+	display: grid;
+	grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+	column-gap: clamp(24px, 4vw, 64px);
+}
+
+.day .window {
+	position: sticky;
+	top: max(var(--vp-nav-height) + 40px, 50vh - 290px);
+	grid-row: 1 / span 20;
+	grid-column: 2;
+	height: max-content;
+	padding-top: 28px;
+}
+
+.day .step {
+	display: flex;
+	flex-direction: column;
+	grid-column: 1;
+	justify-content: center;
+	min-height: 72vh;
+	gap: 16px;
+}
+
+.day .hero {
+	min-height: calc(100vh - var(--vp-nav-height) - 40px);
+}
+
+.step time {
+	font: 600 20px var(--vp-font-family-mono);
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: the selectors match different elements */
+.step a {
+	align-self: start;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+.home .go {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+.home .go a + a {
+	background: none;
+	color: var(--ink);
+}
+
+.walk {
+	position: relative;
+	z-index: 2;
+	height: 0;
+}
+
+.walk > div {
+	position: absolute;
+	bottom: -3px;
+	left: calc((100% - 66px) * var(--along));
+	transition: left 0.9s linear;
+}
+
+.hours {
+	display: flex;
+}
+
+.hours button {
+	flex: 1;
+	height: 36px;
+}
+
+.hours button::before {
+	display: block;
+	height: 6px;
+	margin-right: 4px;
+	border-radius: 6px;
+	background: var(--ink);
+	content: "";
+	opacity: 0.2;
+}
+
+.hours button[aria-current="true"]::before {
+	opacity: 1;
+}
+
+.all {
+	padding-block: 88px;
+}
+
+.all > p {
+	margin-top: 12px;
+}
+
+.shelf {
+	display: grid;
+	grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+	gap: clamp(24px, 4vw, 64px);
+}
+
+.shelf h3 {
+	margin-top: 36px;
+	padding-bottom: 8px;
+	font-size: 20px;
+	font-weight: 700;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: the selectors match different elements */
+.shelf li a {
+	display: block;
+	padding: 10px 12px;
+	border-top: 1px solid var(--vp-c-divider);
+	line-height: 1.35;
+}
+
+.shelf li a.on {
+	background: var(--vp-c-default-soft);
+}
+
+.shelf li b,
+.shelf li span {
+	display: block;
+}
+
+.shelf li span {
+	color: var(--vp-c-text-2);
+	font-size: 16px;
+}
+
+.preview {
+	position: sticky;
+	top: max(var(--vp-nav-height) + 24px, 50vh - 290px);
+	height: max-content;
+	margin-top: 76px;
+}
+
+.install {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+	gap: 30px 60px;
+	align-items: center;
+	padding-block: 72px;
+	background: var(--ink);
+	color: #f3efe4;
+}
+
+.install p {
+	margin-top: 14px;
+}
+
+.install pre {
+	overflow-x: auto;
+	margin-bottom: 14px;
+	padding: 20px;
+	border-radius: 8px;
+	background: #0b181e;
+	font: 16px / 1.7 var(--vp-font-family-mono);
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: the selectors match different elements */
+.install a {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+@media (max-width: 960px) {
+	.day {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.day .window {
+		z-index: 3;
+		top: 0;
+		padding: 66px 0 0;
+		background: var(--sky);
+		transition: background 0.8s;
+	}
+
+	.day .step {
+		justify-content: flex-start;
+		min-height: 64vh;
+		padding-top: 24px;
+	}
+
+	.day .hero {
+		min-height: 0;
+		padding-block: 36px 0;
+		order: -1;
+	}
+
+	.home-page .VPLocalNav {
+		display: none;
+	}
+
+	.shelf {
+		display: block;
+	}
+
+	.preview {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.sky,
+	.day .window,
+	.walk > div {
+		/* biome-ignore lint/complexity/noImportantStyles: the values it overrides are set inline or by each scene */
+		transition: none !important;
+	}
+
+	.pet,
+	.host * {
+		/* biome-ignore lint/complexity/noImportantStyles: the values it overrides are set inline or by each scene */
+		animation: none !important;
+	}
 }

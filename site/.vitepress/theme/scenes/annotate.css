@@ -1,0 +1,178 @@
+.scene-annotate .plan {
+	display: grid;
+	gap: 14px;
+	line-height: 1.5;
+}
+.scene-annotate .plan ul {
+	margin: 0;
+	padding: 0 0 0 22px;
+	display: grid;
+	gap: 9px;
+	list-style: disc;
+}
+.scene-annotate .plan b {
+	font-weight: 600;
+}
+.scene-annotate .plan li {
+	margin: 0;
+}
+.scene-annotate .two {
+	position: relative;
+}
+.scene-annotate .sel {
+	padding: 2px 0;
+	background: linear-gradient(#2f6bd0, #2f6bd0) 0 0 / 0 100% no-repeat;
+	transition:
+		background-size 0.5s,
+		color 0.3s 0.2s;
+}
+.scene-annotate .sel.on {
+	background-size: 100% 100%;
+	color: #fff;
+}
+.scene-annotate .Comment {
+	--tint: #f1e5c0;
+	--dark: #7c5f10;
+}
+.scene-annotate .Replace {
+	--tint: #ccebd7;
+	--dark: #207245;
+}
+.scene-annotate .Remove {
+	--tint: #ffcec8;
+	--dark: #b3362c;
+}
+.scene-annotate .Question {
+	--tint: #cceaf4;
+	--dark: #286585;
+}
+.scene-annotate .sel:is(.Comment, .Replace, .Remove, .Question) {
+	background: var(--tint);
+}
+.scene-annotate .sel.Remove {
+	text-decoration: line-through;
+}
+.scene-annotate .bar {
+	position: absolute;
+	left: 190px;
+	bottom: calc(100% + 4px);
+	display: flex;
+	gap: 4px;
+	padding: 5px 6px;
+	background: #fff;
+	border: 1px solid #dcdfe0;
+	box-shadow: 0 5px 16px #0003;
+	z-index: 2;
+}
+.scene-annotate .bar span {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	padding: 2px 6px;
+	background: #fff;
+}
+.scene-annotate .bar i {
+	width: 8px;
+	height: 8px;
+	border-radius: 8px;
+	background: var(--dark);
+}
+.scene-annotate.narrow .bar {
+	left: -18px;
+	gap: 0;
+}
+.scene-annotate .editor-card {
+	position: absolute;
+	top: calc(100% + 8px);
+	left: 150px;
+	width: 372px;
+	background: #fff;
+	border: 1px solid #dcdfe0;
+	box-shadow: 0 8px 26px #0003;
+	padding: 14px;
+	display: grid;
+	gap: 11px;
+	z-index: 2;
+}
+.scene-annotate.narrow .editor-card {
+	left: -10px;
+	width: 370px;
+}
+.scene-annotate .kinds {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	background: #eee;
+	border-radius: 3px;
+	text-align: center;
+	color: #54595c;
+}
+.scene-annotate .kinds span {
+	padding: 3px;
+}
+.scene-annotate .kinds .Replace {
+	background: var(--tint);
+	color: var(--dark);
+}
+.scene-annotate q {
+	quotes: none;
+	font-size: 16px;
+}
+.scene-annotate .editor-card q {
+	border-left: 2px solid #767c80;
+	padding-left: 10px;
+}
+.scene-annotate .txt {
+	min-height: 52px;
+	background: #f4f4f4;
+}
+.scene-annotate .act small {
+	color: #54595c;
+	font-size: 15px;
+}
+.scene-annotate .composer {
+	height: auto;
+	min-height: 84px;
+	gap: 8px;
+}
+.scene-annotate .composer > span {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.scene-annotate .composer .chip {
+	width: auto;
+	max-width: 290px;
+	padding: 1px 8px;
+	font-size: 15px;
+	border-radius: 3px;
+	color: #16191b;
+	background: var(--tint);
+	border-color: color-mix(in srgb, var(--dark) 45%, #fff);
+}
+.scene-annotate .chip b {
+	color: var(--dark);
+	font-weight: 500;
+}
+.scene-annotate .chip i {
+	font-style: normal;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.scene-annotate .composer:has(.chip) > .i:last-child {
+	color: #286585;
+}
+.scene-annotate .notes {
+	display: grid;
+	gap: 5px;
+}
+.scene-annotate .notes q {
+	background: #f9f9f9;
+	color: #54595c;
+	padding: 3px 9px;
+}
+.scene-annotate.narrow .log {
+	padding-top: 16px;
+}
+.scene-annotate.narrow .plan {
+	line-height: 1.4;
+}

@@ -1,0 +1,379 @@
+.scene-presentations .cur {
+	filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff);
+}
+.scene-presentations .room {
+	display: grid;
+	grid-template-columns: 536px 1fr;
+	gap: 18px;
+	padding: 22px 20px;
+}
+.scene-presentations .one {
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.scene-presentations .ana {
+	padding: 24px 0 44px;
+}
+.scene-presentations .ben {
+	padding: 76px 0;
+}
+.scene-presentations .owner {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: 600;
+}
+.scene-presentations .face {
+	flex: none;
+	width: 26px;
+	height: 26px;
+	border-radius: 26px;
+	background: #276683;
+	color: #fff;
+	font: 600 14px / 26px sans-serif;
+	text-align: center;
+}
+.scene-presentations .face.ben {
+	padding: 0;
+	background: #6a45a8;
+}
+.scene-presentations .screen {
+	flex: 1;
+	min-height: 0;
+	border-radius: 8px;
+	overflow: hidden;
+	background: #fdfdfd;
+	box-shadow: 0 14px 38px #0004;
+}
+.scene-presentations .light {
+	height: 100%;
+	padding: 0 16px 14px;
+	display: flex;
+	flex-direction: column;
+}
+.scene-presentations .light .composer {
+	height: 62px;
+}
+.scene-presentations .deck {
+	width: 430px;
+	max-width: 100%;
+	padding-bottom: 14px;
+	border: 1px solid #d5d9da;
+	border-radius: 5px;
+	overflow: hidden;
+}
+.scene-presentations .deck h5 {
+	margin: 12px 16px 0;
+	font-size: 18px;
+}
+.scene-presentations .deck > small {
+	margin: 0 16px;
+	font-size: 16px;
+	color: #54595c;
+}
+.scene-presentations .deck .act {
+	margin: 10px 16px 0;
+}
+.scene-presentations .act .b {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+}
+.scene-presentations .below {
+	min-height: 48px;
+	padding-top: 12px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	font-size: 16px;
+	line-height: 1.3;
+}
+.scene-presentations .below b {
+	font-weight: 600;
+}
+.scene-presentations .slide {
+	container-type: inline-size;
+	position: relative;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	background: #fff;
+	color: #16191b;
+}
+.scene-presentations .slide > b {
+	position: absolute;
+	left: 6cqw;
+	top: 5.5cqw;
+	width: 40cqw;
+	font-size: max(5.4cqw, 14px);
+	line-height: 1.12;
+	letter-spacing: -0.02em;
+}
+.scene-presentations .s1 {
+	background: #14293d;
+	color: #fff;
+}
+.scene-presentations .s1 > b {
+	top: auto;
+	bottom: 7cqw;
+	width: 60cqw;
+	font-size: max(6.2cqw, 14px);
+}
+.scene-presentations .s1 svg {
+	position: absolute;
+	inset: 0;
+	fill: #ffd15c;
+}
+.scene-presentations .s1 path {
+	fill: none;
+	stroke: #ffd15c;
+	stroke-width: 1.3;
+}
+.scene-presentations .s1 .grid {
+	stroke: #ffffff1c;
+	stroke-width: 0.4;
+}
+.scene-presentations .dots-100 {
+	position: absolute;
+	right: 6cqw;
+	top: 6cqw;
+	width: 44cqw;
+	display: grid;
+	grid-template-columns: repeat(10, 3.2cqw);
+	justify-content: space-between;
+	row-gap: 1.4cqw;
+}
+.scene-presentations .dots-100 i {
+	height: 3.2cqw;
+	border: 0.35cqw solid #a9afb5;
+	border-radius: 4cqw;
+}
+.scene-presentations .dots-100 .on {
+	background: #1d4f7c;
+	border-color: #1d4f7c;
+}
+.scene-presentations .s3 > b,
+.scene-presentations .s4 > b {
+	width: 78cqw;
+}
+.scene-presentations .bars {
+	position: absolute;
+	inset: 22cqw 8cqw 6cqw;
+	display: flex;
+	align-items: flex-end;
+	gap: 3cqw;
+}
+.scene-presentations .bars i {
+	position: relative;
+	flex: 1;
+	background: #1d4f7c;
+	font-style: normal;
+}
+.scene-presentations .stops {
+	position: absolute;
+	inset: 32cqw 10cqw auto;
+	display: flex;
+	justify-content: space-between;
+	border-top: 0.6cqw solid #1d4f7c;
+}
+.scene-presentations .stops i {
+	width: 4cqw;
+	height: 4cqw;
+	margin-top: -2.3cqw;
+	border-radius: 4cqw;
+	background: #1d4f7c;
+}
+.scene-presentations .dark {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	background: #161616;
+	color: #fff;
+}
+.scene-presentations .head {
+	flex: none;
+	height: 50px;
+	padding: 0 16px;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	border-bottom: 1px solid #3a3a3a;
+	white-space: nowrap;
+	font-size: 15px;
+}
+.scene-presentations .head span {
+	color: #b5b5b5;
+}
+.scene-presentations .who {
+	margin-left: auto;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+}
+.scene-presentations .mine {
+	flex: 1;
+	padding: 16px;
+	display: grid;
+	grid-template: auto 1fr / 1fr 164px;
+	gap: 16px;
+}
+.scene-presentations .main-slide .slide,
+.scene-presentations .theirs .slide,
+.scene-presentations .small .slide {
+	border-radius: 4px;
+}
+.scene-presentations .beside {
+	display: grid;
+	align-content: start;
+	gap: 8px;
+	font-size: 15px;
+	line-height: 1.3;
+	color: #b5b5b5;
+}
+.scene-presentations .small .slide > b {
+	display: none;
+}
+.scene-presentations .small .bars {
+	top: 8cqw;
+}
+.scene-presentations .notes {
+	font-size: 25px;
+	line-height: 1.35;
+}
+.scene-presentations .desk-row {
+	display: grid;
+	grid-template-columns: auto auto;
+	align-content: start;
+	gap: 16px 20px;
+}
+.scene-presentations .desk-row span {
+	display: block;
+	font-size: 15px;
+	color: #b5b5b5;
+}
+.scene-presentations .desk-row b {
+	font-size: 34px;
+	line-height: 1.1;
+}
+.scene-presentations .dark button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 6px 12px;
+	border: 1px solid #8a8a8a;
+	border-radius: 4px;
+	background: none;
+	color: #fff;
+	font: inherit;
+	font-size: 16px;
+	white-space: nowrap;
+}
+.scene-presentations .desk-row .go {
+	grid-column: 1 / -1;
+	padding: 10px;
+	background: #fff;
+	color: #16191b;
+	font-weight: 600;
+}
+.scene-presentations .theirs {
+	flex: 1;
+	min-height: 0;
+	padding: 14px;
+	display: grid;
+	align-items: center;
+}
+.scene-presentations .foot-bar {
+	flex: none;
+	min-height: 52px;
+	padding: 8px 12px;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	border-top: 1px solid #3a3a3a;
+	font-size: 16px;
+	line-height: 1.25;
+}
+.scene-presentations .foot-bar b {
+	font-weight: 600;
+}
+.scene-presentations .foot-bar .at {
+	flex: 1;
+	font-size: 15px;
+	white-space: nowrap;
+	color: #b5b5b5;
+}
+.scene-presentations .foot-bar .self {
+	flex: 1;
+}
+.narrow.scene-presentations .room {
+	grid-template: 300px 1fr / 1fr;
+	gap: 10px;
+	padding: 8px 10px 10px;
+}
+.narrow.scene-presentations .one {
+	position: relative;
+	padding: 0;
+}
+.narrow.scene-presentations .owner {
+	display: none;
+}
+.narrow.scene-presentations .head {
+	height: 40px;
+	padding: 0 12px;
+	gap: 8px;
+}
+.narrow.scene-presentations .head > b,
+.narrow.scene-presentations .ben .me,
+.narrow.scene-presentations .beside {
+	display: none;
+}
+.narrow.scene-presentations .mine {
+	padding: 10px 12px;
+	gap: 10px 14px;
+	grid-template: auto 1fr / 1fr 120px;
+	grid-template-areas: "slide row" "notes notes";
+}
+.narrow.scene-presentations .main-slide {
+	grid-area: slide;
+}
+.narrow.scene-presentations .desk-row {
+	grid-area: row;
+	gap: 10px 14px;
+}
+.narrow.scene-presentations .desk-row b {
+	font-size: 26px;
+}
+.narrow.scene-presentations .notes {
+	grid-area: notes;
+	font-size: 19px;
+	line-height: 1.3;
+}
+.narrow.scene-presentations .theirs {
+	padding: 8px;
+	justify-items: center;
+}
+.narrow.scene-presentations .theirs .slide {
+	width: 300px;
+}
+.narrow.scene-presentations .foot-bar {
+	min-height: 46px;
+	padding: 5px 10px;
+}
+.narrow.scene-presentations .deck {
+	width: 100%;
+	display: grid;
+	grid-template-columns: 190px 1fr;
+	padding: 0;
+}
+.narrow.scene-presentations .deck .slide {
+	grid-row: span 2;
+}
+.narrow.scene-presentations .deck .act {
+	grid-column: 1 / -1;
+	margin-block: 12px;
+}

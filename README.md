@@ -149,4 +149,9 @@ npm run dev    # look at it while you write
 npm run build  # what gets published; fails on a dead link
 ```
 
+Each plugin also has a line in `site/.vitepress/plugins.ts` and a small animation of it at work in
+`site/.vitepress/theme/scenes/<plugin>.ts`, drawn in HTML with the texts of the real screen. `player.ts` plays it, and the
+build fails for a plugin that has none. Change the scene when the screen it shows changes. The hours on the homepage are in
+`theme/day.ts`.
+
 See [AGENTS.md](https://github.com/PedroKlein/pi-roam-plugins/blob/main/AGENTS.md) for the conventions.
