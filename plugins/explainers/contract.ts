@@ -27,7 +27,7 @@ import { explainersPlugin } from "./plugin.ts";
 
 /** The most characters a part's HTML holds. */
 const HTML_MAX = 400_000;
-/** The most characters a recording holds: it goes to every page that shows it. */
+/** The most bytes a recording holds: it goes to every page that shows it. */
 export const RECORDING_MAX = 500_000;
 /** The most characters of a file that are kept as what a part was read from. */
 export const LINES_MAX = 4000;

@@ -84,7 +84,7 @@ named or when the session has none of its own. People still need to be Editors t
 - Whether files changed is checked when the page opens and when the agent asks, not all the time. Web pages aren't checked.
 - The agent can't use files with secrets as a source or a recording: files and folders that begin with a dot, keys and certificates.
   Lines it reads are kept with the page, so everybody in the session sees them.
-- A recording holds 500,000 characters, and a source 4,000.
+- A recording holds 500 kB, and a source 4,000 characters.
 - Parts are drawn in a sandboxed frame. They can load pictures and fonts from `https` addresses, but reach nothing of Pi's.
 - The agent sees its pages only where agent-browser is installed. Without it, it still hears when something doesn't fit, once someone
   has the page open.
