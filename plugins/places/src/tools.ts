@@ -21,9 +21,8 @@ import { identityOf } from "./identity.ts";
 
 /** The description of the tools' namespace. */
 export const TOOLS_DESCRIPTION =
-	"Profiles and Workstreams: search and read any workstream in this Pi (read only, also those your session isn't " +
-	"in), keep your workstream's memory, change its repos, references and connections, import and export places as " +
-	"folders of place.json files.";
+	"Profiles and Workstreams: search and read any workstream in this Pi, keep your workstream's memory, change its repos, " +
+	"references and connections, import and export places as folders of place.json files.";
 
 /** The tools, in the switches' order. */
 export function placesTools(): readonly CodeModeTool[] {
@@ -46,10 +45,9 @@ function search(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "search"),
 		description:
-			"Searches every workstream: all words of `query` must appear in its name, path, repos, memory or config " +
-			"folder. Answers `{ workstreams }`, each with its id, name, path, repos, the start of its memory and its " +
-			"config folder. Use it when a task touches another workstream's repos or knowledge.",
-		parameters: obj({ query: described(str({ min: 1, max: 200 }), "Words to find.") }),
+			"Finds workstreams, also those you aren't in, whose name, path, repos, memory or config folder hold every word " +
+			"of `query`. Answers only the start of each memory.",
+		parameters: obj({ query: str({ min: 1, max: 200 }) }),
 		structuredOutputSchema: obj({ workstreams: arr(WorkstreamSummary) }),
 		replay: "safe",
 		execute: async ({ query }, _api, context) =>
@@ -62,8 +60,8 @@ function search(): CodeModeTool {
 function read(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "read"),
-		description: "Reads one workstream whole: its memory, repos, path and config folder (read its files with read).",
-		parameters: obj({ workstream: described(str(), "A workstream's id, from search or your prompt.") }),
+		description: "Reads one workstream, with its whole memory.",
+		parameters: obj({ workstream: described(str(), "Its id, from search or your prompt.") }),
 		structuredOutputSchema: WorkstreamSummary,
 		replay: "safe",
 		execute: async ({ workstream }, _api, context) => {
@@ -82,8 +80,8 @@ function remember(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "remember"),
 		description:
-			"Rewrites your workstream's memory with `text` (Markdown), whole: keep what still holds, add what you " +
-			"learned, drop what is stale. Answers `{}`.",
+			"Rewrites your workstream's memory (Markdown) whole: keep what still holds, add what you learned, drop what is " +
+			"stale.",
 		parameters: obj({ text: str({ max: 50_000 }) }),
 		structuredOutputSchema: obj({}),
 		execute: async ({ text }, _api, context) => {
@@ -104,11 +102,8 @@ function remember(): CodeModeTool {
 function track(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "track"),
-		description:
-			"Adds `repo` (a URL or host/owner/repo) to your workstream's repos, cloning it with `repos clone` if it " +
-			"isn't on this machine. Answers `{ path }`, its folder. Refused when your session may not use Pi's machine: " +
-			"then an Editor of the workstream has to add it.",
-		parameters: obj({ repo: described(str({ min: 3, max: 500 }), "A repo URL or host/owner/repo.") }),
+		description: "Adds a repo your workstream works on, cloning it if it isn't on this machine. Answers its folder.",
+		parameters: obj({ repo: described(str({ min: 3, max: 500 }), "A URL or host/owner/repo.") }),
 		structuredOutputSchema: obj({ path: str() }),
 		execute: async ({ repo }, _api, context) =>
 			answered({
@@ -123,9 +118,7 @@ function track(): CodeModeTool {
 function untrack(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "untrack"),
-		description:
-			"Removes `repo` (host/owner/repo) from your workstream's repos; its folder stays. Refused when your session may " +
-			"not use Pi's machine: then an Editor of the workstream has to. Answers `{}`.",
+		description: "Takes a repo off your workstream's; its folder stays.",
 		parameters: obj({ repo: RepoIdentity }),
 		structuredOutputSchema: obj({}),
 		execute: async ({ repo }, _api, context) => {
@@ -143,24 +136,16 @@ function reference(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "reference"),
 		description:
-			"Adds `repo` (a URL or host/owner/repo) to your workstream's references, with `reason`: a repo kept on this " +
-			"machine for reading (an API, a library, docs), not worked on. Clones it with `repos clone` if it isn't " +
-			"here; adding it again updates the reason. Answers `{ path }`, its folder: empty, and nothing cloned, when your " +
-			"session may not use Pi's machine. Give `workstream` (another " +
-			"workstream's id, from search or your prompt) instead of `repo` to reference that workstream: its repos " +
-			"then show in your prompt. Give `url` and `name` instead to reference a page (a ticket project, a wiki page, " +
-			"a dashboard) that every session here needs; one a single task needs belongs in the memory. " +
-			"Add `repo` when the page is about that repo only; the same `url` again replaces what it said. Answers " +
-			'`{ path: "" }` for both.',
+			"Adds or updates what your workstream reads but doesn't change. Give one of: `repo` (a library, an API, docs), " +
+			"cloned if it isn't on this machine; `workstream`, whose repos then show in your prompt; `url` and `name`, a page " +
+			"that every session here needs (tickets, a wiki page, a dashboard), with `repo` if it is about that repo only. " +
+			"What one task needs belongs in the memory. Answers the repo's folder, empty if your session may not clone here.",
 		parameters: obj({
-			repo: opt(described(str({ min: 3, max: 500 }), "A repo URL or host/owner/repo.")),
-			workstream: opt(described(str({ min: 1, max: 100 }), "Another workstream's id.")),
-			url: opt(described(PageUrl, "A page's address, without any secret in it.")),
-			name: opt(described(str({ min: 1, max: 100 }), "The page's name, with `url`.")),
-			reason: described(
-				str({ max: 500 }),
-				"Why it's referenced, e.g. 'Roam API and built-in plugins', and for a page the tool that reads it.",
-			),
+			repo: opt(described(str({ min: 3, max: 500 }), "A URL or host/owner/repo.")),
+			workstream: opt(described(str({ min: 1, max: 100 }), "Its id.")),
+			url: opt(described(PageUrl, "Without any secret in it.")),
+			name: opt(str({ min: 1, max: 100 })),
+			reason: described(str({ max: 500 }), "Why to read it, and for a page the tool that does."),
 		}),
 		structuredOutputSchema: obj({ path: str() }),
 		execute: async ({ repo, workstream, url, name, reason }, _api, context) => {
@@ -205,8 +190,7 @@ function unreference(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "unreference"),
 		description:
-			"Removes `repo` (host/owner/repo) from your workstream's references; its folder stays. With `workstream` " +
-			"instead, stops referencing that workstream; with `url`, that page. Answers `{}`.",
+			"Takes a repo, a workstream or a page off your workstream's references. Give one. A repo's folder stays.",
 		parameters: obj({ repo: opt(RepoIdentity), workstream: opt(str({ min: 1, max: 100 })), url: opt(PageUrl) }),
 		structuredOutputSchema: obj({}),
 		execute: async ({ repo, workstream, url }, _api, context) => {
@@ -254,13 +238,12 @@ function connect(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "connect"),
 		description:
-			"Records how two repos relate, read `from` `kind` `to` (e.g. my-pi depends-on pi-roam-plugins), with an " +
-			"optional `note`, in your workstream; the same from, kind and to again updates the note. Use it for " +
-			"relations a later session needs to know, between repos or references. Answers `{}`.",
+			"Records for later sessions how two repos relate: `from` `kind` `to`, such as web consumes api. The same three " +
+			"again replace the `note`.",
 		parameters: obj({
 			from: RepoIdentity,
 			to: RepoIdentity,
-			kind: described(oneOf(...CONNECTION_KINDS), "How `from` relates to `to`."),
+			kind: oneOf(...CONNECTION_KINDS),
 			note: opt(str({ max: 500 })),
 		}),
 		structuredOutputSchema: obj({}),
@@ -282,7 +265,7 @@ function connect(): CodeModeTool {
 function disconnect(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "disconnect"),
-		description: "Removes the connection `from` `kind` `to` from your workstream. Answers `{}`.",
+		description: "Removes a connection from your workstream.",
 		parameters: obj({ from: RepoIdentity, to: RepoIdentity, kind: oneOf(...CONNECTION_KINDS) }),
 		structuredOutputSchema: obj({}),
 		execute: async ({ from, to, kind }, _api, context) => {
@@ -301,11 +284,10 @@ function importTool(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "import"),
 		description:
-			"Imports places from `folder` (on Pi's machine; `~/…` or `host/owner/repo/…` inside a local repo): its " +
-			"place.json becomes a profile or workstream right below `parent` (a workspace id), each subfolder with a " +
-			"place.json one inside it, each with its folder as config folder. A place imported before (same place.json " +
-			"`id`) is updated instead. Needs Editor at Global. Answers `{ workspace, made, updated, problems }`.",
-		parameters: obj({ folder: FolderText, parent: described(str(), "The workspace the top place goes in.") }),
+			"Makes places from `folder` (a path on Pi's machine, or host/owner/repo/path): its place.json becomes a profile " +
+			"or workstream right below the workspace `parent`, each subfolder with a place.json one inside it. One with the " +
+			"same `id` is updated instead. Needs Editor at Global.",
+		parameters: obj({ folder: FolderText, parent: str() }),
 		structuredOutputSchema: ImportReport,
 		execute: async ({ folder, parent }, _api, context) =>
 			answered(
@@ -322,9 +304,8 @@ function exportTool(): CodeModeTool {
 	return defineTool({
 		name: agentTool(ToolsKind.name, "export"),
 		description:
-			"Exports a profile or workstream (`workspace`) and the places in it into `folder/<name>/`: place.json (id, " +
-			"kind, name, repos, the config folder's settings), instructions.md, skills/ and, with `memory`, memory.md. " +
-			"Needs Editor at Global. Answers `{ folders }`.",
+			"Writes a profile or workstream and the places in it into `folder/<name>/`, as `import` reads them, with their " +
+			"memories if `memory`. Needs Editor at Global.",
 		parameters: obj({ workspace: str(), folder: FolderText, memory: opt(bool()) }),
 		structuredOutputSchema: ExportReport,
 		execute: async ({ workspace, folder, memory }, _api, context) =>

@@ -10,6 +10,8 @@
   again, with the rights of the server, so an agent that can write that file could change what agents may do.
 - **What sessions get** also shows the instructions of a place without a config folder. It said None.
 - A workstream that was moved follows the model of the place it is in now, not of the one it came from.
+- Agents read all there is about the tools of this plugin. Roam cut it, so how to reference a workstream or a page was
+  missing. Prompts are shorter.
 - With the [Send work](../send-work/README.md) plugin, work goes to the workstream or profile whose memory, instructions and
   repos fit it (`PlaceNotes`). Nothing changes without that plugin.
 - An Admin can let Participants start sessions from a workstream's page, always in the sandbox of its Session defaults and

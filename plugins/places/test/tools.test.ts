@@ -29,7 +29,7 @@ afterEach(async () => {
 	}
 });
 
-it("offers every switched tool while its switch is on", async () => {
+it("tells an agent all there is about its tools, which Roam cuts when it is too long", async () => {
 	h.respond([
 		fauxAssistantMessage([fauxToolCall("codemode", { code: 'return await api("pedroklein__places__tools");' })], {
 			stopReason: "toolUse",
@@ -40,7 +40,6 @@ it("offers every switched tool while its switch is on", async () => {
 	assert.equal((await h.ask("List the places tools.", context)).status, "done");
 	const listed = h.results()[0]?.text ?? "";
 
-	for (const name of ["search", "read", "remember", "track", "untrack"]) {
-		assert.ok(listed.includes(`pedroklein__places__tools__${name}(`), `${name} in:\n${listed}`);
-	}
+	assert.match(listed, /pedroklein__places__tools__reference\(/);
+	assert.doesNotMatch(listed, /…/);
 });

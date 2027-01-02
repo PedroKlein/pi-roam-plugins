@@ -1,6 +1,6 @@
 // The prompt sections: every config folder above the session (its skills, in Roam's own skills format; its references
-// and connections; its instructions.md reaches the prompt as a native Instructions item the plugin keeps), outermost first; the nearest
-// workstream's memory, with the workstreams it sits in; its repos with their local folders.
+// and connections; its instructions.md reaches the prompt as a native Instructions item the plugin keeps), outermost
+// first; the nearest workstream's memory; its repos with their local folders.
 
 import type { Static } from "@earendil-works/pi-roam/v1";
 import { withTicks } from "@earendil-works/pi-roam/v1";
@@ -155,7 +155,7 @@ function linkLines(
 	return lines;
 }
 
-/** The nearest workstream's memory, and the workstreams it sits in. */
+/** The nearest workstream's memory. */
 export function memorySection(things: readonly HeldThing<typeof MemoryKind>[]): PromptSection {
 	return {
 		key: "pedroklein-places-memory",
@@ -168,31 +168,19 @@ export function memorySection(things: readonly HeldThing<typeof MemoryKind>[]): 
 			}
 
 			const text = read.text.value.trim();
-			const nested = things.length > 1;
 
 			if (held.memory !== undefined) {
 				held.memory.shown = text;
 			}
 
-			const lines = [
+			return [
 				"# Workstream memory",
 				"What earlier sessions of this workstream learned. When you learn something a later session needs " +
 					"(a decision, a convention, where things are), rewrite it with pedroklein__places__tools__remember; " +
 					"keep it short.",
 				"",
 				text === "" ? "(empty so far)" : text,
-			];
-
-			if (nested) {
-				lines.push(
-					"",
-					"This workstream sits inside other workstreams, listed with your repos under " +
-						'"Workstreams around this one"; read their memory with pedroklein__places__tools__read({ workstream }) ' +
-						"when you need it.",
-				);
-			}
-
-			return lines.join("\n");
+			].join("\n");
 		},
 	};
 }
@@ -239,9 +227,8 @@ export function reposSection(things: readonly HeldThing<typeof ReposKind>[]): Pr
 
 			const text = [
 				"# Workstream repos",
-				"The repos this workstream works on, with their local folders. Work in a repo's folder or a worktree " +
-					"(`repos wt`). Change the list with pedroklein__places__tools__track / __untrack; references (repos " +
-					"and pages to read, not change) with __reference / __unreference; how repos relate with __connect / __disconnect.",
+				"The repos this workstream works on. Work in a repo's folder or a worktree (`repos wt`). The tools of " +
+					"pedroklein__places__tools change this list, what it reads and how repos relate.",
 				"",
 				...(lines.length === 0 ? ["(none yet)"] : lines),
 				...linkLines(
@@ -308,8 +295,7 @@ function aroundLines(around: AroundValue, pathOf: (repo: string) => string): str
 					"",
 					"# Workstreams around this one",
 					"Their repos are yours to work in too when a task reaches them. Read one's memory with " +
-						"pedroklein__places__tools__read({ workstream }); add a workstream to read with " +
-						"pedroklein__places__tools__reference({ workstream, reason }).",
+						"pedroklein__places__tools__read({ workstream }).",
 					...blocks.flat(),
 				];
 
