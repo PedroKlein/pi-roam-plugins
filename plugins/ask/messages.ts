@@ -36,7 +36,7 @@ export const messages = askPlugin.messages({
 		explainAsk: "Ask a follow-up",
 		explainSend: "Ask",
 		explainRetry: "Try again",
-		explainUnavailable: "Explain needs permission to send messages in this session.",
+		cannotSend: "You need permission to send messages in this session.",
 		details: "Details",
 		detailsOf: (option: string) => `Details of ${option}`,
 		options: "Options",

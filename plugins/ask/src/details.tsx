@@ -275,7 +275,7 @@ function AskLine({ session, conversation, about }: AskLineProps): ReactNode {
 				const feed = withTicks(await ctx.get(AgentConversation, { session, conversation }), "send");
 
 				if (feed === undefined) {
-					throw new Error(t("explainUnavailable"));
+					throw new Error(t("cannotSend"));
 				}
 
 				await feed.submit({ parts: [about(words.trim())], whenBusy: "steer", requestId: uuidv7() }, ctx);

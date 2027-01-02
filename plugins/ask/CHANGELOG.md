@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Try again** after a ready-made follow-up that failed asks that follow-up again.
 - The text of the questions and answers can be selected and copied.
 - An option can have a picture (a file structure, a diagram or a rough sketch of a screen), which opens beside the chat.
 - Explanations open beside the chat too, so the form no longer grows with them.

@@ -117,7 +117,7 @@ export function Explanation({ request: form, session, about, isAsked, onAsk, chi
 					</Stack>
 				))}
 				{waiting ? <span className={styles["quiet"]}>{t("explaining")}</span> : null}
-				{barred ? <span className={styles["quiet"]}>{t("explainUnavailable")}</span> : null}
+				{barred ? <span className={styles["quiet"]}>{t("cannotSend")}</span> : null}
 				{problem === undefined ? null : (
 					<div className={styles["problem"]}>
 						<span className={styles["words"]} role="alert">
@@ -141,7 +141,11 @@ export function Explanation({ request: form, session, about, isAsked, onAsk, chi
 								density="compact"
 								hierarchy="secondary"
 								key={words}
-								onClick={() => void submit(words)}
+								onClick={() => {
+									// Try again asks the same.
+									setAsk(words);
+									void submit(words);
+								}}
 							>
 								{words}
 							</Button>
