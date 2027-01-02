@@ -52,6 +52,7 @@ export function focusOverPage(self: FacetSelf): void {
 function FocusHold(): ReactNode {
 	const { t } = useMessages(messages);
 	const [here] = useFocus();
+	const hasParked = (useParking()?.parked.length ?? 0) > 0;
 	const isOn = here !== undefined;
 	useForgetReached();
 
@@ -82,7 +83,7 @@ function FocusHold(): ReactNode {
 
 	return (
 		<>
-			<KeepNotes />
+			{hasParked ? <KeepNotes /> : null}
 			<Bell />
 		</>
 	);

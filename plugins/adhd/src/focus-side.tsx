@@ -1,6 +1,6 @@
 // The focus in place of the sidebar: the goal on a paper, and the parked sessions as a stack under it. On a phone the
 // paper is above the chat.
-import type { SelectionRow, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { RequestView, SelectionRow, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { useAction, useLinks, useMessages, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import { useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
 import { WorkingMark } from "@earendil-works/pi-roam/v1/web/transcript";
@@ -139,11 +139,12 @@ function Goal({ desk, here, set }: GoalProps): ReactNode {
 /** The sessions of the focus, one press apart, and a way to add one. */
 function InFocus({ here }: Pick<GoalProps, "here">): ReactNode {
 	const { inFocus, isFull, bring, pending, error } = useInFocus(here);
+	const requests = useAsked();
 
 	return (
 		<div className={styles["inFocus"]}>
 			{inFocus.map((row) => (
-				<OneInFocus key={row.row} row={row} />
+				<OneInFocus asks={requests.find(({ workspace }) => workspace === row.row)} key={row.row} row={row} />
 			))}
 			{error === undefined ? null : <small role="alert">{error}</small>}
 			{isFull || pending ? null : <Add bring={bring} here={here} near={inFocus[0]?.parent} />}
@@ -151,10 +152,10 @@ function InFocus({ here }: Pick<GoalProps, "here">): ReactNode {
 	);
 }
 
-function OneInFocus({ row }: { readonly row: SelectionRow }): ReactNode {
+function OneInFocus(props: { readonly row: SelectionRow; readonly asks: RequestView | undefined }): ReactNode {
+	const { row, asks } = props;
 	const links = useLinks();
 	const stands = useStands();
-	const asks = useAsked().find(({ workspace }) => workspace === row.row);
 	const session = idOfRow(row);
 	const isShown = useShown() === session;
 	const needsYou = asks !== undefined || row.attention === "needs-you";

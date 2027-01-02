@@ -4,6 +4,7 @@ import { Button, Modal, SegmentedControl } from "@earendil-works/elanor-react";
 import {
 	type Context,
 	epochNow,
+	type RequestView,
 	type SelectionRow,
 	type SessionId,
 	uuidv7,
@@ -38,7 +39,7 @@ import { textOf } from "./parts.ts";
 import { type PlaceHere, usePlaces } from "./places-here.ts";
 import { firstRound, longRest, Minutes, POMODORO } from "./pomodoro.tsx";
 import { useFrom, useSessionHere, useShown } from "./session-here.ts";
-import { useNoted, useWriteNotes } from "./standings.ts";
+import { type Noted, useNoted, useWriteNotes } from "./standings.ts";
 import { NEW, type Pick, Where } from "./where-to-work.tsx";
 
 const MINUTE_MS = 60_000;
@@ -133,7 +134,7 @@ function Begin(props: {
 	];
 
 	const others = leftOut(rows, sessions, parked);
-	useWriteNotes(parked);
+	useWriteNotes(parked, requests);
 
 	const wordsOf = (of: SessionId) => words.get(of) ?? parking.parked.find((each) => each.session === of)?.words ?? "";
 
@@ -302,7 +303,8 @@ function Begin(props: {
 
 						return (
 							<ToPark
-								isWriting={!known.has(each)}
+								asks={requests.find(({ workspace }) => workspace === row.row)}
+								noted={known.get(each)}
 								key={each}
 								onLeave={() => {
 									setLeft([...left, each]);
@@ -335,27 +337,28 @@ function Begin(props: {
 
 function ToPark(props: {
 	readonly row: SelectionRow;
-	readonly isWriting: boolean;
+	/** `undefined` while its note is being written. */
+	readonly noted: Noted | undefined;
+	/** What its session asks the person. */
+	readonly asks: RequestView | undefined;
 	readonly words: string;
 	readonly onWords: (words: string) => void;
 	readonly onLeave: () => void;
 }): ReactNode {
-	const { row, isWriting, words, onWords, onLeave } = props;
+	const { row, noted, asks, words, onWords, onLeave } = props;
 	const { t } = useMessages(messages);
 	const session = idOfRow(row);
-	const noted = useNoted().get(session);
 	const standing = noted?.standing;
-	const asks = useAsked().find(({ workspace }) => workspace === row.row);
 	const stands = useStands();
 
 	return (
-		<li data-to-park={isWriting ? "writing" : ""}>
+		<li data-to-park={noted === undefined ? "writing" : ""}>
 			<b>{row.name}</b>
 			<button aria-label={t("leaveOut", row.name)} className={styles["drop"]} onClick={onLeave} type="button">
 				<CloseSmallIcon />
 			</button>
 			{standing ? <span>{standing.wanted}</span> : null}
-			<small>{standing?.stands ?? (isWriting ? t("writingStanding") : stands(row, asks))}</small>
+			<small>{standing?.stands ?? (noted === undefined ? t("writingStanding") : stands(row, asks))}</small>
 			{noted?.standing === null ? <NoNote noted={noted} session={session} /> : null}
 			<Words name={row.name} onWords={onWords} words={words} />
 		</li>

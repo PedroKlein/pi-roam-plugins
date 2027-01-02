@@ -109,13 +109,13 @@ export function useForgetReached(): void {
 export function useTimeLeft(
 	here: FocusHere | undefined,
 ): { readonly minutes: number; readonly gone: number } | undefined {
-	const ticked = useSyncExternalStore(everyTick, tick, tick);
+	const { since = 0, until = null, pausedAt } = here?.clock ?? {};
+	const ticked = useSyncExternalStore(until === null || pausedAt !== undefined ? never : everyTick, tick, tick);
 
-	if (here === undefined || here.clock.until === null) {
+	if (until === null) {
 		return undefined;
 	}
 
-	const { since, until, pausedAt } = here.clock;
 	const now = pausedAt ?? ticked;
 
 	return {
@@ -130,6 +130,10 @@ function everyTick(changed: () => void): () => void {
 	return () => {
 		clearInterval(timer);
 	};
+}
+
+function never(): () => void {
+	return () => undefined;
 }
 
 function tick(): number {

@@ -1,5 +1,5 @@
 // The notes about sessions, written by the model of each: few at a time, and once for every answer or question.
-import { type EpochMs, epochOf, type SelectionRow, type SessionId } from "@earendil-works/pi-roam/v1";
+import { type EpochMs, epochOf, type RequestView, type SelectionRow, type SessionId } from "@earendil-works/pi-roam/v1";
 import { useAction, useHost } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { Parked, Standing } from "../contract.ts";
@@ -29,10 +29,9 @@ export function useNoted(): ReadonlyMap<SessionId, Noted> {
 	return useSyncExternalStore(subscribe, read, read);
 }
 
-/** Has a note written about each of `rows`, unless one tells of its last answer or question already. */
-export function useWriteNotes(rows: readonly SelectionRow[]): void {
+/** Has a note written about each of `rows`, unless one tells of its last answer or question (`requests`) already. */
+export function useWriteNotes(rows: readonly SelectionRow[], requests: readonly RequestView[]): void {
 	const host = useHost();
-	const requests = useAsked();
 	const wanted = rows.map((row) => ({ session: idOfRow(row), upTo: momentOf(row, requests) }));
 
 	useEffect(() => {
@@ -64,7 +63,7 @@ export function KeepNotes({ fresh = false }: { readonly fresh?: boolean }): null
 	const isSeen = useSyncExternalStore(onVisibility, isVisible, isVisible);
 
 	// Every open tab has this, and each would have the same notes written.
-	useWriteNotes(isSeen ? (rows ?? []).filter((row) => parked.some((each) => isBehind(each, row))) : []);
+	useWriteNotes(isSeen ? (rows ?? []).filter((row) => parked.some((each) => isBehind(each, row))) : [], requests);
 
 	useEffect(() => {
 		for (const { session, standing, upTo } of parked) {
