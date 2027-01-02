@@ -99,19 +99,10 @@ const Edit = obj({ old: str({ min: 1, max: HTML_MAX }), new: str({ max: HTML_MAX
 
 /** A part as an agent writes it: a new one whole, one that exists only in what changes. */
 export const PieceDraft = {
-	part: described(PieceId, "Your short name for the part, in kebab case. An existing one is changed."),
-	title: opt(
-		described(Title, "What the part shows, in a few words. Needed for a new one. It is drawn as its heading."),
-	),
-	html: opt(
-		described(Html, "What is below the heading: styles of its own in a `style` element, content, a `script`."),
-	),
-	edits: opt(
-		described(
-			arr(Edit, { min: 1, max: 50 }),
-			"Instead of `html`, for a small change: each `old` stands exactly once.",
-		),
-	),
+	part: described(PieceId, "Your short name for it, in kebab case. An existing one is changed."),
+	title: opt(described(Title, "What it shows, in a few words, for a new one. It is drawn as its heading.")),
+	html: opt(described(Html, "What is below the heading: a `style` element, content, a `script`.")),
+	edits: opt(described(arr(Edit, { min: 1, max: 50 }), "Each `old` stands in the HTML exactly once.")),
 	before: opt(described(PieceId, "Put it before this part. Omit to keep its place, or go last.")),
 	recordings: opt(
 		described(arr(RecordingId, { max: 6 }), "Recordings it draws: its script finds each in `data[id]`."),

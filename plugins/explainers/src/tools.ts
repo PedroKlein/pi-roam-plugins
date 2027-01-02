@@ -25,11 +25,11 @@ import {
 	type CodeModeTool,
 	defineTool,
 	getThingWith,
-	MAKER_NOTE,
 	makeAsAgents,
 	type SessionObjects,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { RowId, THREAD_MAX, Words } from "../artifacts/contract.ts";
+import { Tuned } from "../artifacts/looks.ts";
 import {
 	Image,
 	imageOf,
@@ -39,7 +39,6 @@ import {
 	type Studio,
 	studioFrom,
 	styleOf,
-	Wrong,
 	wantedLook,
 } from "../artifacts/studio.ts";
 import { commentsText, newestOf, type RunOf, talkAbout } from "../artifacts/worker.ts";
@@ -67,10 +66,10 @@ const SIZE = { width: 780, height: 900 };
 const HIGHEST = 2600;
 
 const Given = obj({
-	file: opt(described(str({ min: 1, max: 1000 }), "A file you read.")),
-	lines: opt(described(str({ max: 40 }), 'The lines it rests on, such as "212-240". Few: at most 80.')),
-	url: opt(described(str({ max: 2000 }), "Instead of `file`, the `https` address of a page you read.")),
-	title: opt(described(Title, "What that page is called.")),
+	file: opt(str({ min: 1, max: 1000 })),
+	lines: opt(described(str({ max: 40 }), 'The lines it rests on, such as "212-240": at most 80.')),
+	url: opt(described(str({ max: 2000 }), "Instead of `file`, a page's `https` address.")),
+	title: opt(described(Title, "That page's title.")),
 });
 
 type Given = Static<typeof Given>;
@@ -178,14 +177,13 @@ export function explainerTools(
 		defineTool({
 			name: "make",
 			description:
-				"Makes an empty explainer, before its first `part`. It opens for the person with its first part, and leaves a " +
-				"card in the conversation. Only for a new subject: a question about one there is adds to it. Without `style` it " +
-				`follows the session's design system, or \`site\` if there is none. ${MAKER_NOTE}`,
+				"Makes an empty explainer, for a new subject only: a question about one there is adds to it. Without `style` it " +
+				"follows the session's design system, or else `site`.",
 			parameters: obj({
 				title: described(Title, 'What it explains, such as "How a photo gets to your screen".'),
 				...STYLE_ARGS,
 			}),
-			structuredOutputSchema: obj({ explainer: ExplainerId, name: str(), did: str(), told: Told }),
+			structuredOutputSchema: obj({ told: Told }),
 			subject: subjectOf,
 			execute: async ({ title, style, values }, { conversationId }, context) =>
 				answered(
@@ -205,29 +203,23 @@ export function explainerTools(
 							await ref.hear({ run }, ctx);
 						}
 
-						return {
-							explainer,
-							name: title,
-							did: "made",
-							told: { explainer, ...(await ref.leaveCard({}, ctx)) },
-						};
+						return { told: { explainer, ...(await ref.leaveCard({}, ctx)) } };
 					}, context),
 				),
 		}),
 		defineTool({
 			name: "part",
 			description:
-				"Makes a part people see at once, and answers what is wrong with it: print that. Give `html` for a new one, " +
-				"`edits` for a small change, and only what changes otherwise. With `answers` it opens below what somebody " +
-				"pointed at and settles their question.",
+				"Makes a part people see at once, and answers what is `wrong` with it. `html` for a new one, `edits` for a small " +
+				"change; leave out what stays. With `answers` it opens below what somebody pointed at and settles their question.",
 			parameters: obj({
 				...PieceDraft,
-				answers: opt(described(RowId, "The comment it answers, by asking for more on something.")),
+				answers: opt(described(RowId, "The comment that asks for it.")),
 				under: opt(described(PieceId, "The part it says more about, where nobody asked.")),
 				sources: opt(described(arr(Given, { max: 12 }), "What you read for it. Replaces what was there.")),
 				explainer: Which,
 			}),
-			structuredOutputSchema: obj({ explainer: ExplainerId, did: str(), wrong: Wrong }),
+			structuredOutputSchema: obj({ wrong: arr(str()) }),
 			execute: async ({ explainer, answers, under, sources, ...drawing }, api, context) => {
 				if (drawing.html !== undefined && !read.has(String(api.conversationId))) {
 					throw invalid(
@@ -280,29 +272,22 @@ export function explainerTools(
 					context,
 				);
 
-				return answered({
-					explainer: id,
-					did: `${piece.version === 1 ? "made" : "changed"} ${piece.title}`,
-					wrong: [...unkept, ...(await wrongWith(id, piece, api, context))],
-				});
+				return answered({ wrong: [...unkept, ...(await wrongWith(id, piece, api, context))] });
 			},
 		}),
 		defineTool({
 			name: "record",
 			description:
-				"Keeps what a program of yours wrote, for parts to draw from: a JSON file, or text. Run the program with your " +
-				"shell tool first. The file goes to the page as it is, without passing through you. The same `recording` again " +
-				"replaces it everywhere, also after what it ran changed.",
+				"Keeps a file that a program of yours wrote, JSON or text, for parts to draw from. Run the program with your " +
+				"shell tool first. The file goes to the page without passing through you. The same `recording` again replaces it " +
+				"everywhere.",
 			parameters: obj({
 				recording: described(RecordingId, "Your short name for it: scripts read it as `data[recording]`."),
 				file: described(str({ min: 1, max: 1000 }), "Where the program wrote it."),
-				how: described(
-					str({ min: 1, max: 400 }),
-					'The command that wrote it, such as "node trace.mjs > trace.json".',
-				),
+				how: described(str({ min: 1, max: 400 }), 'Its command, such as "node trace.mjs > trace.json".'),
 				of: described(
 					arr(str({ min: 1, max: 1000 }), { max: 12 }),
-					"The project's own files that it ran: people are told when one changes. Empty when there are none.",
+					"The project's own files that it ran, if any: people are told when one changes.",
 				),
 				explainer: Which,
 			}),
@@ -357,9 +342,8 @@ export function explainerTools(
 		defineTool({
 			name: "style",
 			description:
-				"Changes the look of all parts at once: another `style`, or other `values`. `values` replaces the ones tried " +
-				"before. To keep values for the whole project, write them to its design system.",
-			parameters: obj({ ...STYLE_ARGS, explainer: Which }),
+				"Changes the look of all parts, with `style` and `values` as for `make`. New `values` replace all earlier ones.",
+			parameters: obj({ style: opt(str({ min: 1, max: 80 })), values: opt(Tuned), explainer: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ explainer, style, values }, _api, context) =>
 				answered(
@@ -383,8 +367,8 @@ export function explainerTools(
 		defineTool({
 			name: "look",
 			description:
-				"How to explain well, and what with: classes, tokens, rules. The first call answers all of it, and the first " +
-				"`part` waits for that. `part` adds the finished parts nearest to yours, to begin from.",
+				"How to explain well, and with what: classes, tokens, rules. The first call answers all of it, and the first " +
+				"`part` waits for that.",
 			parameters: obj({
 				part: opt(
 					described(
@@ -425,15 +409,14 @@ export function explainerTools(
 		defineTool({
 			name: "see",
 			description:
-				"A picture of a part as people see it before they press anything, and what is wrong with it. Always see a part " +
-				"before you say it is done, and fix what looks weak. Show it to yourself with `image(result.image)`; never print " +
-				"its `data`.",
+				"A picture of a part as people see it before they press anything, and what is wrong with it. Show it to yourself " +
+				"with `image(result.image)`; never print its `data`.",
 			parameters: obj({
 				part: PieceId,
-				other: opt(described(bool(), "The look's other version: dark where it is light.")),
+				other: opt(described(bool(), "The look's other version, dark or light.")),
 				explainer: Which,
 			}),
-			structuredOutputSchema: obj({ image: Image, wrong: Wrong }),
+			structuredOutputSchema: obj({ image: Image, wrong: arr(str()) }),
 			execute: async ({ explainer, part, other }, api, context) => {
 				const { html, faults } = await drawn(explainer, part, other === true, context);
 				const picture = await seen(html, api, context);
@@ -443,19 +426,15 @@ export function explainerTools(
 		}),
 		defineTool({
 			name: "show",
-			description:
-				"Ends a round: leaves a card of what you made since people last wrote. Call it once, when all is right.",
+			description: "Leaves a card of what you made since people last wrote. Call it once, when all is right.",
 			parameters: obj({ explainer: Which }),
-			structuredOutputSchema: obj({ explainer: ExplainerId, name: str(), did: str(), told: Told }),
+			structuredOutputSchema: obj({ told: Told }),
 			subject: subjectOf,
 			execute: async ({ explainer }, _api, context) =>
 				answered(
 					await on(
 						explainer,
 						async (ref, ctx, id) => ({
-							explainer: id,
-							name: ref.name.value,
-							did: "shown",
 							told: { explainer: id, ...(await ref.leaveCard({}, ctx)) },
 						}),
 						context,
@@ -465,8 +444,8 @@ export function explainerTools(
 		defineTool({
 			name: "read",
 			description:
-				"What is in an explainer: parts (without their HTML), recordings and comments, with their ids. With `comment`, " +
-				"that one's thread: its first words and the `last` ones, 30 unless you say.",
+				"What is in an explainer, with ids: parts, recordings and comments. With `comment`, its thread: the first words " +
+				"and the `last` ones, 30 unless you say.",
 			parameters: obj({
 				comment: opt(RowId),
 				last: opt(int({ min: 1, max: THREAD_MAX })),
@@ -506,7 +485,7 @@ export function explainerTools(
 			name: "reply",
 			description:
 				"Answers a comment that asks for a change, in a line: what you did, or why not. A question for more gets a " +
-				"`part` with `answers` instead.",
+				"`part` with `answers`.",
 			parameters: obj({ comment: RowId, text: Words, explainer: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ explainer, comment, text }, _api, context) =>

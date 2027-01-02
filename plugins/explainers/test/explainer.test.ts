@@ -120,8 +120,14 @@ describe("an explainer above the session, as on its workstream", () => {
 	});
 });
 
-describe("what stands in the agent's prompt", () => {
-	it("stays the same while parts are made and comments come and go", async () => {
+describe("what the agent reads", () => {
+	it("says all that the tools say, not cut short", async () => {
+		const text = await run(`return await api("pedroklein__explainers__explainer");`);
+		assert.match(text, /explainer__remove/u);
+		assert.doesNotMatch(text, /…/u);
+	});
+
+	it("keeps its prompt the same while parts are made and comments come and go", async () => {
 		await learn();
 		await run(part("saves"));
 		const before = h.sections().get("pedroklein-explainers");
