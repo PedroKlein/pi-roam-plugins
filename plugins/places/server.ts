@@ -44,7 +44,7 @@ import {
 	type WorkstreamLink as WorkstreamLinkSchema,
 } from "./contract.ts";
 import { placesPlugin } from "./plugin.ts";
-import { applyPlaceFile } from "./src/apply.ts";
+import { applyPlaceFile, keepInstructions } from "./src/apply.ts";
 import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
 import { joinsAt, joinsOf, type PlaceNode } from "./src/joins.ts";
@@ -52,7 +52,7 @@ import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, rem
 import { MemoryTexts } from "./src/memory-text.ts";
 import { offeredRepos, serveOffered } from "./src/offered.ts";
 import { startFor, startRules } from "./src/participants.ts";
-import { fingerprintOf, instructionsItem, parsePlaceFile, type WantedLink } from "./src/place-file.ts";
+import { parsePlaceFile, type WantedLink } from "./src/place-file.ts";
 import { servePlaceNotes } from "./src/place-notes.ts";
 import { livePlace, server } from "./src/roam.ts";
 import { isSandbox, reposInSandboxes } from "./src/sandbox.ts";
@@ -158,7 +158,8 @@ export default defineFacet((host) => {
 			await withStore(ctx, async (store) => store.startConfig({ thing, workspace, folder: input.folder }, ctx));
 		},
 		implement: ({ thing, workspace, caller, self }) => {
-			keepRoot(self.registry(ServerRuntime));
+			const runtime = self.registry(ServerRuntime);
+			keepRoot(runtime);
 			const store = self.get(PlacesStore, {});
 			const row = self.liveQuery(store.configs.one, { thing }, { first: 1 });
 			const current = self.derive([row], ([{ rows }]) => rows[0] ?? null);
@@ -204,7 +205,16 @@ export default defineFacet((host) => {
 					try {
 						const own = { instructions: await readInstructions(folder), skills: await readSkills(folder) };
 						const at = current.value?.workspace ?? "";
-						await keepInstructions(store, at as WorkspaceId, own.instructions, ctx);
+						const wanted = { workspace: at as WorkspaceId, text: own.instructions };
+
+						// As the server, as the item is the plugin's. It fails when another session's prompt does the same now.
+						await runtime.value.host
+							.root(async (root) => {
+								const deps = { things: await root.get(Things, {}), store: await root.get(PlacesStore, {}) };
+
+								return keepInstructions(wanted, deps, root);
+							}, ctx)
+							.catch(() => undefined);
 
 						// A workstream's references and connections are its Repos thing's (set from the file at import).
 						if ((await store.kindOf({ workspace: at }, ctx)) !== "profile") {
@@ -672,29 +682,6 @@ async function applyAt(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promi
 			things.release();
 		}
 	});
-}
-
-/**
- * Applies the place's `place.json` again when its `instructions.md` changed since the last apply (checked each time a
- * session's prompt is built), so the Instructions item it keeps follows the file. As the server: the item is the plugin's.
- */
-async function keepInstructions(
-	store: StoreRef,
-	workspace: WorkspaceId,
-	text: string,
-	ctx: Ctx<PiRoamPrincipal>,
-): Promise<void> {
-	const item = instructionsItem(text, (await livePlace(workspace, ctx))?.name ?? "instructions.md");
-
-	const kept = (await store.managedOf({ workspace }, ctx)).find((row) =>
-		row.key.startsWith(`${workspace}:instructions:`),
-	);
-
-	if ((item === undefined ? undefined : fingerprintOf(item)) === kept?.fingerprint || server.host === undefined) {
-		return;
-	}
-
-	await server.host.root(async (root) => applyAt(workspace, root), ctx);
 }
 
 /** Every place with a config folder from the top down to `workspace`, each with what its folder gives. */

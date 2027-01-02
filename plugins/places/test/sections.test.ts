@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
-import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { BACKGROUND_CONTEXT as context, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
+import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import {
 	TEST_MODEL_PROVIDER,
 	type TestHarness,
@@ -14,10 +14,13 @@ import {
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText } from "@earendil-works/pi-roam/v1/worker";
-import { ConfigKind } from "../contract.ts";
+import { type ConfigId, ConfigKind, Profile } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
+import { PlacesStore } from "../src/store.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+
+const BY = { kind: "plugin", plugin: placesPlugin.name } as const;
 
 let t: TestServer;
 let h: TestHarness;
@@ -55,15 +58,9 @@ it("lists a config folder's skills in Roam's own skills format, manual ones too"
 	const thing = await t.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
 
-		try {
-			const by = { kind: "plugin", plugin: placesPlugin.name } as const;
+		const config = { workspace: h.workspace, name: "Config", input: { folder }, by: BY };
 
-			return (
-				await makeThing(things, ConfigKind, { workspace: h.workspace, name: "Config", input: { folder }, by }, ctx)
-			).thing;
-		} finally {
-			things.release();
-		}
+		return (await makeThing(things, ConfigKind, config, ctx)).thing;
 	}, context);
 
 	await h.held(thing, () => true, context);
@@ -95,4 +92,43 @@ it("lists a config folder's skills in Roam's own skills format, manual ones too"
 	);
 
 	assert.equal(sections.has("pedroklein-places-config"), false);
+});
+
+it("applies a changed instructions.md with the next prompt, but not a changed place.json", async (test) => {
+	await writeFile(join(folder, "instructions.md"), "Old rules.");
+
+	const work = await t.host.root(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const root = await things.pi({}, ctx);
+		const at = { workspace: root, name: "Work", input: { configFolder: folder }, by: BY };
+		const { workspace } = await makeWorkspace(things, Profile, at, ctx);
+		const held = withTicks(await ctx.get(Workspace, { workspace: root }), "move");
+		await held?.moveWorkspace({ workspace: h.workspace, to: workspace }, ctx);
+
+		return workspace;
+	}, context);
+
+	const stored = async () =>
+		t.host.root(async (ctx) => {
+			const store = await ctx.get(PlacesStore, {});
+			const { config } = await store.thingsAt({ workspace: work }, ctx);
+			const items = (await store.managedOf({ workspace: work }, ctx)).map(({ fingerprint }) => fingerprint);
+
+			return { config: config as ConfigId, items };
+		}, context);
+
+	const made = async (text: RegExp): Promise<void> => {
+		const { items } = await stored();
+		assert.equal(items.length, 1, items.join("\n"));
+		assert.match(items[0] ?? "", text);
+	};
+
+	await test.waitFor(async () => made(/Old rules/));
+	await writeFile(join(folder, "instructions.md"), "New rules.");
+	await writeFile(join(folder, "place.json"), JSON.stringify({ mcp: { docs: { url: "https://docs.dev/mcp" } } }));
+
+	await h.held((await stored()).config, () => true, context);
+	h.respond([fauxAssistantMessage([fauxText("ok")])]);
+	assert.equal((await h.ask("Hi.", context)).status, "done");
+	await made(/New rules/);
 });

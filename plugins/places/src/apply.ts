@@ -8,6 +8,7 @@ import {
 	mayMake,
 	type PiRoamPrincipal,
 	type Reference,
+	type Static,
 	type ThingId,
 	Workspace,
 	type WorkspaceId,
@@ -60,7 +61,7 @@ const TOOL_KINDS: ReadonlyMap<string, { readonly Kind: AnyKind; readonly name: s
 		).map(([Kind, name, enabled]) => [agentKind(Kind.name), { Kind, name, enabled }]),
 	);
 
-import type { PlacesStore } from "./store.ts";
+import type { ManagedRow, PlacesStore } from "./store.ts";
 
 /** What an apply did. */
 export interface ApplyResult {
@@ -70,21 +71,24 @@ export interface ApplyResult {
 }
 
 type Store = Reference<typeof PlacesStore>;
+type Managed = Static<typeof ManagedRow>;
+
+interface Deps {
+	readonly things: Reference<typeof Things>;
+	readonly store: Store;
+}
 
 /** Makes the place's items match `place.json` in `folder`; what it did and what it couldn't. */
 export async function applyPlaceFile(
 	{ workspace, folder }: { readonly workspace: WorkspaceId; readonly folder: string },
-	{ things, store }: { readonly things: Reference<typeof Things>; readonly store: Store },
+	{ things, store }: Deps,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<ApplyResult> {
 	const at = Date.now();
 	const text = await readPlaceJson(folder);
 	const parsed = text === undefined ? { items: [], problems: [] } : parsePlaceFile(text);
 
-	const instructions = instructionsItem(
-		await readInstructions(folder).catch(() => ""),
-		(await livePlace(workspace, ctx))?.name ?? "instructions.md",
-	);
+	const instructions = instructionsItem(await readInstructions(folder).catch(() => ""), await nameOf(workspace, ctx));
 
 	const wanted = {
 		items: instructions === undefined ? parsed.items : [instructions, ...parsed.items],
@@ -96,39 +100,12 @@ export async function applyPlaceFile(
 	const made = new Map((await store.managedOf({ workspace }, ctx)).map((row) => [row.key, row]));
 
 	for (const item of wanted.items) {
-		const key = `${workspace}:${item.kind}:${item.name}`;
-		const fingerprint = fingerprintOf(item);
+		const key = keyOf(workspace, item);
 		const before = made.get(key);
 		made.delete(key);
 
-		if (before?.fingerprint === fingerprint) {
-			continue;
-		}
-
 		try {
-			if (item.kind === "tools") {
-				await checkTools(item.name, item.input, workspace, ctx);
-			}
-
-			const model = item.kind === "defaults" ? await modelChoice(item.input, workspace, ctx) : undefined;
-
-			if (model !== undefined && before === undefined) {
-				const own = await thingAt(SessionDefaultsKind, workspace, ctx);
-
-				if (own !== undefined) {
-					// The place's own Session defaults (a workstream's, made with it): its model follows the file.
-					applied.push(...(await setModel(own, model, ctx)));
-					continue;
-				}
-			}
-
-			if (before !== undefined) {
-				await things.remove({ thing: before.thing as ThingId }, ctx);
-			}
-
-			const thing = await makeItem(things, workspace, item, `${key}:${hashOf(fingerprint)}`, model, ctx);
-			await store.putManaged({ key, workspace, thing, fingerprint }, ctx);
-			applied.push(`${before === undefined ? "made" : "changed"} ${labelOf(item)}`);
+			applied.push(...(await applyItem(item, workspace, before, { things, store }, ctx)));
 		} catch (error) {
 			problems.push(`${labelOf(item)}: ${error instanceof Error ? error.message : String(error)}`);
 		}
@@ -140,8 +117,7 @@ export async function applyPlaceFile(
 
 	for (const gone of made.values()) {
 		try {
-			await things.remove({ thing: gone.thing as ThingId }, ctx);
-			await store.dropManaged({ key: gone.key }, ctx);
+			await removeItem(gone, { things, store }, ctx);
 			applied.push(`removed ${gone.key.slice(workspace.length + 1)}`);
 		} catch (error) {
 			problems.push(`${gone.key}: ${error instanceof Error ? error.message : String(error)}`);
@@ -155,6 +131,84 @@ export async function applyPlaceFile(
 	}
 
 	return { at, applied, problems };
+}
+
+/**
+ * Makes the place's Instructions item match `text`, its `instructions.md`, and applies nothing else of the folder: this
+ * runs as the server, with each prompt, and agents may write `place.json`.
+ */
+export async function keepInstructions(
+	{ workspace, text }: { readonly workspace: WorkspaceId; readonly text: string },
+	deps: Deps,
+	root: Ctx<PiRoamPrincipal>,
+): Promise<void> {
+	const item = instructionsItem(text, await nameOf(workspace, root));
+	const key = item === undefined ? undefined : keyOf(workspace, item);
+	let before: Managed | undefined;
+
+	for (const row of await deps.store.managedOf({ workspace }, root)) {
+		if (row.key === key) {
+			before = row;
+		} else if (row.key.startsWith(`${workspace}:instructions:`)) {
+			await removeItem(row, deps, root);
+		}
+	}
+
+	if (item !== undefined) {
+		await applyItem(item, workspace, before, deps, root);
+	}
+}
+
+const keyOf = (workspace: string, item: WantedItem): string => `${workspace}:${item.kind}:${item.name}`;
+
+/** Makes `item` at the place, or makes it again when it isn't what made `before`; the lines to report. */
+async function applyItem(
+	item: WantedItem,
+	workspace: WorkspaceId,
+	before: Managed | undefined,
+	{ things, store }: Deps,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<string[]> {
+	const key = keyOf(workspace, item);
+	const fingerprint = fingerprintOf(item);
+
+	if (before?.fingerprint === fingerprint) {
+		return [];
+	}
+
+	if (item.kind === "tools") {
+		await checkTools(item.name, item.input, workspace, ctx);
+	}
+
+	const model = item.kind === "defaults" ? await modelChoice(item.input, workspace, ctx) : undefined;
+
+	if (model !== undefined && before === undefined) {
+		const own = await thingAt(SessionDefaultsKind, workspace, ctx);
+
+		if (own !== undefined) {
+			// The place's own Session defaults (a workstream's, made with it): its model follows the file.
+			return setModel(own, model, ctx);
+		}
+	}
+
+	if (before !== undefined) {
+		await things.remove({ thing: before.thing as ThingId }, ctx);
+	}
+
+	const thing = await makeItem(things, workspace, item, `${key}:${hashOf(fingerprint)}`, model, ctx);
+	await store.putManaged({ key, workspace, thing, fingerprint }, ctx);
+
+	return [`${before === undefined ? "made" : "changed"} ${labelOf(item)}`];
+}
+
+async function removeItem({ key, thing }: Managed, { things, store }: Deps, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
+	await things.remove({ thing: thing as ThingId }, ctx);
+	await store.dropManaged({ key }, ctx);
+}
+
+/** What an Instructions item is named after: its place. */
+async function nameOf(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<string> {
+	return (await livePlace(workspace, ctx))?.name ?? "instructions.md";
 }
 
 /**

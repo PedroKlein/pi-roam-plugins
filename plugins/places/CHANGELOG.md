@@ -6,6 +6,8 @@
   hid what is in them.
 - An export leaves out the places you can't see, and puts one that was moved where it is now. It wrote Private ones with
   their memory too.
+- When `instructions.md` changes, a session's prompt updates only the Instructions item. It applied the whole `place.json`
+  again, with the rights of the server, so an agent that can write that file could change what agents may do.
 - With the [Send work](../send-work/README.md) plugin, work goes to the workstream or profile whose memory, instructions and
   repos fit it (`PlaceNotes`). Nothing changes without that plugin.
 - An Admin can let Participants start sessions from a workstream's page, always in the sandbox of its Session defaults and
