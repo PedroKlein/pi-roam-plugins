@@ -5,20 +5,13 @@ import { cp, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import {
-	BACKGROUND_CONTEXT as context,
-	Question,
-	type SessionId,
-	sessionOf,
-	until,
-	uuidv7,
-} from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, type SessionId, sessionOf, until, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
-import { makeWorkspace, raiseAsServer, Things } from "@earendil-works/pi-roam/v1/server";
+import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { BROWSER_SKIP, callAnswer, DESKTOP, PHONE, SHOTS } from "@earendil-works/pi-roam/v1/testing";
 import { Desk, type Focus, Focusing, Pacing, Parking, type Pomodoro } from "../contract.ts";
-import { type Chatting, chatting, MAIN_BOX } from "./chatting.ts";
+import { ask, type Chatting, chatting, MAIN_BOX } from "./chatting.ts";
 
 const NOTE = "WANTED: Backups on the new disk.\nSTANDS: Last month is copied and compared.";
 const GOAL = "Login sessions survive a restart";
@@ -35,7 +28,7 @@ afterEach(async () => page?.close(context));
 
 it("parks the others with a note, and picks them up one at a time", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await at(DESKTOP);
-	await ask(await sessionCalled("Backup job"), "Delete the old copy?");
+	await ask(here(), await sessionCalled("Backup job"), "Delete the old copy?");
 	await sessionCalled("Feed order");
 	await emptySession("Nothing said");
 
@@ -236,7 +229,7 @@ it("keeps three sessions one press apart, and swaps a fourth in", { skip: BROWSE
 	await press("Feed order", "[role=menu]", "[role=menuitem]");
 	await browser.wait(`document.querySelectorAll("[data-in-focus]").length === 3`);
 	await browser.wait(`document.querySelector("[data-add-session]") === null`);
-	await ask(feed, "Newest first?");
+	await ask(here(), feed, "Newest first?");
 	await reads('[data-in-focus="needs-you"]', "Feed order");
 	await browser.screenshot(join(SHOTS, "focus-three.png"));
 	await browser.click('[data-in-focus="needs-you"]');
@@ -678,14 +671,6 @@ async function say(session: SessionId, text: string): Promise<void> {
 	await here().server.host.root(async (ctx) => {
 		const control = await ctx.get(SessionControl, { session });
 		await control.send({ text, author: { ...byAna(), name: "Ana" }, requestId: uuidv7() }, ctx);
-	}, context);
-}
-
-async function ask(session: SessionId, question: string): Promise<void> {
-	await here().server.host.root(async (ctx) => {
-		const input = { question, choices: ["Yes", "No"] };
-		const raise = { workspace: session, input, why: "", by: byAna(), key: question };
-		await raiseAsServer(await ctx.get(Things, {}), Question, raise, ctx);
 	}, context);
 }
 

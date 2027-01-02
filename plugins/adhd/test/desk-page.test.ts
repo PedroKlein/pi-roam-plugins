@@ -4,15 +4,15 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, Workspace, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
-import { BROWSER_SKIP, DESKTOP, type OpenedPage, PHONE, SHOTS } from "@earendil-works/pi-roam/v1/testing";
-import { chatting, MAIN_BOX } from "./chatting.ts";
+import { BROWSER_SKIP, DESKTOP, PHONE, SHOTS } from "@earendil-works/pi-roam/v1/testing";
+import { ask, type Chatting, chatting, MAIN_BOX } from "./chatting.ts";
 
 const PAPER = "[data-capture] textarea";
 const HOURS_AWAY = 3.5;
 const CTRL_ALT = 3;
 const COMMAND_SHIFT = 12;
 
-let page: OpenedPage | undefined;
+let page: Chatting | undefined;
 
 beforeEach(() => {
 	page = undefined;
@@ -110,7 +110,8 @@ it("puts a todo out of sight until its day", { skip: BROWSER_SKIP }, async () =>
 });
 
 it("lists what waits in sessions, on a phone", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(PHONE);
+	const opened = await at(PHONE);
+	const { browser, server } = opened;
 	await browser.type(MAIN_BOX, "Write the ADRs.");
 	await browser.click("[data-later]");
 	await reads("[data-later-strip]", "Write the ADRs.");
@@ -118,6 +119,8 @@ it("lists what waits in sessions, on a phone", { skip: BROWSER_SKIP }, async () 
 	await browser.evaluate(`dispatchEvent(new PopStateEvent("popstate"))`);
 	await reads("[data-waiting]", "Login sessions");
 	await reads("[data-waiting]", "Pi is done");
+	await ask(opened, opened.session, "Every hour or every day?");
+	await reads("[data-waiting]", "Waits for you");
 	await browser.colorScheme("dark");
 	await browser.screenshot(join(SHOTS, "desk-phone.png"));
 	assert.deepEqual(server.errors, []);
@@ -169,13 +172,13 @@ it("tells a person who comes back where they were", { skip: BROWSER_SKIP }, asyn
 });
 
 /** A session whose model says `first`, to its chat and to what the plugin asks it on the side. */
-async function at(viewport: Parameters<typeof chatting>[0], first?: string): Promise<OpenedPage> {
+async function at(viewport: Parameters<typeof chatting>[0], first?: string): Promise<Chatting> {
 	page = await chatting(viewport, first);
 
 	return page;
 }
 
-function theBrowser(): OpenedPage["browser"] {
+function theBrowser(): Chatting["browser"] {
 	assert.ok(page);
 
 	return page.browser;

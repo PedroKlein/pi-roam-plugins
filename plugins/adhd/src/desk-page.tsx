@@ -24,6 +24,7 @@ import { adhdPlugin } from "../plugin.ts";
 import { dayName, daysAfter, useToday } from "./days.ts";
 import styles from "./desk.module.css";
 import { type DeskHere, useDesk } from "./desk-here.ts";
+import { useAsked } from "./focus-here.ts";
 import { useFresh, useKeep } from "./keep.ts";
 import { Count } from "./note-acts.tsx";
 import paper from "./notes.module.css";
@@ -39,8 +40,6 @@ const DOING = {
 	failed: "waitsForYou",
 	"needs-you": "waitsForYou",
 } as const;
-
-const INFO = ["info"] as const;
 
 /** Where the Desk shows. */
 export const DeskModalRoute = plugin(adhdPlugin.name).modalRoute("desk");
@@ -92,6 +91,7 @@ export function DeskPage({ close }: ModalRouteProps): ReactNode {
 function All({ desk }: { readonly desk: DeskHere }): ReactNode {
 	const { t } = useMessages(messages);
 	const { all, unsorted, now, next, coming, remember, waiting, done } = desk;
+	const requests = useAsked();
 
 	return (
 		<div className={styles["page"]} data-desk="">
@@ -143,7 +143,13 @@ function All({ desk }: { readonly desk: DeskHere }): ReactNode {
 						<Section count={waiting.size} title={t("waiting")}>
 							<ul className={styles["list"]}>
 								{[...waiting].map(([session, kept]) => (
-									<InSession desk={desk} kept={kept} key={session} session={session} />
+									<InSession
+										desk={desk}
+										isAsking={requests.some(({ workspace }) => workspace === session)}
+										kept={kept}
+										key={session}
+										session={session}
+									/>
 								))}
 							</ul>
 						</Section>
@@ -335,12 +341,14 @@ function Remembered({ desk, kept }: KeptProps): ReactNode {
 function InSession(props: {
 	readonly desk: DeskHere;
 	readonly session: SessionId;
+	/** Whether something there waits for the person's answer, which a session's own activity doesn't tell. */
+	readonly isAsking: boolean;
 	readonly kept: readonly Kept[];
 }): ReactNode {
-	const { desk, session, kept } = props;
+	const { desk, session, isAsking, kept } = props;
 	const { t } = useMessages(messages);
 	const links = useLinks();
-	const own = useWorkspace(session, INFO);
+	const own = useWorkspace(session, ROW);
 	const taking = useAction();
 	const name = own.kind === "ready" ? own.held.data.info.name : (kept[0]?.from?.name ?? "");
 
@@ -382,25 +390,13 @@ function InSession(props: {
 			<a className={styles["session"]} href={links.href({ kind: "workspace", workspace: session })}>
 				<span className={styles["said"]}>
 					{name}
-					<Doing session={session} />
+					{own.kind === "ready" ? (
+						<small>{t(isAsking ? "waitsForYou" : DOING[own.held.data.activity.attention])}</small>
+					) : null}
 				</span>
 				{counts}
 				<ChevronRightIcon />
 			</a>
 		</li>
 	);
-}
-
-/** What a session's agent does. */
-function Doing({ session }: { readonly session: SessionId }): ReactNode {
-	const { t } = useMessages(messages);
-	const own = useWorkspace(session, ROW);
-
-	if (own.kind !== "ready") {
-		return null;
-	}
-
-	const { attention } = own.held.data.activity;
-
-	return <small>{t(DOING[attention])}</small>;
 }

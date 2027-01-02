@@ -1,7 +1,13 @@
 // A session open in a browser, for the plugin's page tests.
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, type SessionId, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import {
+	BACKGROUND_CONTEXT as context,
+	Question,
+	type SessionId,
+	sessionOf,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
+import { makeThing, makeWorkspace, raiseAsServer, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ids,
@@ -70,4 +76,13 @@ export async function chatting(viewport: Viewport, first = ANSWER, second = SECO
 	);
 
 	return { ...opened, home, session, goTo };
+}
+
+/** Puts a question of `session` in the person's Inbox, as an agent that waits for an answer does. */
+export async function ask({ server, as }: OpenedPage, session: SessionId, question: string): Promise<void> {
+	await server.host.root(async (ctx) => {
+		const by = { kind: "person", person: as.person } as const;
+		const raise = { workspace: session, input: { question, choices: ["Yes", "No"] }, why: "", by, key: question };
+		await raiseAsServer(await ctx.get(Things, {}), Question, raise, ctx);
+	}, context);
 }
