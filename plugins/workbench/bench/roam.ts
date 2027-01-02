@@ -4,11 +4,11 @@ import { cp, mkdir, mkdtemp, readdir, rename, rm, symlink } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { RoamResult, Tried, UpdateResult } from "../src/results.ts";
+import type { RoamResult, Tried } from "../src/results.ts";
 import { linkModules } from "./before.ts";
 import { besides, type Plugin } from "./plugins.ts";
 import { type Ran, run } from "./run.ts";
-import type { Saved } from "./update.ts";
+import { forget, type Opened, type Saved } from "./update.ts";
 
 const AT_ONCE = 3;
 const TEXT_MAX = 4000;
@@ -73,23 +73,33 @@ async function tryOne({ plugin, root, copy, now, next }: OneOptions): Promise<Tr
 	const save = await bench(now, { command: "save", folder });
 	const saved = save.result as Saved | undefined;
 
-	if (saved === undefined || saved.errors.length > 0) {
-		return tell("untried", undefined, saved?.errors.join("\n") ?? save.error);
+	if (saved === undefined) {
+		return tell("untried", undefined, save.error);
+	}
+
+	if (saved.errors.length > 0) {
+		await forget(saved);
+
+		return tell("untried", undefined, saved.errors.join("\n"));
 	}
 
 	const open = await bench(next, { command: "open", folder, saved });
-	const opened = open.result as Pick<UpdateResult, "errors" | "kept"> | undefined;
+	const opened = open.result as Opened | undefined;
 
 	if (opened === undefined) {
-		await rm(dirname(saved.dataDir), { recursive: true, force: true });
+		await forget(saved);
 
 		return tell("needs", "start", open.error);
 	}
 
-	const { errors, kept } = opened;
+	const { errors, pageErrors, kept } = opened;
 
 	if (errors.length > 0 || kept.some((each) => each.opened < each.saved)) {
 		return tell("needs", "update", errors.join("\n"));
+	}
+
+	if (pageErrors.length > 0) {
+		return tell("needs", "page", pageErrors.join("\n"));
 	}
 
 	const types = await typesIn(join(copy, folder.slice(root.length)), copy);

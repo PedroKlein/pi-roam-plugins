@@ -4,7 +4,7 @@ import { ChevronRightIcon } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 import { Box, Details, Doing, Empty, Foot, Quiet, Row, RunButton, type SectionProps } from "./parts.tsx";
 import type { Kept, UpdateResult } from "./results.ts";
-import { firstLine, isBroken } from "./standing.ts";
+import { firstLine, isBroken, keptTone } from "./standing.ts";
 import { useWords, type Words } from "./words.ts";
 import styles from "./workbench.module.css";
 
@@ -142,14 +142,6 @@ function openedWords(saved: number, opened: number, t: Words): string {
 	}
 
 	return opened < saved ? t("openedSome", opened) : t("openedAll");
-}
-
-function keptTone({ saved, opened, same = saved }: Kept): "good" | "warn" | "bad" {
-	if (opened < saved) {
-		return "bad";
-	}
-
-	return same < saved ? "warn" : "good";
 }
 
 function keptWords({ saved, opened, same }: Kept, t: Words): string {

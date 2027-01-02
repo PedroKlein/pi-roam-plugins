@@ -1,6 +1,6 @@
 // What a run comes down to: its tone, and the few lines that say it in a card.
 import type { Runs, What } from "../contract.ts";
-import type { AgentsResult, Check, Problem, RoamResult, ShipResult, TryResult, UpdateResult } from "./results.ts";
+import type { AgentsResult, Check, Kept, Problem, RoamResult, ShipResult, TryResult, UpdateResult } from "./results.ts";
 import type { Words } from "./words.ts";
 
 export type Tone = "good" | "warn" | "bad" | "none";
@@ -78,12 +78,20 @@ export function aboutOf({ kind, label = "", text }: Problem, t: Words): string {
 	}
 }
 
-export const isBroken = ({ errors, kept }: UpdateResult): boolean =>
-	errors.length > 0 || kept.some(({ saved, opened }) => opened < saved);
+export function keptTone({ saved, opened, same = saved }: Kept): Tone {
+	if (opened < saved) {
+		return "bad";
+	}
+
+	return same < saved ? "warn" : "good";
+}
+
+export const isBroken = ({ errors, sameVersion, kept }: UpdateResult): boolean =>
+	errors.length > 0 || sameVersion.length > 0 || kept.some((each) => keptTone(each) === "bad");
 
 function ofUpdate(result: UpdateResult, name: string, t: Words): Standing {
 	const { from, untried, freshErrors } = result;
-	const breaks = isBroken(result);
+	const data = savedLine(result, t);
 	const fails = freshErrors.length > 0;
 
 	if (untried !== undefined) {
@@ -96,14 +104,21 @@ function ofUpdate(result: UpdateResult, name: string, t: Words): Standing {
 	}
 
 	return {
-		tone: breaks || fails ? "bad" : "good",
-		title: breaks || fails ? t("wouldBreak", name) : t("survives", name),
+		tone: fails ? "bad" : data.tone,
+		title: data.tone === "bad" || fails ? t("wouldBreak", name) : t("survives", name),
 		about: t("fromTo", from.version),
-		lines: [
-			{ tone: breaks ? "bad" : "good", text: t(breaks ? "savedDont" : "savedDo") },
-			{ tone: fails ? "bad" : "good", text: t(fails ? "freshFails" : "freshLine") },
-		],
+		lines: [data, { tone: fails ? "bad" : "good", text: t(fails ? "freshFails" : "freshLine") }],
 	};
+}
+
+function savedLine(result: UpdateResult, t: Words): Line {
+	if (isBroken(result)) {
+		return { tone: "bad", text: t("savedDont") };
+	}
+
+	return result.kept.some((each) => keptTone(each) === "warn")
+		? { tone: "warn", text: t("savedOther") }
+		: { tone: "good", text: t("savedDo") };
 }
 
 export const costOf = ({ answers }: AgentsResult): number => answers.flat().reduce((sum, { cost }) => sum + cost, 0);

@@ -118,6 +118,7 @@ export const messages = workbenchPlugin.messages({
 		fromTo: (from: string) => `${from} to your changes`,
 		savedDont: "Saved data doesn’t open any more",
 		savedDo: "Saved data opens",
+		savedOther: "Saved data opens, some of it with other values",
 		freshLine: "A fresh install works",
 		freshFails: "A fresh install fails",
 		seeWhy: "See why",

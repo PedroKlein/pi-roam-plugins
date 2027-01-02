@@ -30,8 +30,6 @@ export interface UpdateOptions {
 	readonly folder: string;
 	readonly from: Omit<UpdateResult["from"], "version">;
 	readonly step: (text: string) => void;
-	/** Opens the pages on the old data too. */
-	readonly pages: boolean;
 }
 
 interface Row {
@@ -48,7 +46,7 @@ interface Recorded {
 	readonly rows: number;
 }
 
-export async function tryUpdate({ old, folder, from, step, pages }: UpdateOptions): Promise<UpdateResult> {
+export async function tryUpdate({ old, folder, from, step }: UpdateOptions): Promise<UpdateResult> {
 	const since = Date.now();
 	const [before, after] = await Promise.all([pluginAt(old), pluginAt(folder)]);
 	step("saving");
@@ -71,7 +69,7 @@ export async function tryUpdate({ old, folder, from, step, pages }: UpdateOption
 	}
 
 	step("opening");
-	const { kept, errors } = await openSaved(after, saved, pages);
+	const { kept, errors, pageErrors } = await openSaved(after, saved);
 	step("fresh");
 	const fresh = await save(after);
 	await forget(fresh);
@@ -87,7 +85,7 @@ export async function tryUpdate({ old, folder, from, step, pages }: UpdateOption
 	return {
 		...result,
 		kept,
-		errors,
+		errors: [...errors, ...pageErrors],
 		sameVersion,
 		diff: sameVersion.length === 0 ? [] : await diffOf(old, folder),
 		freshErrors: fresh.errors,
@@ -133,12 +131,13 @@ export async function save(plugin: Plugin): Promise<Saved> {
 export const forget = async ({ dataDir }: Pick<Saved, "dataDir">): Promise<void> =>
 	rm(dirname(dataDir), { recursive: true, force: true });
 
-/** Starts `plugin` on what was saved, opens all of it, and removes it. */
-export async function openSaved(
-	plugin: Plugin,
-	{ dataDir, views, rows, values, records }: Saved,
-	pages: boolean,
-): Promise<Pick<UpdateResult, "kept" | "errors">> {
+export interface Opened extends Pick<UpdateResult, "kept" | "errors"> {
+	/** What failed only once the pages showed the data. */
+	readonly pageErrors: readonly string[];
+}
+
+/** Starts `plugin` on what was saved, opens all of it, then its pages, and removes it. */
+export async function openSaved(plugin: Plugin, { dataDir, views, rows, values, records }: Saved): Promise<Opened> {
 	const server = await start(await withBases(plugin.folder), dataDir);
 
 	try {
@@ -153,11 +152,8 @@ export async function openSaved(
 			}
 		}
 
-		if (pages && failures.length === 0 && server.errors.length === 0) {
-			failures.push(...(await pageErrors(server, views)));
-		}
-
-		const errors = [...new Set([...errorsOf(server), ...failures])].map((text) => text.slice(0, TEXT_MAX));
+		const errors = told([...errorsOf(server), ...failures]);
+		const pageErrors = errors.length === 0 ? await errorsOnPages(server, views) : [];
 		await server.stop(context);
 		const then = recordsOf(dataDir, plugin.name);
 
@@ -167,12 +163,14 @@ export async function openSaved(
 				: [],
 		);
 
-		return { kept: [...keptThings(rows, values, opened, plugin.name), ...tables], errors };
+		return { kept: [...keptThings(rows, values, opened, plugin.name), ...tables], errors, pageErrors };
 	} finally {
 		await server.close(context);
 		await forget({ dataDir });
 	}
 }
+
+const told = (errors: readonly string[]): string[] => [...new Set(errors)].map((text) => text.slice(0, TEXT_MAX));
 
 /** Everything of the plugin's own kinds, wherever it lives. */
 async function rowsOf(server: TestServer, plugin: string): Promise<Row[]> {
@@ -216,7 +214,7 @@ async function valuesOf(server: TestServer, { kind, workspace, thing }: Row): Pr
 	}, context);
 }
 
-async function pageErrors(server: TestServer, views: readonly View[]): Promise<string[]> {
+async function errorsOnPages(server: TestServer, views: readonly View[]): Promise<string[]> {
 	const browser = await signedIn(server, await owner(server, context));
 
 	try {
@@ -224,9 +222,11 @@ async function pageErrors(server: TestServer, views: readonly View[]): Promise<s
 			await show(browser, `http://127.0.0.1:${String(server.port)}`, view);
 		}
 
-		return (await new Parts(server).errors()).map(({ message, where }) =>
+		const found = (await new Parts(server).errors()).map(({ message, where }) =>
 			where === null ? message : `${message} (${where})`,
 		);
+
+		return told([...errorsOf(server), ...(found.length > 0 ? found : browser.errors)]);
 	} finally {
 		await browser.close();
 	}

@@ -1,5 +1,6 @@
 // Pictures of a test Pi's pages, and what a page shows now.
 import { randomUUID } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
 import { type Browser, DESKTOP, PHONE, type Viewport } from "@earendil-works/pi-roam/v1/testing";
 import type { Look, Screen, Shot } from "../src/results.ts";
 import type { Parts } from "./parts.ts";
@@ -11,10 +12,13 @@ export interface Picture {
 }
 
 const WAIT_MS = 30_000;
+/** A page sends its errors to the server a second after them, and never once it is left. */
+const REPORT_MS = 1500;
 export const WINDOW: Viewport = { ...DESKTOP, width: 1120, height: 720 };
 
 /** Opens `view` and waits until the page stands still. */
 export async function show(browser: Browser, origin: string, { path, press = [] }: View): Promise<void> {
+	const before = browser.errors.length;
 	await browser.open(`${origin}${path}`);
 
 	await appears(
@@ -30,6 +34,10 @@ export async function show(browser: Browser, origin: string, { path, press = [] 
 		await appears(browser, found, label);
 		await browser.evaluate(`${found}.click()`);
 		await still(browser);
+	}
+
+	if (browser.errors.length > before) {
+		await wait(REPORT_MS);
 	}
 }
 

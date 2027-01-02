@@ -70,7 +70,7 @@ async function answer(request: Request): Promise<unknown> {
 					throw new Error("There is no version before this one");
 				}
 
-				return tryUpdate({ old: old.folder, from: old.from, folder: request.folder, pages: true, step });
+				return tryUpdate({ old: old.folder, from: old.from, folder: request.folder, step });
 			});
 		case "agents": {
 			const plugin = await pluginAt(request.folder);
@@ -95,7 +95,7 @@ async function answer(request: Request): Promise<unknown> {
 		case "save":
 			return save(await pluginAt(request.folder));
 		case "open":
-			return openSaved(await pluginAt(request.folder), request.saved, true);
+			return openSaved(await pluginAt(request.folder), request.saved);
 		case "link": {
 			const { value: commands } = await started().server.host.registry(ServerCommands, context);
 

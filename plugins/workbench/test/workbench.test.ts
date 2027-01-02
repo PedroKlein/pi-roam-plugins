@@ -1,10 +1,12 @@
 // The bench as an agent uses it: a real session whose scripted model tries a small plugin in test Pis of its own.
 import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, epochNow } from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
-import { OneThing } from "@earendil-works/pi-roam/v1/server";
+import { OneThing, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import {
 	BROWSER_SKIP,
 	builtInPlugin,
@@ -17,6 +19,9 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import type { Runs } from "../contract.ts";
+import type { UpdateResult } from "../src/results.ts";
+import { standingOf } from "../src/standing.ts";
+import type { Words } from "../src/words.ts";
 import { type Shop, shop } from "./shop.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -163,4 +168,46 @@ describe("the agents' tools", { skip: BROWSER_SKIP }, () => {
 		assert.equal(ship?.beforeFailed, undefined);
 		assert.ok(ship?.before !== undefined && ship.after !== undefined);
 	});
+
+	it("says that a plugin's page fails with another Pi Roam, and not that its data is lost", async () => {
+		const { value: runtime } = await t.host.registry(ServerRuntime, context);
+		const cache = join(runtime.cacheDir, "workbench");
+		mkdirSync(cache, { recursive: true });
+		symlinkSync(repo.root, join(cache, "roam-9.9.9"));
+		const board = join(repo.deploys, "src", "board.tsx");
+		writeFileSync(board, readFileSync(board, "utf8").replace("held.data.deploys", "held.data.gone"));
+
+		const { result, failed } = await run("roam", { version: "9.9.9" });
+		assert.equal(failed, undefined);
+
+		assert.deepEqual(
+			result?.plugins.map(({ title, state, step }) => [title, state, step]),
+			[["Deploys", "needs", "page"]],
+		);
+	});
+});
+
+it("warns of an update that changes what was saved, and refuses one that loses it", () => {
+	const words = ((key: string) => key) as unknown as Words;
+
+	const toneOf = (found: Partial<UpdateResult>): string | undefined => {
+		const result: UpdateResult = {
+			from: { version: "0.4.0", source: "git", name: "abc" },
+			to: { version: "0.5.0" },
+			kept: [{ name: "board", saved: 2, opened: 2, same: 2 }],
+			errors: [],
+			sameVersion: [],
+			diff: [],
+			freshErrors: [],
+			ms: 1,
+			...found,
+		};
+
+		return standingOf("update", { update: { at: epochNow(), result } }, "Deploys", words)?.tone;
+	};
+
+	assert.equal(toneOf({}), "good");
+	assert.equal(toneOf({ kept: [{ name: "board", saved: 2, opened: 2, same: 1 }] }), "warn");
+	assert.equal(toneOf({ kept: [{ name: "board", saved: 2, opened: 1, same: 1 }] }), "bad");
+	assert.equal(toneOf({ sameVersion: [{ name: "rows", version: 1 }] }), "bad");
 });

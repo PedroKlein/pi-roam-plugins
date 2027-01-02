@@ -6,6 +6,7 @@ import { basename, join, relative } from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { PHONE } from "@earendil-works/pi-roam/v1/testing";
 import type { Check, CheckName, ShipResult, UpdateResult } from "../src/results.ts";
+import { isBroken } from "../src/standing.ts";
 import { greet, type Picture, show, takeLook } from "./pictures.ts";
 import { type Plugin, pluginAt, withBases } from "./plugins.ts";
 import { run } from "./run.ts";
@@ -53,9 +54,7 @@ export async function whatIsMissing({ old, folder, root, roam, mentions, step }:
 	if (old !== undefined) {
 		step("update");
 
-		checks.push(
-			updateCheck(await tryUpdate({ old: old.folder, folder, from: old.from, step: () => undefined, pages: true })),
-		);
+		checks.push(updateCheck(await tryUpdate({ old: old.folder, folder, from: old.from, step: () => undefined })));
 	}
 
 	step("tests");
@@ -112,15 +111,15 @@ async function lookOf(plugin: Plugin): Promise<{ readonly picture: Picture; read
 	}
 }
 
-const updateCheck = ({ errors, freshErrors, untried, kept }: UpdateResult): Check => {
-	const broken = [...errors, ...freshErrors];
+const updateCheck = (result: UpdateResult): Check => {
+	const { errors, freshErrors, untried, kept } = result;
 
 	if (untried !== undefined) {
 		return { name: "update", state: "untried", about: [untried] };
 	}
 
-	return broken.length > 0
-		? { name: "update", state: "missing", about: broken }
+	return isBroken(result) || freshErrors.length > 0
+		? { name: "update", state: "missing", about: [...errors, ...freshErrors] }
 		: { name: "update", state: "done", about: kept.map(({ name, opened }) => `${name} ${String(opened)}`) };
 };
 

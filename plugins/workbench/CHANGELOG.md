@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.1]
+
+- **All plugins** says "Its page reports errors" of a plugin whose page alone fails with another version of Pi Roam. It used
+  to say that the plugin works, or that its saved data doesn't open.
+- A page that fails on the data of the version before counts as a failed update. The Workbench left the page before it had
+  told its error.
+- An update that opens people's data with other values has a warning on its card and tab. Both were green.
+- **Ship** doesn't say any more that the data survives an update that loses some of it, or whose saved shape changed without
+  a new version.
+
 ## [0.1.0]
 
 - **Try it**: a test Pi with made-up people and data, pictures in light, dark, on a phone and as a Viewer, and the buttons

@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "pedroklein.workbench",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"title": "Workbench",
 	"description": "Tries the plugins you and Pi build in a test Pi of their own: pictures, a Viewer's look, the update, what agents understand, and what is missing before it ships.",
 	"requires": ["pi.sessions", "pi.transcript"]
