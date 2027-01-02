@@ -1,11 +1,6 @@
 // The page's end of the view socket (`server.ts`): connected while the pane shows, again after each close, a fresh
-// signed address per attempt. It tells the pane each frame, and sends the person's input while they drive.
-
-/** What the view tells the pane. */
-export interface LiveEvents {
-	readonly onFrame: (src: string) => void;
-	readonly onState: (state: LiveState) => void;
-}
+// signed address per attempt. It keeps the last frame for `Screen` alone to follow, as up to 15 come each second, and
+// sends the person's input while they drive.
 
 /** Whether there is a browser to see: `off` when none runs, `missing` when agent-browser isn't installed,
  * `hidden` from this Viewer. */
@@ -40,16 +35,30 @@ type Watch = () => Promise<string | null | undefined>;
 /** A session's live view (see the file's head). */
 export class LiveView {
 	readonly #watch: Watch;
-	readonly #events: LiveEvents;
+	readonly #onState: (state: LiveState) => void;
 	#socket: WebSocket | undefined;
 	#timer: ReturnType<typeof setTimeout> | undefined;
 	#stopped = true;
+	#frame: string | undefined;
+	#onFrame: (() => void) | undefined;
 	#device: Device = { width: 1280, height: 720 };
 
-	constructor(watch: Watch, events: LiveEvents) {
+	constructor(watch: Watch, onState: (state: LiveState) => void) {
 		this.#watch = watch;
-		this.#events = events;
+		this.#onState = onState;
 	}
+
+	/** The last frame, as an image's address; none while there is no browser to see. */
+	readonly frame = (): string | undefined => this.#frame;
+
+	/** Calls `onFrame` at each new frame, until the answer is called. */
+	readonly follow = (onFrame: () => void): (() => void) => {
+		this.#onFrame = onFrame;
+
+		return () => {
+			this.#onFrame = undefined;
+		};
+	};
 
 	start(): void {
 		this.#stopped = false;
@@ -134,7 +143,7 @@ export class LiveView {
 		}
 
 		if (url === null) {
-			this.#events.onState("hidden");
+			this.#tell("hidden");
 		}
 
 		if (url === undefined || url === null) {
@@ -145,10 +154,6 @@ export class LiveView {
 
 		const socket = new WebSocket(socketUrl(url));
 		this.#socket = socket;
-
-		socket.onopen = () => {
-			socket.send(JSON.stringify({ type: "config", maxFps: 15 }));
-		};
 
 		socket.onmessage = (event) => {
 			this.#heard(parsed(event.data));
@@ -162,7 +167,7 @@ export class LiveView {
 			this.#socket = undefined;
 
 			if (code === CLOSE_NOT_INSTALLED) {
-				this.#events.onState("missing");
+				this.#tell("missing");
 			} else {
 				this.#again();
 			}
@@ -175,14 +180,28 @@ export class LiveView {
 		}
 	}
 
+	#tell(state: LiveState): void {
+		if (state !== "on") {
+			this.#show(undefined);
+		}
+
+		this.#onState(state);
+	}
+
+	#show(frame: string | undefined): void {
+		this.#frame = frame;
+		this.#onFrame?.();
+	}
+
 	#heard(message: Record<string, unknown> | undefined): void {
 		switch (message?.["type"]) {
 			case "frame":
 				this.#device = sizeOf(message["metadata"]) ?? this.#device;
-				this.#events.onFrame(`data:image/jpeg;base64,${String(message["data"])}`);
+				this.#send({ type: "ack", seq: message["seq"] });
+				this.#show(`data:image/jpeg;base64,${String(message["data"])}`);
 				break;
 			case "status":
-				this.#events.onState(message["connected"] === true ? "on" : "off");
+				this.#tell(message["connected"] === true ? "on" : "off");
 				break;
 			default:
 				break;

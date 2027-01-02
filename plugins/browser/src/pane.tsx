@@ -91,30 +91,17 @@ function Live({
 	const driving = driver?.you === true;
 	const lastStep = steps.at(-1);
 	const agentBusy = useRecent(lastStep?.at, AGENT_BUSY_MS);
-	const [frame, setFrame] = useState<string>();
 	const [state, setState] = useState<LiveState>("connecting");
 
 	const [live] = useState(
 		() =>
-			new LiveView(
-				async () => {
-					try {
-						return (await plain.watch({}, BACKGROUND_CONTEXT)).url;
-					} catch {
-						return undefined;
-					}
-				},
-				{
-					onFrame: setFrame,
-					onState: (now) => {
-						setState(now);
-
-						if (now !== "on") {
-							setFrame(undefined);
-						}
-					},
-				},
-			),
+			new LiveView(async () => {
+				try {
+					return (await plain.watch({}, BACKGROUND_CONTEXT)).url;
+				} catch {
+					return undefined;
+				}
+			}, setState),
 	);
 
 	useEffect(() => {
@@ -233,7 +220,6 @@ function Live({
 			</NavRow>
 			<Screen
 				driving={driving}
-				frame={frame}
 				lastStep={driving || dialog !== null ? undefined : lastStep}
 				live={live}
 				narrow={narrow}

@@ -13,6 +13,7 @@ import {
 	useEffect,
 	useRef,
 	useState,
+	useSyncExternalStore,
 	type WheelEvent,
 } from "react";
 import type { Step } from "../contract.ts";
@@ -37,12 +38,11 @@ interface Point {
 }
 
 /**
- * The live picture `frame` of a window sized `size`, marking where the agent's `lastStep` was taken; `narrow` is a
+ * The live picture of a window sized `size`, marking where the agent's `lastStep` was taken; `narrow` is a
  * phone's form.
  */
 export function Screen({
 	live,
-	frame,
 	size,
 	driving,
 	narrow,
@@ -50,7 +50,6 @@ export function Screen({
 	children,
 }: {
 	readonly live: LiveView;
-	readonly frame: string | undefined;
 	readonly size: Size;
 	readonly driving: boolean;
 	readonly narrow: boolean;
@@ -58,6 +57,7 @@ export function Screen({
 	readonly children: ReactNode;
 }): JSX.Element {
 	const { t } = useMessages(messages);
+	const frame = useSyncExternalStore(live.follow, live.frame);
 	const view = useRef<HTMLDivElement>(null);
 	const stage = useRef<HTMLDivElement>(null);
 	const keys = useRef<HTMLTextAreaElement>(null);

@@ -11,6 +11,8 @@ import { sizeOfWidth } from "./sizes.ts";
 
 /** The view socket as the relay uses it (Chord's `WebSocketHandle`, `ws`'s socket). */
 export interface PageSocket {
+	readonly readyState: number;
+	readonly OPEN: number;
 	send(data: string): void;
 	close(code?: number, reason?: string): void;
 	on(event: "message", listener: (data: unknown) => void): void;
@@ -24,9 +26,10 @@ export const CLOSE_GONE = 4001;
 /** agent-browser isn't installed: `live-view.ts` reads this code. */
 const CLOSE_NOT_INSTALLED = 4002;
 
+// The page acknowledges each picture, so a slow connection skips pictures instead of showing old ones late.
+const STREAM = "?maxFps=15&pacing=ack";
 const VIEW_TYPES = new Set(["frame", "status"]);
-const PAGE_TYPES = new Set(["config", "ack"]);
-const INPUT_TYPES = new Set(["input_mouse", "input_keyboard", "input_touch"]);
+const INPUT_TYPES = new Set(["input_mouse", "input_keyboard"]);
 const INPUT_SETTLES_MS = 200;
 const ERROR_AFTER_MS = 300;
 const TITLE_AFTER_MS = 300;
@@ -35,11 +38,6 @@ const TITLE_AGAIN_MS = 1500;
 /** Relays browser `browser`'s stream to `page` until either closes; input passes only while `driving()`. */
 export async function relay(page: PageSocket, browser: string, driving: () => boolean): Promise<void> {
 	let port: number;
-	const left = new AbortController();
-
-	page.once("close", () => {
-		left.abort();
-	});
 
 	try {
 		port = await streamPort(browser);
@@ -49,11 +47,11 @@ export async function relay(page: PageSocket, browser: string, driving: () => bo
 		return;
 	}
 
-	if (left.signal.aborted) {
+	if (page.readyState !== page.OPEN) {
 		return;
 	}
 
-	const stream = new WebSocket(`ws://127.0.0.1:${String(port)}`);
+	const stream = new WebSocket(`ws://127.0.0.1:${String(port)}/${STREAM}`);
 	let closed = false;
 	let looking: ReturnType<typeof setTimeout> | undefined;
 	let titles: ReturnType<typeof setTimeout>[] = [];
@@ -168,17 +166,20 @@ export async function relay(page: PageSocket, browser: string, driving: () => bo
 
 	page.on("message", (data) => {
 		const text = textOf(data);
-		const type = messageOf(text)?.type;
+		const message = messageOf(text);
 
-		if (stream.readyState !== WebSocket.OPEN || type === undefined) {
+		if (stream.readyState !== WebSocket.OPEN || message === undefined) {
 			return;
 		}
 
-		if (PAGE_TYPES.has(type)) {
+		if (message.type === "ack") {
 			stream.send(text);
-		} else if (INPUT_TYPES.has(type) && driving()) {
+		} else if (INPUT_TYPES.has(message.type) && driving()) {
 			stream.send(text);
-			lookForDialog(INPUT_SETTLES_MS);
+
+			if (message["eventType"] !== "mouseMoved") {
+				lookForDialog(INPUT_SETTLES_MS);
+			}
 		}
 	});
 }
