@@ -196,7 +196,7 @@ function ParkedHere({ session }: Pick<MeanwhileProps, "session">): ReactNode {
 	const parking = useParking();
 	const acting = useAction();
 	const note = parking?.parked.find((each) => each.session === session);
-	const isWriting = !useNoted().has(session);
+	const isWriting = useNoted()[session] === undefined;
 	const row = useSessions()?.find((each) => idOfRow(each) === session);
 	const asks = useAsked().find(({ workspace }) => workspace === row?.row);
 	const stands = useStands();

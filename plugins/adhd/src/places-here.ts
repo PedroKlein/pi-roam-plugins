@@ -1,16 +1,8 @@
-import { PI_WORKSPACE, Pi, RolePlaces, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { PI_WORKSPACE, Pi, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { useHeld } from "@earendil-works/pi-roam/v1/web";
+import { useRolePlaces } from "@earendil-works/pi-roam/v1/web";
 
-const READ = ["list"] as const;
-
-const UNDER = {
-	under: PI_WORKSPACE,
-	kind: "",
-	containers: true,
-	makes: SessionWorkspace.name,
-	activity: false,
-} as const;
+const FOR_SESSIONS = { containers: true, makes: SessionWorkspace } as const;
 
 export interface PlaceHere {
 	readonly place: WorkspaceId;
@@ -19,15 +11,15 @@ export interface PlaceHere {
 
 /** Where the person may start a session, by path, and Pi itself last; `undefined` until known. */
 export function usePlaces(): readonly PlaceHere[] | undefined {
-	const hold = useHeld(RolePlaces, UNDER, READ);
+	const list = useRolePlaces(PI_WORKSPACE, FOR_SESSIONS);
 
-	if (hold.kind !== "ready") {
+	if (list.kind !== "ready") {
 		return undefined;
 	}
 
 	const isPi = ({ kind }: { readonly kind: string }) => kind === Pi.name;
 
-	return hold.held.data.list.rows
+	return list.rows
 		.filter(({ kind }) => kind !== SessionWorkspace.name)
 		.map(({ workspace, name, path, kind }) => ({
 			place: workspace,

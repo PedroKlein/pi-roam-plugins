@@ -13,7 +13,7 @@ import { ReadAt } from "@earendil-works/pi-roam/v1/sessions";
 import { type Held, useAction, useHeld, useMe, useSelection } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { markOf } from "@earendil-works/pi-roam/v1/web/sessions";
-import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import {
 	type Focus,
 	Focusing,
@@ -247,10 +247,10 @@ export function useAsked(): readonly RequestView[] {
 
 		void overlap(async (ctx) => held.plain.actionablePage({ limit: ASKED_MAX }, ctx)).then((read) => {
 			if (read.kind === "done") {
-				setRows(read.value.rows);
+				setRows(read.value.rows.toSorted((a, b) => a.raisedAt - b.raisedAt));
 			}
 		});
 	}, [held, revision, overlap]);
 
-	return useMemo(() => rows.toSorted((a, b) => a.raisedAt - b.raisedAt), [rows]);
+	return rows;
 }

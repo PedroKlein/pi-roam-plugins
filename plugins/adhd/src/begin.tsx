@@ -304,7 +304,7 @@ function Begin(props: {
 						return (
 							<ToPark
 								asks={requests.find(({ workspace }) => workspace === row.row)}
-								noted={known.get(each)}
+								noted={known[each]}
 								key={each}
 								onLeave={() => {
 									setLeft([...left, each]);

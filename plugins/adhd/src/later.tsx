@@ -15,11 +15,12 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ComposerButtonProps, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactNode, type RefCallback, useCallback, useState } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import type { Kept } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { adhdPlugin } from "../plugin.ts";
-import { GoalAbove } from "./focus-side.tsx";
+import { GoalAbove, usePlaceIn } from "./focus-side.tsx";
 import { Meanwhile } from "./meanwhile.tsx";
 import { Count, NoteMenu, Sticky, useSendNote } from "./note-acts.tsx";
 import styles from "./notes.module.css";
@@ -108,14 +109,11 @@ export function LaterStrip({ where: { session, conversation } }: ComposerButtonP
 
 function InMain(where: { readonly session: SessionId; readonly conversation: ConversationKey }): ReactNode {
 	const chat = useMainChat(where);
-	const { top, ref } = useTopOfDock();
+	const { place: top, ref } = usePlaceIn("[data-main-foot]", styles["top"], "prepend");
 	const run = useMainRun(where.session, where.conversation);
 
-	const told = useMissed(
-		where.session,
-		chat === undefined ? undefined : run?.lastActivityAt,
-		run?.run.kind === "busy",
-	);
+	const isRunning = run?.run.kind === "busy";
+	const told = useMissed(where.session, chat === undefined ? undefined : run?.lastActivityAt, isRunning);
 
 	return (
 		<>
@@ -125,8 +123,12 @@ function InMain(where: { readonly session: SessionId; readonly conversation: Con
 				? null
 				: createPortal(
 						<>
-							{told === undefined ? <Strip {...chat} /> : <Missed {...chat} told={told} />}
-							<Meanwhile isRunning={run?.run.kind === "busy"} session={where.session} />
+							{told === undefined ? (
+								<Strip {...chat} endedAt={run?.run.kind === "idle" ? run.lastActivityAt : undefined} />
+							) : (
+								<Missed here={chat.here} told={told} />
+							)}
+							<Meanwhile isRunning={isRunning} session={where.session} />
 						</>,
 						top,
 					)}
@@ -134,68 +136,53 @@ function InMain(where: { readonly session: SessionId; readonly conversation: Con
 	);
 }
 
-/** An element of our own above everything in the dock around `ref`'s element: Pi has no place for a part there. */
-function useTopOfDock(): { readonly top: Element | undefined; readonly ref: RefCallback<Element> } {
-	const [top, setTop] = useState<Element>();
+/** Takes a message kept for later into the message box, to change it. */
+function useTake({ send }: NotesHere): ReturnType<typeof useAction> & { readonly take: (note: Kept) => void } {
+	const actions = Composer.useActions();
+	const taking = useAction();
 
-	const ref = useCallback((at: Element | null) => {
-		const dock = at?.closest("[data-main-foot]");
-
-		if (dock === null || dock === undefined) {
-			return undefined;
-		}
-
-		const made = document.createElement("div");
-		made.className = styles["top"] ?? "";
-		dock.prepend(made);
-		setTop(made);
-
-		return () => {
-			made.remove();
-			setTop(undefined);
-		};
-	}, []);
-
-	return { top, ref };
+	return {
+		...taking,
+		take: ({ id, parts }) =>
+			void taking.run(async (context) => {
+				await send.remove({ id }, context);
+				actions.insert(toWritten(parts), { at: "end", startLine: true });
+				actions.focus({ at: "end" });
+			}),
+	};
 }
 
 /** Where was I? in place of the notes, with the first message for later one press away. */
-function Missed({ here, told }: MainChat & { readonly told: Told }): ReactNode {
-	const actions = Composer.useActions();
-	const taking = useAction();
+function Missed({ here, told }: { readonly here: NotesHere; readonly told: Told }): ReactNode {
+	const { take } = useTake(here);
 	const [next] = here.later;
 
 	return (
 		<WhereWasI
 			next={
-				next === undefined
-					? undefined
-					: {
-							text: textOf(next.parts),
-							take: () =>
-								void taking.run(async (context) => {
-									await here.send.remove({ id: next.id }, context);
-									actions.insert(toWritten(next.parts), { at: "end", startLine: true });
-									actions.focus({ at: "end" });
-								}),
-						}
+				next && {
+					text: textOf(next.parts),
+					take: () => {
+						take(next);
+					},
+				}
 			}
 			told={told}
 		/>
 	);
 }
 
-function Strip({ session, conversation, here }: MainChat): ReactNode {
+/** `endedAt` is when the main chat's last run ended by itself: none while one runs and after one that stopped or failed. */
+function Strip(props: MainChat & { readonly endedAt: number | undefined }): ReactNode {
+	const { session, conversation, here, endedAt } = props;
 	const { t } = useMessages(messages);
 	const side = useSessionSide();
-	const actions = Composer.useActions();
 	const [minimized, setMinimized] = usePageSlot(Minimized, session);
 	const [putOff, setPutOff] = usePageSlot(PutOff, session);
 	const sending = useSendNote(session, conversation, here);
-	const editing = useAction();
+	const editing = useTake(here);
 	const { later, mine } = here;
 	const [next] = later;
-	const endedAt = useEndOfRun(session, conversation);
 	const isUp = next !== undefined && endedAt !== undefined && next.keptAt < endedAt && putOff < endedAt;
 	const count = later.length + mine.length;
 
@@ -287,13 +274,9 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 									<Button
 										density="compact"
 										hierarchy="tertiary"
-										onClick={() =>
-											void editing.run(async (context) => {
-												await here.send.remove({ id: note.id }, context);
-												actions.insert(toWritten(note.parts), { at: "end", startLine: true });
-												actions.focus({ at: "end" });
-											})
-										}
+										onClick={() => {
+											editing.take(note);
+										}}
 										pending={editing.pending}
 									>
 										{t("edit")}
@@ -308,13 +291,6 @@ function Strip({ session, conversation, here }: MainChat): ReactNode {
 			</div>
 		</section>
 	);
-}
-
-/** When the main chat's last run ended by itself; `undefined` while one runs and after one that stopped or failed. */
-function useEndOfRun(session: SessionId, conversation: ConversationKey): number | undefined {
-	const own = useMainRun(session, conversation);
-
-	return own?.run.kind === "idle" ? own.lastActivityAt : undefined;
 }
 
 function useMainRun(session: SessionId, conversation: ConversationKey) {

@@ -1,15 +1,6 @@
 // Hands something from one part of a session's page to another, and keeps it until the part that takes it is shown.
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 
-/** What waits for one kind of part, by session. */
-export interface Mailbox<T> {
-	readonly give: (session: SessionId, item: T) => void;
-	/** Takes what waits and what comes from now on; answers the stop. */
-	readonly take: (session: SessionId, taker: (item: T) => void) => () => void;
-	readonly isTaken: (session: SessionId) => boolean;
-	readonly subscribe: (changed: () => void) => () => void;
-}
-
 /** Text for the main chat's message box. */
 export const toChat = mailbox<{ readonly id: string; readonly markdown: string }>();
 
@@ -19,7 +10,8 @@ export const toDraft = mailbox<string>();
 /** What the side chat's message box starts with: a passage to ask about, or nothing but the focus. */
 export const toSide = mailbox<{ readonly passage?: string }>();
 
-function mailbox<T>(): Mailbox<T> {
+/** What waits for one kind of part, by session. */
+function mailbox<T>() {
 	const waiting = new Map<SessionId, T>();
 	const takers = new Map<SessionId, (item: T) => void>();
 	const listeners = new Set<() => void>();
@@ -31,7 +23,7 @@ function mailbox<T>(): Mailbox<T> {
 	};
 
 	return {
-		give: (session, item) => {
+		give: (session: SessionId, item: T) => {
 			const taker = takers.get(session);
 
 			if (taker === undefined) {
@@ -40,7 +32,8 @@ function mailbox<T>(): Mailbox<T> {
 				taker(item);
 			}
 		},
-		take: (session, taker) => {
+		/** Takes what waits and what comes from now on; answers the stop. */
+		take: (session: SessionId, taker: (item: T) => void) => {
 			takers.set(session, taker);
 			const item = waiting.get(session);
 			waiting.delete(session);
@@ -58,8 +51,8 @@ function mailbox<T>(): Mailbox<T> {
 				}
 			};
 		},
-		isTaken: (session) => takers.has(session),
-		subscribe: (listener) => {
+		isTaken: (session: SessionId) => takers.has(session),
+		subscribe: (listener: () => void) => {
 			listeners.add(listener);
 
 			return () => {

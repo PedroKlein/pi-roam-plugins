@@ -60,8 +60,8 @@ export function FocusOver(): ReactNode {
 	);
 }
 
-/** An element of our own at the end of the nearest `around` of `ref`'s element, or at its start. */
-function usePlaceIn(
+/** An element of our own at the end of the nearest `around` of `ref`'s element, or at its start, where Pi has no place for a part. */
+export function usePlaceIn(
 	around: string,
 	className: string | undefined,
 	where: "append" | "prepend" = "append",
@@ -158,13 +158,12 @@ function OneInFocus(props: { readonly row: SelectionRow; readonly asks: RequestV
 	const stands = useStands();
 	const session = idOfRow(row);
 	const isShown = useShown() === session;
-	const needsYou = asks !== undefined || row.attention === "needs-you";
-	const isWorking = !needsYou && row.attention === "working";
+	const isWorking = asks === undefined && row.attention === "working";
 
 	return (
 		<button
 			aria-current={isShown ? "page" : undefined}
-			data-in-focus={needsYou ? "needs-you" : ""}
+			data-in-focus={asks === undefined ? "" : "needs-you"}
 			onClick={() => {
 				links.open({ kind: "workspace", workspace: session });
 			}}

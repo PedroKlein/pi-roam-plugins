@@ -24,10 +24,7 @@ export function RestPage({ close }: ModalRouteProps): ReactNode {
 	const requests = useAsked();
 	const inFocus = rows?.filter((row) => here?.focus.sessions.includes(idOfRow(row)) === true);
 
-	const asks = inFocus?.some(
-		(row) => row.attention === "needs-you" || requests.some(({ workspace }) => workspace === row.row),
-	);
-
+	const asks = inFocus?.some((row) => requests.some(({ workspace }) => workspace === row.row));
 	const working = inFocus?.find((row) => row.attention === "working");
 	const unasked = working === undefined ? "done" : "works";
 	const state = asks === true ? "asks" : unasked;

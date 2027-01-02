@@ -12,7 +12,7 @@ import styles from "./focus.module.css";
 import { type FocusHere, hasNothing, useTimeLeft } from "./focus-here.ts";
 import paper from "./notes.module.css";
 import { textOf } from "./parts.ts";
-import { type Noted, useNoted, writeAgain } from "./standings.ts";
+import { type Noted, useNoted, useWriteAgain } from "./standings.ts";
 
 /** A page over everything else, closed by Escape. */
 export function FullPage(props: {
@@ -67,7 +67,7 @@ export function useStands(): (row: SelectionRow | undefined, asks: RequestView |
 	const { t } = useMessages(messages);
 
 	return (row, asks) => {
-		if (asks !== undefined || row?.attention === "needs-you") {
+		if (asks !== undefined) {
 			return t("piNeedsYou");
 		}
 
@@ -97,7 +97,7 @@ export function isApproval({ type }: RequestView): boolean {
 	return type !== Question.name && type.includes("appro");
 }
 
-export interface NoteProps {
+interface NoteProps {
 	readonly session: SessionId;
 	readonly name: string;
 	readonly standing: Standing | null;
@@ -111,7 +111,7 @@ export interface NoteProps {
 export function NotePaper({ children, ...note }: NoteProps & { readonly children?: ReactNode }): ReactNode {
 	const { t } = useMessages(messages);
 	const { session, name, standing, stands, words } = note;
-	const noted = useNoted().get(session);
+	const noted = useNoted()[session];
 
 	return (
 		<article className={`${paper["paper"] ?? ""} ${styles["note"] ?? ""}`} data-parked-note="">
@@ -145,6 +145,7 @@ export function NotePaper({ children, ...note }: NoteProps & { readonly children
 /** Says why no note tells of `session`, and tries once more. */
 export function NoNote({ session, noted }: { readonly session: SessionId; readonly noted: Noted }): ReactNode {
 	const { t } = useMessages(messages);
+	const writeAgain = useWriteAgain();
 
 	return (
 		<small className={styles["noNote"]} data-no-note="">

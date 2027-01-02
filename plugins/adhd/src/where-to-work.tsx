@@ -99,7 +99,7 @@ export function Where(props: {
 						<Tick {...tick(id)}>
 							<span>
 								{row.name}
-								<small>{noted.get(id)?.standing?.wanted}</small>
+								<small>{noted[id]?.standing?.wanted}</small>
 							</span>
 						</Tick>
 					</div>

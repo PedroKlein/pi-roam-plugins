@@ -33,7 +33,6 @@ import { useNotesHere } from "./notes-here.ts";
 import type { Spot } from "./pane-spot.ts";
 import styles from "./side.module.css";
 
-const NOTHING = [] as const;
 const MODEL = ["model"] as const;
 const VIEW = ["view"] as const;
 const SLOTS = ["attach", "suggestions"] as const;
@@ -299,10 +298,9 @@ function Working(props: {
 	readonly onStop: (stop: (() => (context: Context) => Promise<unknown>) | undefined) => void;
 }): null {
 	const { session, conversation, onStop } = props;
-	const access = useHeld(AgentConversation, { session, conversation }, NOTHING);
-	const abort = access.kind === "ready" ? access.held.can.stop?.abort : undefined;
-	const feed = useHeld(AgentConversation, { session, conversation }, VIEW);
-	const view = feed.kind === "ready" ? (feed.held.data.view as WithLive | null) : null;
+	const chat = useHeld(AgentConversation, { session, conversation }, VIEW);
+	const abort = chat.kind === "ready" ? chat.held.can.stop?.abort : undefined;
+	const view = chat.kind === "ready" ? (chat.held.data.view as WithLive | null) : null;
 	const busy = view?.docs?.["pi.live"]?.run !== undefined;
 
 	useEffect(() => {

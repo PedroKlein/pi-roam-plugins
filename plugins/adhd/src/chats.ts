@@ -39,7 +39,7 @@ import { adhdPlugin } from "../plugin.ts";
 import { digest, doingNow } from "./digest.ts";
 import { conversationOf, mainChat } from "./main-chat.ts";
 import { Hidden, READING } from "./reading.ts";
-import { writeFrom } from "./writing.ts";
+import { type Wanted, writeFrom } from "./writing.ts";
 
 const NEWS_STEPS = 400;
 const QUESTION_MAX = 200;
@@ -52,6 +52,12 @@ const INSTRUCTIONS =
 	"or why, say what the main chat shows, and say so when it doesn't show it.";
 
 type Kept = SideChat & { readonly person: PersonId; knows: EntryId | null };
+
+interface Own {
+	readonly open: OpenHarness;
+	readonly chat: Kept;
+	readonly side: Conversation;
+}
 
 const Chats = defineDoc<{ chats: Kept[] }>({
 	kind: adhdPlugin.id("chats"),
@@ -119,7 +125,7 @@ export function serveSideChats(host: FacetHost<PiRoamPrincipal>): void {
 			const { opened, known, mainOf } = mainChat(self);
 
 			/** The caller's own side chat `conversation`, with its harness. */
-			const own = async (conversation: ConversationKey, ctx: Context) => {
+			const own = async (conversation: ConversationKey, ctx: Context): Promise<Own> => {
 				const open = await opened(ctx);
 				const kept = await open.durable.snapshot(Chats, ctx);
 				const chat = kept?.chats.find((each) => each.conversation === conversation && each.person === person);
@@ -193,16 +199,9 @@ export function serveSideChats(host: FacetHost<PiRoamPrincipal>): void {
 				}, ctx);
 			};
 
-			/** Tells side chat `conversation` what the main chat did since it last heard. */
-			const tell = async (conversation: ConversationKey, ctx: Context): Promise<void> => {
-				const { open, chat, side } = await own(conversation, ctx);
-
-				if (chat.startWith === "nothing") {
-					return;
-				}
-
-				const main = await mainOf(open, ctx);
-				const news = await newsOf(open, main, chat.knows, ctx);
+			/** Tells a side chat what the main chat did since it last heard. */
+			const tell = async ({ open, chat, side }: Own, ctx: Context): Promise<void> => {
+				const news = await newsOf(open, await mainOf(open, ctx), chat.knows, ctx);
 
 				if (news === undefined) {
 					return;
@@ -221,16 +220,15 @@ export function serveSideChats(host: FacetHost<PiRoamPrincipal>): void {
 						},
 					});
 
-					const kept = (await tx.doc(Chats)).chats.find((each) => each.conversation === conversation);
+					const kept = (await tx.doc(Chats)).chats.find((each) => each.conversation === chat.conversation);
 					if (kept !== undefined) {
 						kept.knows = news.upTo;
 					}
 				}, ctx);
 			};
 
-			/** Gives side chat `conversation` the main chat's model: Pi has only the models its own conversations chose. */
-			const sameModel = async (conversation: ConversationKey, ctx: Context): Promise<void> => {
-				const { side } = await own(conversation, ctx);
+			/** Gives a side chat the main chat's model: Pi has only the models its own conversations chose. */
+			const sameModel = async ({ side }: Own, ctx: Context): Promise<void> => {
 				const { main, model, conversations } = await known(ctx);
 				const chosen = conversations.get(main)?.model ?? model;
 
@@ -248,6 +246,13 @@ export function serveSideChats(host: FacetHost<PiRoamPrincipal>): void {
 				if (!isDeepStrictEqual(wanted, { model: now.model, thinkingLevel: now.thinkingLevel })) {
 					await side.configure(wanted, ctx);
 				}
+			};
+
+			const write = async (conversation: ConversationKey, wanted: Wanted, ctx: Context) => {
+				const mine = await own(conversation, ctx);
+				await sameModel(mine, ctx);
+
+				return writeFrom(mine.open, mine.side, wanted, ctx);
 			};
 
 			return {
@@ -289,9 +294,14 @@ export function serveSideChats(host: FacetHost<PiRoamPrincipal>): void {
 							ctx,
 						);
 
-						await sameModel(asked, ctx);
-						await tell(asked, ctx);
-						await submit(await opened(ctx), asked, parts, { whenBusy, requestId }, ctx);
+						const mine = await own(asked, ctx);
+						await sameModel(mine, ctx);
+
+						if (mine.chat.startWith === "chat") {
+							await tell(mine, ctx);
+						}
+
+						await submit(mine.open, asked, parts, { whenBusy, requestId }, ctx);
 					} catch (error) {
 						if (!("conversation" in to)) {
 							await drop(await opened(ctx), asked, ctx);
@@ -317,18 +327,8 @@ export function serveSideChats(host: FacetHost<PiRoamPrincipal>): void {
 
 					return null;
 				},
-				brief: async ({ conversation, answer }, ctx) => {
-					await sameModel(conversation, ctx);
-					const { open, side } = await own(conversation, ctx);
-
-					return writeFrom(open, side, { kind: "brief", answer }, ctx);
-				},
-				summary: async ({ conversation }, ctx) => {
-					await sameModel(conversation, ctx);
-					const { open, side } = await own(conversation, ctx);
-
-					return writeFrom(open, side, { kind: "summary" }, ctx);
-				},
+				brief: async ({ conversation, answer }, ctx) => write(conversation, { kind: "brief", answer }, ctx),
+				summary: async ({ conversation }, ctx) => write(conversation, { kind: "summary" }, ctx),
 			};
 		},
 		{ admit: admitBySessionAccess(SideChats) },

@@ -1,7 +1,7 @@
 // The sheet that starts a session beside this one from a first message, which the person can change before it goes.
 import { Button, Stack, TextArea } from "@earendil-works/elanor-react";
-import { type Context, PI_WORKSPACE, type SessionId, sessionOf, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
-import { AgentConversation, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { type Context, PI_WORKSPACE, type SessionId, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
+import { AgentConversation, ROOT_MAIN } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	ErrorLine,
 	SheetFrame,
@@ -14,10 +14,10 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import type { Written } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { useNewSession } from "./new-session.ts";
 import styles from "./side.module.css";
 
 const INFO = ["info"] as const;
-const NOTHING = [] as const;
 
 /** Starts a session in the place of `session`, or on top of everything without one. Its first message is `first`: a text, or what writes one. */
 export function StartSession(props: {
@@ -36,10 +36,8 @@ export function StartSession(props: {
 	const host = useHost();
 	const links = useLinks();
 	const own = useWorkspace(session, INFO);
-	const inPlace = own.kind === "ready" ? own.held.data.info.parent : undefined;
-	const parent = session === undefined ? PI_WORKSPACE : inPlace;
-	const place = useWorkspace(parent ?? undefined, NOTHING);
-	const make = place.kind === "ready" ? place.held.can.make : undefined;
+	const inPlace = own.kind === "ready" ? (own.held.data.info.parent ?? undefined) : undefined;
+	const make = useNewSession(session === undefined ? PI_WORKSPACE : inPlace);
 
 	useEffect(() => {
 		if (typeof first === "string") {
@@ -59,22 +57,16 @@ export function StartSession(props: {
 		});
 	}, [write, first]);
 
-	const start = async () => {
+	const start = async (text: string) => {
 		const made = await starting.run(async (context) => {
-			if (make === undefined || brief === undefined) {
-				throw new Error(t("cantStart"));
-			}
-
-			const input = { nameFromFirstMessage: true };
-			const args = { kind: SessionWorkspace.name, name: t("sessionName"), input };
-			const { workspace } = await make.makeWorkspace(args, context);
+			const fresh = await make(context);
 
 			await host.root(async (ctx) => {
-				const chat = await ctx.get(AgentConversation, { session: sessionOf(workspace), conversation: ROOT_MAIN });
-				await withTicks(chat, "send")?.submit({ parts: [brief], whenBusy: "steer", requestId: uuidv7() }, ctx);
+				const chat = await ctx.get(AgentConversation, { session: fresh, conversation: ROOT_MAIN });
+				await withTicks(chat, "send")?.submit({ parts: [text], whenBusy: "steer", requestId: uuidv7() }, ctx);
 			}, context);
 
-			return workspace;
+			return fresh;
 		});
 
 		if (made.kind === "done") {
@@ -104,9 +96,9 @@ export function StartSession(props: {
 					</Button>
 					<Button
 						data-side-go=""
-						disabled={(brief ?? "").trim() === ""}
+						disabled={brief === undefined || brief.trim() === ""}
 						hierarchy="primary"
-						onClick={() => void start()}
+						onClick={() => void start(brief ?? "")}
 						pending={starting.pending}
 					>
 						{t("start")}

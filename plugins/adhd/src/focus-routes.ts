@@ -19,7 +19,7 @@ export interface StartWith {
 }
 
 /** What to pick up: a session first, and the goal that was just reached. */
-export interface PickUpWith {
+interface PickUpWith {
 	readonly session?: SessionId;
 	readonly reached?: string;
 }

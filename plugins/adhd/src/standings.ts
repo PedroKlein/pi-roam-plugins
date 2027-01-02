@@ -1,32 +1,35 @@
 // The notes about sessions, written by the model of each: few at a time, and once for every answer or question.
 import { type EpochMs, epochOf, type RequestView, type SelectionRow, type SessionId } from "@earendil-works/pi-roam/v1";
-import { useAction, useHost } from "@earendil-works/pi-roam/v1/web";
+import { plugin, slotOf, useAction, useHost, usePageSlot } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { Parked, Standing } from "../contract.ts";
+import { adhdPlugin } from "../plugin.ts";
 import { askHelper } from "./ask-helper.ts";
 import { idOfRow, momentOf, useAsked, useParking, useSessions, useSessionsBackTo } from "./focus-here.ts";
 
 const AT_ONCE = 3;
 
 /** What is known of a session at one moment; `standing` is `null` where no model could tell. */
-export interface Noted {
-	readonly upTo: EpochMs;
-	readonly standing: Standing | null;
+export type Noted = Readonly<{
+	upTo: EpochMs;
+	standing: Standing | null;
 	/** Whether the session answered at all. */
-	readonly isReached: boolean;
-}
+	isReached: boolean;
+}>;
 
 type Host = ReturnType<typeof useHost>;
 
-let noted: ReadonlyMap<SessionId, Noted> = new Map();
+const AllNoted = plugin(adhdPlugin.name).pageSlot<Readonly<Record<SessionId, Noted | undefined>>>("noted", {
+	initial: {},
+});
+
 const asked = new Map<SessionId, number>();
 const waiting: (() => Promise<void>)[] = [];
-const listeners = new Set<() => void>();
 let running = 0;
 
 /** What this page has had written about sessions. */
-export function useNoted(): ReadonlyMap<SessionId, Noted> {
-	return useSyncExternalStore(subscribe, read, read);
+export function useNoted(): Readonly<Record<SessionId, Noted | undefined>> {
+	return usePageSlot(AllNoted)[0];
 }
 
 /** Has a note written about each of `rows`, unless one tells of its last answer or question (`requests`) already. */
@@ -67,7 +70,7 @@ export function KeepNotes({ fresh = false }: { readonly fresh?: boolean }): null
 
 	useEffect(() => {
 		for (const { session, standing, upTo } of parked) {
-			const found = known.get(session);
+			const found = known[session];
 
 			if (
 				send !== undefined &&
@@ -120,31 +123,15 @@ async function write(host: Host, session: SessionId, upTo: number): Promise<void
 		() => ({ standing: null, isReached: false }),
 	);
 
-	setNoted(new Map(noted).set(session, { upTo: epochOf(upTo), ...found }));
+	slotOf(host, AllNoted).set((all) => ({ ...all, [session]: { upTo: epochOf(upTo), ...found } }));
 }
 
 /** Has a note written again that could not be. */
-export function writeAgain(session: SessionId): void {
-	asked.delete(session);
-	setNoted(new Map([...noted].filter(([each]) => each !== session)));
-}
+export function useWriteAgain(): (session: SessionId) => void {
+	const [, setNoted] = usePageSlot(AllNoted);
 
-function setNoted(all: ReadonlyMap<SessionId, Noted>): void {
-	noted = all;
-
-	for (const listener of listeners) {
-		listener();
-	}
-}
-
-function read(): ReadonlyMap<SessionId, Noted> {
-	return noted;
-}
-
-function subscribe(changed: () => void): () => void {
-	listeners.add(changed);
-
-	return () => {
-		listeners.delete(changed);
+	return (session) => {
+		asked.delete(session);
+		setNoted((all) => ({ ...all, [session]: undefined }));
 	};
 }
