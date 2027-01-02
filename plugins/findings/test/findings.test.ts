@@ -98,6 +98,10 @@ afterEach(async () => {
 
 describe("a review", () => {
 	it("tells the agent about the repo, and people what it found", async () => {
+		await run(start());
+		await run(report([]));
+		assert.deepEqual([(await seen()).review.told, (await seen()).review.findings], [true, []]);
+
 		const started = await run(start());
 		assert.equal(started["repo"], "github.com/Acme/shop");
 		assert.deepEqual(started["left"], []);
@@ -109,38 +113,31 @@ describe("a review", () => {
 		assert.deepEqual(idsOf(review.findings), ["moved-link", "folder-gone"]);
 	});
 
-	it("lets only people choose, and the agent fix only what they chose", async () => {
+	it("lets only people choose the fix or say why not, and the agent fix only what they chose", async () => {
 		await run(start());
 		await run(report([LINK, FOLDER]));
 		assert.match(await refused(call("fixed", { id: "moved-link", added: 15, removed: 3 })), /Nobody chose to fix/);
 
-		assert.deepEqual(idsOf(await decide(async (can, ctx) => can.settle({}, ctx))), ["moved-link"]);
-		assert.match(await refused(call("fixed", { id: "folder-gone", added: 15, removed: 3 })), /Nobody chose to fix/);
-
-		assert.match(
-			await promptAfter(),
-			/- moved-link: A moved link goes unnoticed \(settings\.ts:2\)\. Fix: Look at the file once a second, about 20 lines\./,
-		);
-
-		assert.equal((await run(call("fixed", { id: "moved-link", added: 67, removed: 3 })))["said"], 20);
-		assert.doesNotMatch(await promptAfter(), /moved-link/);
-		assert.equal((await seen()).memory.fixed, 1);
-	});
-
-	it("takes the fix and the reason a person gives", async () => {
-		await run(start());
-		await run(report([LINK, FOLDER]));
-
-		await decide(async (can, ctx) => {
+		const chosen = await decide(async (can, ctx) => {
 			await can.choose({ id: "moved-link", choice: { fix: 1 } }, ctx);
 			await can.choose({ id: "folder-gone", choice: { why: "I never move it" } }, ctx);
 
 			return can.settle({}, ctx);
 		});
 
-		assert.match(await promptAfter(), /Watch every folder on the way, about 140 lines/);
+		assert.deepEqual(idsOf(chosen), ["moved-link"]);
 		const [left] = (await seen()).memory.left;
 		assert.deepEqual([left?.id, left?.why, left?.said], ["folder-gone", "I never move it", true]);
+		assert.match(await refused(call("fixed", { id: "folder-gone", added: 15, removed: 3 })), /Nobody chose to fix/);
+
+		assert.match(
+			await promptAfter(),
+			/- moved-link: A moved link goes unnoticed \(settings\.ts:2\)\. Fix: Watch every folder on the way, about 140 lines\./,
+		);
+
+		assert.equal((await run(call("fixed", { id: "moved-link", added: 67, removed: 3 })))["said"], 140);
+		assert.doesNotMatch(await promptAfter(), /moved-link/);
+		assert.equal((await seen()).memory.fixed, 1);
 	});
 
 	it("waits for a person where security is at stake, unless they turned that off", async () => {
@@ -151,12 +148,6 @@ describe("a review", () => {
 		await decide(async (can, ctx) => can.rule({ rule: "ask", on: false }, ctx));
 		assert.deepEqual(await settle(), []);
 		assert.equal((await seen()).review.done, true);
-	});
-
-	it("ends when nothing was found", async () => {
-		await run(start());
-		await run(report([]));
-		assert.deepEqual([(await seen()).review.told, (await seen()).review.findings], [true, []]);
 	});
 
 	it("looks a second time only once people chose, and keeps the rounds apart", async () => {
@@ -183,7 +174,7 @@ describe("a review", () => {
 });
 
 describe("what was left in a repo", () => {
-	it("is told to the next review, and left again", async () => {
+	it("is told to the next review and left again, until a person brings it back", async () => {
 		await leaveFolder();
 		const { left } = (await run(start())) as { left: unknown };
 
@@ -194,6 +185,15 @@ describe("what was left in a repo", () => {
 		const { leave: _leave, ...again } = FOLDER;
 		await run(report([again]));
 		assert.deepEqual(await decide(async (can, ctx) => can.settle({}, ctx)), []);
+
+		await decide(async (can, ctx) => {
+			await can.bringBack({ id: "folder-gone" }, ctx);
+
+			return can.who({ text: "Me, on two Macs" }, ctx);
+		});
+
+		const started = await run(start());
+		assert.deepEqual([started["left"], started["usedBy"]], [[], "Me, on two Macs"]);
 	});
 
 	it("may come up again once its file changed", async () => {
@@ -236,19 +236,6 @@ describe("what was left in a repo", () => {
 		assert.deepEqual(await changed(), [false]);
 		writeFileSync(join(folder, "settings.ts"), "two\n");
 		assert.deepEqual(await changed(), [true]);
-	});
-
-	it("goes when a person brings it back, and says who uses the repo", async () => {
-		await leaveFolder();
-
-		await decide(async (can, ctx) => {
-			await can.bringBack({ id: "folder-gone" }, ctx);
-
-			return can.who({ text: "Me, on two Macs" }, ctx);
-		});
-
-		const started = await run(start());
-		assert.deepEqual([started["left"], started["usedBy"]], [[], "Me, on two Macs"]);
 	});
 });
 

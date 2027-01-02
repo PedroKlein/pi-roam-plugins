@@ -46,6 +46,8 @@ const FOUND = [
 	},
 ];
 
+const BOX = '[contenteditable="true"]';
+
 const REVIEW = script(call("start", { title: "Last commit" }), call("report", { findings: FOUND }));
 
 let page: OpenedPage | undefined;
@@ -133,7 +135,7 @@ it("goes from the card to the fixes, a second look and the end", { skip: BROWSER
 	assert.deepEqual(server.errors, []);
 });
 
-it("asks about one finding, and shows cuts as what can go", { skip: BROWSER_SKIP }, async () => {
+it("finds what can go from a command, and asks about one of the cuts", { skip: BROWSER_SKIP }, async () => {
 	const cuts = [{ id: "options", title: "Options nobody sets", breaks: "Always the defaults", fixes: [fix(-12)] }];
 
 	const { browser, server } = await sessionSaying([
@@ -143,7 +145,11 @@ it("asks about one finding, and shows cuts as what can go", { skip: BROWSER_SKIP
 		"It is gone.",
 	]);
 
-	await say(browser, "Find what can go", "One can go.");
+	await browser.type(BOX, "/simpl");
+	await reads(browser, "[role=option]", "Find code that can go");
+	await browser.evaluate(`document.querySelector("[role=option]").click()`);
+	await reads(browser, BOX, "Find code that can go in");
+	await say(browser, "src/prices", "One can go.");
 	await press(browser, "[data-findings-open]");
 	await reads(browser, "[data-findings]", "About 12 lines less");
 	await press(browser, '[data-findings-row="options"] button');
@@ -156,15 +162,6 @@ it("asks about one finding, and shows cuts as what can go", { skip: BROWSER_SKIP
 	await reads(browser, "body", "Remove what I chose");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
-});
-
-it("writes a ready-made request in the message box", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying([]);
-	await browser.type('[contenteditable="true"]', "/simpl");
-	await reads(browser, "[role=option]", "Find code that can go");
-	await browser.evaluate(`document.querySelector("[role=option]").click()`);
-	await reads(browser, '[contenteditable="true"]', "Find code that can go in");
-	assert.deepEqual(browser.errors, []);
 });
 
 function fix(lines: number): object {
@@ -211,7 +208,7 @@ async function sessionSaying(answers: readonly string[]): Promise<OpenedPage> {
 type Browser = OpenedPage["browser"];
 
 async function say(browser: Browser, text: string, answer: string): Promise<void> {
-	await browser.type('[contenteditable="true"]', text);
+	await browser.type(BOX, text);
 	await browser.click('button[aria-label="Send"]');
 	await reads(browser, "body", answer);
 }
