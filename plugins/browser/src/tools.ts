@@ -47,17 +47,20 @@ export interface BrowserSource {
 
 type ToolApi = Pick<Parameters<CodeModeTool["execute"]>[1], "env" | "conversationId">;
 
-/** The description of the tools' namespace. */
+/** What the tools are, in every prompt: Pi Roam cuts it at about 100 characters where many plugins bring tools. */
 export const TOOLS_DESCRIPTION =
-	"Browser: a headless browser of your own (agent-browser; each subagent has another), kept between calls: open a page, snapshot it " +
-	"for refs (@e1…), click and fill by ref or CSS selector, read its text, take screenshots. People watch it live in " +
-	"the session's Browser pane; while one of them has taken control, each call waits until they hand it back (the " +
-	"page may have changed then: snapshot again). An answer's `warning` says what else happened: a dialog blocks the " +
-	"page until you answer it with `dialog`, or another tab is now the active one.";
+	"Your own web browser: open pages, click, fill, read, take screenshots. People watch it and can take over.";
+
+/** How to use them, told with their list. */
+export const TOOLS_INSTRUCTIONS =
+	"Snapshot a page for refs; a `target` is one of them (`@e1`) or a CSS selector. The browser stays open between calls; " +
+	"each subagent has its own. While a person has taken control, calls wait until they hand it back: snapshot again " +
+	"then. A `warning` in an answer: a dialog blocks the page until you answer it with `dialog`, or another tab is now " +
+	"the active one.";
 
 const LABEL_MAX = 80;
 const REQUESTS_MAX = 100;
-const Target = described(str({ min: 1, max: 1000 }), "A ref from snapshot (`@e3`) or a CSS selector.");
+const Target = str({ min: 1, max: 1000 });
 const Warning = opt(str());
 const ImageBlock = obj({ type: lit("image"), data: str(), mimeType: str({ max: 100 }) });
 
@@ -99,8 +102,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 	return [
 		defineTool({
 			name: name("open"),
-			description:
-				"Opens `url` in the session's browser (starting it when needed). Answers `{ title, url, warning? }`.",
+			description: "Opens `url`, starting the browser when needed.",
 			parameters: obj({ url: str({ min: 1, max: 8000 }) }),
 			structuredOutputSchema: obj({ title: str(), url: str(), warning: Warning }),
 			execute: async ({ url }, api, context) => {
@@ -128,9 +130,8 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		defineTool({
 			name: name("snapshot"),
 			description:
-				"The page's accessibility tree with a ref (`@e1`) per element, to click or fill by. `all` includes every " +
-				"element, not only interactive ones; `selector` scopes it to a CSS selector. Answers `{ snapshot }`. Take a " +
-				"new one after the page changes.",
+				"The page's accessibility tree with a ref per element. Take a new one after the page changes. `all` includes " +
+				"every element, not only interactive ones; `selector` scopes it to a CSS selector.",
 			parameters: obj({ all: opt(bool()), selector: opt(str({ min: 1, max: 1000 })) }),
 			structuredOutputSchema: obj({ snapshot: str() }),
 			replay: "safe",
@@ -150,7 +151,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: name("click"),
-			description: "Clicks `target`. Answers `{ warning? }`.",
+			description: "Clicks `target`.",
 			parameters: obj({ target: Target }),
 			structuredOutputSchema: obj({ warning: Warning }),
 			execute: async ({ target }, api, context) => {
@@ -163,7 +164,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: name("fill"),
-			description: "Clears `target` (an input) and types `text` into it. Answers `{ warning? }`.",
+			description: "Clears `target` (an input) and types `text` into it.",
 			parameters: obj({ target: Target, text: str({ max: 100_000 }) }),
 			structuredOutputSchema: obj({ warning: Warning }),
 			execute: async ({ target, text: value }, api, context) => {
@@ -176,8 +177,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: name("press"),
-			description:
-				"Presses `key` on the focused element: `Enter`, `Tab`, `Escape`, `Control+a`. Answers `{ warning? }`.",
+			description: "Presses `key` on the focused element: `Enter`, `Tab`, `Escape`, `Control+a`.",
 			parameters: obj({ key: str({ min: 1, max: 100 }) }),
 			structuredOutputSchema: obj({ warning: Warning }),
 			execute: async ({ key }, api, context) => {
@@ -189,8 +189,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: name("wait"),
-			description:
-				"Waits until `text` shows on the page, `target` is there, or `ms` milliseconds passed (give one). Answers `{}`.",
+			description: "Waits for `text` on the page, for `target`, or for `ms` milliseconds (give one).",
 			parameters: obj({
 				text: opt(str({ min: 1, max: 1000 })),
 				target: opt(Target),
@@ -205,7 +204,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: name("read"),
-			description: "The page's text as Markdown. Answers `{ content, url }`.",
+			description: "The page's text as Markdown.",
 			parameters: obj({}),
 			structuredOutputSchema: obj({ content: str(), url: str() }),
 			replay: "safe",
@@ -218,8 +217,8 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		defineTool({
 			name: name("screenshot"),
 			description:
-				"Takes a screenshot of the viewport (`full`: the whole page), written to the session's uploads folder. " +
-				"Answers `{ path, image }`: show it with `image(result.image)` and never print its `data`.",
+				"Takes a screenshot: see it with `image(result.image)`, never print its `data`. It is of the viewport " +
+				"(`full`: the whole page), and `path` is its file in the session's uploads folder.",
 			parameters: obj({ full: opt(bool()) }),
 			structuredOutputSchema: obj({ path: str(), image: ImageBlock }),
 			execute: async ({ full }, api, context) => {
@@ -236,9 +235,8 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		defineTool({
 			name: name("tab"),
 			description:
-				"The browser's tabs: `list` them, open a `new` one (at `url`, else blank) and make it the one the other tools " +
-				"act on, `switch` to `tab`, or `close` `tab` (else the active one). Answers `{ tabs }` after it, each " +
-				"`{ tab, title, url, active }`; the active one is the one the other tools and the Browser pane show.",
+				"Lists, opens, switches and closes tabs. `new` opens one at `url`, else blank; `close` closes `tab`, else the " +
+				"active one. Answers the tabs after it; the other tools act on the active one.",
 			parameters: obj({
 				action: oneOf("list", "new", "switch", "close"),
 				url: opt(str({ min: 1, max: 8000 })),
@@ -262,9 +260,8 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		defineTool({
 			name: name("dialog"),
 			description:
-				"Answers the dialog that blocks the page (`confirm`, `prompt`): `accept` true for OK, false for Cancel; `text` " +
-				"is what a prompt asked for. Without `accept` it only reads it. Answers `{ open, message? }`, the dialog now " +
-				"open. Accept what can't be undone only when the person asked for it.",
+				"Answers the dialog that blocks the page. `accept` is true for OK, false for Cancel; without it this only reads " +
+				"the dialog. `text` is what a prompt asked for. Accept what can't be undone only when the person asked for it.",
 			parameters: obj({ accept: opt(bool()), text: opt(str({ max: 10_000 })) }),
 			structuredOutputSchema: obj({ open: bool(), message: opt(str()) }),
 			execute: async ({ accept, text }, api, context) => {
@@ -282,10 +279,10 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		defineTool({
 			name: name("handoff"),
 			description:
-				"Asks a person to do in the browser what you can't or shouldn't: sign in, solve a captcha, pay, confirm what " +
-				"can't be undone. Shows them a card with `reason` and returns a receipt at once. They take control, and when " +
-				"they hand back, a message with their note comes to this conversation: end your turn, or go on with work that " +
-				"doesn't need the browser. Never ask them for a password in the chat. No longer need it? " +
+				"Asks a person to sign in, solve a captcha, pay or confirm what can't be undone. Shows them a card with " +
+				"`reason` and returns a receipt at once. They take control, and when they hand back, a message with their note " +
+				"comes to this conversation: end your turn, or go on with work that doesn't need the browser. Never ask them " +
+				"for a password in the chat. No longer need it? " +
 				"pi__things__workspace__withdraw({ request }).",
 			parameters: obj({
 				reason: described(
@@ -322,7 +319,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: name("hover"),
-			description: "Moves the mouse over `target`, for menus and hints that show then. Answers `{ warning? }`.",
+			description: "Moves the mouse over `target`, for menus and hints that show then.",
 			parameters: obj({ target: Target }),
 			structuredOutputSchema: obj({ warning: Warning }),
 			execute: async ({ target }, api, context) => answered(warned(await run(api, ["hover", target], context))),
@@ -330,8 +327,8 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		defineTool({
 			name: name("select"),
 			description:
-				"Chooses `options` of `target` (a `<select>`), each by its value or its text; several only where the list " +
-				"takes several. Answers `{ warning? }`.",
+				"Chooses `options` of `target`, a `<select>`, each by its value or its text. Several only where the list " +
+				"takes several.",
 			parameters: obj({ target: Target, options: arr(str({ max: 1000 }), { min: 1, max: 100 }) }),
 			structuredOutputSchema: obj({ warning: Warning }),
 			execute: async ({ target, options }, api, context) => {
@@ -344,8 +341,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: name("scroll"),
-			description:
-				"Scrolls the page until `target` shows, or by `by` pixels (down; up when negative). Give one. Answers `{}`.",
+			description: "Scrolls the page until `target` shows, or by `by` pixels (down; up when negative). Give one.",
 			parameters: obj({ target: opt(Target), by: opt(int({ min: -100_000, max: 100_000 })) }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ target, by }, api, context) => {
@@ -358,7 +354,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 			name: name("upload"),
 			description:
 				"Puts the files at `paths` into `target`, a file input. Only files in the session's folder or its uploads " +
-				"folder. The site gets them once the form is sent, or at once if it sends by itself. Answers `{ warning? }`.",
+				"folder. The site gets them once the form is sent, or at once if it sends by itself.",
 			parameters: obj({ target: Target, paths: arr(str({ min: 1, max: 4000 }), { min: 1, max: 20 }) }),
 			structuredOutputSchema: obj({ warning: Warning }),
 			execute: async ({ target, paths }, api, context) => {
@@ -374,8 +370,8 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		defineTool({
 			name: name("logs"),
 			description:
-				"What went wrong on the page since it opened: `errors`, its uncaught errors, and `console`, its last messages, " +
-				"each `{ type, text }`. `clear` empties both after reading, to see only what the next step causes.",
+				"The page's uncaught errors and last console messages. `clear` empties both after reading, to see only what " +
+				"the next step causes.",
 			parameters: obj({ clear: opt(bool()) }),
 			structuredOutputSchema: obj({ errors: arr(str()), console: arr(ConsoleLine) }),
 			execute: async ({ clear }, api, context) => {
@@ -393,9 +389,8 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		defineTool({
 			name: name("requests"),
 			description:
-				"The page's last network requests, `{ method, url, type, status? }` each, without headers or bodies; no " +
-				"`status` means no answer. `failed` keeps those with no answer or a status of 400 or more; `url` those whose " +
-				"address contains it.",
+				"The page's last network requests. No `status` means no answer. `failed` keeps those with no answer or a " +
+				"status of 400 or more; `url` those whose address contains it.",
 			parameters: obj({ failed: opt(bool()), url: opt(str({ min: 1, max: 1000 })) }),
 			structuredOutputSchema: obj({ requests: arr(NetworkRequest) }),
 			replay: "safe",
@@ -413,10 +408,10 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		defineTool({
 			name: name("signins"),
 			description:
-				"Asks the device's owner to copy their sign-ins for `sites` (host names, as `vault.example.com`; with the sign-in " +
-				"service's own host when it has one) from the browser they use into yours, so you browse those sites signed " +
-				"in as them. Shows them a card and returns a receipt at once; when they answer, a message says how many " +
-				"cookies were copied: end your turn, or go on with work that doesn't need them. You never see the cookies. " +
+				"Asks the device's owner to copy their sign-ins for `sites` from the browser they use into yours. `sites` are " +
+				"host names, as `vault.example.com`, with the sign-in service's own host when it has one; you then browse them " +
+				"signed in as the owner. Shows them a card and returns a receipt at once; when they answer, a message says how " +
+				"many cookies were copied: end your turn, or go on with work that doesn't need them. You never see the cookies. " +
 				"Their browser must have remote debugging on, and asks them again itself. No longer need it? " +
 				"pi__things__workspace__withdraw({ request }).",
 			parameters: obj({ sites: arr(str({ min: 1, max: 253, pattern: "^[A-Za-z0-9.-]+$" }), { min: 1, max: 10 }) }),
@@ -445,7 +440,7 @@ export function browserTools(source: BrowserSource): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: name("close"),
-			description: "Closes the session's browser. Answers `{}`.",
+			description: "Closes the browser.",
 			parameters: obj({}),
 			structuredOutputSchema: obj({}),
 			execute: async (_args, api, context) => {

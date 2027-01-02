@@ -4,6 +4,8 @@
 
 - The live page is lighter to watch: 15 pictures a second at most, where an animated page sent over 50, and on a slow
   connection the pane skips pictures instead of falling behind.
+- Agents read how to use the browser (refs, waiting while you drive, warnings) with its list of tools. With many plugins
+  on, Pi Roam cut that text before.
 - Agents can ask to copy your sign-ins for a few sites from the browser you use (`signins`, a new switch; the stored
   switches go to version 8). A card asks the device's owner and nobody else; nothing is read
   before they say yes, and their browser asks again.
