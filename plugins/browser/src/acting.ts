@@ -57,17 +57,11 @@ export async function actIn(browser: string, act: Static<typeof Act>, launch: La
  */
 async function toWindow(browser: string, launch: Launch): Promise<void> {
 	const run = async (args: readonly string[]) => localBrowser(browser, args);
-	const running = await isRunning(browser);
-	const url = running ? asText((await run(["get", "url"]))["url"]) : "";
-	// Only this process's user may read it: it holds the sign-ins.
-	const folder = running ? await mkdtemp(join(tmpdir(), "pi-browser-")) : undefined;
-	const state = folder === undefined ? undefined : join(folder, "state.json");
+	const url = asText((await run(["get", "url"]))["url"]);
 
-	try {
-		if (state !== undefined) {
-			await run(["state", "save", state]);
-			await run(["close"]);
-		}
+	await withStateFile(async (state) => {
+		await run(["state", "save", state]);
+		await run(["close"]);
 
 		await run([
 			...launchArgs(launch),
@@ -78,19 +72,12 @@ async function toWindow(browser: string, launch: Launch): Promise<void> {
 		]);
 
 		changeBrowser(browser, { app: launch.app, window: true });
+		await run(["state", "load", state]);
 
-		if (state !== undefined) {
-			await run(["state", "load", state]);
-		}
-
-		if (url !== "" && url !== "about:blank") {
+		if (url !== "about:blank") {
 			await run(["open", "--", url]);
 		}
-	} finally {
-		if (folder !== undefined) {
-			await rm(folder, { recursive: true, force: true });
-		}
-	}
+	});
 }
 
 /** The app browser `browser` runs, or starts in: `chosen`, unless it still runs in the one chosen before. */
@@ -113,18 +100,24 @@ export async function appOf(browser: string, chosen: string | null): Promise<str
 /** Adds `cookies` to browser `browser`, starting it as `launch` tells when none runs; how many. */
 export async function addCookies(browser: string, cookies: readonly Cookie[], launch: Launch): Promise<number> {
 	await startBrowser(async (args) => localBrowser(browser, args), browserState(browser).size, launch);
-	// Only this process's user may read it: it holds the sign-ins.
+
+	await withStateFile(async (state) => {
+		await writeFile(state, JSON.stringify({ cookies, origins: [] }), { mode: 0o600 });
+		await localBrowser(browser, ["state", "load", state]);
+	});
+
+	return cookies.length;
+}
+
+/** Gives `work` a place for a browser's cookies and storage, which only this process's user may read. */
+async function withStateFile(work: (file: string) => Promise<void>): Promise<void> {
 	const folder = await mkdtemp(join(tmpdir(), "pi-browser-"));
 
 	try {
-		const state = join(folder, "state.json");
-		await writeFile(state, JSON.stringify({ cookies, origins: [] }), { mode: 0o600 });
-		await localBrowser(browser, ["state", "load", state]);
+		await work(join(folder, "state.json"));
 	} finally {
 		await rm(folder, { recursive: true, force: true });
 	}
-
-	return cookies.length;
 }
 
 /** Gives browser `browser`'s window the size `size`: at once when the browser runs, else when it starts. */

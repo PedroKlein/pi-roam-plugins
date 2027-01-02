@@ -97,7 +97,7 @@ export function Screen({
 	const send = (eventType: string, at: Point, extra: object) => {
 		const picture = view.current?.querySelector("img");
 
-		if (driving && picture) {
+		if (driving && picture && picture.naturalWidth > 0) {
 			live.mouse(eventType, at, picture, extra);
 		}
 	};

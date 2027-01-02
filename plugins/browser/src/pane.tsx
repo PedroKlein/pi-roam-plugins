@@ -6,6 +6,7 @@ import { BACKGROUND_CONTEXT, Request, type RequestId, type SessionId, type Stati
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import {
 	type Action,
+	type Held,
 	type PlainAccess,
 	useAction,
 	useHeld,
@@ -14,17 +15,8 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { ConversationPicker } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type JSX, useEffect, useId, useRef, useState } from "react";
-import {
-	type Act,
-	type Asker,
-	BrowserView,
-	type ClosedBrowser,
-	type Driver,
-	type PageDialog,
-	type Step,
-	type TabRow,
-} from "../contract.ts";
+import { type JSX, useEffect, useEffectEvent, useId, useState } from "react";
+import { type Act, BrowserView } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { BrowserOwner } from "./agent-browser.ts";
 import { DialogSheet } from "./dialog-sheet.tsx";
@@ -33,7 +25,7 @@ import { type LiveState, LiveView } from "./live-view.ts";
 import styles from "./pane.module.css";
 import { useRecent } from "./recent.ts";
 import { Screen } from "./screen.tsx";
-import { SIZES, type SizeName } from "./sizes.ts";
+import { SIZES } from "./sizes.ts";
 import { Steps } from "./steps.tsx";
 import { NavRow, SizeMenu, TabStrip } from "./toolbar.tsx";
 
@@ -82,7 +74,7 @@ function Live({
 	action,
 }: {
 	readonly session: SessionId;
-	readonly browser: BrowserNow;
+	readonly browser: Held<typeof BrowserView, typeof FIELDS>["data"];
 	readonly plain: Plain;
 	readonly action: Action;
 }): JSX.Element {
@@ -104,11 +96,19 @@ function Live({
 			}, setState),
 	);
 
+	// Closing the pane while driving hands the browser back: the agents' calls would wait for no one.
+	const leave = useEffectEvent(() => {
+		if (driving) {
+			void plain.handBack({}, BACKGROUND_CONTEXT);
+		}
+	});
+
 	useEffect(() => {
 		live.start();
 
 		return () => {
 			live.stop();
+			leave();
 		};
 	}, [live]);
 
@@ -125,24 +125,6 @@ function Live({
 
 		setNote("");
 	};
-
-	// Closing the pane while driving hands the browser back: the agents' calls would wait for no one.
-	const handBack = useRef<(() => void) | undefined>(undefined);
-
-	useEffect(() => {
-		handBack.current = driving
-			? () => {
-					void plain.handBack({}, BACKGROUND_CONTEXT);
-				}
-			: undefined;
-	}, [driving, plain]);
-
-	useEffect(
-		() => () => {
-			handBack.current?.();
-		},
-		[],
-	);
 
 	if (state === "missing") {
 		return (
@@ -291,16 +273,4 @@ function Live({
 			{driving ? null : <Steps steps={steps} />}
 		</section>
 	);
-}
-
-/** The state of a session's browser, as `BrowserView` tells it. */
-interface BrowserNow {
-	readonly driver: Static<typeof Driver> | null;
-	readonly askers: Static<typeof Asker>[];
-	readonly tabs: Static<typeof TabRow>[];
-	readonly size: SizeName;
-	readonly steps: Static<typeof Step>[];
-	readonly dialog: Static<typeof PageDialog> | null;
-	readonly closed: Static<typeof ClosedBrowser> | null;
-	readonly asked: string | null;
 }

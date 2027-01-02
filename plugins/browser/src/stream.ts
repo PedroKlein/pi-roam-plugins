@@ -15,7 +15,7 @@ export interface PageSocket {
 	readonly OPEN: number;
 	send(data: string): void;
 	close(code?: number, reason?: string): void;
-	on(event: "message", listener: (data: unknown) => void): void;
+	on(event: "message", listener: (data: Buffer) => void): void;
 	once(event: "close", listener: () => void): void;
 }
 
@@ -52,7 +52,6 @@ export async function relay(page: PageSocket, browser: string, driving: () => bo
 	}
 
 	const stream = new WebSocket(`ws://127.0.0.1:${String(port)}/${STREAM}`);
-	let closed = false;
 	let looking: ReturnType<typeof setTimeout> | undefined;
 	let titles: ReturnType<typeof setTimeout>[] = [];
 	let running = false;
@@ -78,11 +77,6 @@ export async function relay(page: PageSocket, browser: string, driving: () => bo
 	};
 
 	const end = () => {
-		if (closed) {
-			return;
-		}
-
-		closed = true;
 		stopLooking();
 		stream.close();
 		page.close(CLOSE_AGAIN, "stream ended");
@@ -165,7 +159,7 @@ export async function relay(page: PageSocket, browser: string, driving: () => bo
 	page.once("close", end);
 
 	page.on("message", (data) => {
-		const text = textOf(data);
+		const text = data.toString();
 		const message = messageOf(text);
 
 		if (stream.readyState !== WebSocket.OPEN || message === undefined) {
@@ -206,14 +200,6 @@ function firstLine(text: string): string {
 /** Whether a command opened or answered a dialog; not one that only read it, as `readDialog` does. */
 function changesDialog(data: unknown): boolean {
 	return typeof data === "object" && data !== null && ("dialogOpened" in data || "handled" in data);
-}
-
-function textOf(data: unknown): string {
-	if (typeof data === "string") {
-		return data;
-	}
-
-	return data instanceof Buffer ? data.toString("utf8") : "";
 }
 
 function messageOf(text: string): (Record<string, unknown> & { type: string }) | undefined {

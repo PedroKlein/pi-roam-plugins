@@ -17,12 +17,6 @@ export interface KeyLike {
 	readonly shiftKey: boolean;
 }
 
-/** The page's size as the frames say it, for mapping a point on the view to the page. */
-interface Device {
-	readonly width: number;
-	readonly height: number;
-}
-
 const AGAIN_MS = 2000;
 const CLOSE_NOT_INSTALLED = 4002;
 const COMPOSING_KEY_CODE = 229;
@@ -41,7 +35,6 @@ export class LiveView {
 	#stopped = true;
 	#frame: string | undefined;
 	#onFrame: (() => void) | undefined;
-	#device: Device = { width: 1280, height: 720 };
 
 	constructor(watch: Watch, onState: (state: LiveState) => void) {
 		this.#watch = watch;
@@ -78,9 +71,7 @@ export class LiveView {
 	 */
 	mouse(eventType: string, at: { clientX: number; clientY: number }, frame: HTMLImageElement, extra: object): void {
 		const box = frame.getBoundingClientRect();
-		const width = frame.naturalWidth || this.#device.width;
-		const height = frame.naturalHeight || this.#device.height;
-		const scale = Math.min(box.width / width, box.height / height);
+		const scale = Math.min(box.width / frame.naturalWidth, box.height / frame.naturalHeight);
 
 		this.#send({
 			type: "input_mouse",
@@ -152,11 +143,11 @@ export class LiveView {
 			return;
 		}
 
-		const socket = new WebSocket(socketUrl(url));
+		const socket = new WebSocket(new URL(url, location.href).href.replace(/^http/, "ws"));
 		this.#socket = socket;
 
-		socket.onmessage = (event) => {
-			this.#heard(parsed(event.data));
+		socket.onmessage = ({ data }) => {
+			this.#heard(JSON.parse(String(data)) as Record<string, unknown>);
 		};
 
 		socket.onclose = ({ code }) => {
@@ -193,10 +184,9 @@ export class LiveView {
 		this.#onFrame?.();
 	}
 
-	#heard(message: Record<string, unknown> | undefined): void {
-		switch (message?.["type"]) {
+	#heard(message: Record<string, unknown>): void {
+		switch (message["type"]) {
 			case "frame":
-				this.#device = sizeOf(message["metadata"]) ?? this.#device;
 				this.#send({ type: "ack", seq: message["seq"] });
 				this.#show(`data:image/jpeg;base64,${String(message["data"])}`);
 				break;
@@ -207,41 +197,6 @@ export class LiveView {
 				break;
 		}
 	}
-}
-
-/** The socket's address for `url` as `watch` answers it: a path of the page's own origin, or a whole address. */
-function socketUrl(url: string): string {
-	if (/^wss?:\/\//.test(url)) {
-		return url;
-	}
-
-	if (/^https?:\/\//.test(url)) {
-		return url.replace(/^http/, "ws");
-	}
-
-	return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${url}`;
-}
-
-function parsed(data: unknown): Record<string, unknown> | undefined {
-	try {
-		const value: unknown = JSON.parse(String(data));
-
-		return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : undefined;
-	} catch {
-		return undefined;
-	}
-}
-
-function sizeOf(metadata: unknown): Device | undefined {
-	if (typeof metadata !== "object" || metadata === null) {
-		return undefined;
-	}
-
-	const { deviceWidth, deviceHeight } = metadata as { deviceWidth?: unknown; deviceHeight?: unknown };
-
-	return typeof deviceWidth === "number" && typeof deviceHeight === "number"
-		? { width: deviceWidth, height: deviceHeight }
-		: undefined;
 }
 
 /**
