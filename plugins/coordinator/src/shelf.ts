@@ -1,5 +1,4 @@
 // Archived threads on the server: finished ones leave everyone's lists, and come back when there is more to do.
-import { existsSync } from "node:fs";
 import {
 	ArchivedList,
 	allow,
@@ -18,6 +17,7 @@ import { type OnShelf, Shelf } from "../contract.ts";
 import { coordinatorPlugin } from "../plugin.ts";
 import { isAmong, saidOf } from "./run.ts";
 import { isAsking, isWorking, placed, type ServerCtx } from "./standing.ts";
+import { startFolder, worksHere } from "./start-folder.ts";
 import { Store, type ThreadRow } from "./store.ts";
 import { hasUnmerged } from "./unmerged.ts";
 
@@ -50,7 +50,10 @@ export function serveShelf(host: FacetHost<PiRoamPrincipal>): void {
 									throw invalid("args", `"${name}" waits for a person's answer.`);
 								}
 
-								if (row.folder !== "" && (await hasUnmerged(row.folder))) {
+								if (
+									row.folder !== "" &&
+									(!(await worksHere(session, ctx)) || (await hasUnmerged(row.folder)))
+								) {
 									await needWords(name, session, own, said, ctx);
 								}
 
@@ -75,11 +78,13 @@ export function serveShelf(host: FacetHost<PiRoamPrincipal>): void {
 							return { name: here.name, broughtBack: false };
 						}
 
-						if (folder !== "" && !existsSync(folder)) {
-							throw invalid("args", `It is archived and its folder ${folder} is gone. Start a new thread.`);
+						const place = await placeOf(own, ctx);
+
+						if (folder !== "") {
+							await startFolder(folder, place, own, ctx);
 						}
 
-						await setArchived(await placeOf(own, ctx), session, false, ctx);
+						await setArchived(place, session, false, ctx);
 
 						return { name: (await placed(session, ctx))?.name ?? "", broughtBack: true };
 					}, given),
@@ -108,8 +113,8 @@ async function needWords(
 	if (said === "") {
 		throw invalid(
 			"args",
-			`"${name}" has work that isn't merged. Leave it for a person to look at. Only if they said since its last ` +
-				"report that this work is fine or to archive it, give their words in `said`.",
+			`"${name}" has work that isn't merged, or works where that can't be checked. Leave it for a person to look at. ` +
+				"Only if they said since its last report that this work is fine or to archive it, give their words in `said`.",
 		);
 	}
 

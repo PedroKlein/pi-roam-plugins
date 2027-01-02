@@ -120,6 +120,10 @@ send without asking you.
 
 Without `repos`, name folders. Two threads in one folder can get in each other's way.
 
+Threads run on the machine where new sessions start in that place. If that is a [sandbox](../sandboxes/README.md), each thread
+gets its own copy of the folder there. When a folder isn't on that machine, the thread isn't started and the coordinator
+hears why.
+
 Threads run on the model new sessions get in that place (its **Session defaults**), not on the coordinator's.
 
 ## With several people
@@ -155,6 +159,8 @@ The coordinator's main agent is told how to work with threads and other coordina
 - Each working thread is a process with a model of its own, so it costs memory and money. There is no limit on cost.
 - Worktrees stay when a thread is done or archived. Remove them with `repos` or git. An archived thread whose folder is gone
   can't get more work.
-- Unmerged changes are only noticed for threads that were given a repo or a folder, and only as far as the last fetch.
+- Unmerged changes are only noticed for threads that were given a repo or a folder, and only as far as the last fetch. Those
+  in a sandbox or on another machine can't be checked, so the coordinator archives such a thread only after you said that its
+  work is fine.
 - A coordinator can't be the thread of another one, and a session reports to one coordinator only.
 - Coordinators write to each other only within one Pi.

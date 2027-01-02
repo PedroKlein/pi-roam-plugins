@@ -28,6 +28,7 @@ import {
 	as,
 	chat,
 	endWorld,
+	locationOf,
 	manage,
 	must,
 	newWorld,
@@ -187,9 +188,32 @@ it("starts a thread on a repo in a new worktree of it, or in the folder it names
 	for (const name of ["Fix login!", "Read"]) {
 		const thread = await talkWith(world, await sessionCalled(world, name), "Done.");
 		assert.match(thread, new RegExp(`pi.tool-result: ${folder}`));
-		assert.equal(thread.includes(`Work in ${folder} itself`), name === "Read");
+		assert.equal(thread.includes("Work in the folder you start in"), name === "Read");
 	}
 
+	await rm(folder, { recursive: true });
+});
+
+it("starts threads in the sandbox that sessions of the place start in, and says when a folder isn't there", async () => {
+	const folder = await realpath(await mkdtemp(join(tmpdir(), "northwind-")));
+
+	const world = await started(
+		["Done."],
+		[
+			script(start({ ...task("There"), folder }), start({ ...task("Missing"), folder: "/nowhere/northwind" })),
+			"Started.",
+			withThreads(`return await ${ARCHIVE}.then(() => "ok", (e) => "NO " + e);`),
+			"Left it.",
+		],
+		{ sandboxed: true },
+	);
+
+	await say(world, world.session, "Go.");
+	const talk = await talkWith(world, world.session, "Left it.");
+	assert.match(talk, /NO .*\/nowhere\/northwind.* the machine that sessions here start on/);
+	assert.match(talk, /NO .*"There" has work that isn't merged/);
+	const usual = await locationOf(world, world.session);
+	assert.deepEqual(await locationOf(world, await sessionCalled(world, "There")), { ...usual, folder });
 	await rm(folder, { recursive: true });
 });
 
@@ -299,7 +323,7 @@ return await tools.tell_thread({ session, message: "More." }).then(() => "ok", (
 	await say(world, world.session, "Go.");
 	assert.match(await talkWith(world, world.session, "Tried."), /NO .*"T" works now/);
 	await rm(folder, { recursive: true });
-	assert.match(await talkWith(world, world.session, "Tried again."), /NO .*its folder \S+ is gone/);
+	assert.match(await talkWith(world, world.session, "Tried again."), /NO .*northwind-\S+ can't be used/);
 });
 
 it("archives a thread with unmerged work only once a person said that it is fine", async () => {

@@ -1,5 +1,4 @@
 // A desk on the server: starts threads, gives them more to do, and says how they stand.
-import { homedir } from "node:os";
 import {
 	type FacetHost,
 	forbidden,
@@ -13,17 +12,16 @@ import {
 	ThingsList,
 	until,
 	Workspace,
-	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { makeWorkspace, ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
-import { type LocationChoiceInput, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { Desk, type DeskId, type Standing, THREADS_AT_ONCE, type Thread } from "../contract.ts";
 import { coordinatorPlugin } from "../plugin.ts";
 import { needNone } from "./one-per-place.ts";
 import { Roster } from "./roster.ts";
 import { readSince } from "./run.ts";
 import { isAsking, isWorking, placed, type ServerCtx, summaryOf } from "./standing.ts";
+import { startFolder } from "./start-folder.ts";
 import { Store, type ThreadRow } from "./store.ts";
 import { briefText } from "./words.ts";
 import { branchOf, makeWorktree } from "./worktree.ts";
@@ -156,10 +154,8 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 
 							const worktree = repo === undefined ? undefined : { repo, branch: branch ?? branchOf(name) };
 
-							const path =
-								worktree === undefined
-									? folder?.replace(/^~(?=\/|$)/, homedir())
-									: await makeWorktree(worktree.repo, worktree.branch);
+							const named = worktree === undefined ? folder : await makeWorktree(worktree.repo, worktree.branch);
+							const location = named === undefined ? undefined : await startFolder(named, here.parent, own, ctx);
 
 							const maker = here.hidden
 								? ({ kind: "person", person: owner.value.value as PersonId } as const)
@@ -173,7 +169,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 									name,
 									input: {
 										shared: !here.hidden,
-										...(path === undefined ? {} : { location: await locationOf(path, here.parent, ctx) }),
+										...(location === undefined ? {} : { location: { kind: "folder", location } }),
 									},
 									by: maker,
 								},
@@ -187,7 +183,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 								task: firstLine(task),
 								repo: worktree?.repo ?? "",
 								branch: worktree?.branch ?? "",
-								folder: path ?? "",
+								folder: location?.folder ?? "",
 								started: true,
 								call,
 								seen: 0,
@@ -197,7 +193,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 							};
 
 							await store.put(row, ctx);
-							await say(row.session, briefText(task, worktree, path), `start:${call}`, ctx);
+							await say(row.session, briefText(task, worktree, location !== undefined), `start:${call}`, ctx);
 
 							return threadOf(row);
 						}, given),
@@ -328,10 +324,3 @@ async function stateOf(
 }
 
 const firstLine = (task: string): string => (task.trim().split("\n", 1)[0] ?? "").slice(0, 200);
-
-async function locationOf(folder: string, workspace: WorkspaceId, ctx: ServerCtx): Promise<LocationChoiceInput> {
-	const { list } = await ctx.get(ThingsList, { workspace, kind: ThisDevice.name, from: "" });
-	const [row] = (await until(list, ({ rows }) => rows.length > 0, ctx)).rows;
-
-	return { kind: "folder", location: { machine: row?.thing as MachineId, folder } };
-}

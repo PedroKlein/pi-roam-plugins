@@ -1,15 +1,19 @@
 // How sessions stand, as the server sees them without starting their workers.
 import {
 	type Ctx,
+	idOf,
 	isChordError,
 	type PiRoamPrincipal,
+	type Reference,
 	type SessionId,
 	SessionRequests,
+	ThingsList,
+	until,
 	Workspace,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
-import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import { AgentKind, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import type { ThreadRow } from "./store.ts";
 
 export type ServerCtx = Ctx<PiRoamPrincipal>;
@@ -33,6 +37,18 @@ export async function placed(
 
 		throw error;
 	}
+}
+
+/** The agent of `session`, as the server keeps it; `undefined` when there is none. */
+export async function agentOf(
+	session: SessionId,
+	ctx: ServerCtx,
+): Promise<Reference<typeof AgentKind.contract> | undefined> {
+	const { list } = await ctx.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "here" });
+	const [row] = (await until(list, ({ rows }) => rows.length > 0, ctx)).rows;
+	const thing = row === undefined ? undefined : idOf(AgentKind, row);
+
+	return thing === undefined ? undefined : ctx.get(AgentKind.contract, { workspace: session, thing });
 }
 
 /** The summary of `session`; `null` before its first run. */

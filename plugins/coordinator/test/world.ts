@@ -25,6 +25,8 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
+import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
+import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import type { ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -41,11 +43,14 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import { BackendKind } from "../../../testing/gateway-backend/contract.ts";
+import { Sandbox } from "../../../testing/sandboxes/contract.ts";
 import { Desk, type DeskId } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 const BACKEND = fileURLToPath(new URL("../../../testing/gateway-backend/", import.meta.url));
+
+const SANDBOXES = fileURLToPath(new URL("../../../testing/sandboxes/", import.meta.url));
 
 /** This plugin, and the scripted models of these tests. */
 export const PLUGINS = [ROOT, BACKEND, TEST_MODEL_PROVIDER] as const;
@@ -68,6 +73,8 @@ export const start = (thread: object): string => `tools.start_thread(${JSON.stri
 interface Options {
 	readonly plugins?: readonly string[];
 	readonly shared?: boolean;
+	/** New sessions of the project start in a sandbox. */
+	readonly sandboxed?: boolean;
 }
 
 /** A server whose coordinator says what `coordinator` answers, one a turn, and whose threads say `threads`, or what the
@@ -75,11 +82,13 @@ interface Options {
 export async function newWorld(
 	threads: readonly string[] | { readonly baseUrl: string },
 	coordinator?: readonly string[],
-	{ plugins = [], shared = true }: Options = {},
+	{ plugins = [], shared = true, sandboxed = false }: Options = {},
 ): Promise<World> {
-	const server = await testServer({ plugins: [...PLUGINS, ...plugins], bases: "installed" }, context);
+	const all = [...PLUGINS, ...plugins, ...(sandboxed ? [SANDBOXES] : [])];
+	const server = await testServer({ plugins: all, bases: "installed" }, context);
 	const owner = await machineOwner(server, context);
-	const project = await newProject(server, owner, threads);
+	const machine = sandboxed ? await sandboxOf(server, owner) : undefined;
+	const project = await newProject(server, owner, threads, "Home", machine);
 	const session = await chat({ server, owner, ...project }, "Main", { shared });
 	const desk = await addDesk(server, owner, session);
 	const world = { server, owner, ...project, session, desk };
@@ -97,6 +106,7 @@ export async function newProject(
 	owner: PagePerson,
 	script: readonly string[] | { readonly baseUrl: string },
 	name = "Home",
+	machine?: MachineId,
 ): Promise<Pick<World, "folder" | "place">> {
 	const folder = ids.folder(await mkdtemp(join(tmpdir(), "coordinator-")));
 	const by = { kind: "person", person: owner.person } as const;
@@ -104,13 +114,23 @@ export async function newProject(
 	const model = await modelOf(server, owner, script);
 
 	const place = await server.host.root(async (ctx) => {
-		const at = { workspace: pi, name, input: { folder, model }, by };
+		const input = { folder, model, ...(machine === undefined ? {} : { machine }) };
 
-		return (await makeWorkspace(await ctx.get(Things, {}), Project, at, ctx)).workspace;
+		return (await makeWorkspace(await ctx.get(Things, {}), Project, { workspace: pi, name, input, by }, ctx))
+			.workspace;
 	}, context);
 
 	return { folder, place };
 }
+
+const sandboxOf = async (server: TestServer, { person }: PagePerson): Promise<MachineId> =>
+	server.host.root(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const at = { workspace: await things.pi({}, ctx), name: "Team sandbox", input: {} };
+
+		return (await makeThing(things, Sandbox, { ...at, by: { kind: "person", person } }, ctx))
+			.thing as string as MachineId;
+	}, context);
 
 /** Makes `session` a coordinator. */
 export const addDesk = async (server: TestServer, owner: PagePerson, session: SessionId): Promise<DeskId> =>
@@ -197,6 +217,12 @@ const agentOf = async (session: SessionId, ctx: Client) => {
 
 	return ctx.get(AgentKind.contract, { workspace: session, thing: must(row && idOf(AgentKind, row)) });
 };
+
+/** The machine and folder `session` works in. */
+export const locationOf = async (w: Pick<World, "server" | "owner">, session: SessionId): Promise<Location | null> =>
+	as(w, w.owner, async (ctx) =>
+		until((await agentOf(session, ctx)).location, (at) => at !== null, within("its folder", ctx)),
+	);
 
 const feedOf = async (session: SessionId, ctx: Client) => {
 	const { main } = await agentOf(session, ctx);

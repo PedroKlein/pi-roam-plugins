@@ -1,21 +1,11 @@
 // What was said in a thread since its last report, read from its conversation.
-import {
-	type Ctx,
-	idOf,
-	type PiRoamPrincipal,
-	type SessionId,
-	ThingsList,
-	until,
-	withTicks,
-} from "@earendil-works/pi-roam/v1";
+import { type SessionId, until, withTicks } from "@earendil-works/pi-roam/v1";
 import { drawnInput, inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
-import { AgentConversation, AgentKind, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
+import { AgentConversation, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import { Report, type ReportData } from "../contract.ts";
-import { summaryOf } from "./standing.ts";
+import { agentOf, type ServerCtx, summaryOf } from "./standing.ts";
 import { peopleIn } from "./words.ts";
-
-type ServerCtx = Ctx<PiRoamPrincipal>;
 
 const PAGE = 100;
 const SAID_MAX = 4000;
@@ -81,16 +71,9 @@ const plain = (text: string): string => text.toLowerCase().replaceAll(/\s+/g, " 
 
 /** Why the main conversation of `session` failed, in its provider's words where there are any. */
 export async function failureOf(session: SessionId, main: SessionSummary["main"], ctx: ServerCtx): Promise<string> {
-	const { list } = await ctx.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "here" });
-	const [row] = (await until(list, ({ rows }) => rows.length > 0, ctx)).rows;
-	const thing = row === undefined ? undefined : idOf(AgentKind, row);
-
-	const agent =
-		thing === undefined
-			? undefined
-			: withTicks(await ctx.get(AgentKind.contract, { workspace: session, thing }), "read");
-
-	const known = agent === undefined ? undefined : await until(agent.conversations, () => true, ctx);
+	const agent = await agentOf(session, ctx);
+	const read = agent === undefined ? undefined : withTicks(agent, "read");
+	const known = read === undefined ? undefined : await until(read.conversations, () => true, ctx);
 	const run = known?.rows.find(({ conversation }) => conversation === main)?.run;
 
 	return run?.kind === "failed" ? (run.detail ?? run.reason) : "";

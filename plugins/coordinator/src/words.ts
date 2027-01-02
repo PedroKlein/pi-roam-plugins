@@ -114,22 +114,22 @@ what they say outranks the coordinator.
 export function briefText(
 	task: string,
 	worktree: { readonly repo: string; readonly branch: string } | undefined,
-	folder: string | undefined,
+	hasFolder: boolean,
 ): string {
-	return `${THREAD}\n- ${whereText(worktree, folder)}\n\n<task>\n${task}\n</task>`;
+	return `${THREAD}\n- ${whereText(worktree, hasFolder)}\n\n<task>\n${task}\n</task>`;
 }
 
 function whereText(
 	worktree: { readonly repo: string; readonly branch: string } | undefined,
-	folder: string | undefined,
+	hasFolder: boolean,
 ): string {
 	if (worktree !== undefined) {
 		return `You work in a new worktree of ${worktree.repo}, on branch ${worktree.branch}. It is yours alone.`;
 	}
 
-	return folder === undefined
-		? "Other sessions may work in this folder. To change a git repo here, make a worktree of your own first."
-		: `Work in ${folder} itself, not in a copy or a worktree of it.`;
+	return hasFolder
+		? "Work in the folder you start in, not in a copy or a worktree of it."
+		: "Other sessions may work in this folder. To change a git repo here, make a worktree of your own first.";
 }
 
 const ENDED: Record<Outcome, string> = {
