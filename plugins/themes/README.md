@@ -45,5 +45,4 @@ installed Pi's stylesheet and names each colour that went or is new: run `npm ru
 
 - Colours only: no fonts, sizes or transparency.
 - Editing the active `theme.json` in place shows after the next `themes set`.
-- Run `themes set` once before the plugin starts. Without the state folder it follows nothing until it is loaded again.
 - The browser's own bar, the desktop app's window and the small working animation follow Pi's Light or Dark preference.

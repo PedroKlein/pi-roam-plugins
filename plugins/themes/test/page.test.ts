@@ -28,7 +28,6 @@ let page: OpenedPage | undefined;
 before(async () => {
 	state = await mkdtemp(join(tmpdir(), "themes-page-"));
 	process.env["XDG_STATE_HOME"] = state;
-	await mkdir(join(state, "themes"));
 	await makeTheme("night", themeFile({ bg: "#101020" }));
 	await makeTheme("forest", themeFile({ bg: "#102010" }));
 	await makeTheme("broken", "{");
@@ -58,10 +57,11 @@ async function makeTheme(name: string, file: string): Promise<void> {
 	await writeFile(join(state, name, "theme.json"), file);
 }
 
-async function switchTo(name: string): Promise<void> {
-	const link = join(state, "themes", "current.tmp");
+async function switchTo(name: string, folder = join(state, "themes")): Promise<void> {
+	const link = join(folder, "current.tmp");
+	await mkdir(folder, { recursive: true });
 	await symlink(join(state, name), link);
-	await rename(link, join(state, "themes", "current"));
+	await rename(link, join(folder, "current"));
 }
 
 async function open(as: OpenPageOptions["as"]): Promise<OpenedPage> {
@@ -109,7 +109,7 @@ it("leaves Pi's own colours to someone who isn't the owner", { skip: BROWSER_SKI
 	assert.equal(await browser.evaluate("document.documentElement.style.length"), 0);
 });
 
-it("keeps Pi's own colours on a machine without the themes CLI", { skip: BROWSER_SKIP }, async () => {
+it("keeps Pi's own colours until the themes CLI is first used", { skip: BROWSER_SKIP }, async () => {
 	const none = await mkdtemp(join(tmpdir(), "themes-none-"));
 	process.env["XDG_STATE_HOME"] = none;
 
@@ -117,6 +117,8 @@ it("keeps Pi's own colours on a machine without the themes CLI", { skip: BROWSER
 		const { browser, server } = await open(owner);
 		await browser.wait(`document.body.innerText.trim() !== ""`);
 		assert.equal(await browser.evaluate("document.documentElement.style.length"), 0);
+		await switchTo("night", join(none, "themes"));
+		await browser.wait(`${CANVAS} === "#101020"`);
 		assert.deepEqual(server.errors, []);
 	} finally {
 		process.env["XDG_STATE_HOME"] = state;

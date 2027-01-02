@@ -1,4 +1,4 @@
-import { readFile, watch } from "node:fs/promises";
+import { mkdir, readFile, watch } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Context, reportWarning } from "@earendil-works/pi-roam/v1";
@@ -13,13 +13,15 @@ export async function followActiveTheme(
 	const signal = ctx.abortSignal;
 
 	try {
+		// The CLI makes it at its first `themes set`, which may come later.
+		await mkdir(folder, { recursive: true });
 		const events = watch(folder, signal === undefined ? {} : { signal })[Symbol.asyncIterator]();
 		let ended = false;
 
 		while (!ended) {
 			// Asked for before the read, so a switch during it is read too.
 			const event = events.next();
-			// A missing folder fails it during the read, before the await below: unhandled, that ends the server.
+			// It can fail during the read, before the await below: unhandled, that ends the server.
 			event.catch(() => undefined);
 			changed(await activeStyles(folder, ctx));
 			ended = (await event).done === true;
