@@ -21,7 +21,7 @@ import {
 	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ComposerButtonProps, composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type KeyboardEvent, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { messages } from "./messages.ts";
 import { annotatePlugin } from "./plugin.ts";
@@ -84,18 +84,15 @@ function Notes() {
 	const bar = usePopup();
 	const review = usePopup();
 
-	const edit = useCallback(
-		(next: Editing) => {
-			setEditing(next);
-			editor.onOpenChange(true);
-		},
-		[editor],
-	);
+	const edit = (next: Editing) => {
+		setEditing(next);
+		editor.onOpenChange(true);
+	};
 
-	const stopEditing = useCallback(() => {
+	const stopEditing = () => {
 		editor.onOpenChange(false);
 		setEditing(undefined);
-	}, [editor]);
+	};
 
 	const noteOn = (passage: Passage, anchor: Anchor, kind?: NoteKind) => {
 		const saved = notes.find(
@@ -578,6 +575,8 @@ function Review(props: {
 /** A note's chip in the message box and the note it holds. */
 interface ChipHost {
 	readonly host: HTMLElement;
+	/** The chip's id, which holds the note. */
+	readonly id: string;
 	readonly note: Note;
 }
 
@@ -594,15 +593,16 @@ function useChipHosts(scope: HTMLElement | null): readonly ChipHost[] {
 		const find = () => {
 			const found: ChipHost[] = [];
 			for (const host of box.querySelectorAll<HTMLElement>("[data-chip-id]")) {
-				const note = noteInChip(host.dataset["chipId"] ?? "");
+				const id = host.dataset["chipId"] ?? "";
+				const note = noteInChip(id);
 				if (note !== undefined) {
-					found.push({ host, note });
+					found.push({ host, id, note });
 				}
 			}
 
 			setHosts((before) =>
 				before.length === found.length &&
-				before.every((each, index) => each.host === found[index]?.host && each.note === found[index].note)
+				before.every((each, index) => each.host === found[index]?.host && each.id === found[index].id)
 					? before
 					: found,
 			);
