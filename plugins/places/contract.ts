@@ -101,8 +101,7 @@ export const FolderPrompt = obj({
 
 /**
  * One level of what a session below a place gets, outermost first: the place (its id, name and kind, `here` for the
- * place itself) and what its config folder gives (instructions, skills, the references and connections that reach the
- * sessions below).
+ * place itself) and what it gives: its instructions, and its config folder's skills, references and connections.
  */
 export const ConfigLayer = obj({
 	workspace: str(),
@@ -338,7 +337,7 @@ export const IndexKind = placesPlugin.thing("index", {
 		/** Every place the caller may see, for the lists and maps of how workstreams connect. */
 		graph: method(obj({}), arr(PlaceNode)),
 		place: method(obj({ workspace: str() }), PlaceDetail),
-		/** Every level a session below the place gets, outermost first, this place last if it has a config folder. */
+		/** Every level a session below the place gets, outermost first, this place last. */
 		layers: method(obj({ workspace: str() }), arr(ConfigLayer)),
 		/** Who may start sessions in the place this is opened from. */
 		startRules: method(obj({}), StartRules),

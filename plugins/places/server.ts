@@ -54,7 +54,7 @@ import { offeredRepos, serveOffered } from "./src/offered.ts";
 import { startFor, startRules } from "./src/participants.ts";
 import { parsePlaceFile, type WantedLink } from "./src/place-file.ts";
 import { servePlaceNotes } from "./src/place-notes.ts";
-import { livePlace, server } from "./src/roam.ts";
+import { instructionsAt, livePlace, server } from "./src/roam.ts";
 import { isSandbox, reposInSandboxes } from "./src/sandbox.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
@@ -684,7 +684,7 @@ async function applyAt(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promi
 	});
 }
 
-/** Every place with a config folder from the top down to `workspace`, each with what its folder gives. */
+/** Every place from the top down to `workspace`, each with what it gives a session. */
 async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamPrincipal>) {
 	const rows = await visibleRows(store, ctx);
 	const chain: (typeof rows)[number][] = [];
@@ -696,35 +696,33 @@ async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamP
 	}
 
 	return Promise.all(
-		chain
-			.filter((row) => row.configFolder !== "")
-			.map(async (row) => {
-				const folder = row.configFolder;
-				const read = async <T>(fn: () => Promise<T>, none: T): Promise<T> => fn().catch(() => none);
-				const placeJson = await read(async () => (await readPlaceJson(folder)) ?? "", "");
+		chain.map(async ({ workspace: at, name, kind, configFolder: folder }) => {
+			const isFile = kind === "profile" && folder !== "";
+			const placeJson = isFile ? await readPlaceJson(folder).catch(() => undefined) : undefined;
 
-				const { workspace: at } = row;
+			const given =
+				kind === "profile"
+					? parsePlaceFile(placeJson ?? "{}").meta
+					: {
+							...(await store.linksAt({ workspace: at }, ctx)),
+							links: await store.pageLinksAt({ workspace: at }, ctx),
+						};
 
-				const given =
-					row.kind === "profile"
-						? parsePlaceFile(placeJson === "" ? "{}" : placeJson).meta
-						: {
-								...(await store.linksAt({ workspace: at }, ctx)),
-								links: await store.pageLinksAt({ workspace: at }, ctx),
-							};
-
-				return {
-					workspace: row.workspace,
-					name: row.name,
-					kind: row.kind,
-					here: row.workspace === workspace,
-					instructions: await read(async () => readInstructions(folder), ""),
-					skills: await read(async () => readSkills(folder), []),
-					references: [...given.references],
-					links: [...given.links],
-					connections: [...given.connections],
-				};
-			}),
+			return {
+				workspace: at,
+				name,
+				kind,
+				here: at === workspace,
+				instructions:
+					folder === ""
+						? await instructionsAt(at as WorkspaceId, ctx)
+						: await readInstructions(folder).catch(() => ""),
+				skills: folder === "" ? [] : await readSkills(folder).catch(() => []),
+				references: [...given.references],
+				links: [...given.links],
+				connections: [...given.connections],
+			};
+		}),
 	);
 }
 

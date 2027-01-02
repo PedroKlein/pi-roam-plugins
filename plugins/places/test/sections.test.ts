@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
-import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { makeThing, makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import {
 	TEST_MODEL_PROVIDER,
 	type TestHarness,
@@ -14,7 +14,7 @@ import {
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText } from "@earendil-works/pi-roam/v1/worker";
-import { type ConfigId, ConfigKind, Profile } from "../contract.ts";
+import { type ConfigId, ConfigKind, IndexKind, Profile, Workstream } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
 import { PlacesStore } from "../src/store.ts";
 
@@ -131,4 +131,29 @@ it("applies a changed instructions.md with the next prompt, but not a changed pl
 	h.respond([fauxAssistantMessage([fauxText("ok")])]);
 	assert.equal((await h.ask("Hi.", context)).status, "done");
 	await made(/New rules/);
+});
+
+it("shows the instructions of places without a config folder among what a session gets", async () => {
+	await writeFile(join(folder, "instructions.md"), "The team's rules.");
+
+	const layers = await t.host.root(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const pi = await things.pi({}, ctx);
+		const profile = { workspace: pi, name: "Work", input: { instructions: "Answer in German." }, by: BY };
+		const { workspace: work } = await makeWorkspace(things, Profile, profile, ctx);
+		const shop = { workspace: work, name: "Shop", input: { configFolder: folder }, by: BY };
+		const { workspace } = await makeWorkspace(things, Workstream, shop, ctx);
+		const index = (await ctx.get(OneThing, { kind: IndexKind.name })).thing.value;
+		const read = withTicks(await ctx.get(IndexKind.contract, { workspace: pi, thing: index }), "read");
+
+		return read?.layers({ workspace }, ctx);
+	}, context);
+
+	assert.deepEqual(
+		layers?.map(({ name, instructions, here }) => ({ name, instructions, here })),
+		[
+			{ name: "Work", instructions: "Answer in German.", here: false },
+			{ name: "Shop", instructions: "The team's rules.", here: true },
+		],
+	);
 });
