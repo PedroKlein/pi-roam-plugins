@@ -2,14 +2,14 @@
 import { Button } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { ChevronRightIcon, StopCircleIcon, useAction, useHost, useLinks } from "@earendil-works/pi-roam/v1/web";
+import { ChevronRightIcon, StopCircleIcon, useAction, useHost } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo, useMainConversation, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
-import { type ComposerButtonProps, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
+import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { ReactNode } from "react";
 import type { Step } from "../contract.ts";
 import { send } from "./acts.ts";
 import { type Me, useMeHere } from "./me.ts";
-import { type OwnPlan, useOwnPlan } from "./own-plan.ts";
+import { type OwnPlan, useOpenPlan, useOwnPlan } from "./own-plan.ts";
 import styles from "./plan.module.css";
 import { StepIcon } from "./step-icon.tsx";
 import { finishedAt, freeSteps, isClosed, isOpen, isSplit, partsOf } from "./steps.ts";
@@ -43,8 +43,7 @@ function SessionLine(where: Where): ReactNode {
 function Line({ session, conversation, plan, held }: Where & OwnPlan<typeof LINE_READ>): ReactNode {
 	const t = useWords();
 	const agent = useSessionAgent(session, ["conversations"]);
-	const side = useSessionSide();
-	const links = useLinks();
+	const open = useOpenPlan(session, plan);
 	const host = useHost();
 	const action = useAction();
 	const me = useMeHere();
@@ -70,14 +69,6 @@ function Line({ session, conversation, plan, held }: Where & OwnPlan<typeof LINE
 		stopped: t("stoppedAt"),
 		done: t("done"),
 	}[told.kind];
-
-	const open = () => {
-		if (side === undefined) {
-			links.open({ kind: "thing", workspace: session, thing: plan });
-		} else {
-			side.open(plan);
-		}
-	};
 
 	const progress = told.kind === "done" ? undefined : progressOf(told.step, t);
 	const waits = steps.some((step) => step.review === true && step.request !== undefined);

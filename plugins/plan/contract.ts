@@ -27,7 +27,7 @@ import { planPlugin } from "./plugin.ts";
 
 const STEPS_MAX = 100;
 
-const PARTS_MAX = 500;
+export const PARTS_MAX = 500;
 
 const Title = str({ min: 1, max: 200 });
 
@@ -35,7 +35,7 @@ export const Note = str({ max: 2000 });
 
 export const StepId = str({ min: 1, max: 40, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" });
 
-const PartName = str({ max: 120 });
+export const PartName = str({ max: 120 });
 
 const Call = str({ min: 1, max: 2000 });
 

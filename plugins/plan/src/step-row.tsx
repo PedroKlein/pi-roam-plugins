@@ -214,11 +214,11 @@ function NoteField({ step, held }: { readonly step: Step; readonly held: HeldPla
 	const action = useAction(held);
 
 	const add = async () => {
-		const { done } = await action
-			.run(async (context) => held.can.edit?.comment({ step: step.id, text: text.trim() }, context))
-			.then(({ kind }) => ({ done: kind === "done" }));
+		const added = await action.run(async (context) =>
+			held.can.edit?.comment({ step: step.id, text: text.trim() }, context),
+		);
 
-		if (done) {
+		if (added.kind === "done") {
 			setText("");
 		}
 	};

@@ -6,14 +6,13 @@ import {
 	type Mark,
 	type Part,
 	type PartMark,
+	PARTS_MAX,
 	PlanKind,
 	type Step,
 	type Who,
 } from "../contract.ts";
 import { found } from "./edits.ts";
 import { failedParts, isClosed, isOpen, partsOf, stepsBefore, waitsFor } from "./steps.ts";
-
-const PARTS_KEPT = 500;
 
 export function begun(steps: Step[], begin: Omit<Begin, "source">, by: SessionId): Edited {
 	const { step: id, part: name, of, agent, call, script, conversation } = begin;
@@ -54,7 +53,7 @@ export function begun(steps: Step[], begin: Omit<Begin, "source">, by: SessionId
 		by: { session: by, conversation },
 		startedAt: step.startedAt ?? Date.now(),
 		...(wanted === 0 ? {} : { of: wanted }),
-		parts: [...parts.filter((each) => each !== same), part].slice(-PARTS_KEPT),
+		parts: [...parts.filter((each) => each !== same), part].slice(-PARTS_MAX),
 	});
 }
 

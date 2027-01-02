@@ -156,11 +156,7 @@ export const AskPerson = defineTask<Asking, State, null>({
 				}
 
 				for (const next of toAsk(steps)) {
-					await tx.createTask(AskPerson, asking(plan, next, steps, callId), {
-						ownership: { kind: "conversation" },
-						conversationId: runtime.conversationId,
-						background: true,
-					});
+					await tx.createTask(AskPerson, asking(plan, next, steps, callId), owned(runtime.conversationId));
 				}
 
 				return DONE;
@@ -184,18 +180,14 @@ export async function followUp(
 	for (const step of toAsk(steps)) {
 		const input = asking(plan, step, steps, callId);
 
-		const taskId = await api.commit(
-			async (tx) =>
-				tx.createTask(AskPerson, input, {
-					ownership: { kind: "conversation" },
-					conversationId,
-					background: true,
-				}),
-			context,
-		);
+		const taskId = await api.commit(async (tx) => tx.createTask(AskPerson, input, owned(conversationId)), context);
 
 		await ask(input, { taskId, conversationId }, context);
 	}
+}
+
+function owned(conversationId: Invocation["conversationId"]) {
+	return { ownership: { kind: "conversation" }, conversationId, background: true } as const;
 }
 
 function toAsk(steps: readonly Step[]): Step[] {

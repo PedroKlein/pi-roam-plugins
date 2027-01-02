@@ -1,10 +1,8 @@
 // The agents' tools on plans. A script's settled call keeps only its `subject`, so each tool's is what its card shows.
 import {
-	agentTool,
 	arr,
 	type Ctx,
 	described,
-	idOf,
 	int,
 	invalid,
 	map,
@@ -14,7 +12,6 @@ import {
 	type PiRoamPrincipal,
 	ShareList,
 	str,
-	ThingsList,
 	unknown,
 	until,
 	WorkspaceId,
@@ -31,18 +28,18 @@ import {
 	type SessionObjects,
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { CHANGES, NewStep, Note, PlanId, PlanKind, type Step, StepId, StepStatus } from "../contract.ts";
+import { CHANGES, NewStep, Note, PartName, PlanId, PlanKind, type Step, StepId, StepStatus } from "../contract.ts";
 import { followUp } from "./asking.ts";
 import { found } from "./edits.ts";
 import { templateTools } from "./follow.ts";
 import { answerers } from "./people.ts";
-import { type ScriptHost, scriptTools, Which } from "./scripts.ts";
-import { freeSteps, isFinished, partsOf } from "./steps.ts";
-import { subjectOf, type Told, tellChange } from "./told.ts";
+import { scriptTools } from "./scripts.ts";
+import { freeSteps, isOpen, partsOf } from "./steps.ts";
+import type { ScriptHost } from "./subagents.ts";
+import { subjectOf, type Told, tellChange, tellStep } from "./told.ts";
+import { planOf, Which } from "./which.ts";
 
 const Free = described(arr(StepId), "Steps that can start now");
-
-const BY_NAME = (verb: string) => agentTool(PlanKind.name, verb);
 
 /** In every prompt, which keeps only its first 120 characters or so. */
 export const PLAN_DESCRIPTION =
@@ -59,11 +56,8 @@ export const PLAN_INSTRUCTIONS =
 export function planTools(objects: SessionObjects, harness: ScriptHost["harness"]): readonly CodeModeTool[] {
 	const { here, agent } = objects;
 
-	const named = async (plan: PlanId | undefined, ctx: Ctx<PiRoamPrincipal>) =>
-		plan ?? ownPlan(here.info.value.workspace, ctx);
-
 	return [
-		...scriptTools({ ...objects, planOf: named, harness }),
+		...scriptTools({ ...objects, harness }),
 		...templateTools(objects),
 		defineTool({
 			name: "make",
@@ -111,20 +105,19 @@ export function planTools(objects: SessionObjects, harness: ScriptHost["harness"
 							"test result), or why it is skipped",
 					),
 				),
-				part: opt(described(str({ max: 120 }), "Only for a subagent a script gave a part to")),
+				part: opt(described(PartName, "Only for a subagent a script gave a part to")),
 				plan: Which,
 			}),
 			structuredOutputSchema: obj({ free: Free }),
 			subject: subjectOf,
 			execute: async ({ step, status, note, part, plan }, api, context) => {
-				const marked = await chord(async (ctx) => {
-					const id = await named(plan, ctx);
-					const ref = await getThingWith(PlanKind, id, "edit", ctx);
+				const { id, before, edited } = await chord(async (ctx) => {
+					const at = await planOf(plan, objects, ctx);
+					const ref = await getThingWith(PlanKind, at, "edit", ctx);
 					const now = found(ref.steps.value, step);
-					const before = now.status;
 					const main = withTicks(agent, "read")?.main.value === conversationKey(api.conversationId);
 
-					if (part === undefined && !main && partsOf(now).some(({ endedAt }) => endedAt === undefined)) {
+					if (part === undefined && !main && partsOf(now).some(isOpen)) {
 						throw invalid(
 							"args",
 							`A script runs "${step}". Give the \`part\` you were told, also when it is "".`,
@@ -139,23 +132,15 @@ export function planTools(objects: SessionObjects, harness: ScriptHost["harness"
 						...(part === undefined ? {} : { part }),
 					};
 
-					return { id, before, edited: await ref.mark(mark, ctx) };
+					return { id: at, before: now.status, edited: await ref.mark(mark, ctx) };
 				}, context);
 
-				const { id, before, edited } = marked;
 				await followUp(id, edited, api, context);
 
-				const told: Told = {
-					kind: "step",
-					plan: id,
-					step,
-					title: found(edited.steps, step).title,
-					status,
-					fresh: part === undefined && before !== status,
-					finished: isFinished(edited.steps),
+				return {
+					...answered({ free: idsOf(freeSteps(edited.steps)) }),
+					details: { told: tellStep(id, step, edited.steps, part === undefined && before !== status) },
 				};
-
-				return { ...answered({ free: idsOf(freeSteps(edited.steps)) }), details: { told } };
 			},
 		}),
 		defineTool({
@@ -165,23 +150,21 @@ export function planTools(objects: SessionObjects, harness: ScriptHost["harness"
 			structuredOutputSchema: obj({ free: Free }),
 			subject: subjectOf,
 			execute: async ({ plan, ...change }, api, context) => {
-				const changed = await chord(async (ctx) => {
-					const id = await named(plan, ctx);
-					const ref = await getThingWith(PlanKind, id, "edit", ctx);
-
+				const { id, edited } = await chord(async (ctx) => {
+					const at = await planOf(plan, objects, ctx);
+					const ref = await getThingWith(PlanKind, at, "edit", ctx);
 					const { add, edit } = change;
-					const at = here.info.value.workspace;
+					const session = here.info.value.workspace;
 
 					const whole = {
 						...change,
-						...(add === undefined ? {} : { add: await identified(add, at, ctx) }),
-						...(edit === undefined ? {} : { edit: await identified(edit, at, ctx) }),
+						...(add === undefined ? {} : { add: await identified(add, session, ctx) }),
+						...(edit === undefined ? {} : { edit: await identified(edit, session, ctx) }),
 					};
 
-					return { id, edited: await ref.change(whole, ctx) };
+					return { id: at, edited: await ref.change(whole, ctx) };
 				}, context);
 
-				const { id, edited } = changed;
 				await followUp(id, edited, api, context);
 
 				return {
@@ -201,7 +184,7 @@ export function planTools(objects: SessionObjects, harness: ScriptHost["harness"
 			execute: async ({ plan }, _api, context) =>
 				answered(
 					await chord(async (ctx) => {
-						const id = await named(plan, ctx);
+						const id = await planOf(plan, objects, ctx);
 						const ref = await getThingWith(PlanKind, id, "read", ctx);
 						const steps = [...ref.steps.value];
 
@@ -255,20 +238,6 @@ async function identified<S extends { readonly who?: string | undefined }>(
 
 		return { ...step, who: one.person };
 	});
-}
-
-/** The newest plan of `session` itself. */
-async function ownPlan(session: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<PlanId> {
-	const { list } = await ctx.get(ThingsList, { workspace: session, kind: PlanKind.name, from: "" });
-	const { rows } = await until(list, () => true, ctx);
-	const row = rows.at(-1);
-	const plan = row === undefined ? undefined : idOf(PlanKind, row);
-
-	if (plan === undefined) {
-		throw invalid("args", `Your session has no plan. Make one with ${BY_NAME("make")}, or give \`plan\`.`);
-	}
-
-	return plan;
 }
 
 function idsOf(steps: readonly Step[]): string[] {

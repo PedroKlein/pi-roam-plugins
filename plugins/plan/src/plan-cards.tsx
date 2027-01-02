@@ -2,37 +2,29 @@
 // that started or ended. The pane beside the chat has the plan as it is now.
 import { Button } from "@earendil-works/elanor-react";
 import { agentTool, checkValue, type FacetSelf } from "@earendil-works/pi-roam/v1";
-import { useLinks, useThing } from "@earendil-works/pi-roam/v1/web";
+import { useThing } from "@earendil-works/pi-roam/v1/web";
 import {
 	type CardCall,
 	type EntryRendererProps,
 	type ItemCall,
 	toolCard,
-	useSessionSide,
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { ReactNode } from "react";
 import { Answered, type PlanId, PlanKind, type Step, type Who } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { PlanIcon } from "./icons.tsx";
 import { useMeHere } from "./me.ts";
+import { useOpenPlan } from "./own-plan.ts";
 import styles from "./plan.module.css";
 import { StepIcon } from "./step-icon.tsx";
 import { finishedAt, isFinished } from "./steps.ts";
 import { Told } from "./told.ts";
 import { ended, resultOf, took, useWords } from "./words.ts";
 
+type Text = Parameters<typeof messages.message>[0];
+
 export function planToolCards(self: FacetSelf): void {
-	const words = (
-		done: "callFollowed" | "callTemplates" | "callMade" | "callStep" | "callRead" | "callRun" | "callWaited",
-		running:
-			| "callFollowing"
-			| "callTemplating"
-			| "callMaking"
-			| "callStepping"
-			| "callReading"
-			| "callRunning"
-			| "callWaiting",
-	) => ({
+	const words = (done: Text, running: Text) => ({
 		// A call that waits for a person is parked, which Roam words as done.
 		describe: ({ status }: CardCall) =>
 			({ kind: "tool", verb: messages.message(status === "parked" ? running : done) }) as const,
@@ -195,20 +187,11 @@ function PlanCard({
 }: CardProps & { readonly said: string; readonly children?: ReactNode }): ReactNode {
 	const t = useWords();
 	const hold = useThing(PlanKind, call.session, plan, ["name"]);
-	const side = useSessionSide();
-	const links = useLinks();
+	const open = useOpenPlan(call.session, plan);
 
 	if (hold.kind === "loading") {
 		return null;
 	}
-
-	const open = () => {
-		if (side === undefined) {
-			links.open({ kind: "thing", workspace: call.session, thing: plan });
-		} else {
-			side.open(plan);
-		}
-	};
 
 	return (
 		<div className={styles["card"]} data-plan-card="">

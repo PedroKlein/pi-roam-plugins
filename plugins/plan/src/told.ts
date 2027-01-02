@@ -2,6 +2,8 @@
 // characters of it.
 import { arr, bool, int, type JsonValue, lit, obj, opt, type Static, str, union } from "@earendil-works/pi-roam/v1";
 import { type Change, Note, PlanId, type Step, StepId, StepStatus, Who } from "../contract.ts";
+import { found } from "./edits.ts";
+import { isFinished } from "./steps.ts";
 
 const Names = obj({ first: arr(str()), more: int() });
 
@@ -22,6 +24,13 @@ export const Told = union([
 
 /** What a call did to a plan. */
 export type Told = Static<typeof Told>;
+
+/** What came of step `id`; `fresh` unless it was so before. */
+export function tellStep(plan: PlanId, id: string, steps: readonly Step[], fresh = true): Told {
+	const { title, status } = found(steps, id);
+
+	return { kind: "step", plan, step: id, title, status, fresh, finished: isFinished(steps) };
+}
 
 const NAMES_SHOWN = 3;
 const NAME_MAX = 60;
