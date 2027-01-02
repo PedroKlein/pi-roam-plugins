@@ -103,6 +103,19 @@ describe("an agent", () => {
 		assert.match(heard, /12 passed/);
 	});
 
+	it("hears a line of a terminal that printed thousands before", async () => {
+		const code = [
+			`const command = "seq 3000; sleep 4; echo ready on $((8000+80)); sleep 9";`,
+			`await tools.pi__terminals__tools__open({ name: "dev", command });`,
+			`return await tools.pedroklein__terminal__apps__wait({ window: "dev", pattern: "ready on \\\\d" })`,
+		].join("\n");
+
+		const session = await w.session({ answers: [callAnswer("codemode", { code }), "I wait.", "It is up."] });
+		await session.say("Start it");
+
+		assert.match(await session.hears(/It is up\./), /"printed":"ready on 8080"/);
+	});
+
 	it("starts an app of another repo in that repo", async () => {
 		const code = `return await tools.${START}({ name: "Where" })`;
 		const session = await w.session({ answers: [callAnswer("codemode", { code }), "Started.", "Seen."] });

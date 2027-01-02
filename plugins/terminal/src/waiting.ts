@@ -25,6 +25,8 @@ const LOOKS_PER_JOB_CHECK = 5;
 const RETRY_MS = 5000;
 const LINES_TOLD = 30;
 const SCROLLBACK = 2000;
+/** So many lines in a row tell where the scrollback starts now. */
+const LINES_ALIKE = 500;
 const DONE = { status: "terminal", outcome: { status: "completed", result: null } } as const;
 
 export const Waits = defineDoc<{ waits: Wait[] }>({
@@ -197,6 +199,8 @@ async function looked(
 		lines: "closed" in how ? "" : lastLines((await output()).join("\n"), LINES_TOLD),
 	});
 
+	let { from } = wait;
+	let before: readonly string[] = [];
 	let printedAt = 0;
 	let isIdle = false;
 
@@ -216,7 +220,9 @@ async function looked(
 		if (pattern !== undefined && outputAt !== printedAt) {
 			printedAt = outputAt;
 			const lines = await output();
-			const line = lines.slice(lines.length < wait.from ? 0 : wait.from).find((each) => pattern.test(each));
+			from = lines.length < from ? 0 : Math.max(0, from - goneFrom(before, lines));
+			before = lines;
+			const line = lines.slice(from).find((each) => pattern.test(each));
 
 			if (line !== undefined) {
 				return went({ printed: line.trim().slice(0, 500) });
@@ -242,6 +248,18 @@ async function looked(
 
 		await pause(LOOK_MS, runtime.signal);
 	}
+}
+
+/** How many of the lines `before` left the full scrollback at its top since. */
+function goneFrom(before: readonly string[], now: readonly string[]): number {
+	if (before.length < SCROLLBACK) {
+		return 0;
+	}
+
+	const first = now.slice(0, LINES_ALIKE);
+	const gone = before.findIndex((_line, at) => first.every((line, index) => line === before[at + index]));
+
+	return gone < 0 ? before.length : gone;
 }
 
 async function linesIn(
