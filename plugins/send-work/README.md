@@ -16,7 +16,7 @@ the place it belongs in.
 ## Install
 
 [Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/send-work`. The page works wherever Pi runs. The box over other apps needs Pi on a Mac with Apple's Command
-Line Tools (`xcode-select --install`), and dictation needs macOS 26 on top.
+Line Tools (`xcode-select --install`), and dictation needs macOS 26 with its Command Line Tools.
 
 ## The page
 

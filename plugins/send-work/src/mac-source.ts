@@ -113,6 +113,8 @@ struct Refusal: LocalizedError {
 	init(_ words: String) { errorDescription = words }
 }
 
+// Older Command Line Tools know no SpeechTranscriber: the box is then built without dictation.
+#if compiler(>=6.2)
 @available(macOS 26, *)
 final class Listener {
 	private let engine = AVAudioEngine()
@@ -207,6 +209,7 @@ final class Listener {
 		return min(1, max(0, (decibels + 55) / 45))
 	}
 }
+#endif
 
 // MARK: What the box holds
 
@@ -399,6 +402,7 @@ final class Work: ObservableObject {
 		if id.isEmpty && stage != .answer { stage = .write }
 		let before = stage == .answer ? more : text
 		hearing = Hearing(id: id, before: before.isEmpty || before.hasSuffix(" ") ? before : before + " ")
+		#if compiler(>=6.2)
 		guard #available(macOS 26, *) else {
 			ended("", "Dictation needs macOS 26 or later.")
 			return
@@ -425,16 +429,21 @@ final class Work: ObservableObject {
 				if !Task.isCancelled { stopListening() }
 			}
 		}
+		#else
+		ended("", "Dictation needs macOS 26 and its Command Line Tools.")
+		#endif
 	}
 
 	func stopListening() {
 		guard let hearing, !hearing.isEnding else { return }
 		self.hearing?.isEnding = true
 		limit?.cancel()
+		#if compiler(>=6.2)
 		guard #available(macOS 26, *), let listener = listener as? Listener else { return }
 		Task {
 			do { ended(try await listener.finish(), "") } catch { ended("", error.localizedDescription) }
 		}
+		#endif
 	}
 
 	private func heard(_ id: String, _ settled: String, _ live: String) {
@@ -953,7 +962,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 		}
 		Task {
 			var languages: [String] = []
+			#if compiler(>=6.2)
 			if #available(macOS 26, *) { languages = await SpeechTranscriber.supportedLocales.map { $0.identifier(.bcp47) } }
+			#endif
 			tell(Event(kind: "ready", languages: languages.sorted()))
 		}
 	}
