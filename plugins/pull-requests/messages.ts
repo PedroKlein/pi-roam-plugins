@@ -32,6 +32,7 @@ export const messages = pullRequestsPlugin.messages({
 		fix: "Have Pi fix it",
 		merge: "Merge",
 		seeComments: "See them",
+		goThrough: "Go through them",
 		line: (number: number, state: string) => `Pull request ${String(number)}: ${state}`,
 		openPane: (number: number) => `Open pull request ${String(number)}`,
 		checks: "Checks",

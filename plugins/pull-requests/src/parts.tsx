@@ -88,7 +88,9 @@ export function Next({ pull, act }: { readonly pull: Pull; readonly act: PullsHe
 	const { url, head } = pull;
 	const standing = standingOf(pull);
 
-	if (standing === "comments") {
+	const canAsk = pull.session !== null && ["failed", "conflicts", "comments"].includes(standing);
+
+	if (standing === "comments" && !canAsk) {
 		return (
 			<ButtonLink hierarchy="tertiary" href={pull.comments[0]?.url ?? url} target="_blank">
 				{t("seeComments")}
@@ -96,25 +98,26 @@ export function Next({ pull, act }: { readonly pull: Pull; readonly act: PullsHe
 		);
 	}
 
-	const canFix = (standing === "failed" || standing === "conflicts") && pull.session !== null;
-
-	if (!canFix && standing !== "ready") {
+	if (!canAsk && standing !== "ready") {
 		return null;
 	}
+
+	const asks = standing === "comments" ? "goThrough" : "fix";
+	const words = canAsk ? asks : "merge";
 
 	return (
 		<span className={styles["next"]}>
 			<Button
-				data-pull-next={canFix ? "fix" : "merge"}
+				data-pull-next={canAsk ? "fix" : "merge"}
 				hierarchy="primary"
 				onClick={() =>
 					void acting.run(async (context) =>
-						canFix ? act.fix({ url }, context) : act.merge({ url, head }, context),
+						canAsk ? act.fix({ url }, context) : act.merge({ url, head }, context),
 					)
 				}
 				pending={acting.pending}
 			>
-				{t(canFix ? "fix" : "merge")}
+				{t(words)}
 			</Button>
 			<ErrorLine text={acting.error} />
 		</span>

@@ -30,7 +30,7 @@ that `gh` is signed in to is asked, a company's own one too.
 | It says | What you can do |
 | --- | --- |
 | 2 checks failed, or Conflicts with main | **Have Pi fix it** asks the session that opened it. |
-| 3 open comments | **See them** opens the first one on GitHub. |
+| 3 open comments | **Go through them** asks the session to judge each one. With [Findings](../findings/README.md), you then choose what to fix, answer or leave. |
 | Ready to merge | **Merge** merges the commit you see, the way the repository prefers. If someone pushed since, GitHub refuses. |
 | Checks running, Draft, Waits for a review | Nothing. |
 

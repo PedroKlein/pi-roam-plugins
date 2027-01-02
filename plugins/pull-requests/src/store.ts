@@ -29,7 +29,7 @@ import { admitOwner, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { Leftover, Now, Opened, type Pull, PullRequests, TRIES_MAX } from "../contract.ts";
 import { pullRequestsPlugin } from "../plugin.ts";
-import { fixText } from "./asking.ts";
+import { commentsText, fixText } from "./asking.ts";
 import { mergeOnGitHub, type OnGitHub, pullsOn, signedIn } from "./github.ts";
 import { archive, folderOf, isBusy, nameOf, openSessions, type ServerCtx, tell } from "./sessions.ts";
 import { checkedOut, keepsIn, remove, type Worktree, worktreeOf } from "./worktree.ts";
@@ -153,12 +153,14 @@ export function servePulls(host: FacetHost<PiRoamPrincipal>): void {
 				throw invalid("args", "No open session opened that pull request.");
 			}
 
-			if (pull.fixing || (pull.checks.failed.length === 0 && !pull.conflicts)) {
+			const isBroken = pull.checks.failed.length > 0 || pull.conflicts;
+
+			if (pull.fixing || (!isBroken && pull.comments.length === 0)) {
 				return;
 			}
 
 			const askedAt = epochNow();
-			await tell(session.id, fixText(pull), `fix:${url}:${String(askedAt)}`, ctx);
+			await tell(session.id, isBroken ? fixText(pull) : commentsText(pull), `fix:${url}:${String(askedAt)}`, ctx);
 			await change(url, { asked: pull.head, askedAt, tries }, ctx);
 			await show(ctx);
 		};

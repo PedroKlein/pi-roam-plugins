@@ -65,6 +65,18 @@ it("follows a pull request a session opened, and has that session fix what fails
 	assert.doesNotMatch(said, /\{\\*"name\\*":\\*"build/);
 });
 
+it("has the session go through open comments, without changing anything yet", async () => {
+	const made = await work(w, "Retry payments", "retry", ["Two are right."]);
+	const comment = { author: { login: "rui" }, path: "retry.ts", line: 4, bodyText: "Five tries?", url: "https://x" };
+	const threads = { reviewThreads: { nodes: [{ isResolved: false, comments: { nodes: [comment] } }] } };
+	await onGitHub(w, pull(142, made, threads));
+	await look(w);
+	await onPage(w, async (page, ctx) => page.fix({ url: urlOf(142) }, ctx));
+	const said = await talkWhen(w, made.session, (talk) => talk.includes("Two are right."));
+	assert.match(said, /Go through the comments on your pull request/);
+	assert.match(said, /Change nothing and write nothing on GitHub before I chose/);
+});
+
 it("sends failed checks back by itself only where that is on, and twice at most", async () => {
 	const made = await work(w, "Retry payments", "retry", ["One.", "Two.", "Three."]);
 	const broken = (head: string) => pull(142, { ...made, head }, checks({ lint: "FAILURE" }));

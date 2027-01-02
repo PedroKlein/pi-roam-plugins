@@ -19,11 +19,13 @@ export function standingOf({ mergedAt, checks, conflicts, fixing, ...pull }: Pul
 		return "merged";
 	}
 
-	if (checks.failed.length > 0 || conflicts) {
-		if (fixing) {
-			return "fixing";
-		}
+	const isBroken = checks.failed.length > 0 || conflicts;
 
+	if (fixing && (isBroken || pull.comments.length > 0)) {
+		return "fixing";
+	}
+
+	if (isBroken) {
 		return checks.failed.length > 0 ? "failed" : "conflicts";
 	}
 

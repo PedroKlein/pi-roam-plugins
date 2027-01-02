@@ -90,7 +90,7 @@ export const PullRequests = pullRequestsPlugin.remote("pulls", {
 	methods: {
 		/** Asks GitHub. `find` also looks for the sessions of those that none is known for, by their branches. */
 		look: method(obj({ find: bool() }), nul()),
-		/** Asks the session to fix what fails, or what conflicts. */
+		/** Asks the session to fix what fails or conflicts, else to go through the open comments. */
 		fix: method(obj(which), nul()),
 		/** Merges the commit the person saw, and no later one. */
 		merge: method(obj({ ...which, head: str({ min: 40, max: 40 }) }), nul()),
