@@ -34,3 +34,4 @@
 - Routines that would start each other in a circle are refused, whichever of their starts does it.
 - Agents change a routine with only what changes: the rest stays as it is.
 - A routine's page says what this month's runs cost, or what those cost that it still keeps.
+- An agent reads all that its tools for routines say.

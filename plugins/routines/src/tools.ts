@@ -40,7 +40,6 @@ import {
 	Elsewhere,
 	Level,
 	LIMITS,
-	Listed,
 	Offered,
 	REPORT_MAX,
 	Routine,
@@ -73,83 +72,81 @@ export const NEW_ROUTINE =
 	`\`await tools.${agentTool(Desk.name, "draft")}({ template: "<id>", values: [{ key: "<key>", value: "<value>" }] })\` ` +
 	"from the one that fits, or with a `name`, `prompt` and `starts` of your own";
 
+// Beside other plugins' only about its first 100 characters are shown.
 export const DESK_DESCRIPTION =
-	'Routines: work that starts by itself, on a schedule or when something happens, in a session of its own. For "every ' +
-	`Monday…", "for every new issue on GitHub…", "whenever…" or "tell me when…", in a codemode script: ${NEW_ROUTINE}. Write no script or cron job for that.`;
+	'For "every Monday…", "for each new issue…", "whenever…" or "tell me when…": work that starts by itself, in a ' +
+	`session of its own. Write no script or cron job for it. In a codemode script: ${NEW_ROUTINE}.`;
 
+// Agents don't see instructions over 400 characters, and only a part of every note when the whole is over 6,000.
 export const DESK_INSTRUCTIONS =
-	`Draft a routine with ${agentTool(Desk.name, "draft")} when a person wants something done again and again, or later ` +
-	`without this session. When ${agentTool(Desk.name, "templates")} has one for it, start from that. ` +
-	"They get a card right here in the chat to change and turn on: say in one line that it is there, without repeating what it says or sending them to another page. Never wait for it, you are told. Ask for the least it " +
-	"needs: `read` when it only looks, `commands` only when it has to run some, then with `bans` for what it must never " +
-	"run, and say why in `needs`. When a command can tell that there is nothing to do, give it as `check`, so that such " +
-	"a start costs nothing; try it yourself first if you may run commands. Write the prompt for an agent that knows nothing of this chat. To change a routine, " +
-	"draft it with its `routine` and only what changes. " +
-	"What differs from use to use, such as a repository, is a blank the person fills in on the card: never ask for it, " +
-	"and give what you know as its value. Work that a script does whole is a `command`, which costs nothing. A template " +
-	`file has the fields of a draft. When a person asks for something a routine here may do, look in that list, not in files: start a \`callable\` one with ${agentTool(Desk.name, "run")}. ` +
-	`To look at something again in this same session, use ${LATER} instead.`;
+	"Draft one for what a person wants again and again, or later without this session. They change it and turn it on, on a " +
+	"card in this chat. Asked for what a routine here does? Look in `list`, not in files, and `run` it when it is " +
+	`\`callable\`. For later in this same session: ${LATER}.`;
+
+const STARTS =
+	"A time, or `session`: one here ends or asks; `routine`: another one here ends; `github`: something new (`repo` as " +
+	"owner/name, empty for this folder's); `lines`: each new line a command prints, for anything else. What is there " +
+	"already starts nothing.";
 
 const PROMPT =
-	"What each run is told, whole: what to do, where, what counts as done, and what to do when there is nothing to do.";
+	"All that each run is told, since it knows nothing of this chat: what to do, where, what counts as done, and what " +
+	"when there is nothing to do.";
 
 const COMMAND =
-	"Instead of `prompt`, for work that needs no model: a shell command each run is, as the person who turns it on, for " +
-	"at most `minutes`. What it prints is the result, its last line the note, so end one that prints nothing with an " +
-	"`echo` of what it did. An error code: a failed run. It has each blank as `$key`, so quote them, and what started it as `$ROUTINE_TEXT`.";
+	"Instead of `prompt`, for what a script does whole, at no cost: a shell command. What it prints is the result, its " +
+	"last line the note: end with an `echo` of what it did. An error code: a failed run. Blanks are `$key`, to quote; " +
+	"what started it is `$ROUTINE_TEXT`.";
 
-// Agents that look a tool up in code mode see only the first 120 characters.
 const STEPS =
-	"Instead of `prompt`: up to 12 steps in a row. `back`: the earlier step to redo; approvals need it. For code: `apart`. " +
-	"For work that needs more than one hand or a person's yes. Each agent has a session of its own and is told what the " +
-	"steps before it said, so give each its whole task and no more, and the least `level` it needs. A `command` step is " +
-	"for what a script can tell, such as the tests; it has what the step before said as `$step_text`. An `approval`, its " +
-	"name a question, waits in the Inbox for a yes. A step that doesn't find it good goes `back` up to `times`. A usual " +
-	"order: plan (read), approval, build (commands), a test command with `back` to build, review (read) with `back` to " +
-	"build. Steps share a folder, so use `apart` when they change code.";
+	"Instead of `prompt`: up to 12 in a row, for several hands or a person's yes. For code: `apart`, as they share a " +
+	"folder. `back`: the earlier step to redo, up to `times`; approvals need it. Each agent has its own session and hears " +
+	"what the steps before said: give it its whole task, and the least `level`. A `command` is for what a script can " +
+	"tell, such as tests; it gets what the step before said as `$step_text`. An `approval`, its name a question, waits in " +
+	"the Inbox. Usual: plan (read), approval, build (commands), a test command and a review (read), both `back` to build.";
 
 const BLANKS =
-	"What a person fills in: `{{key}}` in the prompt, `$key` in `check` and `command`. `value`: empty when you don't " +
-	"know it. `choices`: none for any text. `ask`: said at each run that a person or an agent starts, instead of once.";
+	"What a person fills in: `{{key}}` in the prompt, `$key` in `check` and `command`. `value`: what you know, or empty. " +
+	"`choices`: none for any text. `ask`: at each run, not once.";
+
+const CHECK =
+	"A shell command before each start, within a minute. Prints nothing: no run, no cost. Else the run reads it. An " +
+	"error: a failed run. `changed`: only when it prints something new. It must change nothing; try it first if you may " +
+	"run commands. `null` takes it away.";
 
 const SHOWN =
-	"The card is in this chat and waits for a person. You are told what they do with it; until then the routine is in no " +
-	"list. Don't draft it again.";
+	"The card is in this chat and waits for a person: say so in one line, without repeating it or sending them elsewhere. " +
+	"You are told what they do with it; until then the routine is in no list. Don't draft it again.";
 
 const STARTED =
 	"It runs now, and how it ends comes to you as a message. Don't look for it in the list: do what else there is to do, " +
 	"then end your turn.";
 
-const CHECK =
-	"A shell command run before each start, where the run would work, within a minute. Nothing printed: no run, and no " +
-	"cost. What it prints is told to the run. Ended by an error message: a failed run. `changed`: only when it prints " +
-	"something else than for the last run that went well. It must change nothing. `null` takes it away.";
+/** `Listed` for agents, who know the fields of its draft from the tool `draft`. */
+const ListedShort = obj({
+	routine: WorkspaceId,
+	name: str(),
+	on: bool(),
+	starts: str(),
+	last: str(),
+	draft: obj({}, { open: true }),
+});
 
 export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 	return [
 		defineTool({
 			name: "draft",
-			description:
-				"Shows a person a routine to change and turn on. Nothing runs before they do. Answers its next times.",
+			description: "Shows a person a routine to change and turn on. Nothing runs before they do.",
 			parameters: obj({
-				routine: opt(
-					described(WorkspaceId, "The routine to change, from the list: give only what changes, the rest stays."),
-				),
+				routine: opt(described(WorkspaceId, "One to change, from `list`: give only what changes.")),
 				template: opt(
-					described(
-						str({ max: 200 }),
-						"The id of a template to start from, from the list of templates. What you give beside it replaces its own.",
-					),
+					described(str({ max: 200 }), "An id from `templates`. What you give beside it replaces its own."),
 				),
-				values: opt(described(Values, "What you know for the blanks of `template`. The person fills in the rest.")),
+				values: opt(
+					described(Values, "What you know for the template's blanks. The person fills in the rest: don't ask."),
+				),
 				name: opt(described(str({ min: 1, max: 100 }), "What a new one is for, in a few words.")),
-				starts: opt(
-					described(
-						arr(Starting, { max: 10 }),
-						"Each starts it by itself: a time, what happens in sessions here (`session`) or to another routine here (`routine`), something new on GitHub (`github`, asked for every minute with the person's own `gh`; `repo` as owner/name, empty for that of this folder), or each new line that a command prints (`lines`, for anything else a command can list). What is there already starts nothing. Omit when only a person or an agent starts it.",
-					),
-				),
-				zone: opt(described(str({ min: 1, max: 60 }), "The time zone of its times. Omit for this machine's.")),
+				starts: opt(described(arr(Starting, { max: 10 }), STARTS)),
+				zone: opt(described(str({ min: 1, max: 60 }), "Of its times. This machine's without.")),
 				check: opt(described(union([Checking, nul()]), CHECK)),
 				prompt: opt(described(str({ min: 1, max: 20_000 }), PROMPT)),
 				command: opt(described(str({ min: 1, max: 4000 }), COMMAND)),
@@ -158,53 +155,43 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				tells: opt(
 					described(
 						obj({ to: oneOf("nobody", "inbox", "here"), when: oneOf("news", "always", "failed") }),
-						"Who gets each result: the person's Inbox, or this session, whose agent goes on with it. `news`: not when there was nothing to do. The Inbox and `news` without; `nobody` when its page is enough.",
+						"Who gets each result: the Inbox, or this session, whose agent goes on with it. `news`: not when there was nothing to do. The Inbox and `news` without.",
 					),
 				),
-				callable: opt(described(bool(), "Whether agents of this place may start it, as you would use a tool.")),
+				callable: opt(described(bool(), "Agents here may start it, like a tool.")),
 				rounds: opt(
-					described(
-						int({ min: 1, max: 50 }),
-						"For work that goes on until it is done: how often a run that stops early is told to go on.",
-					),
+					described(int({ min: 1, max: 50 }), "For long work: how often a run that stops early is told to go on."),
 				),
 				level: opt(
 					described(
 						Level,
-						"read: only reads files, the default. edit: also writes them. commands: also runs commands.",
+						"Take the least. read, the default: only reads files. edit: also writes them. commands: also runs commands.",
 					),
 				),
 				tools: opt(
-					described(arr(str()), "Other tools it needs, by full name; a trailing * stands for all that start so."),
+					described(arr(str()), "Other tools it needs, by full name; a trailing * for all that start so."),
 				),
 				bans: opt(described(arr(str()), "Commands it must never run, by how they start, such as `git push`.")),
-				memory: opt(
-					described(bool(), "Whether its runs keep a note for the next ones, such as what they last saw."),
-				),
+				memory: opt(described(bool(), "Runs keep a note for the next ones, such as what they last saw.")),
 				atOnce: opt(
 					described(
 						int({ min: 1, max: 10 }),
-						"How many runs may go on at the same time; 1 without. Above 1, runs that change files need `apart`.",
+						"Runs at the same time; 1 without. More that change files need `apart`.",
 					),
 				),
-				apart: opt(
-					described(
-						bool(),
-						"Each run gets a git worktree of its own, on a new branch, so that nothing it does touches the folder people work in. For runs that change code.",
-					),
-				),
+				apart: opt(described(bool(), "A git worktree and branch for each run, to change code.")),
 				at: opt(
 					described(
 						Elsewhere,
-						"The folder its runs work in, when it isn't the one of this place, as a full path. `machine`: another machine Pi knows, by name.",
+						"Another folder than this place's, as a full path. `machine`: another one Pi knows, by name.",
 					),
 				),
 				needs: opt(described(str({ max: 500 }), "Why it needs what it may use, in a line for the person.")),
 				minutes: opt(
-					described(int({ min: 1, max: 1440 }), `The longest a run may work. ${String(LIMITS.minutes)} without.`),
+					described(int({ min: 1, max: 1440 }), `At most, for a run. ${String(LIMITS.minutes)} without.`),
 				),
 				dollars: opt(
-					described(num({ min: 0.01, max: 1000 }), `The most a run may cost. ${String(LIMITS.dollars)} without.`),
+					described(num({ min: 0.01, max: 1000 }), `At most, for a run. ${String(LIMITS.dollars)} without.`),
 				),
 			}),
 			structuredOutputSchema: obj({ next: arr(str()), shown: str() }),
@@ -267,9 +254,9 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 		defineTool({
 			name: "run",
 			description:
-				"Starts a run of a `callable` routine of this place, in a session of its own. It does real work at once: only when a person asked for what this routine does, never to see how one works. Never wait for it: how it ended comes here as a message.",
+				"Starts a run of a `callable` routine. It does real work at once: only when a person asked for what it does, never to see how one works. Never wait for it: how it ended comes as a message.",
 			parameters: obj({
-				routine: described(WorkspaceId, "Its id, from the list."),
+				routine: described(WorkspaceId, "Its id, from `list`."),
 				values: opt(described(Values, "For each of its blanks with `ask`.")),
 			}),
 			structuredOutputSchema: str(),
@@ -281,8 +268,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: "templates",
-			description:
-				"Routines ready to use, for what a person asks often. Look here before you write one yourself, then draft with its id as `template`.",
+			description: "Routines ready to use: look here before you write one yourself.",
 			parameters: obj({}),
 			structuredOutputSchema: arr(Offered),
 			replay: "safe",
@@ -291,9 +277,10 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 		}),
 		defineTool({
 			name: "list",
-			description: "The routines of this place: whether each is on, how its last run went, and its draft to change.",
+			description:
+				"The routines here: whether each is on, how its last run went, and its fields, as `draft` takes them.",
 			parameters: obj({}),
-			structuredOutputSchema: arr(Listed),
+			structuredOutputSchema: arr(ListedShort),
 			replay: "safe",
 			execute: async (_args, _api, context) =>
 				answered(await chord(async (ctx) => (await theDesk(ctx)).routines({}, ctx), context)),

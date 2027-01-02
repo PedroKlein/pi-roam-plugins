@@ -161,6 +161,12 @@ const DRAFT = {
 	needs: "It runs npm view.",
 };
 
+it("shows agents all that the tools on routines say", async () => {
+	const code = 'const all = await api("pedroklein__routines__desk"); return "cut: " + all.includes("…");';
+	const world = await started([callAnswer("codemode", { code }), "Bye."]);
+	assert.match(await talkWith(world, await chat(world), "Bye."), /cut: false/, "Code mode cuts at 6,000 characters");
+});
+
 it("makes what a person made of an agent's draft, as that person, and tells the agent", async () => {
 	const world = await started([script(call("desk__draft", DRAFT)), "Drafted.", "Good.", "Bye."]);
 	const ana = await person(world.server, { name: "Ana", in: [world.place], role: "editor" }, context);
