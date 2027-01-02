@@ -8,6 +8,7 @@ import { useWords } from "./words.ts";
 const COMMANDS = [
 	{ name: "review", hint: "commandReview", text: "commandReviewText" },
 	{ name: "review-pr", hint: "commandPr", text: "commandPrText" },
+	{ name: "pr-comments", hint: "commandComments", text: "commandCommentsText" },
 	{ name: "review-big", hint: "commandBig", text: "commandBigText" },
 	{ name: "second-look", hint: "commandSecond", text: "commandSecondText" },
 	{ name: "simplify", hint: "commandSimplify", text: "commandSimplifyText" },

@@ -3,6 +3,7 @@ import { type Context, type SessionId, uuidv7, withTicks } from "@earendil-works
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import { type Held, useAction, useHost } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
+import { useRef } from "react";
 import type { Choice, Finding, Review, ReviewKind } from "../contract.ts";
 import { useWords } from "./words.ts";
 
@@ -18,12 +19,10 @@ export interface Acts {
 	/** Settles one finding. Two picks may be on their way at once, the last one counts. */
 	readonly choose: (decide: Decide, id: string, choice: Choice) => void;
 	readonly run: (act: (context: Context) => Promise<unknown>) => void;
-	/** Settles what is open and asks the agent for the fixes. */
-	readonly settle: (decide: Decide, mode: ReviewMode) => void;
+	/** Settles what is open, posts what is for GitHub and asks the agent for the fixes. */
+	readonly settle: (decide: Decide, review: Review, approve?: boolean) => void;
 	readonly say: (text: string) => void;
 }
-
-type ReviewMode = Review["mode"];
 
 export function useActs(session: SessionId): Acts {
 	const t = useWords();
@@ -33,6 +32,7 @@ export function useActs(session: SessionId): Acts {
 	const action = useAction();
 	// Apart from the rest: `run` drops a press while a pick is still on its way.
 	const picks = useAction();
+	const lastPick = useRef<Promise<unknown>>(Promise.resolve());
 
 	const send = async (text: string, context: Context): Promise<void> => {
 		if (conversation !== undefined) {
@@ -53,16 +53,18 @@ export function useActs(session: SessionId): Acts {
 		pending: action.pending,
 		error: action.error ?? picks.error,
 		choose: (decide, id, choice) => {
-			void picks.overlap(async (context) => decide.choose({ id, choice }, context));
+			lastPick.current = picks.overlap(async (context) => decide.choose({ id, choice }, context));
 		},
 		run,
-		settle: (decide, mode) => {
+		settle: (decide, { mode, pull }, approve = false) => {
 			run(async (context) => {
-				const fixes = await decide.settle({}, context);
+				await lastPick.current;
+				const fixes = await decide.settle({ approve }, context);
 
 				if (fixes.length > 0) {
 					const items = fixes.map((finding: Finding) => t("fixItem", finding.title, howOf(finding))).join("\n");
-					await send(t(mode === "cut" ? "removeMessage" : "fixMessage", items), context);
+					const words = t(mode === "cut" ? "removeMessage" : "fixMessage", items);
+					await send(pull?.mine === true ? `${words}\n${t("pushMessage", pull.number)}` : words, context);
 				}
 			});
 		},

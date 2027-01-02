@@ -4,13 +4,25 @@ import { agentTool, checkValue, type FacetSelf } from "@earendil-works/pi-roam/v
 import { CheckIcon, ErrorLine, useThing } from "@earendil-works/pi-roam/v1/web";
 import { type ItemCall, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import type { ReactNode } from "react";
-import { type ReviewId, ReviewKind } from "../contract.ts";
+import { type Review, type ReviewId, ReviewKind } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type HeldReview, REVIEW_READ, useActs } from "./acts.ts";
 import styles from "./findings.module.css";
 import { FlagIcon } from "./icons.tsx";
 import { Lines, Quiet, useOpenReview } from "./parts.tsx";
-import { fixedIn, fixOf, open, realLines, sum, toFix, underWay, worthFixing } from "./review.ts";
+import {
+	answersComments,
+	fixedIn,
+	fixOf,
+	open,
+	realLines,
+	sum,
+	toFix,
+	toPost,
+	toSay,
+	underWay,
+	worthFixing,
+} from "./review.ts";
 import { Told } from "./told.ts";
 import { useWords, type Words } from "./words.ts";
 
@@ -111,7 +123,7 @@ function Card({ held, session, review: id, round }: CardProps): ReactNode {
 	const worth = isNow ? worthFixing(review, rules) : [];
 	const shown = worth.slice(0, SHOWN);
 	const more = isNow ? open(review).length - shown.length : 0;
-	const total = sum(fixes.map((finding) => fixOf(finding, rules)?.lines ?? 0));
+	const total = sum(fixes.map((finding) => fixOf(review, finding, rules)?.lines ?? 0));
 
 	return (
 		<section aria-label={t("findings")} className={styles["card"]} data-findings-card="">
@@ -125,7 +137,9 @@ function Card({ held, session, review: id, round }: CardProps): ReactNode {
 			{shown.map((finding) => (
 				<div className={styles["cardRow"]} key={finding.id}>
 					<span className={styles["grow"]}>{finding.title}</span>
-					<Lines lines={(fixOf(finding, rules) ?? finding.fixes[0])?.lines ?? 0} />
+					{toSay(review, rules).includes(finding) ? null : (
+						<Lines lines={(fixOf(review, finding, rules) ?? finding.fixes[0])?.lines ?? 0} />
+					)}
 				</div>
 			))}
 			<div className={styles["cardFoot"]}>
@@ -139,7 +153,7 @@ function Card({ held, session, review: id, round }: CardProps): ReactNode {
 					<Button
 						data-findings-card-go=""
 						onClick={() => {
-							acts.settle(decide, review.mode);
+							acts.settle(decide, review);
 						}}
 						pending={acts.pending}
 					>
@@ -152,7 +166,7 @@ function Card({ held, session, review: id, round }: CardProps): ReactNode {
 	);
 }
 
-function headOf({ data: { review, memory } }: HeldReview, round: number, t: Words): string {
+export function headOf({ data: { review, memory } }: HeldReview, round: number, t: Words): string {
 	const found = review.findings.filter((finding) => finding.round === round);
 	const isCut = review.mode === "cut";
 
@@ -167,6 +181,14 @@ function headOf({ data: { review, memory } }: HeldReview, round: number, t: Word
 	}
 
 	const worth = worthFixing(review, memory.rules).length;
+
+	if (review.pull?.mine === false) {
+		return t("worthComment", found.length, worth);
+	}
+
+	if (answersComments(review)) {
+		return t("commentsWorth", found.length, found.filter(({ leave }) => leave === undefined).length);
+	}
 
 	return isCut ? t("canGo", worth) : t("worthFixing", found.length, worth);
 }
@@ -191,7 +213,6 @@ export function standingOf(
 ): { readonly said: string; readonly lines?: string } {
 	const waiting = open(review);
 	const fixes = toFix(review, memory.rules);
-	const isCut = review.mode === "cut";
 
 	if (!review.told) {
 		return { said: t("looking") };
@@ -204,18 +225,35 @@ export function standingOf(
 			return { said: t("secondNothing"), lines: t("lines", realLines(fixedIn(review))) };
 		}
 
-		const lines = sum(fixes.map((finding) => fixOf(finding, memory.rules)?.lines ?? 0));
+		if (review.pull?.mine === false) {
+			return { said: t("toComment", waiting.length, worth), lines: t("pullNumber", review.pull.number) };
+		}
+
+		const lines = sum(fixes.map((finding) => fixOf(review, finding, memory.rules)?.lines ?? 0));
 
 		return {
-			said: isCut ? t("canGo", worth) : t("toFix", waiting.length, worth),
+			said: toFixOf(review, waiting.length, worth, fixes.length, t),
 			...(fixes.length === 0 ? {} : { lines: t("aboutLines", lines) }),
 		};
 	}
 
 	const busy = underWay(review);
 	const done = fixedIn(review);
+	const late = toPost(review).length;
+
+	if (busy.length === 0 && late > 0) {
+		return { said: t("repliesWait", late) };
+	}
 
 	return busy.length > 0
 		? { said: t("fixesUnderWay", busy.length) }
 		: { said: t("allFixed", done.length), lines: t("lines", realLines(done)) };
+}
+
+function toFixOf({ mode, pull }: Review, count: number, worth: number, fixes: number, t: Words): string {
+	if (mode === "cut") {
+		return t("canGo", worth);
+	}
+
+	return pull !== undefined && pull.comments.length > 0 ? t("commentsToFix", count, fixes) : t("toFix", count, worth);
 }

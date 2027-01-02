@@ -12,6 +12,7 @@ you left.
 - **The same finding in every review.** Leave it once, and the next review in this repo knows.
 - **Fixes that grow.** A fix said 20 lines and took 64. You see both numbers, and can ask for a smaller one.
 - **Code that could go.** The same list works for what to remove.
+- **Pull requests.** Say what matters on someone else's, as comments you read first. Go through what others said on yours.
 
 ## Install
 
@@ -25,6 +26,7 @@ Ask for a review in your own words, or type `/` in an empty message box and pick
 | --- | --- |
 | `review` | a review of what changed here |
 | `review-pr` | a review of a pull request, by its number |
+| `pr-comments` | the comments on your own pull request, one by one |
 | `review-big` | several reviewers that follow a plan, best with [Plan](../plan/README.md) |
 | `second-look` | one more look at the fixes, for what is new |
 | `simplify` | code that can go |
@@ -48,6 +50,30 @@ A finding opens to where it is, how the agent saw it happen, and how far a fix c
 code, the list calls the finding a guess. When you leave a finding, you can say why.
 
 ![One finding: who hits it, a failing test, and two ways to fix it](images/one.webp)
+
+A review that waits for you is also in your **Inbox**, with the same choices. You don't have to open the session. The row
+goes away once somebody chose.
+
+![A review in the Inbox: three to fix, six it would leave](images/inbox.webp)
+
+## On someone else's pull request
+
+Ask for a review of a pull request by its number. Each finding then has **Comment** and **Leave** in place of Fix, with the
+text of the comment below it. Change it as you like. Nothing is on GitHub until you press **Post**. All comments go out as
+one review, as you. **Approve too** approves with it.
+
+![Five findings on a colleague's pull request, two of them with a comment to post](images/pull-request.webp)
+
+A comment goes on its line. GitHub only takes one on a line that the pull request shows, so any other goes into the text
+of the review, with the file and the line.
+
+## The comments on yours
+
+Ask Pi to go through the comments on your pull request. It reads those that aren't resolved and that you didn't answer
+last, and says for each one if it is right, and what it would take. You choose **Fix**, **Reply** or **Leave**. A reply is
+yours to change, and it goes out once the agent has pushed the fixes. **Send now** doesn't wait for that.
+
+![Four comments: two to fix, one with a reply, one to leave](images/comments.webp)
 
 ## After the fixes
 
@@ -124,6 +150,11 @@ survive a long conversation and a restart.
 
 ## Limits
 
+- Pull requests need [gh](https://cli.github.com), signed in, where the session works and on the device Pi runs on. Only
+  the owner of that Pi can post, as the account that `gh` uses.
+- A session in a sandbox without `gh` can't read a pull request.
+- GitHub doesn't say if a comment below a pull request was dealt with, so one you solved may come up again.
+- It doesn't resolve threads on GitHub.
 - The lines of a fix are the agent's word, before and after. Nothing counts them.
 - Nothing stops an agent from changing code without a finding. It is told not to.
 - The requests behind `/` only write in the message box. Pi Roam lets a plugin do no more there.

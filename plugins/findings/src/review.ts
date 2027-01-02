@@ -1,6 +1,6 @@
 // A review's writes and what follows from it. Pure: the server keeps what comes out, the page draws it.
 import { invalid } from "@earendil-works/pi-roam/v1";
-import type { Choice, Finding, Fix, Left, Memory, NewFinding, Review } from "../contract.ts";
+import type { Choice, Comment, Finding, Fix, Left, Memory, NewFinding, Review } from "../contract.ts";
 
 /** How many times more code than said a fix may take before a smaller one is worth asking for. */
 const FAR_OFF = 2;
@@ -34,6 +34,12 @@ export function reported(review: Review, { findings, again, blobs }: Reported, l
 
 	const round = again ? review.round + 1 : review.round;
 
+	const stray = findings.find(({ comment }) => comment !== undefined && commentOf(review, comment) === undefined);
+
+	if (stray !== undefined) {
+		throw invalid("args", `"${stray.id}" answers a comment that the review doesn't have.`);
+	}
+
 	const added = findings.map((finding): Finding => {
 		const blob = blobs.find(({ id }) => id === finding.id)?.blob;
 		const before = left.find(({ id, changed }) => id === finding.id && !changed);
@@ -62,6 +68,12 @@ export function chosen(review: Review, id: string, choice: Choice | undefined): 
 		throw invalid("args", `"${finding.title}" is settled already.`);
 	}
 
+	const ways = waysOf(review, finding);
+
+	if ((choice?.fix !== undefined && !ways.includes("fix")) || (choice?.say !== undefined && !ways.includes("say"))) {
+		throw invalid("args", `That can't be done about "${finding.title}".`);
+	}
+
 	if (choice?.fix !== undefined && finding.fixes[choice.fix] === undefined) {
 		throw invalid("args", `"${finding.title}" has no such fix.`);
 	}
@@ -83,12 +95,65 @@ export function settled(review: Review, rules: Rules): Review {
 			return finding;
 		}
 
-		const choice = choiceOf(finding, rules) ?? {};
+		const choice = choiceOf(review, finding, rules) ?? {};
 
-		return { ...finding, choice, settled: choice.fix === undefined ? "left" : "fix" };
+		return { ...finding, choice, settled: ({ fix: "fix", say: "said", leave: "left" } as const)[wayOf(choice)] };
 	});
 
-	return { ...review, findings, done: findings.every(({ settled: how }) => how === "left") };
+	const { waiting: _waiting, pushed: _pushed, ...rest } = review;
+
+	return { ...rest, findings, done: findings.every(({ settled: how }) => how === "left") };
+}
+
+/** With what was to be said on GitHub, all of it or only about `id`. */
+export function posted(review: Review, id?: string): Review {
+	const findings = review.findings.map((finding) =>
+		finding.settled === "said" && (id === undefined || id === finding.id) ? { ...finding, posted: true } : finding,
+	);
+
+	return {
+		...review,
+		findings,
+		done: findings.every(({ settled: how, posted: out }) => how === "left" || out === true),
+	};
+}
+
+/** What a person can do about `finding`, in the order it is offered. */
+export function waysOf({ pull }: Review, { comment }: Finding): readonly Way[] {
+	if (pull?.mine === false) {
+		return ["say", "leave"];
+	}
+
+	return comment === undefined ? ["fix", "leave"] : ["fix", "say", "leave"];
+}
+
+export type Way = "fix" | "say" | "leave";
+
+export function wayOf(choice: Choice): Way {
+	if (choice.fix !== undefined) {
+		return "fix";
+	}
+
+	return choice.say === undefined ? "leave" : "say";
+}
+
+/** What would be said about `finding`, unless a person writes something else. */
+export function wordsFor(review: Review, { say, title, breaks }: Finding): string {
+	return say ?? (review.pull?.mine === false ? `${title}. ${breaks}` : "");
+}
+
+export function commentOf({ pull }: Review, id: string | undefined): Comment | undefined {
+	return pull?.comments.find((each) => each.id === id);
+}
+
+/** Whether it goes through what others said on one's own pull request. */
+export function answersComments({ pull, findings }: Review): boolean {
+	return pull?.mine === true && findings.some(({ comment }) => comment !== undefined);
+}
+
+/** What people want said on GitHub and isn't there yet. */
+export function toPost({ findings }: Review): Finding[] {
+	return findings.filter((finding) => finding.settled === "said" && finding.posted !== true);
 }
 
 export function fixed(review: Review, id: string, outcome: NonNullable<Finding["outcome"]>): Review {
@@ -115,20 +180,27 @@ export function leftOf({ id, title, file, blob, breaks, leave, choice }: Finding
 }
 
 /** What happens to `finding` as things stand; nothing where a person must say. */
-export function choiceOf(finding: Finding, rules: Rules): Choice | undefined {
+export function choiceOf(review: Review, finding: Finding, rules: Rules): Choice | undefined {
 	if (finding.choice !== undefined) {
-		return finding.choice;
+		return finding.choice.say?.trim() === "" ? undefined : finding.choice;
 	}
 
-	if (finding.risk !== undefined && rules.ask) {
+	const ways = waysOf(review, finding);
+	const canFix = ways.includes("fix");
+
+	if (canFix && finding.risk !== undefined && rules.ask) {
 		return undefined;
 	}
 
-	return finding.leave === undefined ? { fix: 0 } : {};
+	if (finding.leave === undefined) {
+		return canFix ? { fix: 0 } : { say: wordsFor(review, finding) };
+	}
+
+	return canFix && ways.includes("say") && finding.say !== undefined ? { say: finding.say } : {};
 }
 
-export function fixOf(finding: Finding, rules: Rules): Fix | undefined {
-	const number = choiceOf(finding, rules)?.fix;
+export function fixOf(review: Review, finding: Finding, rules: Rules): Fix | undefined {
+	const number = choiceOf(review, finding, rules)?.fix;
 
 	return number === undefined ? undefined : finding.fixes[number];
 }
@@ -138,17 +210,22 @@ export function open({ findings }: Review): Finding[] {
 }
 
 export function undecided(review: Review, rules: Rules): Finding[] {
-	return open(review).filter((finding) => choiceOf(finding, rules) === undefined);
+	return open(review).filter((finding) => choiceOf(review, finding, rules) === undefined);
 }
 
 /** The open findings that get a fix once people press the button. */
 export function toFix(review: Review, rules: Rules): Finding[] {
-	return open(review).filter((finding) => fixOf(finding, rules) !== undefined);
+	return open(review).filter((finding) => fixOf(review, finding, rules) !== undefined);
 }
 
-/** The open findings that are worth a fix as things stand, those a person must decide on first. */
+/** The open findings that get a comment or a reply once people press the button. */
+export function toSay(review: Review, rules: Rules): Finding[] {
+	return open(review).filter((finding) => choiceOf(review, finding, rules)?.say !== undefined);
+}
+
+/** The open findings that are worth a fix or a word as things stand, those a person must decide on first. */
 export function worthFixing(review: Review, rules: Rules): Finding[] {
-	return [...undecided(review, rules), ...toFix(review, rules)];
+	return [...undecided(review, rules), ...toFix(review, rules), ...toSay(review, rules)];
 }
 
 export function underWay({ findings }: Review): Finding[] {
@@ -179,6 +256,7 @@ export function isFarOff(finding: Finding): boolean {
 export function isTimeToStop(review: Review, rules: Rules): boolean {
 	return (
 		review.round > 1 &&
+		review.pull === undefined &&
 		underWay(review).length === 0 &&
 		open(review).every((finding) => finding.leave !== undefined && (finding.risk === undefined || !rules.ask))
 	);

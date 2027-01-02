@@ -1,9 +1,9 @@
 // The plugin on the page: the findings beside the chat, the repo's page, the card and the line that open them, and the
 // ready-made requests.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { thingPage } from "@earendil-works/pi-roam/v1/web";
+import { requestForm, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { RepoView, ReviewKind, ReviewView } from "./contract.ts";
+import { RepoView, ReviewKind, ReviewView, ToChoose } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { findingsPlugin } from "./plugin.ts";
 import { REVIEW_READ } from "./src/acts.ts";
@@ -12,6 +12,7 @@ import { findingsToolCards } from "./src/findings-card.tsx";
 import { FindingsLine } from "./src/findings-line.tsx";
 import { FindingsPane, PANE_READ } from "./src/findings-pane.tsx";
 import { FlagIcon } from "./src/icons.tsx";
+import { InboxForm, InboxTitle } from "./src/inbox-form.tsx";
 import { RepoPage } from "./src/repo-page.tsx";
 
 export default defineFacet((_host, self) => {
@@ -35,6 +36,8 @@ export default defineFacet((_host, self) => {
 			},
 		],
 	});
+
+	requestForm(self, ToChoose, InboxForm, { icon: FlagIcon, description: InboxTitle });
 
 	composerPart(self, { slot: "below", part: findingsPlugin.id("line"), component: FindingsLine });
 

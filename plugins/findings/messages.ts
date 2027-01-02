@@ -5,6 +5,9 @@ const signed = (lines: number): string => `${lines > 0 ? "+" : ""}${String(lines
 const lineWord = (lines: number): string => (Math.abs(lines) === 1 ? "line" : "lines");
 const things = (count: number): string => (count === 1 ? "1 thing" : `${String(count)} things`);
 const findings = (count: number): string => (count === 1 ? "1 finding" : `${String(count)} findings`);
+const comments = (count: number): string => (count === 1 ? "1 comment" : `${String(count)} comments`);
+const replies = (count: number): string => (count === 1 ? "1 reply" : `${String(count)} replies`);
+const fixWord = (count: number): string => (count === 1 ? "1 fix" : `${String(count)} fixes`);
 
 export const messages = findingsPlugin.messages({
 	en: {
@@ -21,6 +24,19 @@ export const messages = findingsPlugin.messages({
 		worthFixing: (count: number, worth: number) =>
 			`${findings(count)}, ${worth === 0 ? "none" : String(worth)} worth fixing`,
 		toFix: (count: number, fixes: number) => `${findings(count)}, ${String(fixes)} to fix`,
+		worthComment: (count: number, worth: number) =>
+			`${findings(count)}, ${worth === 0 ? "none" : String(worth)} worth a comment`,
+		toComment: (count: number, said: number) => `${findings(count)}, ${String(said)} to comment`,
+		commentsWorth: (count: number, worth: number) =>
+			`${comments(count)}, ${worth === 0 ? "none" : String(worth)} worth fixing`,
+		commentsToFix: (count: number, fixes: number) => `${comments(count)}, ${String(fixes)} to fix`,
+		commentsOnYours: "Comments on your pull request",
+		pullBy: (repo: string, number: number, by: string, count: number) =>
+			`${repo} ${String(number)}, by ${by}. ${findings(count)}`,
+		pullYours: (repo: string, number: number, said: string) => `${repo} ${String(number)}. ${said}`,
+		pullNumber: (number: number) => `Pull request ${String(number)}`,
+		worthAComment: "Worth a comment",
+		wouldLeaveThese: "I would leave these",
 		moreLeft: (count: number) => `${String(count)} more I would leave`,
 		allLeft: "I would leave all of them",
 		moreKept: (count: number) => `${String(count)} more I would keep`,
@@ -39,6 +55,35 @@ export const messages = findingsPlugin.messages({
 		remembered: "Remembered for this repo",
 		fix: "Fix",
 		leave: "Leave",
+		comment: "Comment",
+		reply: "Reply",
+		postedOnLine: "Posted on that line, as you",
+		postedOnPull: "Posted on the pull request, as you",
+		replyTo: (by: string) => `Your reply to ${by}`,
+		commentCount: comments,
+		nothingPosted: "Nothing is posted yet",
+		approveToo: "Approve too",
+		post: (count: number, approve: boolean) => `Post ${comments(count)}${approve ? " and approve" : ""}`,
+		approveOnly: "Approve",
+		fixesReplies: (fixes: number, said: number) =>
+			[...(fixes === 0 ? [] : [fixWord(fixes)]), ...(said === 0 ? [] : [replies(said)])].join(", "),
+		repliesLater: "Replies go out once the fixes are pushed",
+		repliesNow: "Sent as you",
+		fixAndReply: (fixes: number, said: number) =>
+			[...(fixes === 0 ? [] : [`Fix ${String(fixes)}`]), ...(said === 0 ? [] : [`send ${replies(said)}`])]
+				.join(", ")
+				.replace(/^s/, "S"),
+		repliesWait: (count: number) => `${replies(count)} ${count === 1 ? "waits" : "wait"} for the push`,
+		sendNow: "Send now",
+		posted: "Posted",
+		pushMessage: (number: number) => `Then push it to pull request ${String(number)}. My replies go out after that.`,
+		leaveEach: "Leave all",
+		reviewIn: (about: string, session: string) => `Review of ${about}, in ${session}`,
+		leftLines: (count: number, lines: number) =>
+			`${String(count)} more I would leave, ${String(lines)} ${lineWord(lines)}`,
+		notNeeded: "Somebody chose already.",
+		close: "Close",
+		openSession: "Open session",
 		remove: "Remove",
 		keep: "Keep",
 		choiceFor: (title: string) => `What to do about: ${title}`,
@@ -147,6 +192,8 @@ export const messages = findingsPlugin.messages({
 			"Follow the plan template “Review a big change” for what changed on this branch. Without that template, use three subagents: does it work, is it safe, can it be less. They all report to one review. Wait for my choice, fix it, then look once more and stop.",
 		commandSecond: "Check the fixes once, then stop",
 		commandSecondText: "Look at the fixes once more. Report only what is new.",
+		commandComments: "Go through the comments on your pull request",
+		commandCommentsText: "Go through the comments on my pull request #",
 		commandSimplify: "Find code that can go",
 		commandSimplifyText: "Find code that can go in ",
 	},

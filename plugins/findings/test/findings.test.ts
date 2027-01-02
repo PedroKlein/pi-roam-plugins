@@ -11,6 +11,8 @@ import {
 	BACKGROUND_CONTEXT as context,
 	idOf,
 	type PiRoamPrincipal,
+	participant,
+	RequestInbox,
 	ThingsList,
 	until,
 	withTicks,
@@ -22,6 +24,7 @@ import {
 	ids,
 	owner as machineOwner,
 	type PagePerson,
+	person,
 	TEST_MODEL_PROVIDER,
 	type TestHarness,
 	type TestServer,
@@ -31,6 +34,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { ReviewKind } from "../contract.ts";
+import { type GitHub, gitHub, type PullMade } from "./git-hub.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -69,12 +73,14 @@ let t: TestServer;
 let h: TestHarness;
 let owner: PagePerson;
 let repo: string;
+let gh: GitHub | undefined;
 
 beforeEach(async () => {
 	repo = mkdtempSync(join(tmpdir(), "findings-"));
 	git("init", "-q");
 	git("remote", "add", "origin", "git@github.com:Acme/shop.git");
 	writeFileSync(join(repo, "settings.ts"), "one\ntwo\n");
+	git("-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "-q", "--allow-empty", "-m", "First");
 	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
 
 	const machine = await t.host.root(
@@ -82,7 +88,7 @@ beforeEach(async () => {
 		context,
 	);
 
-	const plugins = [ROOT, builtInPlugin("environments")];
+	const plugins = [ROOT, builtInPlugin("environments"), builtInPlugin("tools")];
 	h = await testHarness(t, { plugins, location: { machine, folder: ids.folder(repo) } }, context);
 	owner = await machineOwner(t, context);
 });
@@ -93,10 +99,18 @@ afterEach(async () => {
 	} finally {
 		await t.close(context);
 		rmSync(repo, { recursive: true });
+		gh?.close();
+		gh = undefined;
 	}
 });
 
 describe("a review", () => {
+	it("shows agents its tools whole, which Roam does up to 6,000 characters", async () => {
+		const shown = await script('return await api("pedroklein__findings__review");');
+		assert.match(shown, /report/);
+		assert.doesNotMatch(shown, /…/u, `${String(shown.length)} characters`);
+	});
+
 	it("tells the agent about the repo, and people what it found", async () => {
 		await run(start());
 		await run(report([]));
@@ -170,6 +184,110 @@ describe("a review", () => {
 		);
 
 		assert.match(await refused(report([LINK])), /settled already/);
+	});
+});
+
+describe("a pull request", () => {
+	it("gets the comments a person kept on someone else's, in one review", async () => {
+		const on = at({ mine: false });
+		const { pull } = (await run(start({ pull: 141 }))) as { pull: { by: string; mine: boolean } };
+		assert.deepEqual([pull.by, pull.mine], ["marta", false]);
+		const offLine = { ...KEY, id: "elsewhere", file: "settings.ts", line: 90, say: "And this one?" };
+		const { leave: _leave, ...said } = offLine;
+		await run(report([{ ...LINK, say: "Could it look again?" }, said, FOLDER]));
+
+		await decide(async (can, ctx) => {
+			await assert.rejects(async () => can.choose({ id: "moved-link", choice: { fix: 0 } }, ctx), /can't be done/);
+			await can.choose({ id: "moved-link", choice: { say: "Could it look once a second?" } }, ctx);
+
+			return can.settle({ approve: true }, ctx);
+		});
+
+		assert.deepEqual(on.posts(), [
+			[
+				"repos/Acme/shop/pulls/141/reviews",
+				{
+					commit_id: "abc123",
+					event: "APPROVE",
+					body: "`settings.ts`, line 90:\nAnd this one?",
+					comments: [{ path: "settings.ts", line: 2, side: "RIGHT", body: "Could it look once a second?" }],
+				},
+			],
+		]);
+
+		const { review } = await seen();
+		assert.deepEqual([review.done, review.findings.map(({ settled }) => settled)], [true, ["said", "said", "left"]]);
+	});
+
+	it("keeps the choices when GitHub refuses them", async () => {
+		const on = at({ mine: false });
+		await run(start({ pull: 141 }));
+		await run(report([LINK]));
+		on.breaks("gh: Validation Failed (HTTP 422)");
+		const settle = async () => decide(async (can, ctx) => can.settle({}, ctx));
+		await assert.rejects(settle, /Validation Failed/);
+		assert.deepEqual([(await seen()).review.findings[0]?.settled, on.posts()], [undefined, []]);
+		on.works();
+		await settle();
+		assert.equal(on.posts().length, 1);
+	});
+
+	it("has its comments answered once the fixes are pushed", async () => {
+		const on = at({ mine: true, threads: [["11", "Look again?"]], comments: [["12", "Use a queue?"]] });
+		const { pull } = (await run(start({ pull: 142 }))) as { pull: { comments: { id: string; by: string }[] } };
+		assert.deepEqual(idsOf(pull.comments), ["11", "12"]);
+		assert.match(await refused(report([{ ...LINK, comment: "99" }])), /comment that the review doesn't have/);
+
+		const queue = { ...FOLDER, id: "queue", comment: "12", say: "It would, but it is small." };
+		const other = { ...FOLDER, id: "thread", comment: "11", say: "Every second now." };
+		await run(report([{ ...LINK, comment: "11" }, queue, other]));
+		assert.deepEqual(idsOf(await decide(async (can, ctx) => can.settle({}, ctx))), ["moved-link"]);
+		assert.match(await promptAfter(), /Then push to pull request 142/);
+
+		await bash("git init -q --bare there && git push ./there HEAD:main");
+		assert.deepEqual(on.posts(), []);
+		await run(call("fixed", { id: "moved-link", added: 20, removed: 0 }));
+
+		assert.deepEqual(on.posts(), [
+			["repos/Acme/shop/issues/142/comments", { body: "> Use a queue?\n\nIt would, but it is small." }],
+			["repos/Acme/shop/pulls/142/comments/11/replies", { body: "Every second now." }],
+		]);
+	});
+
+	it("can't be written on by anyone but the owner, whose agents can't either", async () => {
+		at({ mine: false });
+		await run(start({ pull: 141 }));
+		await run(report([LINK]));
+
+		const guest = await person(t, { name: "Ana", in: [h.workspace], role: participant }, context);
+
+		await assert.rejects(
+			async () =>
+				(await t.client(guest, context)).root(async (ctx) => {
+					await (await deciding(ctx))?.settle({}, ctx);
+				}, context),
+			/Only the owner/,
+		);
+	});
+});
+
+describe("the Inbox", () => {
+	it("holds a review with something to choose until somebody chose", async () => {
+		await run(start());
+		await run(report([FOLDER]));
+		assert.deepEqual(await inbox(), []);
+		await run(report([LINK]));
+		assert.deepEqual(await inbox(), ["2 findings, 1 worth a look"]);
+		await run(report([KEY]));
+		assert.equal((await inbox()).length, 1);
+
+		await decide(async (can, ctx) => {
+			await can.choose({ id: "key-shown", choice: {} }, ctx);
+
+			return can.settle({}, ctx);
+		});
+
+		assert.deepEqual(await inbox(), []);
 	});
 });
 
@@ -253,8 +371,8 @@ function call(tool: string, args: object): string {
 	return `return await tools.pedroklein__findings__review__${tool}(${JSON.stringify(args)});`;
 }
 
-function start(): string {
-	return call("start", { title: "Last commit" });
+function start(more: object = {}): string {
+	return call("start", { title: "Last commit", ...more });
 }
 
 function report(findings: readonly object[], more: object = {}): string {
@@ -332,5 +450,24 @@ async function decide<T>(act: (can: Decide, ctx: Ctx<PiRoamPrincipal>) => Promis
 		assert.ok(can !== undefined);
 
 		return act(can, ctx);
+	});
+}
+
+async function bash(command: string): Promise<void> {
+	assert.match(await script(`return await tools.bash(${JSON.stringify({ command })});`), /^Script completed/);
+}
+
+function at(pull: PullMade): GitHub {
+	gh = gitHub(pull);
+
+	return gh;
+}
+
+/** The rows that wait for the owner. */
+async function inbox(): Promise<string[]> {
+	return asOwner(async (ctx) => {
+		const { rows } = await (await ctx.get(RequestInbox, {})).actionablePage({ limit: 10 }, ctx);
+
+		return rows.map(({ description }) => description);
 	});
 }

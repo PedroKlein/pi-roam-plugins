@@ -13,12 +13,14 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { FileLinks } from "@earendil-works/pi-roam/v1/web/files";
 import { type ReactNode, useState } from "react";
-import { type Finding, type Memory, RepoView, type Review, type ReviewId, type ReviewKind } from "../contract.ts";
-import { type Acts, type HeldReview, REVIEW_READ, useActs } from "./acts.ts";
+import { type Finding, RepoView, type Review, type ReviewId, type ReviewKind } from "../contract.ts";
+import { type Acts, REVIEW_READ, useActs } from "./acts.ts";
 import styles from "./findings.module.css";
 import { OneFinding } from "./one-finding.tsx";
-import { Lines, Pick, Quiet, Section } from "./parts.tsx";
+import { Lines, Quiet, Section } from "./parts.tsx";
+import { PullFoot } from "./pull-foot.tsx";
 import {
+	answersComments,
 	choiceOf,
 	fixedIn,
 	fixOf,
@@ -29,9 +31,11 @@ import {
 	saidLines,
 	sum,
 	toFix,
+	toPost,
 	undecided,
 	underWay,
 } from "./review.ts";
+import { isMinor, OpenRow, type PaneProps, type RowProps, Title } from "./row.tsx";
 import { useWords } from "./words.ts";
 
 export function FindingsPane({
@@ -47,11 +51,6 @@ export function FindingsPane({
 }
 
 export const PANE_READ = ["name", ...REVIEW_READ] as const;
-
-export interface PaneProps {
-	readonly held: HeldReview;
-	readonly acts: Acts;
-}
 
 interface InSessionProps {
 	readonly held: Held<(typeof ReviewKind)["contract"], typeof PANE_READ>;
@@ -95,6 +94,9 @@ function List({ name, held, acts, openOne, repo }: ListProps): ReactNode {
 	const isPhone = useNarrowViewport();
 	const minor = waiting.filter((finding) => isMinor(finding, memory));
 
+	const isTheirs = review.pull?.mine === false;
+	const titles = isTheirs ? TITLES.theirs : TITLES[review.mode];
+
 	const row = (finding: Finding) => (
 		<OpenRow acts={acts} finding={finding} held={held} key={finding.id} openOne={openOne} />
 	);
@@ -108,14 +110,15 @@ function List({ name, held, acts, openOne, repo }: ListProps): ReactNode {
 				) : null}
 				{!review.done && isTimeToStop(review, memory.rules) ? <StopHere review={review} /> : null}
 				<Fixes acts={acts} openOne={openOne} review={review} says={held.can.decide !== undefined} />
-				{isLaterLook ? (
-					<Group title={t("new")}>{waiting.map(row)}</Group>
+				<Said openOne={openOne} review={review} />
+				{isLaterLook || answersComments(review) ? (
+					<Group title={isLaterLook ? t("new") : undefined}>{waiting.map(row)}</Group>
 				) : (
 					<>
-						<Group title={t(review.mode === "cut" ? "canBeRemoved" : "somebodyHits")}>
+						<Group title={t(titles.worth)}>
 							{waiting.filter((finding) => !isMinor(finding, memory)).map(row)}
 						</Group>
-						{isPhone && review.mode === "fix" && minor.length > 0 ? (
+						{isPhone && !isTheirs && review.mode === "fix" && minor.length > 0 ? (
 							<details className={styles["section"]} data-findings-minor="">
 								<summary>
 									<span>{t("notWorthCount", minor.length)}</span>
@@ -125,7 +128,7 @@ function List({ name, held, acts, openOne, repo }: ListProps): ReactNode {
 								<ToRepo {...repo} />
 							</details>
 						) : (
-							<Group end={<ToRepo {...repo} />} title={t(review.mode === "cut" ? "wouldKeep" : "notWorth")}>
+							<Group end={<ToRepo {...repo} />} title={t(titles.minor)}>
 								{minor.map(row)}
 							</Group>
 						)}
@@ -148,15 +151,49 @@ function List({ name, held, acts, openOne, repo }: ListProps): ReactNode {
 	);
 }
 
+const TITLES = {
+	theirs: { worth: "worthAComment", minor: "wouldLeaveThese" },
+	cut: { worth: "canBeRemoved", minor: "wouldKeep" },
+	fix: { worth: "somebodyHits", minor: "notWorth" },
+} as const;
+
+/** What went to GitHub, or waits to. */
+function Said({ review, openOne }: { readonly review: Review; readonly openOne: (id: string) => void }): ReactNode {
+	const t = useWords();
+	const said = review.findings.filter(({ settled }) => settled === "said");
+
+	return said.length === 0 ? null : (
+		<Section title={toPost(review).length > 0 ? t("repliesWait", toPost(review).length) : t("posted")}>
+			<ul className={styles["rows"]}>
+				{said.map((finding) => (
+					<li className={styles["row"]} data-findings-said={finding.posted === true} key={finding.id}>
+						<span aria-hidden="true" className={styles["mark"]} data-done={finding.posted === true}>
+							{finding.posted === true ? <CheckIcon /> : null}
+						</span>
+						<div className={styles["rowWords"]}>
+							<Title finding={finding} openOne={openOne} />
+							<Quiet>{finding.choice?.say}</Quiet>
+						</div>
+					</li>
+				))}
+			</ul>
+		</Section>
+	);
+}
+
 function Group({
 	title,
 	end,
 	children,
 }: {
-	readonly title: string;
+	readonly title: string | undefined;
 	readonly end?: ReactNode;
 	readonly children: readonly ReactNode[];
 }): ReactNode {
+	if (title === undefined) {
+		return <ul className={styles["rows"]}>{children}</ul>;
+	}
+
 	return children.length === 0 ? null : (
 		<Section end={end} title={title}>
 			<ul className={styles["rows"]}>{children}</ul>
@@ -178,6 +215,30 @@ function Head({ name, review }: { readonly name: string; readonly review: Review
 			<header className={styles["head"]}>
 				<h2>{t("secondLook")}</h2>
 				<Quiet>{t("fixedNew", fixedIn(review).length, added)}</Quiet>
+			</header>
+		);
+	}
+
+	if (review.pull !== undefined && told) {
+		const { title, by, number, repo, mine } = review.pull;
+		const short = repo.split("/").at(-1) ?? repo;
+		const isAnswer = answersComments(review);
+
+		return (
+			<header className={styles["head"]}>
+				<h2>{isAnswer ? t("commentsOnYours") : title}</h2>
+				<Quiet>
+					{mine
+						? t(
+								"pullYours",
+								short,
+								number,
+								isAnswer
+									? t("commentsWorth", count, findings.filter(({ leave }) => leave === undefined).length)
+									: first,
+							)
+						: t("pullBy", short, number, by, count)}
+				</Quiet>
 			</header>
 		);
 	}
@@ -216,67 +277,6 @@ function ToRepo({ workspace, review }: ListProps["repo"]): ReactNode {
 	);
 }
 
-interface OpenRowProps extends PaneProps {
-	readonly finding: Finding;
-	readonly openOne: (id: string) => void;
-}
-
-function OpenRow({ held, acts, finding, openOne }: OpenRowProps): ReactNode {
-	const t = useWords();
-	const { review, memory } = held.data;
-	const { id, who, breaks, leave, risk, from } = finding;
-	const choice = choiceOf(finding, memory.rules);
-	const fix = finding.fixes[choice?.fix ?? 0];
-	const minor = isMinor(finding, memory) || review.round > 1;
-	const cause = review.findings.find((each) => each.id === from);
-	const decide = held.can.decide;
-	const why = leave ?? breaks;
-
-	const choose =
-		decide === undefined
-			? undefined
-			: (fixes: boolean) => {
-					acts.choose(decide, id, fixes ? { fix: 0 } : {});
-				};
-
-	return (
-		<li
-			className={styles["row"]}
-			data-findings-row={id}
-			data-inline={minor || review.mode === "cut"}
-			data-minor={minor}
-		>
-			<div className={styles["rowWords"]}>
-				<Title finding={finding} openOne={openOne} />
-				{risk === undefined ? null : (
-					<span className={styles["risk"]}>
-						{t(({ security: "riskSecurity", data: "riskData", undo: "riskUndo" } as const)[risk])}
-					</span>
-				)}
-				{minor ? (
-					<Quiet>{cause === undefined ? why : t("fromFix", cause.title)}</Quiet>
-				) : (
-					<>
-						{who === undefined ? null : <span>{who}</span>}
-						<Quiet>{breaks}</Quiet>
-						{leave === undefined ? null : <Quiet>{t("wouldLeave", leave)}</Quiet>}
-						{finding.proof === undefined && review.mode !== "cut" ? <Quiet>{t("guess")}</Quiet> : null}
-					</>
-				)}
-			</div>
-			<div className={styles["rowEnd"]}>
-				<Pick
-					choose={choose}
-					finding={finding}
-					fixes={choice === undefined ? undefined : choice.fix !== undefined}
-					mode={review.mode}
-				/>
-				{fix === undefined ? null : <Lines lines={fix.lines} strong={review.mode === "cut"} />}
-			</div>
-		</li>
-	);
-}
-
 function LeftRow({ finding, openOne }: RowProps): ReactNode {
 	const { id, choice, leave, breaks } = finding;
 
@@ -287,25 +287,6 @@ function LeftRow({ finding, openOne }: RowProps): ReactNode {
 				<Quiet>{choice?.why ?? leave ?? breaks}</Quiet>
 			</div>
 		</li>
-	);
-}
-
-interface RowProps {
-	readonly finding: Finding;
-	readonly openOne: (id: string) => void;
-}
-
-function Title({ finding: { id, title }, openOne }: RowProps): ReactNode {
-	return (
-		<button
-			className={styles["title"]}
-			onClick={() => {
-				openOne(id);
-			}}
-			type="button"
-		>
-			{title}
-		</button>
 	);
 }
 
@@ -404,6 +385,10 @@ function Foot({ held, acts }: PaneProps): ReactNode {
 		</Button>
 	);
 
+	if (review.pull !== undefined && (waiting.length > 0 || toPost(review).length > 0)) {
+		return <PullFoot acts={acts} held={held} />;
+	}
+
 	if (waiting.length === 0) {
 		return busy.length > 0 ? (
 			<footer className={styles["foot"]}>
@@ -432,8 +417,8 @@ function Foot({ held, acts }: PaneProps): ReactNode {
 		);
 	}
 
-	const total = sum(fixes.map((finding) => fixOf(finding, rules)?.lines ?? 0));
-	const all = sum(waiting.map((finding) => finding.fixes[choiceOf(finding, rules)?.fix ?? 0]?.lines ?? 0));
+	const total = sum(fixes.map((finding) => fixOf(review, finding, rules)?.lines ?? 0));
+	const all = sum(waiting.map((finding) => finding.fixes[choiceOf(review, finding, rules)?.fix ?? 0]?.lines ?? 0));
 
 	return (
 		<footer className={styles["foot"]}>
@@ -446,7 +431,7 @@ function Foot({ held, acts }: PaneProps): ReactNode {
 				data-findings-go=""
 				disabled={unsaid.length > 0}
 				onClick={() => {
-					acts.settle(decide, review.mode);
+					acts.settle(decide, review);
 				}}
 				pending={acts.pending}
 			>
@@ -454,9 +439,4 @@ function Foot({ held, acts }: PaneProps): ReactNode {
 			</Button>
 		</footer>
 	);
-}
-
-/** Whether the agent would leave it, so it stands below, in short. A choice doesn't move it. */
-function isMinor({ leave, risk }: Finding, { rules }: Memory): boolean {
-	return leave !== undefined && (risk === undefined || !rules.ask);
 }

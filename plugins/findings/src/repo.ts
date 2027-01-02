@@ -3,7 +3,7 @@ import type { chord, ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
 
 type Context = Parameters<typeof chord>[1];
 
-const GIT_SECONDS = 30;
+const WAIT_SECONDS = 30;
 const ORIGIN = /^(?:https?:\/\/(?:[^@/\s]+@)?|ssh:\/\/git@|git@)([^/:\s]+)(?::\d+)?[/:](\S+?)(?:\.git)?\/?$/;
 
 export interface Repo {
@@ -52,23 +52,34 @@ export async function blobsOf(
 	});
 }
 
-async function git(
+const git = async (
 	env: ExecutionEnv,
 	folder: string,
 	args: readonly string[],
 	context: Context,
-): Promise<string | undefined> {
+): Promise<string | undefined> => (await run(env, folder, ["git", ...args], context)).out;
+
+/** What `command` printed, if it went well and printed anything, and the first line of what it complained about. */
+export async function run(
+	env: ExecutionEnv,
+	folder: string,
+	command: readonly [string, ...string[]],
+	context: Context,
+): Promise<{ readonly out?: string; readonly complaint: string }> {
 	let out = "";
+	let complaint = "";
 
 	const ran = await env.exec(
-		["git", ...args],
+		[...command],
 		{
 			cwd: folder,
-			env: { GIT_TERMINAL_PROMPT: "0" },
-			timeout: GIT_SECONDS,
+			env: { GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1" },
+			timeout: WAIT_SECONDS,
 			onOutput: (text, _context, { stream }) => {
 				if (stream === "stdout") {
 					out += text;
+				} else {
+					complaint += text;
 				}
 			},
 		},
@@ -77,5 +88,8 @@ async function git(
 
 	const said = out.trim();
 
-	return ran.ok && ran.value.exitCode === 0 && said !== "" ? said : undefined;
+	return {
+		...(ran.ok && ran.value.exitCode === 0 && said !== "" ? { out: said } : {}),
+		complaint: complaint.trim().split("\n", 1)[0] ?? "",
+	};
 }

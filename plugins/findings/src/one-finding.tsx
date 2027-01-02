@@ -4,9 +4,9 @@ import { useFileLink } from "@earendil-works/pi-roam/v1/web/files";
 import { type ReactNode, useId, useState } from "react";
 import type { Choice, Finding } from "../contract.ts";
 import styles from "./findings.module.css";
-import type { PaneProps } from "./findings-pane.tsx";
-import { Lines, Quiet, Section } from "./parts.tsx";
-import { choiceOf, open } from "./review.ts";
+import { Lines, Quiet, Say, Section } from "./parts.tsx";
+import { choiceOf, commentOf, open, wayOf, waysOf, wordsFor } from "./review.ts";
+import type { PaneProps } from "./row.tsx";
 import { useWords } from "./words.ts";
 
 interface OneProps extends PaneProps {
@@ -17,10 +17,13 @@ interface OneProps extends PaneProps {
 export function OneFinding({ held, acts, finding, openOne }: OneProps): ReactNode {
 	const t = useWords();
 	const { review, memory } = held.data;
-	const { id, title, who, breaks, file, line, proof, settled, outcome, fixes } = finding;
+	const { id, title, who, breaks, file, line, proof, settled, outcome, fixes, comment } = finding;
 	const decide = settled === undefined ? held.can.decide : undefined;
 	const isCut = review.mode === "cut";
-	const choice = choiceOf(finding, memory.rules);
+	const choice = choiceOf(review, finding, memory.rules);
+	const way = choice === undefined ? undefined : wayOf(choice);
+	const ways = waysOf(review, finding);
+	const said = commentOf(review, comment);
 	const waiting = open(review);
 	const next = waiting[(waiting.findIndex((each) => each.id === id) + 1) % waiting.length];
 
@@ -45,6 +48,7 @@ export function OneFinding({ held, acts, finding, openOne }: OneProps): ReactNod
 				</button>
 				<h2>{title}</h2>
 				<dl className={styles["facts"]}>
+					{said === undefined ? null : <Fact name={said.by}>{said.text}</Fact>}
 					{isCut ? null : <Fact name={t("whoHits")}>{who ?? t("nobody")}</Fact>}
 					<Fact name={t(isCut ? "why" : "breaks")}>{breaks}</Fact>
 					{file === undefined ? null : (
@@ -65,7 +69,7 @@ export function OneFinding({ held, acts, finding, openOne }: OneProps): ReactNod
 				)}
 				<Section title={t("howFar")}>
 					<div aria-label={t("howFar")} className={styles["options"]} role="radiogroup">
-						{fixes.map((fix, number) => (
+						{(ways.includes("fix") ? fixes : []).map((fix, number) => (
 							<Option
 								about={fix.about}
 								disabled={decide === undefined}
@@ -79,6 +83,21 @@ export function OneFinding({ held, acts, finding, openOne }: OneProps): ReactNod
 								title={fix.title}
 							/>
 						))}
+						{ways.includes("say") ? (
+							<Option
+								about={undefined}
+								disabled={decide === undefined}
+								lines={undefined}
+								name="say"
+								pick={() => {
+									if (way !== "say") {
+										choose({ say: wordsFor(review, finding) });
+									}
+								}}
+								picked={way === "say"}
+								title={t(review.pull?.mine === true ? "reply" : "comment")}
+							/>
+						) : null}
 						<Option
 							about={finding.leave ?? t("leaveAbout")}
 							disabled={decide === undefined}
@@ -87,11 +106,21 @@ export function OneFinding({ held, acts, finding, openOne }: OneProps): ReactNod
 							pick={() => {
 								choose({});
 							}}
-							picked={choice !== undefined && choice.fix === undefined}
+							picked={way === "leave"}
 							title={t(isCut ? "keepIt" : "leaveIt")}
 						/>
 					</div>
-					{decide !== undefined && choice !== undefined && choice.fix === undefined ? (
+					{decide !== undefined && way === "say" ? (
+						<Say
+							finding={finding}
+							review={review}
+							save={(say) => {
+								choose({ say });
+							}}
+							words={finding.choice?.say ?? wordsFor(review, finding)}
+						/>
+					) : null}
+					{decide !== undefined && choice !== undefined && way === "leave" ? (
 						<Reason
 							save={(why) => {
 								choose(why === "" ? {} : { why });

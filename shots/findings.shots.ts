@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { it, type TestContext } from "node:test";
 import type { NewFinding } from "../plugins/findings/contract.ts";
+import { gitHub } from "../plugins/findings/test/git-hub.ts";
 import { folderNamed, homeWith, PHONE, type Stage, script, stage, WINDOW } from "./stage.ts";
 
 const TALL = { ...WINDOW, width: 1440, height: 920 };
@@ -161,7 +162,119 @@ it("what can go, and the commands", async (t) => {
 	await at.shot("simplify");
 });
 
-async function reviewed(t: TestContext, answers: readonly string[]): Promise<Stage> {
+const inList = (id: string, title: string, leave: string): NewFinding => left(id, title, leave, 5);
+
+it("a review in the Inbox", async (t) => {
+	const says = "Nine findings. Three are worth fixing.";
+
+	const more = [
+		inList("old-price", "An old price shows for a second", "It is gone at once"),
+		inList("tab", "Two tabs", "Rare"),
+	];
+
+	const all = script(call("start", { title: "the last commit" }), call("report", { findings: [...FOUND, ...more] }));
+	const at = await reviewed(t, [all, says], "Checkout redesign");
+	await at.say("Review the last commit.", says);
+
+	await at.browser.evaluate(
+		`[...document.querySelectorAll("a, button")].find((e) => /^inbox/i.test(e.ariaLabel ?? "")).click()`,
+	);
+
+	const row = `[...document.querySelectorAll("a, button")].find((e) => e.textContent.includes("3 worth fixing"))`;
+	await at.browser.wait(row);
+	await at.browser.evaluate(`${row}.click()`);
+	await at.reads("Fix 3", "[data-findings-inbox]");
+	await at.shot("inbox");
+});
+
+it("someone else's pull request", async (t) => {
+	const gh = gitHub({ mine: false, title: "Show stock in the cart" });
+	t.after(gh.close);
+
+	const on = (id: string, title: string, file: string, line: number, say: string) => ({
+		id,
+		title,
+		breaks: say,
+		fixes: [{ title: "Change it", lines: 10 }],
+		file,
+		line,
+		say,
+	});
+
+	const findings = [
+		on(
+			"stock",
+			"The stock is read once and never again",
+			"cart.ts",
+			31,
+			"The stock is read when the cart opens. If someone else buys the last one, this still says 1 left. Could it be read again at checkout?",
+		),
+		on(
+			"red",
+			"Sold out looks like an error",
+			"cart.css",
+			12,
+			"The red makes this look broken. Maybe the grey we use for closed shops?",
+		),
+		inList("count", "A count over 999 is cut off", "No product has that many"),
+		inList("twice", "Two requests for the same product", "The second one is cached"),
+		inList("name", "The test name says basket", "Marta uses both words"),
+	];
+
+	const says = "I read it and ran its tests. Two things are worth telling Marta. I would leave the other three.";
+	const review = script(call("start", { title: "Pull request 141", pull: 141 }), call("report", { findings }));
+	const at = await reviewed(t, [review, says]);
+	await at.say("Review pull request 141.", says);
+	await at.press("[data-findings-line]");
+	await at.reads("Post 2 comments", "[data-findings]");
+	await at.shot("pull-request");
+});
+
+it("the comments on one's own pull request", async (t) => {
+	const gh = gitHub({
+		mine: true,
+		threads: [
+			["1", "Should we stop after five tries?"],
+			["2", "Can we log which card failed?"],
+			["3", "Would a queue be cleaner here?"],
+			["4", "Consider a more descriptive name."],
+		],
+	});
+
+	t.after(gh.close);
+
+	const answer = (comment: string, title: string, about: string, lines: number): NewFinding => ({
+		id: `c-${comment}`,
+		title,
+		breaks: about,
+		fixes: [{ title: "Do it", lines }],
+		comment,
+	});
+
+	const findings = [
+		answer("1", "Retries never stop", "Real: a closed card would be tried forever", 6),
+		answer("2", "Nobody can see which card failed", "Real, but never log the card. Its order number is enough", 3),
+		{
+			...answer("3", "Use a queue instead", "", 180),
+			breaks: "More to run",
+			leave: "It works without one. A queue is about 180 lines",
+			say: "It would, but we get about 10 failed payments a day, so I kept it small. Let us move to a queue if that grows.",
+		},
+		{ ...answer("4", "Rename a helper", "Harder to find", 2), leave: "Used once, two lines below" },
+	];
+
+	const says =
+		"I put the four in Findings. Two are right and small. One is a question of taste, so I wrote a reply. I would leave the last one.";
+
+	const review = script(call("start", { title: "Pull request 142", pull: 142 }), call("report", { findings }));
+	const at = await reviewed(t, [review, says], "Retry failed payments");
+	await at.say("Go through the comments on 142.", says);
+	await at.press("[data-findings-line]");
+	await at.reads("Fix 2, send 1 reply", "[data-findings]");
+	await at.shot("comments");
+});
+
+async function reviewed(t: TestContext, answers: readonly string[], name = "Pay on one page"): Promise<Stage> {
 	const folder = await folderNamed(t, "shop");
 	const git = (...args: readonly string[]) => execFileSync("git", args, { cwd: folder });
 	git("init", "-q");
@@ -170,7 +283,7 @@ async function reviewed(t: TestContext, answers: readonly string[]): Promise<Sta
 	await writeFile(join(folder, "src/cart.ts"), "export const cart = [];\n\nexport const pay = () => cart;\n");
 	const at = await stage(t, "findings", { viewport: TALL });
 	const { session, open } = await homeWith(at, "Shop", answers, folder);
-	await open(await session("Pay on one page"));
+	await open(await session(name));
 
 	return at;
 }

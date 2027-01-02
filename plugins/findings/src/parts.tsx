@@ -1,10 +1,12 @@
 // Small parts that the pane, the card and the repo's page share.
+import { TextArea } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { useLinks } from "@earendil-works/pi-roam/v1/web";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
-import type { ReactNode } from "react";
-import type { Finding, Review, ReviewId } from "../contract.ts";
+import { type ReactNode, useId, useState } from "react";
+import type { Choice, Finding, Review, ReviewId } from "../contract.ts";
 import styles from "./findings.module.css";
+import { commentOf, type Way, waysOf, wordsFor } from "./review.ts";
 import { useWords } from "./words.ts";
 
 export function Lines({ lines, strong = false }: { readonly lines: number; readonly strong?: boolean }): ReactNode {
@@ -40,41 +42,85 @@ export function Section({ title, end, children }: SectionProps): ReactNode {
 }
 
 interface PickProps {
+	readonly review: Review;
 	readonly finding: Finding;
-	readonly mode: Review["mode"];
 	/** Undefined while nobody chose. */
-	readonly fixes: boolean | undefined;
+	readonly picked: Way | undefined;
 	/** Undefined for a reader who may not choose. */
-	readonly choose: ((fix: boolean) => void) | undefined;
+	readonly choose: ((choice: Choice) => void) | undefined;
 }
 
-export function Pick({ finding, mode, fixes, choose }: PickProps): ReactNode {
+export function Pick({ review, finding, picked, choose }: PickProps): ReactNode {
 	const t = useWords();
-	const options = mode === "cut" ? (["remove", "keep"] as const) : (["fix", "leave"] as const);
+	const isCut = review.mode === "cut";
+
+	const labels = {
+		fix: t(isCut ? "remove" : "fix"),
+		say: t(review.pull?.mine === true ? "reply" : "comment"),
+		leave: t(isCut ? "keep" : "leave"),
+	};
+
+	const choices: Record<Way, Choice> = { fix: { fix: 0 }, say: { say: wordsFor(review, finding) }, leave: {} };
 
 	return (
 		<fieldset aria-label={t("choiceFor", finding.title)} className={styles["pick"]} disabled={choose === undefined}>
-			{options.map((option, index) => {
-				const isFix = index === 0;
-
-				return (
-					<button
-						aria-pressed={fixes === isFix}
-						data-findings-pick={isFix ? "fix" : "leave"}
-						key={option}
-						onClick={() => {
-							// Pressed again it would forget the larger fix or the reason chosen for it.
-							if (fixes !== isFix) {
-								choose?.(isFix);
-							}
-						}}
-						type="button"
-					>
-						{t(option)}
-					</button>
-				);
-			})}
+			{waysOf(review, finding).map((way) => (
+				<button
+					aria-pressed={picked === way}
+					data-findings-pick={way}
+					key={way}
+					onClick={() => {
+						// Pressed again it would forget the larger fix, the words or the reason chosen for it.
+						if (picked !== way) {
+							choose?.(choices[way]);
+						}
+					}}
+					type="button"
+				>
+					{labels[way]}
+				</button>
+			))}
 		</fieldset>
+	);
+}
+
+const ROWS_MAX = 10;
+const ROW_LETTERS = 45;
+
+interface SayProps {
+	readonly review: Review;
+	readonly finding: Finding;
+	readonly words: string;
+	readonly save: (words: string) => void;
+}
+
+/** What goes to GitHub about `finding`, to change before it does. */
+export function Say({ review, finding, words, save }: SayProps): ReactNode {
+	const t = useWords();
+	const field = useId();
+	const [text, setText] = useState(words);
+	const { file, line, comment } = finding;
+	const label = file === undefined || line === undefined ? t("postedOnPull") : t("postedOnLine");
+
+	return (
+		<div className={styles["say"]}>
+			<label className={styles["quiet"]} htmlFor={field}>
+				{review.pull?.mine === true ? t("replyTo", commentOf(review, comment)?.by ?? "") : label}
+			</label>
+			<TextArea
+				data-findings-say={finding.id}
+				id={field}
+				maxLength={4000}
+				onBlur={() => {
+					if (text !== words) {
+						save(text);
+					}
+				}}
+				onValueChange={setText}
+				rows={Math.min(ROWS_MAX, Math.max(2, Math.ceil(text.length / ROW_LETTERS)))}
+				value={text}
+			/>
+		</div>
 	);
 }
 

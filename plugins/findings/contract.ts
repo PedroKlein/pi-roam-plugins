@@ -6,15 +6,18 @@ import {
 	EpochMs,
 	type IdOf,
 	int,
+	lit,
 	method,
 	nul,
 	obj,
 	oneOf,
 	opt,
 	participant,
+	type RequestId,
 	type Static,
 	str,
 	viewer,
+	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { messages } from "./messages.ts";
 import { findingsPlugin } from "./plugin.ts";
@@ -24,6 +27,8 @@ export const FINDINGS_MAX = 100;
 export const Title = str({ min: 1, max: 120 });
 const Line = str({ min: 1, max: 1000 });
 const Short = str({ min: 1, max: 300 });
+/** What may be written on GitHub in one go. */
+export const Words = str({ max: 4000 });
 const Lines = int({ min: -100_000, max: 100_000 });
 
 export const RepoName = str({ min: 1, max: 300 });
@@ -43,6 +48,38 @@ const Fix = obj({
 
 /** A way to fix a finding. */
 export type Fix = Static<typeof Fix>;
+
+const CommentId = str({ min: 1, max: 40, pattern: "^[0-9]+$" });
+
+const Comment = obj({
+	id: CommentId,
+	by: str({ max: 100 }),
+	text: Words,
+	file: opt(str({ max: 1000 })),
+	line: opt(int({ min: 1 })),
+	/** On a line of the code, where a reply joins its thread. */
+	thread: bool(),
+});
+
+export type Comment = Static<typeof Comment>;
+
+export const Pull = obj({
+	host: str({ max: 200, pattern: "^[A-Za-z0-9.-]+$" }),
+	/** `owner/name`. */
+	repo: str({ max: 200, pattern: "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" }),
+	number: int({ min: 1 }),
+	title: str({ max: 300 }),
+	by: str({ max: 100 }),
+	/** Whoever `gh` is signed in as opened it. */
+	mine: bool(),
+	/** The commit that was reviewed. */
+	head: str({ max: 64, pattern: "^[0-9a-f]+$" }),
+	/** What others said of one's own and nobody settled or answered yet. */
+	comments: arr(Comment, { max: 100 }),
+});
+
+/** A pull request under review. */
+export type Pull = Static<typeof Pull>;
 
 const SAID = {
 	id: described(FindingId, "Your short name for it, in kebab case. Use the same one for what was left before."),
@@ -74,6 +111,13 @@ const SAID = {
 		),
 	),
 	from: opt(described(FindingId, "On a second look: the finding whose fix caused this one.")),
+	comment: opt(described(CommentId, "On your person's own pull request: the id of the comment this answers.")),
+	say: opt(
+		described(
+			Words,
+			"On a pull request: the comment or the reply as your person would write it, short, without your name.",
+		),
+	),
 };
 
 export const NewFinding = obj(SAID);
@@ -81,9 +125,9 @@ export const NewFinding = obj(SAID);
 /** A finding as an agent reports it. */
 export type NewFinding = Static<typeof NewFinding>;
 
-const Choice = obj({ fix: opt(int({ min: 0, max: 2 })), why: opt(Line) });
+const Choice = obj({ fix: opt(int({ min: 0, max: 2 })), say: opt(Words), why: opt(Line) });
 
-/** What a person wants done about a finding: the fix with that number, or none. */
+/** What a person wants done about a finding: the fix with that number, words for GitHub, or nothing. */
 export type Choice = Static<typeof Choice>;
 
 const Outcome = obj({ lines: Lines, note: opt(Line) });
@@ -95,7 +139,9 @@ const Finding = obj({
 	blob: opt(str()),
 	choice: opt(Choice),
 	/** What a person settled on; it then no longer changes. */
-	settled: opt(oneOf("fix", "left")),
+	settled: opt(oneOf("fix", "left", "said")),
+	/** What was to be said is on GitHub. */
+	posted: opt(bool()),
 	outcome: opt(Outcome),
 });
 
@@ -112,6 +158,11 @@ export const Review = obj({
 	told: bool(),
 	done: bool(),
 	findings: arr(Finding, { max: FINDINGS_MAX }),
+	pull: opt(Pull),
+	/** The fixes of one's own pull request were pushed. */
+	pushed: opt(bool()),
+	/** The row in the Inbox that waits for a choice. */
+	waiting: opt(str<RequestId>()),
 });
 
 /** A review: `mode` `cut` looks for code to take away. */
@@ -150,7 +201,7 @@ export type Memory = Static<typeof Memory>;
 export const ReviewKind = findingsPlugin.thing("review", {
 	version: 1,
 	make: { atLeast: participant },
-	input: obj({ about: str({ max: 200 }), repo: RepoName, mode: Mode }),
+	input: obj({ about: str({ max: 200 }), repo: RepoName, mode: Mode, pull: opt(Pull) }),
 	state: { review: Review, memory: Memory },
 	methods: {
 		/** Agents only. `again` starts a second look; `blobs` has the hash of each finding's file. */
@@ -168,8 +219,15 @@ export const ReviewKind = findingsPlugin.thing("review", {
 		changed: method(obj({ ids: arr(FindingId) }), nul()),
 		/** Null takes the choice back. */
 		choose: method(obj({ id: FindingId, choice: opt(Choice) }), nul()),
-		/** Settles every open finding as chosen, or as the agent suggests; answers those to fix. */
-		settle: method(obj({}), arr(Finding)),
+		/**
+		 * Settles every open finding as chosen, or as the agent suggests; answers those to fix. Comments on someone else's
+		 * pull request go to GitHub with it, replies on one's own once nothing is left to fix. Only Pi's owner may post.
+		 */
+		settle: method(obj({ approve: opt(bool()) }), arr(Finding)),
+		/** Sends the replies that still wait. */
+		send: method(obj({}), nul()),
+		/** Agents only: the session pushed. */
+		pushed: method(obj({}), nul()),
 		finish: method(obj({}), nul()),
 		who: method(obj({ text: UsedBy }), nul()),
 		bringBack: method(obj({ id: FindingId }), nul()),
@@ -179,16 +237,27 @@ export const ReviewKind = findingsPlugin.thing("review", {
 		read: { label: messages.message("tickRead"), gives: ["review", "memory"], atLeast: viewer },
 		tell: {
 			label: messages.message("tickReport"),
-			gives: ["read", "report", "fixed", "changed"],
+			gives: ["read", "report", "fixed", "changed", "pushed"],
 			atLeast: participant,
 		},
 		decide: {
 			label: messages.message("tickChoose"),
 			for: "people",
-			gives: ["read", "choose", "settle", "finish", "who", "bringBack", "rule"],
+			gives: ["read", "choose", "settle", "send", "finish", "who", "bringBack", "rule"],
 			atLeast: participant,
 		},
 	},
+});
+
+/** A review that waits for a choice, in the Inbox until somebody made it. */
+export const ToChoose = findingsPlugin.request("to-choose", {
+	version: 1,
+	input: obj({ workspace: WorkspaceId, review: str<IdOf<typeof ReviewKind>>(), count: int(), worth: int() }),
+	answer: lit("done"),
+	answeredBy: { atLeast: participant },
+	title: messages.message("findings"),
+	describe: ({ count, worth }) =>
+		`${String(count)} ${count === 1 ? "finding" : "findings"}, ${String(worth)} worth a look`,
 });
 
 export const ReviewView = findingsPlugin.view("review");

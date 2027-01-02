@@ -525,3 +525,43 @@
 		justify-content: space-between;
 	}
 }
+
+.say {
+	display: flex;
+	flex: 1 0 100%;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.row:has(.say) {
+	flex-wrap: wrap;
+}
+
+.said {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+}
+
+.said b {
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.inbox {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	max-inline-size: 720px;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}
+
+.inboxFoot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	padding-block-start: 14px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}

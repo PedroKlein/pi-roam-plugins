@@ -1,5 +1,6 @@
 // A review as a person meets it: the card, the line under the message box, the pane, the repo's page, and the commands.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +22,7 @@ import {
 	targetPath,
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
+import { type GitHub, gitHub, type PullMade } from "./git-hub.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -46,12 +48,15 @@ const FOUND = [
 	},
 ];
 
+const INBOX = '[data-coding-rail-foot] [aria-label="Inbox"], [data-coding-sidebar] [aria-label^="Inbox"]';
+
 const BOX = '[contenteditable="true"]';
 
 const REVIEW = script(call("start", { title: "Last commit" }), call("report", { findings: FOUND }));
 
 let page: OpenedPage | undefined;
 let folder: string;
+let gh: GitHub | undefined;
 
 beforeEach(async () => {
 	folder = mkdtempSync(join(tmpdir(), "shop-"));
@@ -64,6 +69,8 @@ beforeEach(async () => {
 afterEach(async () => {
 	await page?.close(context);
 	rmSync(folder, { recursive: true });
+	gh?.close();
+	gh = undefined;
 });
 
 it("goes from the card to the fixes, a second look and the end", { skip: BROWSER_SKIP }, async () => {
@@ -163,6 +170,92 @@ it("finds what can go from a command, and asks about one of the cuts", { skip: B
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
+
+it("is chosen in the Inbox, without opening the session", { skip: BROWSER_SKIP }, async () => {
+	const fixed = script(call("fixed", { id: "twice", added: 15, removed: 0 }));
+	const { browser, server } = await sessionSaying([REVIEW, "Three findings.", fixed, "It is fixed."]);
+	await say(browser, "Review it", "Three findings.");
+	await browser.click(INBOX);
+	const row = `[...document.querySelectorAll("a, button")].find((e) => e.textContent.includes("2 worth fixing"))`;
+	await browser.wait(row);
+	await browser.evaluate(`${row}.click()`);
+	await press(browser, '[data-findings-inbox] [data-findings-row="key"] [data-findings-pick="leave"]');
+	await reads(browser, "[data-findings-inbox]", "1 more I would leave, 60 lines");
+	await reads(browser, "[data-findings-inbox] [data-findings-go]", "Fix 1");
+	await press(browser, "[data-findings-inbox] [data-findings-go]");
+	await browser.wait(`document.querySelector("[data-findings-inbox]") === null`);
+	const link = `[...document.querySelectorAll("a")].find((e) => e.textContent.includes("Pay page"))`;
+	await browser.wait(link);
+	await browser.evaluate(`${link}.click()`);
+	await reads(browser, "body", "It is fixed.");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("writes on someone else's pull request what the person kept", { skip: BROWSER_SKIP }, async () => {
+	const on = gitHubFor({ mine: false, title: "Show stock in the cart" });
+	const findings = [{ ...FOUND[0], file: "settings.ts", line: 2, say: "Could it be off while it pays?" }, FOUND[1]];
+	const review = script(call("start", { title: "PR 141", pull: 141 }), call("report", { findings }));
+	const { browser, server } = await sessionSaying([review, "One is worth telling Marta."]);
+	await say(browser, "Review pull request 141", "One is worth telling Marta.");
+	await reads(browser, "[data-findings-line]", "2 findings, 1 to comment\nPull request 141");
+	await press(browser, "[data-findings-line]");
+	await reads(browser, "[data-findings]", "Show stock in the cart\nshop 141, by marta. 2 findings\nWorth a comment");
+	await reads(browser, '[data-findings-row="twice"]', "settings.ts, line 2");
+	await type(browser, '[data-findings-say="twice"]', " Thanks!");
+	await press(browser, "[data-findings-approve]");
+	await reads(browser, "[data-findings-go]", "Post 1 comment and approve");
+	await browser.click("[data-findings-go]");
+	await reads(browser, "[data-findings-said=true]", "Pay twice charges twice");
+	const [[, posted] = []] = on.posts();
+	assert.match(JSON.stringify(posted), /"event":"APPROVE".*Thanks!/);
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+it("answers the comments on the person's own pull request", { skip: BROWSER_SKIP }, async () => {
+	const comments = [
+		["11", "Should we turn it off?"],
+		["12", "Would a queue be cleaner here?"],
+	] as const;
+
+	const on = gitHubFor({ mine: true, comments });
+	const queue = { ...FOUND[1], id: "queue", title: "Use a queue", leave: "It works without one", comment: "12" };
+
+	const findings = [
+		{ ...FOUND[0], comment: "11" },
+		{ ...queue, say: "It would." },
+	];
+
+	const review = script(call("start", { title: "PR 142", pull: 142 }), call("report", { findings }));
+	const fixed = script(call("fixed", { id: "twice", added: 15, removed: 0 }));
+	const { browser, server } = await sessionSaying([review, "Two comments.", fixed, "It is fixed."]);
+	await say(browser, "Go through the comments on 142", "Two comments.");
+	await reads(browser, "[data-findings-line]", "2 comments, 1 to fix");
+	await press(browser, "[data-findings-line]");
+	await reads(browser, "[data-findings]", "Comments on your pull request\nshop 142. 2 comments, 1 worth fixing");
+	await reads(browser, '[data-findings-row="queue"]', "rui: Would a queue be cleaner here?");
+	await reads(browser, '[data-findings-row="queue"]', "Your reply to rui");
+	await reads(browser, "[data-findings]", "1 fix, 1 reply\nReplies go out once the fixes are pushed");
+	await reads(browser, "[data-findings-go]", "Fix 1, send 1 reply");
+	await press(browser, "[data-findings-go]");
+	await reads(browser, "body", "Then push it to pull request 142.");
+	await reads(browser, "[data-findings-line]", "1 reply waits for the push");
+	assert.deepEqual(on.posts(), []);
+	await press(browser, "[data-findings-send]");
+	await browser.wait(`document.querySelector("[data-findings-send]") === null`);
+	assert.equal(on.posts().length, 1);
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(server.errors, []);
+});
+
+function gitHubFor(pull: PullMade): GitHub {
+	execFileSync("git", ["init", "-q"], { cwd: folder });
+	execFileSync("git", ["remote", "add", "origin", "git@github.com:acme/shop.git"], { cwd: folder });
+	gh = gitHub(pull);
+
+	return gh;
+}
 
 function fix(lines: number): object {
 	return { title: "Handle it", lines };

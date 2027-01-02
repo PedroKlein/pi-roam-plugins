@@ -4,7 +4,7 @@ import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import type { PromptSection } from "@earendil-works/pi-roam/v1/worker";
 import type { HeldThing, SessionObjects } from "@earendil-works/pi-roam/v1/worker/harness";
 import { type Finding, ReviewKind } from "../contract.ts";
-import { underWay } from "./review.ts";
+import { toPost, underWay } from "./review.ts";
 
 type Held = HeldThing<typeof ReviewKind>;
 
@@ -32,6 +32,11 @@ export function findingsSection(reviews: readonly Held[], { here, agent }: Sessi
 									`People chose these fixes in the review "${held.ref.name.value}" (${held.thing}). Make only these, as they stand here:`,
 									...chosen.map(textOf),
 									`After each, call ${agentTool(ReviewKind.name, "fixed")} with the lines it took.`,
+									...(review?.pull === undefined || toPost(review).length === 0
+										? []
+										: [
+												`Then push to pull request ${String(review.pull.number)}. Their replies on GitHub go out with the push: write none yourself.`,
+											]),
 								].join("\n"),
 							];
 				});
