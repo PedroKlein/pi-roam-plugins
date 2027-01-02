@@ -191,5 +191,3 @@ export const Image = obj({ type: lit("image"), data: str(), mimeType: str() });
 
 /** What a tool answers that shows the agent a picture. */
 export const imageOf = ({ picture }: Seen) => ({ type: "image", data: picture, mimeType: "image/png" }) as const;
-
-export const Wrong = described(arr(str()), "What is wrong to the eye. Fix all of it.");
