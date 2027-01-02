@@ -171,6 +171,21 @@ export class LiveView {
 		}
 	}
 
+	/** Lets the frame after frame `seq` come, once someone can see it. */
+	#next(seq: unknown): void {
+		if (document.hidden) {
+			document.addEventListener(
+				"visibilitychange",
+				() => {
+					this.#next(seq);
+				},
+				{ once: true },
+			);
+		} else {
+			this.#send({ type: "ack", seq });
+		}
+	}
+
 	#tell(state: LiveState): void {
 		if (state !== "on") {
 			this.#show(undefined);
@@ -187,7 +202,7 @@ export class LiveView {
 	#heard(message: Record<string, unknown>): void {
 		switch (message["type"]) {
 			case "frame":
-				this.#send({ type: "ack", seq: message["seq"] });
+				this.#next(message["seq"]);
 				this.#show(`data:image/jpeg;base64,${String(message["data"])}`);
 				break;
 			case "status":

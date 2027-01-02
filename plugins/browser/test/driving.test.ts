@@ -41,6 +41,22 @@ it("sends hover, clicks, keys and a paste to the page while a person drives", { 
 	assert.equal(pasteReachesTheField, true);
 	await browser.call("Input.insertText", { text: "nn, pasted é" });
 	await until(() => look("get", "value", "#name")["value"] === "ann, pasted é");
+
+	const picture = async () => browser.evaluate<string>(`document.querySelector("[data-browser-pane] img").src`);
+
+	const turn = async (color: string) => {
+		look("eval", `document.body.style.background = "${color}"`);
+		await new Promise((resolve) => setTimeout(resolve, 500));
+	};
+
+	// A tab in the background gets the picture on its way, and the next ones once it is back.
+	await browser.evaluate(`Object.defineProperty(document, "hidden", { configurable: true, value: true })`);
+	await turn("red");
+	const last = await picture();
+	await turn("blue");
+	assert.equal(await picture(), last);
+	await browser.evaluate(`delete document.hidden; document.dispatchEvent(new Event("visibilitychange"))`);
+	await until(async () => (await picture()) !== last);
 	assert.deepEqual(browser.errors, []);
 });
 
