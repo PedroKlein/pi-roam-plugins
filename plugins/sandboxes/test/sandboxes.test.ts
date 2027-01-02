@@ -41,7 +41,7 @@ async function world(...args: Parameters<typeof newWorld>): Promise<World> {
 	return w;
 }
 
-it("works on a copy in a container, and brings the work back as a branch", { skip }, async () => {
+it("works on a copy in a container, without This device, and brings the work back as a branch", { skip }, async () => {
 	const at = await world(
 		[
 			runs("cat /etc/alpine-release; pwd; git status --short; cat .env.test; git log -1 --format=%an"),
@@ -57,7 +57,10 @@ it("works on a copy in a container, and brings the work back as a branch", { ski
 	const session = await startAt(at, at.code);
 	await say(at, session, "Fix it");
 	const talk = await talkWith(at, session, "Fixed.");
+	assert.match(talk, /You work in a container made for this session/u);
 	assert.match(talk, /\d+\.\d+\.\d+\n\/work\/webshop\n\?\? notes\.txt\nKEY=test\nAna/u);
+	assert.equal(await agentMay(at, session, "device"), false);
+	assert.equal(await agentMay(at, session, "box"), true);
 	const seen = await withBox(at, session, async (box, ctx) => box.look({}, ctx));
 
 	assert.deepEqual(seen, {
@@ -224,16 +227,6 @@ it("leaves what you hadn't committed yourself out of the branch, so that you can
 	assert.equal(git(at.code, "status", "--short"), mine);
 });
 
-it("tells the session's agents where they are, and keeps This device from them", { skip }, async () => {
-	const at = await world(["Hello."]);
-	const session = await startAt(at, at.code);
-	await say(at, session, "Hi");
-	await talkWith(at, session, "Hello.");
-	assert.match(await talkWith(at, session, "Hello."), /You work in a container made for this session/u);
-	assert.equal(await agentMay(at, session, "device"), false);
-	assert.equal(await agentMay(at, session, "box"), true);
-});
-
 it("goes on after Pi restarts, with its container and after that stopped", { skip }, async () => {
 	const at = await world([
 		...[runs("echo one > one.txt"), "First."],
@@ -264,42 +257,19 @@ it("is where every session of a place works that has it in its Session defaults"
 	assert.deepEqual(at.server.errors, []);
 });
 
-it("starts empty in a new folder", { skip }, async () => {
-	const at = await world([runs("pwd; ls -A | wc -l"), "Empty."]);
-	const session = await startAt(at, undefined);
-	await say(at, session, "Hi");
-	assert.match(await talkWith(at, session, "Empty."), /\/work\n0/u);
-
-	await assert.rejects(
-		withBox(at, session, async (box, ctx) => box.bringBack({}, ctx)),
-		/no folder/u,
-	);
-});
-
-it("names the copy after the repository, not after a worktree's branch", { skip }, async () => {
-	const at = await world([runs("pwd; echo x > x.txt"), "Done."]);
+it("copies a worktree of a shallow clone, named after its repository and not its branch", { skip }, async () => {
+	const at = await world([runs("pwd; git log --oneline | wc -l; echo x > x.txt"), "Done."]);
+	git(at.code, "add", ".");
+	git(at.code, "commit", "-qm", "Second");
 	const bare = join(at.code, "../orders-api/.bare");
-	git(at.code, "clone", "-q", "--bare", at.code, bare);
+	git(at.code, "clone", "-q", "--bare", "--depth", "1", `file://${at.code}`, bare);
 	const main = join(bare, "../main");
 	git(bare, "worktree", "add", "-q", main, "main");
 	const session = await startAt(at, join(main, "src"));
 	await say(at, session, "Hi");
-	assert.match(await talkWith(at, session, "Done."), /\/work\/orders-api\/src\n/u);
+	assert.match(await talkWith(at, session, "Done."), /\/work\/orders-api\/src\n1\n/u);
 	const { branch } = await withBox(at, session, async (box, ctx) => box.bringBack({}, ctx));
 	assert.equal(git(main, "show", `${branch}:src/x.txt`), "x");
-});
-
-it("copies a shallow clone", { skip }, async () => {
-	const at = await world([runs("git log --oneline | wc -l; echo x > x.txt"), "Done."]);
-	git(at.code, "add", ".");
-	git(at.code, "commit", "-qm", "Second");
-	const shallow = join(at.code, "../shallow");
-	git(at.code, "clone", "-q", "--depth", "1", `file://${at.code}`, shallow);
-	const session = await startAt(at, shallow);
-	await say(at, session, "Hi");
-	assert.match(await talkWith(at, session, "Done."), /: 1\n/u);
-	const { branch } = await withBox(at, session, async (box, ctx) => box.bringBack({}, ctx));
-	assert.equal(git(shallow, "show", `${branch}:x.txt`), "x");
 });
 
 it("deletes the files a week after its session", { skip }, async () => {

@@ -87,7 +87,7 @@ it("has them before its start script and the agent, and keeps them up to date", 
 	assert.deepEqual(at.server.errors, []);
 });
 
-it("can get a repository into an empty sandbox", { skip }, async () => {
+it("can get a repository into an empty sandbox, which has no folder to bring work back to", { skip }, async () => {
 	const clones = part("Clones", async ({ isNew, shell }) =>
 		isNew ? shell("git init -q -b trunk . && echo hello > read.me", [], { seconds: 1800 }) : undefined,
 	);
@@ -96,6 +96,11 @@ it("can get a repository into an empty sandbox", { skip }, async () => {
 	const session = await startAt(at, undefined);
 	await say(at, session, "Hi");
 	assert.match(await talkWith(at, session, "Done."), /On branch trunk.*read\.me.*\/work/su);
+
+	await assert.rejects(
+		withBox(at, session, async (box, ctx) => box.bringBack({}, ctx)),
+		/no folder/u,
+	);
 });
 
 it("doesn't start without them, says whose fault it is, and tries again", { skip }, async () => {
