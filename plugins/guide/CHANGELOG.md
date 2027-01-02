@@ -15,5 +15,6 @@
 - An agent can make places with you, from the repos you have, with the right to add to one new profile only.
 - The place Guide, the tour and the setups open in Guide instead of Coding, with your sessions listed on the left.
 - **Try it** is on Mockups' page too, as on the other plugins of the tour.
+- The steps of a setup stay in place while Guide looks for what is missing.
 - A person who isn't an Editor of this Pi reads that the tour needs it, when they start it.
 - Presentations, Explainers, Terminal, Artifacts, Send work and Workbench are there too. Adding one of the drawing plugins adds Artifacts first.

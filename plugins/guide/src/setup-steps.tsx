@@ -61,20 +61,17 @@ function useSteps(id: SetupId, standings: Standings): readonly Step[] {
 	const { t } = useMessages(messages);
 	const { checks } = standings;
 
-	const looked = (NEEDS[id] ?? []).flatMap((need): Step[] => {
+	const looked = (NEEDS[id] ?? []).map((need): Step => {
 		const here = checks.isHere(need);
+		const missing = here === undefined ? t("checking") : t(`${need}Missing`);
 
-		if (here === undefined) {
-			return [];
-		}
-
-		return [
-			{
-				key: need,
-				title: t(`${need}Need`),
-				text: here ? t("youHaveIt") : t(`${need}Missing`),
-				done: here,
-				action: here ? undefined : (
+		return {
+			key: need,
+			title: t(`${need}Need`),
+			text: here === true ? t("youHaveIt") : missing,
+			done: here,
+			action:
+				here === false ? (
 					<Button
 						data-check-again=""
 						hierarchy="secondary"
@@ -85,9 +82,8 @@ function useSteps(id: SetupId, standings: Standings): readonly Step[] {
 					>
 						{t("checkAgain")}
 					</Button>
-				),
-			},
-		];
+				) : undefined,
+		};
 	});
 
 	return [{ key: "added", title: t("isAdded", t(`${id}Name`)), done: true }, ...looked, ...useOwnSteps(id, standings)];
