@@ -69,7 +69,12 @@ beforeEach(async () => {
 		context,
 	);
 
-	({ folder, place } = await newProject(page.server, page.as, [ask, "I asked.", "The order page shows it."]));
+	({ folder, place } = await newProject(page.server, page.as, [
+		ask,
+		"I asked.",
+		"The order page shows it.",
+		"I am back.",
+	]));
 });
 
 afterEach(async () => {
@@ -80,7 +85,7 @@ afterEach(async () => {
 });
 
 it(
-	"is made in a place from the page, for everyone also where sessions are Private",
+	"is made once in a place from the page, for everyone also where sessions are Private",
 	{ skip: BROWSER_SKIP },
 	async () => {
 		const { browser } = page;
@@ -92,7 +97,8 @@ it(
 		await browser.click("[data-things-private-choice]");
 		await browser.click("[data-create]");
 		await browser.wait(shows("No threads yet"));
-		const session = await sessionCalled({ server: page.server, owner: page.as, place }, "Coordinator");
+		const world = { server: page.server, owner: page.as, place };
+		const session = await sessionCalled(world, "Coordinator");
 
 		const info = await as(
 			page,
@@ -102,6 +108,44 @@ it(
 
 		assert.equal(info.present && info.private, false);
 		assert.equal(await browser.evaluate('document.querySelectorAll("[data-open-threads]").length'), 1);
+
+		await chat(world, "Try the new date picker");
+		await page.open(`${await pathTo(place)}?modal=pedroklein.coordinator.new/${place}`);
+		await browser.wait(shows("Home has a coordinator"));
+		await shot("has-one");
+		await browser.click("[data-open-it]");
+		await browser.wait(`location.pathname.endsWith("${session}")`);
+		await browser.wait(`${mark(session)}.content === '""'`);
+		const rows = `[...document.querySelectorAll('[data-coding-item-of=session]')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)`;
+		assert.equal(await browser.evaluate(`${rows}[0].dataset.codingItem`), session);
+		await shot("sidebar");
+
+		// One from before places had only one.
+		const elsewhere = await newProject(page.server, page.as, ["ok"], "Elsewhere");
+		const second = await chat({ ...world, place: elsewhere.place }, "Main");
+		await addDesk(page.server, page.as, second);
+
+		await as(page, page.as, async (ctx) =>
+			must(withTicks(await ctx.get(Workspace, { workspace: elsewhere.place }), "move")).moveWorkspace(
+				{ workspace: second, to: place },
+				ctx,
+			),
+		);
+
+		assert.equal(await browser.evaluate('document.querySelector("[data-second]")'), null);
+		await page.open(await pathTo(second));
+		await browser.wait(shows("Home already has a coordinator"));
+		await shot("second");
+		await browser.evaluate(`${button("Make this a normal session")}.click()`);
+		await browser.wait(shows("Make this a normal session?"));
+
+		await browser.evaluate(
+			'[...document.querySelectorAll("button")].find((b) => b.innerText === "Make it normal").click()',
+		);
+
+		await browser.wait('document.querySelector("[data-threads]") === null');
+		await browser.wait('document.querySelector("[data-open-threads]") === null');
+		await rm(elsewhere.folder, { recursive: true, force: true });
 		noErrors();
 	},
 );
@@ -237,7 +281,7 @@ it("sends a message to another coordinator as the person changed it", { skip: BR
 	noErrors();
 });
 
-it("is a Workstream's own, made by the first message to it", { skip: BROWSER_SKIP }, async () => {
+it("is a Workstream's own, made or brought back by a message to it", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = page;
 
 	place = await workstream();
@@ -265,35 +309,8 @@ it("is a Workstream's own, made by the first message to it", { skip: BROWSER_SKI
 	await browser.type(FIELD, "And the mails?");
 	await browser.click('button[aria-label="Send"]');
 	await browser.wait(`location.pathname.endsWith("${session}")`);
-	await browser.wait(shows("And the mails?"));
-	noErrors();
-});
+	await browser.wait(shows("The order page shows it."));
 
-it("opens the coordinator a place has instead of making another", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = page;
-	const world = { server: page.server, owner: page.as, place };
-	const session = await chat(world, "Coordinator");
-	await addDesk(page.server, page.as, session);
-	await chat(world, "Try the new date picker");
-	await page.open(`${await pathTo(place)}?modal=pedroklein.coordinator.new/${place}`);
-	await browser.wait(shows("Home has a coordinator"));
-	await shot("has-one");
-	await browser.click("[data-open-it]");
-	await browser.wait(`location.pathname.endsWith("${session}")`);
-	await browser.wait(`${mark(session)}.content === '""'`);
-	const rows = `[...document.querySelectorAll('[data-coding-item-of=session]')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)`;
-	assert.equal(await browser.evaluate(`${rows}[0].dataset.codingItem`), session);
-	await shot("sidebar");
-	noErrors();
-});
-
-it("brings an archived coordinator back with the next message to it", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = page;
-	place = await workstream();
-	const world = { server: page.server, owner: page.as, place };
-	const session = await chat(world, "Coordinator");
-	await addDesk(page.server, page.as, session);
-	await answersWith(world, session, ["I am back."]);
 	await archive(world, session, true);
 	await page.open(await pathTo(place));
 	await browser.wait(shows("It is archived. Your message brings it back."));
@@ -302,41 +319,6 @@ it("brings an archived coordinator back with the next message to it", { skip: BR
 	await browser.click('button[aria-label="Send"]');
 	await browser.wait(`location.pathname.endsWith("${session}")`);
 	await browser.wait(shows("I am back."));
-	noErrors();
-});
-
-it("makes a second coordinator from before a normal session", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = page;
-	const world = { server: page.server, owner: page.as, place };
-	const session = await chat(world, "Coordinator");
-	await addDesk(page.server, page.as, session);
-	const elsewhere = await newProject(page.server, page.as, ["ok"], "Elsewhere");
-	const second = await chat({ ...world, place: elsewhere.place }, "Main");
-	await addDesk(page.server, page.as, second);
-
-	await as(page, page.as, async (ctx) =>
-		must(withTicks(await ctx.get(Workspace, { workspace: elsewhere.place }), "move")).moveWorkspace(
-			{ workspace: second, to: place },
-			ctx,
-		),
-	);
-
-	await page.open(await pathTo(session));
-	await browser.wait(shows("No threads yet"));
-	assert.equal(await browser.evaluate('document.querySelector("[data-second]")'), null);
-	await page.open(await pathTo(second));
-	await browser.wait(shows("Home already has a coordinator"));
-	await shot("second");
-	await browser.evaluate(`${button("Make this a normal session")}.click()`);
-	await browser.wait(shows("Make this a normal session?"));
-
-	await browser.evaluate(
-		'[...document.querySelectorAll("button")].find((b) => b.innerText === "Make it normal").click()',
-	);
-
-	await browser.wait('document.querySelector("[data-threads]") === null');
-	await browser.wait('document.querySelector("[data-open-threads]") === null');
-	await rm(elsewhere.folder, { recursive: true, force: true });
 	noErrors();
 });
 

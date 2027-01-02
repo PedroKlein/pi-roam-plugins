@@ -75,7 +75,7 @@ const reply =
 
 const names = (people: unknown): readonly string[] => (people as { name: string }[]).map(({ name }) => name);
 
-it("sends what a person let leave, in their words, and brings back one answer", async () => {
+it("sends what a person let leave, in their words, and brings back one answer, also after a restart", async () => {
 	await does("home", script(write("faster search")), "Asked.");
 	assert.doesNotMatch(await does("search", "Nothing yet."), /wrote to you/);
 	model.next("search", "Let me look.");
@@ -89,6 +89,8 @@ it("sends what a person let leave, in their words, and brings back one answer", 
 	assert.match(there, /The coordinator of "Home" wrote to you\. .* let it send this \(message \S+\)\./);
 	assert.match(there, /<message>\nDoes search show refunds\?\n<\/message>\n.* may give work here too/);
 	assert.match(await talkWith(w, w.session, "sent your message"), /Does search show refunds\?/);
+	assert.deepEqual(w.server.errors, []);
+	w.server = await w.server.restart(context);
 
 	model.next("home", "Good to know.");
 
@@ -169,15 +171,4 @@ it("keeps to the places that Roam lets write to each other, and leaves Private c
 	assert.match(after, /ok \[\]\nNO .*messages between .+ and Faster search are blocked/);
 	await rm(secret.folder, { recursive: true, force: true });
 	assert.deepEqual(w.server.errors, []);
-});
-
-it("answers a message also after a restart", async () => {
-	await does("home", script(write("Faster search")), "Asked.");
-	model.next("search", "Let me look.");
-	await answerFirst(w, { text: "Hello." });
-	await talkWith(w, search.session, "Let me look.");
-	w.server = await w.server.restart(context);
-	model.next("home", "Good to know.");
-	await does("search", reply("Yes."), "Told them.");
-	assert.match(await talkWith(w, w.session, "Good to know."), /<answer>\nYes\.\n<\/answer>/);
 });

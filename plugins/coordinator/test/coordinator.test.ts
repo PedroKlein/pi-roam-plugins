@@ -68,28 +68,20 @@ const STORE = {
 const task = (name: string) => ({ name, task: `Do ${name}.` });
 const count = (text: string, part: string): number => text.split(part).length - 1;
 
-it("starts a thread and is told once what it answered", async () => {
-	const world = await started(["Fixed the login."], [script(start(task("Fix login"))), "Started.", "All done."]);
-
-	await say(world, world.session, "Fix the login.");
-	const talk = await talkWith(world, world.session, "All done.");
-	assert.match(talk, /Thread "Fix login" \(\S+\) answered\.\n<report>\nFixed the login\.\n<\/report>/);
-	assert.doesNotMatch(talk, /said-by-people-there>\n/);
-	const thread = await talkWith(world, await sessionCalled(world, "Fix login"), "Fixed the login.");
-	assert.match(thread, /<task>\nDo Fix login\.\n<\/task>/);
-	assert.deepEqual(world.server.errors, []);
-});
-
-it("hears what a person says to a thread, also after a restart, and never the same twice", async () => {
+it("is told once what a thread answered, and what a person said there, also after a restart", async () => {
 	const world = await started(
 		["First.", "Second."],
 		[script(start(task("T"))), "Started.", "Heard one.", "Heard two."],
 	);
 
 	await say(world, world.session, "Go.");
-	await talkWith(world, world.session, "Heard one.");
+	const first = await talkWith(world, world.session, "Heard one.");
+	assert.match(first, /Thread "T" \(\S+\) answered\.\n<report>\nFirst\.\n<\/report>/);
+	assert.doesNotMatch(first, /said-by-people-there>\n/);
+	const thread = await sessionCalled(world, "T");
+	assert.match(await talkWith(world, thread, "First."), /<task>\nDo T\.\n<\/task>/);
 	world.server = await world.server.restart(context);
-	await say(world, await sessionCalled(world, "T"), "Use tabs, please.");
+	await say(world, thread, "Use tabs, please.");
 	const talk = await talkWith(world, world.session, "Heard two.");
 	assert.equal(count(talk, "<report>\nFirst."), 1);
 	assert.equal(count(talk, "<report>\nSecond."), 1);
@@ -394,7 +386,7 @@ it("keeps a private coordinator's threads private", async () => {
 	await assert.rejects(as(world, ann, async (ctx) => ctx.get(Workspace, { workspace: thread })));
 });
 
-it("tells a coordinator's main agent how it works, and no other session", async (t) => {
+it("tells a coordinator's main agent how it works, and no other session, and gives it the tools", async (t) => {
 	const { server, owner } = await started(["unused"], ["unused"]);
 	const h = await testHarness(server, { plugins: [PLUGINS[0]], settings: "agent thing" }, context);
 	t.after(async () => h.close(context));
@@ -405,21 +397,12 @@ it("tells a coordinator's main agent how it works, and no other session", async 
 	h.respond([fauxAssistantMessage([fauxText("Hi.")])]);
 	await h.ask("Hello again.", context);
 	assert.match(h.sections().get("pedroklein-coordinator") ?? "", /You are the coordinator of this place/);
-});
 
-it("starts a thread for a call with a long id", async () => {
-	const { server, owner } = await started(["unused"], ["unused"]);
-	const h = await testHarness(server, { plugins: [PLUGINS[0]], settings: "agent thing" }, context);
-
-	try {
-		await addDesk(server, owner, sessionOf(h.workspace));
-		const call = fauxToolCall("start_thread", task("Fix login"), { id: "x".repeat(300) });
-		h.respond([fauxAssistantMessage([call], { stopReason: "toolUse" }), fauxAssistantMessage([fauxText("Ok.")])]);
-		await h.ask("Fix the login.", context);
-		assert.match(JSON.stringify(h.results()), /Do Fix login\./);
-	} finally {
-		await h.close(context);
-	}
+	// Some providers' call ids are longer than Roam's request ids may be.
+	const call = fauxToolCall("start_thread", task("Fix login"), { id: "x".repeat(300) });
+	h.respond([fauxAssistantMessage([call], { stopReason: "toolUse" }), fauxAssistantMessage([fauxText("Ok.")])]);
+	await h.ask("Fix the login.", context);
+	assert.match(JSON.stringify(h.results()), /Do Fix login\./);
 });
 
 it("is made only in a session, and only its own agents run threads", async () => {
