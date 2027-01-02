@@ -3,7 +3,7 @@ import { idOf, type SessionId } from "@earendil-works/pi-roam/v1";
 import { useThing, useThings } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { OpenOnce } from "../artifacts/web.tsx";
 import { type ExplainerId, ExplainerKind } from "../contract.ts";
 import { openLarge } from "./large.tsx";
@@ -53,9 +53,9 @@ function Explainers({
 function New({ session, explainer }: { readonly session: SessionId; readonly explainer: ExplainerId }): ReactNode {
 	const hold = useThing(ExplainerKind, session, explainer, READ);
 
-	const open = useCallback(() => {
+	const open = (): void => {
 		openLarge(session, explainer);
-	}, [session, explainer]);
+	};
 
 	return hold.kind === "ready" ? <OpenOnce isReady={hold.held.data.pieces.length > 0} open={open} /> : null;
 }

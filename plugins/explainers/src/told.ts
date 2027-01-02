@@ -7,8 +7,8 @@ import { ExplainerId } from "../contract.ts";
 export const Told = obj({ explainer: ExplainerId, round: int(), card: str() });
 
 /** What a call showed: its kept subject, or its answer while its script still runs. */
-export function toldBy({ subject, output, details }: ItemCall): Static<typeof Told> | undefined {
-	const told = subject?.["told"] ?? (details as { told?: unknown } | undefined)?.told ?? answerOf(output);
+export function toldBy({ subject, output }: ItemCall): Static<typeof Told> | undefined {
+	const told = subject?.["told"] ?? answerOf(output);
 
 	return checkValue(Told, told) === undefined ? (told as Static<typeof Told>) : undefined;
 }

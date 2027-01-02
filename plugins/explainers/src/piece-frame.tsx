@@ -50,13 +50,10 @@ export function PieceFrame({
 				{...frame}
 				isOther={isOther}
 				load={async () => {
-					if (read === undefined) {
-						return undefined;
-					}
+					const source = await action.overlap(async (context) => read?.source({ piece: id, version }, context));
+					const whole = source.kind === "done" ? source.value : undefined;
 
-					const source = await action.overlap(async (context) => read.source({ piece: id, version }, context));
-
-					return source.kind === "done" ? drawingOf(piece, source.value.html, source.value.recordings) : undefined;
+					return whole && drawingOf(piece, whole.html, whole.recordings);
 				}}
 				onDrawn={(drawn) => {
 					setHeight(drawn.height);

@@ -10,7 +10,6 @@ export const messages = explainersPlugin.messages({
 		tickJoin: "Ask and comment",
 		tickEdit: "Change parts",
 		open: "Open",
-		openNamed: (name: string) => `Open ${name}`,
 		size: (count: number, recorded: number) =>
 			recorded === 0 ? parts(count) : `${parts(count)}, ${String(recorded)} of them recorded`,
 		partsNew: (count: number) => (count === 1 ? "1 new part" : `${String(count)} new parts`),

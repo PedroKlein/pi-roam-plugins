@@ -16,7 +16,6 @@ export function AboutPart({ workspace, artifact, line, children }: ComponentProp
 	const look = useLook(workspace, artifact);
 	const { ref: paper, w, h } = useSize();
 	const [boxes, setBoxes] = useState<readonly (Box | null)[]>([]);
-	const [parts] = useState([line.part]);
 
 	if (hold.kind !== "ready" || look === undefined) {
 		return null;
@@ -24,6 +23,7 @@ export function AboutPart({ workspace, artifact, line, children }: ComponentProp
 
 	const { name, pieces } = hold.held.data;
 	const piece = pieces.find(({ id }) => id === line.on);
+	const parts = [line.part];
 
 	return piece === undefined
 		? null

@@ -105,8 +105,11 @@ export function explainerTools(
 	const on = opening(open);
 	const reading = opening(openToRead);
 
+	/** The explainer as Artifacts knows it. */
+	const placeOf = (explainer: ExplainerId) => ({ workspace: here.info.value.workspace, artifact: explainer });
+
 	const talkOf = async (explainer: ExplainerId, ctx: Ctx<PiRoamPrincipal>) => {
-		const talk = await talkAbout({ workspace: here.info.value.workspace, artifact: explainer }, ctx);
+		const talk = await talkAbout(placeOf(explainer), ctx);
 
 		if (talk === undefined) {
 			throw forbidden("You may only look at this explainer.");
@@ -114,12 +117,6 @@ export function explainerTools(
 
 		return talk;
 	};
-
-	const lookAt = async (explainer: ExplainerId, ctx: Ctx<PiRoamPrincipal>) =>
-		lookOf({ workspace: here.info.value.workspace, artifact: explainer }, ctx);
-
-	const styleAt = async (explainer: ExplainerId, ctx: Ctx<PiRoamPrincipal>) =>
-		styleOf({ workspace: here.info.value.workspace, artifact: explainer }, ctx);
 
 	const studio = (): Studio => studioFrom(studioOf());
 
@@ -130,7 +127,7 @@ export function explainerTools(
 			async (ref, ctx, at) => {
 				const { html, recordings } = await ref.source({ piece: id }, ctx);
 				const piece = ref.pieces.value.find((each) => each.id === id);
-				const style = await styleAt(at, ctx);
+				const style = await styleOf(placeOf(at), ctx);
 
 				return studio().draw(drawingOf(piece ?? { title: id, under: null }, html, recordings), style, isOther);
 			},
@@ -193,7 +190,7 @@ export function explainerTools(
 						const run = await runOf(conversationId, context);
 						const ref = await open(explainer, ctx);
 
-						await (await lookAt(explainer, ctx)).restyle(
+						await (await lookOf(placeOf(explainer), ctx)).restyle(
 							{ from: wantedLook(style, "site"), ...(values === undefined ? {} : { tuned: values }) },
 							ctx,
 						);
@@ -350,7 +347,7 @@ export function explainerTools(
 					await on(
 						explainer,
 						async (_ref, ctx, id) => {
-							await (await lookAt(id, ctx)).restyle(
+							await (await lookOf(placeOf(id), ctx)).restyle(
 								{
 									...(style === undefined ? {} : { from: wantedLook(style, "site") }),
 									...(values === undefined ? {} : { tuned: values }),
@@ -395,7 +392,7 @@ export function explainerTools(
 								return finished.join("\n\n");
 							}
 
-							const style = await styleAt(id, ctx);
+							const style = await styleOf(placeOf(id), ctx);
 							// Its good screens are pages of an app, nothing to explain with.
 							const own = style.look === null ? style : { ...style, look: { ...style.look, screens: [] } };
 							const brief = studio().brief(own, isAll ? {} : asked);
@@ -462,8 +459,7 @@ export function explainerTools(
 					await reading(
 						explainer,
 						async (ref, ctx, id) => {
-							const at = { workspace: here.info.value.workspace, artifact: id, kind: ExplainerKind.name };
-							const said = await commentsText(at, asked, ctx);
+							const said = await commentsText({ ...placeOf(id), kind: ExplainerKind.name }, asked, ctx);
 
 							return (asked.comment === undefined ? [outline(ref), ...said] : said).join("\n");
 						},
