@@ -22,7 +22,7 @@ export const messages = guardPlugin.messages({
 		groupCustom: "Your own",
 
 		...RULE_NAMES,
-		forcePushHint: "git push --force, +branch",
+		forcePushHint: "git push --force, +branch, --delete",
 		gitRewriteHint: "rebase, reset --hard, clean -f, branch -D",
 		recursiveDeleteHint: "rm -rf, find -delete",
 		administratorHint: "sudo, doas, docker --privileged",

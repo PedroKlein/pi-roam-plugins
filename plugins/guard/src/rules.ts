@@ -47,7 +47,7 @@ export const RULE_NAMES = {
 } as const satisfies Record<BuiltinRule, string>;
 
 const RULE_RISKS: Readonly<Record<BuiltinRule, string>> = {
-	forcePush: "Replaces commits on the remote. Work that exists only there is lost.",
+	forcePush: "Replaces or deletes commits on the remote. Work that exists only there is lost.",
 	gitRewrite: "Rewrites commits or drops changes in this working copy.",
 	recursiveDelete: "Deletes the folder and everything in it, without the Trash.",
 	administrator: "Runs with full rights over this machine.",
@@ -109,7 +109,10 @@ function forcePush(run: Run): Range[] {
 	const [push, ...args] = afterOptions(run.args, GIT_OPTIONS);
 
 	return run.name === "git" && push?.text === "push"
-		? upTo(run, has(args, /^(?:--force|--force-with-lease(?:=.*)?|--mirror|-[a-zA-Z]*f[a-zA-Z]*|\+.+)$/))
+		? upTo(
+				run,
+				has(args, /^(?:--force|--force-with-lease(?:=.*)?|--mirror|--delete|-[a-zA-Z]*[df][a-zA-Z]*|[+:].+)$/),
+			)
 		: [];
 }
 
@@ -320,9 +323,9 @@ const RUN_RULES: Readonly<Record<Exclude<BuiltinRule, "secretFiles">, (run: Run)
 };
 
 const SECRET =
-	/^(?:\.env(?:[.*?[].*)?|\.dev\.vars|.+\.(?:pem|key)|id_(?:rsa|ed25519|ecdsa)|(?:mcp-)?auth\.json|credentials\.json|service-account.*\.json)$/;
+	/^(?:\.env(?:[.*?[].*)?|\.dev\.vars|.+\.(?:pem|key)|id_(?:rsa|ed25519|ecdsa)|(?:mcp-)?auth\.json|credentials\.json|service-account.*\.json)$/i;
 
-const HARMLESS = /^(?:\.env\.(?:example|sample|test|template)|.+\.(?:example|sample|test)\.env|.+\.pub)$/;
+const HARMLESS = /^(?:\.env\.(?:example|sample|test|template)|.+\.(?:example|sample|test)\.env|.+\.pub)$/i;
 
 /** Whether the file at `path` holds secrets, by its name. */
 export function isSecret(path: string): boolean {
@@ -345,14 +348,23 @@ function secretWords(run: Run): Range[] {
 
 	const pattern = SEARCHES.test(name) ? args.find(({ text }) => !text.startsWith("-")) : undefined;
 
-	return args.filter((word) => word !== pattern && namesSecret(word.text)).map(spanOf);
+	return [...args.filter((word) => word !== pattern), ...sought(run)]
+		.filter(({ text }) => namesSecret(text))
+		.map(spanOf);
+}
+
+/** What the `find` that hands `run` its files looks for, by `-exec` or through `xargs`. */
+function sought({ name, command }: Run): readonly Word[] {
+	const words = (name === "xargs" ? command.from : command)?.words ?? [];
+
+	return words[0]?.text === "find" ? words.filter((_, at) => !/^(?:!|-not)$/.test(words[at - 2]?.text ?? "")) : [];
 }
 
 /** Whether a word names a secret file, also as `--file=.env`, `@.env`, `host:.env` or `.env:/app/.env`. */
 function namesSecret(word: string): boolean {
 	return (
 		!/\s|:\/\//.test(word) &&
-		word.split(/[=:,]/).some((part) => /^[^.]|^\.(?:env|dev|\/|\.\/)/.test(part) && isSecret(part.replace(/^@/, "")))
+		word.split(/[=:,]/).some((part) => /^[^.]|^\.(?:env|dev|\/|\.\/)/i.test(part) && isSecret(part.replace(/^@/, "")))
 	);
 }
 
