@@ -122,7 +122,6 @@ export const messages = guidePlugin.messages({
 		checkAgain: "Check again",
 		checking: "Looking…",
 		youHaveIt: "You have it.",
-		roamNeed: "Pi Roam 1.12",
 		dockerNeed: "Docker",
 		dockerMissing: "Not running on this device. Start Docker Desktop, OrbStack or Colima.",
 		agentBrowserNeed: "agent-browser",
@@ -342,7 +341,7 @@ export const messages = guidePlugin.messages({
 		artifactsAlt: "The Comments tab, with three comments ticked to go to Pi together",
 		findingsName: "Findings",
 		findingsWhy: "Agents fix every edge case they can think of. Choose the ones worth the code.",
-		findingsHead: "A review finds nine things. Three of them matter.",
+		findingsHead: "A review finds seven things. Three of them matter.",
 		findingsDoes:
 			"Each finding says who hits it, what breaks and how many lines the fix adds. You choose what to fix, and what you leave is remembered for the repo.",
 		findingsGood1: "Reviews that find too much",

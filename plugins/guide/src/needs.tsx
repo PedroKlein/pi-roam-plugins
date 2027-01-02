@@ -55,12 +55,6 @@ export function Needs({ id }: { readonly id: PluginId }): ReactNode {
 						</div>
 					</li>
 				))}
-				<li>
-					<div>
-						<strong>{t("roamNeed")}</strong>
-						<p>{t("youHaveIt")}</p>
-					</div>
-				</li>
 			</ul>
 			<ErrorLine text={error} />
 		</section>
