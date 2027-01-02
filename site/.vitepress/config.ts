@@ -1,5 +1,7 @@
+import { existsSync, readdirSync } from "node:fs";
 import { posix } from "node:path";
 import { defineConfig, type MarkdownOptions } from "vitepress";
+import { GROUPS, PLUGINS } from "./plugins.ts";
 
 const repository = "https://github.com/PedroKlein/pi-roam-plugins";
 
@@ -28,64 +30,29 @@ const linksAsOnGitHub: MarkdownOptions["config"] = (md) => {
 	});
 };
 
-const groups = [
-	{ text: "Start here", items: [{ text: "Guide", link: "/guide" }] },
-	{
-		text: "Decide and steer",
-		items: [
-			{ text: "Ask", link: "/ask" },
-			{ text: "Plan", link: "/plan" },
-			{ text: "Mockups", link: "/mockups" },
-			{ text: "Presentations", link: "/presentations" },
-			{ text: "Explainers", link: "/explainers" },
-			{ text: "Artifacts", link: "/artifacts" },
-			{ text: "Findings", link: "/findings" },
-			{ text: "Tree", link: "/tree" },
-			{ text: "Annotate", link: "/annotate" },
-			{ text: "ADHD", link: "/adhd" },
-		],
-	},
-	{
-		text: "Let agents work, safely",
-		items: [
-			{ text: "Guard", link: "/guard" },
-			{ text: "Sandboxes", link: "/sandboxes" },
-			{ text: "Send work", link: "/send-work" },
-			{ text: "Coordinator", link: "/coordinator" },
-			{
-				text: "Routines",
-				link: "/routines",
-				items: [
-					{ text: "What starts a routine", link: "/routines/starts" },
-					{ text: "Several steps", link: "/routines/steps" },
-					{ text: "Where runs work", link: "/routines/where-runs-work" },
-					{ text: "Routines in code", link: "/routines/in-code" },
-				],
-			},
-			{ text: "Web", link: "/web" },
-			{ text: "Browser", link: "/browser" },
-			{ text: "Away", link: "/away" },
-			{ text: "Pets", link: "/pets", items: [{ text: "Pet files", link: "/pets/pet-file" }] },
-		],
-	},
-	{
-		text: "Set up Pi your way",
-		items: [
-			{ text: "Places", link: "/places", items: [{ text: "place.json", link: "/places/place-json" }] },
-			{ text: "Repos", link: "/repos" },
-			{ text: "Terminal", link: "/terminal" },
-			{ text: "Gateway", link: "/gateway" },
-			{ text: "Titles", link: "/titles" },
-			{ text: "OIDC sign-in", link: "/oidc" },
-			{ text: "Themes", link: "/themes" },
-			{ text: "Workbench", link: "/workbench" },
-		],
-	},
-];
+const folders = readdirSync(posix.join(import.meta.dirname, "../../plugins"));
+const unfinished = folders.filter(
+	(folder) =>
+		!PLUGINS.some(({ id }) => id === folder) ||
+		!existsSync(posix.join(import.meta.dirname, `theme/scenes/${folder}.ts`)),
+);
+
+if (unfinished.length > 0) {
+	throw new Error(`Add to .vitepress/plugins.ts, with a scene in theme/scenes: ${unfinished.join(", ")}`);
+}
+
+const sidebar = GROUPS.map(({ name, plugins }) => ({
+	text: name,
+	items: plugins.map(({ id, name: text, pages }) => ({
+		text,
+		link: `/${id}`,
+		items: pages?.map((page) => ({ ...page })),
+	})),
+}));
 
 export default defineConfig({
 	title: "Pi Roam plugins",
-	description: "Twenty-eight plugins for Pi Roam: what each is for, how to use it, and pictures of it.",
+	description: `${PLUGINS.length} plugins for Pi Roam: see each one at work, what it is for and how to use it.`,
 	base: "/pi-roam-plugins/",
 	srcDir: "..",
 	srcExclude: ["AGENTS.md", "**/CHANGELOG.md", "**/node_modules/**"],
@@ -94,7 +61,7 @@ export default defineConfig({
 	cleanUrls: true,
 	themeConfig: {
 		nav: [{ text: "Install", link: "/install#install-a-plugin" }],
-		sidebar: [{ text: "Install and develop", link: "/install" }, ...groups],
+		sidebar: [{ text: "Install and develop", link: "/install" }, ...sidebar],
 		outline: "deep",
 		search: { provider: "local" },
 		socialLinks: [{ icon: "github", link: repository }],

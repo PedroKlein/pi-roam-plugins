@@ -1,0 +1,143 @@
+.scene-gateway .chat {
+	padding: 0 20px 14px;
+}
+.scene-gateway .sub {
+	padding-left: 36px;
+}
+.scene-gateway .pane.open {
+	width: 420px;
+}
+.scene-gateway .pane > div {
+	width: 419px;
+	padding: 20px 22px;
+	gap: 0;
+}
+.scene-gateway .pane h4 {
+	font-size: 22px;
+}
+.scene-gateway .sum {
+	min-height: 56px;
+	padding-bottom: 8px;
+}
+.scene-gateway .alias {
+	display: flex;
+	gap: 5px;
+	align-items: center;
+	padding: 13px 0;
+	border-top: 1px solid #dcdfe0;
+}
+.scene-gateway .alias b {
+	font-weight: 600;
+	width: 88px;
+}
+.scene-gateway .alias span {
+	flex: 1;
+	white-space: nowrap;
+}
+.scene-gateway .alias small {
+	display: inline;
+	font-size: 15px;
+}
+.scene-gateway .alias i {
+	width: 15px;
+	height: 9px;
+	border: 1.5px solid #9aa0a3;
+	border-radius: 3px;
+	transition: 0.3s;
+}
+.scene-gateway .alias .up {
+	background: #2e6c4c;
+	border-color: #2e6c4c;
+}
+.scene-gateway .alias .rest {
+	background: #785806;
+	border-color: #785806;
+}
+.scene-gateway .prov {
+	position: relative;
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	padding: 11px 10px;
+	margin-bottom: 5px;
+	border-radius: 5px;
+	transition: background-color 0.3s;
+}
+.scene-gateway .prov > small {
+	font-size: 15px;
+}
+.scene-gateway .prov em {
+	margin-left: auto;
+	font-style: normal;
+	font-size: 16px;
+	color: #54595c;
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+.scene-gateway .prov em::before {
+	content: "";
+	width: 10px;
+	height: 10px;
+	border: 1.5px solid currentColor;
+	border-radius: 2px;
+}
+.scene-gateway .prov.up {
+	background: #e9f2ed;
+}
+.scene-gateway .prov.up em {
+	color: #2e6c4c;
+	font-weight: 600;
+}
+.scene-gateway .prov.up em::before {
+	background: currentColor;
+}
+.scene-gateway .prov.rest {
+	background: #f8f1df;
+}
+.scene-gateway .prov.rest em {
+	color: #785806;
+}
+.scene-gateway .prov.rest em::before {
+	height: 4px;
+	background: currentColor;
+}
+.scene-gateway .model {
+	flex: none;
+	color: #54595c;
+	padding: 9px 4px 0;
+	font-size: 16px;
+}
+.scene-gateway .log code {
+	background: #eee;
+	padding: 1px 5px;
+}
+.scene-gateway.narrow .pane.open {
+	width: 100%;
+}
+.scene-gateway.narrow .pane > div {
+	width: 100%;
+	padding: 14px 18px 12px;
+}
+.scene-gateway.narrow .sum {
+	font-size: 16px;
+	min-height: 52px;
+}
+.scene-gateway.narrow .alias {
+	padding: 9px 0;
+}
+.scene-gateway.narrow .prov {
+	padding: 6px 10px;
+	margin-bottom: 4px;
+}
+.scene-gateway.narrow .last {
+	display: none;
+}
+.scene-gateway.narrow .log {
+	padding-top: 16px;
+	gap: 12px;
+}
+.scene-gateway .model b {
+	color: #16191b;
+	font-weight: 500;
+}

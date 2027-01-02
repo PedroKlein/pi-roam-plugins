@@ -1,0 +1,125 @@
+.scene-repos b {
+	font-weight: 600;
+}
+.scene-repos h3 {
+	margin: 0;
+	font-size: 27px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+.scene-repos .crumb,
+.scene-repos .page .plus,
+.scene-repos.narrow .tab,
+.scene-repos.narrow .plus {
+	display: none;
+}
+.scene-repos .view {
+	height: 100%;
+}
+.scene-repos .page header {
+	background: none;
+	border: 0;
+}
+.scene-repos .sub {
+	padding-left: 36px;
+}
+.scene-repos .n.on {
+	background: #dadada;
+	color: #16191b;
+	font-weight: 600;
+	border-radius: 3px;
+}
+.scene-repos .line {
+	display: flex;
+	gap: 13px;
+	padding-left: 6px;
+}
+.scene-repos .line .i {
+	color: #54595c;
+	margin-top: 2px;
+}
+.scene-repos .line small,
+.scene-repos .lib small {
+	display: block;
+	font-size: 16px;
+	color: #54595c;
+}
+.scene-repos .log > h3 + p {
+	color: #54595c;
+	margin-top: -12px;
+}
+.scene-repos .reads {
+	margin-top: 14px;
+}
+.scene-repos .rw {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	padding: 12px 8px;
+	border-top: 1px solid #dcdfe0;
+	color: #54595c;
+}
+.scene-repos .rw > :last-child {
+	margin-left: auto;
+}
+.scene-repos .rw.top {
+	border: 0;
+}
+.scene-repos .rw a {
+	display: flex;
+	gap: 8px;
+}
+.scene-repos .lib {
+	padding: 2px 8px 18px 26px;
+	display: grid;
+	gap: 9px;
+}
+.scene-repos .ver {
+	color: #54595c;
+	border-radius: 3px;
+}
+.scene-repos .old {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 9px;
+	align-items: center;
+}
+.scene-repos .old .i {
+	color: #785806;
+}
+.scene-repos .old .b {
+	background: #e9f1f5;
+	color: #286585;
+	padding: 3px 10px;
+}
+.scene-repos .tint {
+	animation: repos-tint 1.8s ease-out;
+}
+.scene-repos .kept {
+	border-radius: 3px;
+}
+.scene-repos .rw b {
+	color: #16191b;
+}
+.scene-repos.narrow .crumb {
+	display: flex;
+	gap: 14px;
+	padding-left: 16px;
+	color: #54595c;
+}
+.scene-repos.narrow .crumb b {
+	color: #16191b;
+	font-weight: 600;
+	margin-left: -8px;
+}
+.scene-repos.narrow header {
+	background: #f8f8f8;
+	border-bottom: 1px solid #dcdfe0;
+}
+@keyframes repos-tint {
+	from,
+	50% {
+		background-color: #cfe3ec;
+		box-shadow: 0 0 0 4px #cfe3ec;
+	}
+}

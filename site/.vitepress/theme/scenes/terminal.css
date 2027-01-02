@@ -1,0 +1,203 @@
+.scene-terminal .over {
+	position: absolute;
+	inset: 0;
+	background: #0003;
+	animation: none;
+}
+.scene-terminal .termw {
+	position: absolute;
+	inset: 34px 50px;
+	background: #fdfdfd;
+	border-radius: 5px;
+	box-shadow: 0 20px 50px #0004;
+	display: flex;
+	flex-direction: column;
+}
+.scene-terminal .top {
+	height: 48px;
+	flex: none;
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 0 16px;
+}
+.scene-terminal .top span {
+	display: flex;
+	gap: 9px;
+	align-items: center;
+	height: 100%;
+	font-weight: 600;
+	padding: 0 6px;
+	border-bottom: 2px solid #286585;
+}
+.scene-terminal .top a {
+	margin-left: auto;
+	display: flex;
+	gap: 8px;
+}
+.scene-terminal .dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 8px;
+	flex: none;
+	background: #207245;
+}
+.scene-terminal .git {
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: 250px minmax(0, 1fr);
+	gap: 8px;
+	padding: 16px 16px 10px;
+	font:
+		16px / 1.6 "Atkinson Hyperlegible Mono Variable",
+		ui-monospace,
+		monospace;
+	white-space: pre;
+}
+.scene-terminal .git > div {
+	display: grid;
+	grid-template-rows: 1.5fr 1.2fr 1fr;
+	gap: 16px;
+}
+.scene-terminal .git section {
+	position: relative;
+	border: 1px solid #54595c;
+	border-radius: 4px;
+	padding: 13px 4px 4px;
+	min-width: 0;
+}
+.scene-terminal .git section > div {
+	overflow: hidden;
+	padding: 0 4px;
+}
+.scene-terminal .git h6 {
+	position: absolute;
+	top: -12px;
+	left: 10px;
+	margin: 0;
+	padding: 0 4px;
+	background: #fdfdfd;
+	font: inherit;
+	font-size: 15px;
+}
+.scene-terminal .git .here {
+	border-color: #207245;
+}
+.scene-terminal .git .here h6 {
+	color: #207245;
+	font-weight: 600;
+}
+.scene-terminal .git .at {
+	background: #bcd3fb;
+	font-weight: 600;
+}
+.scene-terminal .git .new {
+	background: #bdf5bb;
+}
+.scene-terminal .git .cut {
+	background: #fbb9b9;
+}
+.scene-terminal .git s,
+.scene-terminal .run pre s {
+	text-decoration: none;
+	color: #b3362c;
+}
+.scene-terminal .git em {
+	font-style: normal;
+	color: #207245;
+}
+.scene-terminal .foot2 {
+	display: flex;
+	justify-content: space-between;
+	padding: 10px 16px;
+	border-top: 1px solid #dcdfe0;
+	color: #54595c;
+	font-size: 15px;
+}
+.scene-terminal .foot2 kbd {
+	font: inherit;
+	color: #16191b;
+	background: none;
+	border: 1px solid #d5d9da;
+	border-radius: 4px;
+	padding: 1px 6px;
+	box-shadow: none;
+}
+.scene-terminal .keys {
+	bottom: 140px;
+	z-index: 2;
+}
+.scene-terminal .run {
+	padding: 0;
+	gap: 0;
+}
+.scene-terminal .rh {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 11px 16px;
+}
+.scene-terminal .rh > div {
+	flex: 1;
+}
+.scene-terminal .rh b {
+	font-weight: 600;
+}
+.scene-terminal .rh small {
+	display: block;
+	font-size: 15px;
+}
+.scene-terminal .failed .dot {
+	background: #b3362c;
+}
+.scene-terminal .run pre {
+	background: none;
+	border-top: 1px solid #d5d9da;
+	padding: 10px 16px;
+	line-height: 1.5;
+}
+.scene-terminal .waits {
+	flex: none;
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	border: 1px solid #d5d9da;
+	border-radius: 4px;
+	margin-top: 10px;
+	padding: 3px 12px;
+	font-size: 16px;
+}
+.scene-terminal .waits span {
+	flex: 1;
+}
+.scene-terminal .waits .i {
+	color: #286585;
+}
+.scene-terminal.narrow .top a,
+.scene-terminal.narrow .git > div section + section {
+	display: none;
+}
+.scene-terminal.narrow .termw {
+	inset: 14px 10px;
+}
+.scene-terminal.narrow .top > .i:last-child {
+	margin-left: auto;
+}
+.scene-terminal.narrow .git {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: 100px 1fr;
+	gap: 18px;
+	padding: 14px 10px 10px;
+	font-size: 15px;
+}
+.scene-terminal.narrow .git > div {
+	grid-template-rows: 1fr;
+}
+.scene-terminal.narrow .foot2 span:first-child,
+.scene-terminal.narrow .waits .b {
+	display: none;
+}
+.scene-terminal.narrow .git > section > div:nth-of-type(n + 11) {
+	display: none;
+}

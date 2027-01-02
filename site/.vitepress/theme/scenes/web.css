@@ -1,0 +1,122 @@
+.scene-web .step {
+	display: flex;
+	gap: 12px;
+	align-items: flex-start;
+}
+.scene-web .step > .i {
+	margin-top: 2px;
+	color: #54595c;
+}
+.scene-web .step div {
+	flex: 1;
+}
+.scene-web .step small,
+.scene-web .pane small {
+	display: block;
+	font-size: 15px;
+	color: #54595c;
+}
+.scene-web .cite {
+	display: inline-grid;
+	place-items: center;
+	width: 27px;
+	height: 27px;
+	border-radius: 4px;
+	background: #e6edf0;
+	color: #286585;
+	font-size: 15px;
+}
+.scene-web .cite.on {
+	background: #286585;
+	color: #fff;
+}
+.scene-web .chat:has(+ .pane.open) {
+	padding-inline: 22px;
+}
+.scene-web .pane.open {
+	width: 360px;
+}
+.scene-web .cols .pane > div {
+	width: 359px;
+	padding: 18px;
+	gap: 22px;
+}
+.scene-web .find {
+	display: flex;
+	gap: 8px;
+}
+.scene-web .find span {
+	flex: 1;
+	background: #eee;
+	border: 1px solid #cfd2d3;
+	border-radius: 3px;
+	padding: 5px 10px;
+	color: #54595c;
+	white-space: nowrap;
+}
+.scene-web .pane section {
+	display: grid;
+	gap: 9px;
+}
+.scene-web .pane h5 {
+	font-size: 17px;
+	font-weight: 600;
+}
+.scene-web .pane h5 i {
+	font-style: normal;
+	font-weight: 400;
+	color: #54595c;
+}
+.scene-web .src {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	border-top: 1px solid #dcdfe0;
+	padding-top: 9px;
+}
+.scene-web .src div {
+	flex: 1;
+	line-height: 1.3;
+}
+.scene-web .go .b {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	padding: 4px 10px;
+}
+.scene-web blockquote {
+	margin: 0;
+	border: 0;
+	background: #f6ebd8;
+	border-radius: 4px;
+	padding: 11px 14px;
+	color: #16191b;
+}
+.scene-web.narrow .cols {
+	flex-direction: column;
+}
+.scene-web.narrow .chat {
+	min-height: 0;
+}
+.scene-web.narrow .pane.open {
+	position: static;
+	width: 100%;
+	flex: none;
+}
+.scene-web.narrow .cols .pane > div {
+	width: 100%;
+	padding: 12px 18px 14px;
+	gap: 14px;
+}
+.scene-web.narrow .find,
+.scene-web.narrow .go,
+.scene-web.narrow blockquote + small,
+.scene-web.narrow .chat:has(+ .pane.open) .composer {
+	display: none;
+}
+.scene-web.narrow .chat:has(+ .pane.open) {
+	padding-bottom: 0;
+}
+.scene-web.narrow .chat:has(+ .pane.open) .log {
+	justify-content: flex-end;
+}

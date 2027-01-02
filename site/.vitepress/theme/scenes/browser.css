@@ -1,0 +1,232 @@
+.scene-browser .app aside {
+	width: 196px;
+}
+.scene-browser .s {
+	padding-left: 28px;
+}
+.scene-browser .foot {
+	gap: 10px;
+	padding-inline: 14px;
+}
+.scene-browser .chat:has(+ .pane.open) {
+	padding-inline: 16px;
+}
+.scene-browser .pane.open {
+	width: 440px;
+}
+.scene-browser .cols .pane > div {
+	width: 439px;
+	padding: 16px;
+}
+.scene-browser .need {
+	background: #f6ebd8;
+	border-color: #a07818;
+	padding: 14px 16px;
+}
+.scene-browser .need p {
+	color: #16191b;
+}
+.scene-browser .need .b:not(.main) {
+	background: #fdfdfd;
+	border-color: #d5d9da;
+}
+.scene-browser .ch small {
+	font-size: 14px;
+	white-space: nowrap;
+}
+.scene-browser .need .b {
+	padding-inline: 9px;
+}
+.scene-browser .bar {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+}
+.scene-browser .bar > :not(.adr) {
+	opacity: 0.45;
+}
+.scene-browser .mine .bar > :not(.adr) {
+	opacity: 1;
+}
+.scene-browser .bar > span:not(.adr) {
+	display: flex;
+}
+.scene-browser .back {
+	transform: scaleX(-1);
+}
+.scene-browser .adr {
+	flex: 1;
+	border: 1px solid #cfd2d3;
+	border-radius: 3px;
+	background: #f8f8f8;
+	padding: 4px 11px;
+}
+.scene-browser .page {
+	height: 320px;
+	border: 1.5px solid #cfd2d3;
+	border-radius: 5px;
+	overflow: hidden;
+}
+.scene-browser .mine .adr,
+.scene-browser .mine .page {
+	border-color: #286585;
+}
+.scene-browser .mine .page {
+	box-shadow: 0 0 0 2px #286585;
+}
+.scene-browser .shop {
+	height: 100%;
+	background: #f2f4f7;
+	font-family: system-ui, sans-serif;
+	font-size: 15px;
+}
+.scene-browser .shop nav {
+	background: #16314d;
+	color: #cdd8e3;
+	display: flex;
+	gap: 16px;
+	padding: 9px 14px;
+}
+.scene-browser .shop nav b {
+	color: #fff;
+}
+.scene-browser form {
+	width: 250px;
+	margin: 24px auto 0;
+	background: #fff;
+	border-radius: 7px;
+	padding: 16px;
+	display: grid;
+	gap: 10px;
+}
+.scene-browser .shop label {
+	display: grid;
+	gap: 3px;
+	font-size: 14px;
+}
+.scene-browser .shop label span {
+	border: 1px solid #ccd3da;
+	border-radius: 4px;
+	height: 32px;
+	padding: 5px 9px;
+	font-size: 15px;
+}
+.scene-browser .shop .go {
+	background: #16314d;
+	color: #fff;
+	border-radius: 4px;
+	text-align: center;
+	padding: 6px;
+}
+.scene-browser .shop section {
+	padding: 18px 20px;
+	display: grid;
+	gap: 12px;
+}
+.scene-browser .shop table {
+	display: table;
+	width: 100%;
+	margin: 0;
+	background: #fff;
+	border-collapse: collapse;
+}
+.scene-browser .shop tr,
+.scene-browser .shop th,
+.scene-browser .shop td {
+	background: none;
+	border: 0;
+	padding: 8px 12px;
+	text-align: left;
+	color: inherit;
+	font-size: 15px;
+}
+.scene-browser .shop tr + tr {
+	border-top: 1px solid #e4e8ec;
+}
+.scene-browser .sta {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+.scene-browser .sta > i + span {
+	flex: 1;
+	font-size: 16px;
+}
+.scene-browser .sta > i {
+	width: 10px;
+	height: 10px;
+	border-radius: 10px;
+	background: #207245;
+}
+.scene-browser .sta > .need {
+	padding: 0;
+	background: #a07818;
+}
+.scene-browser .sta > .you {
+	background: #286585;
+}
+.scene-browser .sta .b:not(.main) {
+	background: none;
+	border-color: #d5d9da;
+}
+.scene-browser .low {
+	border-top: 1px solid #dcdfe0;
+	padding-top: 10px;
+	display: grid;
+	gap: 7px;
+}
+.scene-browser .stp {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+.scene-browser .low label {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	color: #54595c;
+	white-space: nowrap;
+}
+.scene-browser .low .txt {
+	flex: 1;
+	color: #16191b;
+}
+.scene-browser.narrow .cols {
+	flex-direction: column;
+}
+.scene-browser.narrow .chat {
+	min-height: 0;
+}
+.scene-browser.narrow .pane.open {
+	position: static;
+	width: 100%;
+	flex: none;
+}
+.scene-browser.narrow .cols .pane > div {
+	width: 100%;
+	padding: 10px 14px;
+	gap: 8px;
+}
+.scene-browser.narrow .page {
+	height: 208px;
+}
+.scene-browser.narrow form {
+	margin-top: 22px;
+	padding: 12px 14px;
+	gap: 5px;
+}
+.scene-browser.narrow form h4,
+.scene-browser.narrow form label:first-of-type,
+.scene-browser.narrow .bar,
+.scene-browser.narrow .need .ch,
+.scene-browser.narrow .ran,
+.scene-browser.narrow .low:not(:has(.txt)),
+.scene-browser.narrow .chat:has(+ .pane.open) .composer {
+	display: none;
+}
+.scene-browser.narrow .chat:has(+ .pane.open) {
+	padding-bottom: 0;
+}
+.scene-browser.narrow .chat:has(+ .pane.open) .log:has(.card) {
+	justify-content: flex-end;
+}
