@@ -20,6 +20,7 @@ import { ControlAnswer } from "@earendil-works/pi-roam/v1/sessions";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, getThingWith, type HarnessTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Archived, Desk, type DeskId, OnShelf, Shelf, Standing, Start, Thread, Told } from "../contract.ts";
+import { ownSession } from "./own-session.ts";
 
 const session = described(SessionId, "The thread.");
 
@@ -36,15 +37,7 @@ const withDesk = async <T extends JsonValue>(
 const withShelf = async <T>(
 	work: (shelf: Reference<typeof Shelf>, ctx: Ctx<PiRoamPrincipal>) => Promise<T>,
 	ctx: Ctx<PiRoamPrincipal>,
-): Promise<T> => {
-	const { principal } = ctx;
-
-	if (principal?.kind !== "worker") {
-		throw new Error("Only a session's agents do this.");
-	}
-
-	return work(await ctx.get(Shelf, { session: principal.session }), ctx);
-};
+): Promise<T> => work(await ctx.get(Shelf, { session: ownSession(ctx) }), ctx);
 
 /** What a call's line in the chat needs: a settled script keeps nothing else of it. */
 const subject = (_args: unknown, outcome?: { readonly structuredOutput: unknown }): Record<string, JsonValue> =>

@@ -9,6 +9,7 @@ import {
 	SessionRequests,
 	ThingsList,
 	until,
+	type Watchable,
 	Workspace,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
@@ -17,6 +18,11 @@ import { AgentKind, type SessionSummary } from "@earendil-works/pi-roam/v1/sessi
 import type { ThreadRow } from "./store.ts";
 
 export type ServerCtx = Ctx<PiRoamPrincipal>;
+
+interface Pages<Row> {
+	readonly list: Watchable<{ readonly rows: readonly Row[]; readonly moreAfter: boolean }>;
+	readonly more: (ctx: ServerCtx) => Promise<unknown>;
+}
 
 /** How long work just given counts as under way before its session says so. */
 const GIVEN_MS = 60_000;
@@ -36,6 +42,26 @@ export async function placed(
 		}
 
 		throw error;
+	}
+}
+
+/** Every row of a list that comes in pages, as it is now. */
+export async function wholeList<Row>(
+	pages: Pages<Row>,
+	ctx: ServerCtx,
+	max = Number.POSITIVE_INFINITY,
+): Promise<readonly Row[]> {
+	const list = await pages.list.watch(ctx);
+	list.start(async () => Promise.resolve());
+
+	try {
+		while (list.value.moreAfter && list.value.rows.length < max) {
+			await pages.more(ctx);
+		}
+
+		return list.value.rows;
+	} finally {
+		await list.stop();
 	}
 }
 

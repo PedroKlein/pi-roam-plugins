@@ -16,7 +16,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { DeskId, Desks } from "../contract.ts";
 import { coordinatorPlugin } from "../plugin.ts";
-import type { ServerCtx } from "./standing.ts";
+import { type ServerCtx, wholeList } from "./standing.ts";
 import { Store } from "./store.ts";
 
 const KEPT = 1000;
@@ -30,7 +30,7 @@ export const Roster = coordinatorPlugin.local("roster", {
 	version: 1,
 	params: {},
 	members: {
-		all: queries(Row, { every: obj({}), of: obj({ session: SessionId }) }),
+		all: queries(Row, { of: obj({ session: SessionId }) }),
 		put: method(Row),
 		forget: method(obj({ desk: DeskId })),
 	},
@@ -46,7 +46,6 @@ export function serveRoster(host: FacetHost<PiRoamPrincipal>): void {
 				rows,
 				{ map: (row) => ({ ...row }), reads: ["desk", "session"] },
 				{
-					every: (_args: object) => query(Coordinators),
 					of: ({ session }: { session: SessionId }) =>
 						query(Coordinators).where((row) => eq(row.session, session)),
 				},
@@ -90,16 +89,5 @@ export async function desksBelow(
 		workspace,
 	});
 
-	const list = await desks.list.watch(ctx);
-	list.start(async () => Promise.resolve());
-
-	try {
-		while (list.value.moreAfter) {
-			await desks.more(ctx);
-		}
-
-		return list.value.rows.map(({ row, parent }) => ({ desk: row as DeskId, session: sessionOf(parent) }));
-	} finally {
-		await list.stop();
-	}
+	return (await wholeList(desks, ctx)).map(({ row, parent }) => ({ desk: row as DeskId, session: sessionOf(parent) }));
 }

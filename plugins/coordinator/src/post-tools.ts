@@ -12,6 +12,7 @@ import {
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, type HarnessTool } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Known, type Letter, Post } from "../contract.ts";
+import { ownSession } from "./own-session.ts";
 import { Posting } from "./posting.ts";
 
 const text = str({ min: 1, max: 20_000 });
@@ -23,16 +24,7 @@ const ASKED =
 const withPost = async <T>(
 	work: (post: Reference<typeof Post>, ctx: Ctx<PiRoamPrincipal>) => Promise<T>,
 	context: Context,
-): Promise<T> =>
-	chord(async (ctx) => {
-		const { principal } = ctx;
-
-		if (principal?.kind !== "worker") {
-			throw new Error("Only a session's agents write.");
-		}
-
-		return work(await ctx.get(Post, { session: principal.session }), ctx);
-	}, context);
+): Promise<T> => chord(async (ctx) => work(await ctx.get(Post, { session: ownSession(ctx) }), ctx), context);
 
 type Api = Parameters<Parameters<typeof defineTool>[0]["execute"]>[1];
 

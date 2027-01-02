@@ -18,7 +18,7 @@ import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { PlaceCoordinator } from "../contract.ts";
 import { coordinatorPlugin } from "../plugin.ts";
 import { desksBelow, Roster } from "./roster.ts";
-import { placed, type ServerCtx } from "./standing.ts";
+import { placed, type ServerCtx, wholeList } from "./standing.ts";
 
 /** Refuses a coordinator in `session` when `person` can open one that is already beside it. */
 export async function needNone(session: SessionId, person: PersonId, ctx: ServerCtx): Promise<void> {
@@ -84,18 +84,8 @@ async function archivedIn(place: WorkspaceId, ctx: ServerCtx) {
 	}
 
 	const shelf = await ctx.get(ArchivedList, { workspace: place, screen: coordinatorPlugin.id("one-per-place") });
-	const list = await shelf.list.watch(ctx);
-	list.start(async () => Promise.resolve());
 
-	try {
-		while (list.value.moreAfter) {
-			await shelf.more(ctx);
-		}
-
-		return list.value.rows.flatMap(({ workspace, name, parent, archivedAt }) =>
-			parent === place ? [{ session: sessionOf(workspace), name, archivedAt }] : [],
-		);
-	} finally {
-		await list.stop();
-	}
+	return (await wholeList(shelf, ctx)).flatMap(({ workspace, name, parent, archivedAt }) =>
+		parent === place ? [{ session: sessionOf(workspace), name, archivedAt }] : [],
+	);
 }

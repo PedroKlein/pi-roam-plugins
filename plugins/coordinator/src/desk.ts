@@ -103,6 +103,22 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 				return row;
 			};
 
+			const newRow = (session: SessionId): ThreadRow => ({
+				session,
+				desk: thing,
+				coordinator: own,
+				task: "",
+				repo: "",
+				branch: "",
+				folder: "",
+				started: false,
+				call: "",
+				seen: 0,
+				heardAt: 0,
+				asking: false,
+				givenAt: 0,
+			});
+
 			const needRoom = async (ctx: ServerCtx): Promise<void> => {
 				const working = await Promise.all((await rows(ctx)).map(async (row) => isWorking(row, ctx)));
 
@@ -177,19 +193,12 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 							);
 
 							const row: ThreadRow = {
-								session: sessionOf(made),
-								desk: thing,
-								coordinator: own,
+								...newRow(sessionOf(made)),
 								task: firstLine(task),
-								repo: worktree?.repo ?? "",
-								branch: worktree?.branch ?? "",
+								...worktree,
 								folder: location?.folder ?? "",
 								started: true,
 								call,
-								seen: 0,
-								heardAt: 0,
-								asking: false,
-								givenAt: 0,
 							};
 
 							await store.put(row, ctx);
@@ -262,24 +271,7 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 						const seen = summary === null ? 0 : (await readSince(session, summary.main, 0, ctx)).last;
 
 						if (known === null) {
-							await store.put(
-								{
-									session,
-									desk: thing,
-									coordinator: own,
-									task: "",
-									repo: "",
-									branch: "",
-									folder: "",
-									started: false,
-									call: "",
-									seen,
-									heardAt: 0,
-									asking: false,
-									givenAt: 0,
-								},
-								ctx,
-							);
+							await store.put({ ...newRow(session), seen }, ctx);
 						}
 
 						return null;

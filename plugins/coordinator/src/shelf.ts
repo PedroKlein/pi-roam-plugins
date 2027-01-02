@@ -16,7 +16,7 @@ import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { type OnShelf, Shelf } from "../contract.ts";
 import { coordinatorPlugin } from "../plugin.ts";
 import { isAmong, saidOf } from "./run.ts";
-import { isAsking, isWorking, placed, type ServerCtx } from "./standing.ts";
+import { isAsking, isWorking, placed, type ServerCtx, wholeList } from "./standing.ts";
 import { startFolder, worksHere } from "./start-folder.ts";
 import { Store, type ThreadRow } from "./store.ts";
 import { hasUnmerged } from "./unmerged.ts";
@@ -183,18 +183,8 @@ async function namesBeside(
 	return runtime.host.root(
 		async (ctx) => {
 			const shelf = await ctx.get(ArchivedList, { workspace, screen: coordinatorPlugin.id("shelf") });
-			const list = await shelf.list.watch(ctx);
-			list.start(async () => Promise.resolve());
 
-			try {
-				while (list.value.moreAfter && list.value.rows.length < KEPT) {
-					await shelf.more(ctx);
-				}
-
-				return new Map<string, string>(list.value.rows.map((row) => [row.workspace, row.name]));
-			} finally {
-				await list.stop();
-			}
+			return new Map<string, string>((await wholeList(shelf, ctx, KEPT)).map((row) => [row.workspace, row.name]));
 		},
 		given,
 		{ principal: { kind: "person", person, name: "" } },

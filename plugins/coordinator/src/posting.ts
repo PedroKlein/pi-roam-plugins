@@ -10,6 +10,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker";
 import { type Delivered, type Letter, Post, Posted, SendLetter } from "../contract.ts";
 import { coordinatorPlugin } from "../plugin.ts";
+import { ownSession } from "./own-session.ts";
 import { postedText } from "./words.ts";
 
 interface Asking {
@@ -72,15 +73,10 @@ export const Posting = defineTask<Asking, State, null>({
 
 async function deliver(request: RequestId, letter: Letter, context: Context): Promise<Delivered> {
 	try {
-		return await chord(async (ctx) => {
-			const { principal } = ctx;
-
-			if (principal?.kind !== "worker") {
-				throw new Error("Only a session's worker sends.");
-			}
-
-			return (await ctx.get(Post, { session: principal.session })).deliver({ request, letter }, ctx);
-		}, context);
+		return await chord(
+			async (ctx) => (await ctx.get(Post, { session: ownSession(ctx) })).deliver({ request, letter }, ctx),
+			context,
+		);
 	} catch (error) {
 		context.abortSignal?.throwIfAborted();
 
