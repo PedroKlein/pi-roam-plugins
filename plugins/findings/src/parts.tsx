@@ -62,7 +62,12 @@ export function Pick({ finding, mode, fixes, choose }: PickProps): ReactNode {
 						aria-pressed={fixes === isFix}
 						data-findings-pick={isFix ? "fix" : "leave"}
 						key={option}
-						onClick={() => choose?.(isFix)}
+						onClick={() => {
+							// Pressed again it would forget the larger fix or the reason chosen for it.
+							if (fixes !== isFix) {
+								choose?.(isFix);
+							}
+						}}
 						type="button"
 					>
 						{t(option)}

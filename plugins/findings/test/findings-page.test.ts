@@ -80,6 +80,7 @@ it("goes from the card to the fixes, a second look and the end", { skip: BROWSER
 	await say(browser, "Review it", "Three findings.");
 	await reads(browser, "[data-findings-card]", "3 findings, 2 worth fixing");
 	assert.equal(await browser.evaluate(`document.querySelector("[data-findings-card-go]") === null`), true);
+	await reads(browser, "[data-findings-line]", "3 findings, 2 to fix");
 	await press(browser, "[data-findings-line]");
 	await reads(browser, '[data-findings-row="twice"]', "Only read in the code, a guess");
 	await reads(browser, "[data-findings-go]", "Choose for 1 first");
@@ -93,14 +94,17 @@ it("goes from the card to the fixes, a second look and the end", { skip: BROWSER
 	await reads(browser, "[data-findings-one]", "Not seen happening");
 	await press(browser, '[data-findings-option="1"]');
 	await press(browser, "[data-findings-back]");
-	await reads(browser, "[data-findings]", "About 70 lines");
+	await press(browser, '[data-findings-row="twice"] [data-findings-pick="fix"]');
+	await press(browser, '[data-findings-row="key"] [data-findings-pick="fix"]');
+	await reads(browser, "[data-findings]", "About 73 lines");
+	await press(browser, '[data-findings-row="key"] [data-findings-pick="leave"]');
 	await press(browser, '[data-findings-row="twice"] button');
 	await press(browser, '[data-findings-option="0"]');
 	await press(browser, "[data-findings-next]");
 	await press(browser, '[data-findings-option="leave"]');
 	await type(browser, "[data-findings-why]", "I sell nothing at night");
 	await browser.click("[data-findings-back]");
-	await reads(browser, '[data-findings-row="clock"]', "Two nights a year");
+	await press(browser, '[data-findings-row="clock"] [data-findings-pick="leave"]');
 
 	await press(browser, "[data-findings-go]");
 	await reads(browser, "body", "- Pay twice charges twice. Turn the button off.");

@@ -10,7 +10,7 @@ import { type HeldReview, REVIEW_READ, useActs } from "./acts.ts";
 import styles from "./findings.module.css";
 import { FlagIcon } from "./icons.tsx";
 import { Lines, Quiet, useOpenReview } from "./parts.tsx";
-import { fixedIn, fixOf, open, realLines, sum, toFix, undecided, underWay } from "./review.ts";
+import { fixedIn, fixOf, open, realLines, sum, toFix, underWay, worthFixing } from "./review.ts";
 import { Told } from "./told.ts";
 import { useWords, type Words } from "./words.ts";
 
@@ -108,8 +108,8 @@ function Card({ held, session, review: id, round }: CardProps): ReactNode {
 	const decide = held.can.decide;
 	const isNow = round === review.round;
 	const fixes = isNow ? toFix(review, rules) : [];
-	const unsaid = isNow ? undecided(review, rules) : [];
-	const shown = [...unsaid, ...fixes].slice(0, SHOWN);
+	const worth = isNow ? worthFixing(review, rules) : [];
+	const shown = worth.slice(0, SHOWN);
 	const more = isNow ? open(review).length - shown.length : 0;
 	const total = sum(fixes.map((finding) => fixOf(finding, rules)?.lines ?? 0));
 
@@ -135,7 +135,7 @@ function Card({ held, session, review: id, round }: CardProps): ReactNode {
 				<Button data-findings-open="" hierarchy="tertiary" onClick={openReview}>
 					{t(review.findings.length === 0 ? "open" : "seeAll")}
 				</Button>
-				{decide === undefined || fixes.length === 0 || unsaid.length > 0 ? null : (
+				{decide === undefined || fixes.length === 0 || fixes.length < worth.length ? null : (
 					<Button
 						data-findings-card-go=""
 						onClick={() => {
@@ -166,14 +166,14 @@ function headOf({ data: { review, memory } }: HeldReview, round: number, t: Word
 		return t("finished", fixed, found.length - fixed);
 	}
 
-	const worth = toFix(review, memory.rules).length + undecided(review, memory.rules).length;
+	const worth = worthFixing(review, memory.rules).length;
 
 	return isCut ? t("canGo", worth) : t("worthFixing", found.length, worth);
 }
 
 /** What the card's other findings are: ones the agent would leave, or simply more of the same. */
 function moreOf({ data: { review, memory } }: HeldReview, shown: number, more: number, t: Words): string {
-	if (shown < toFix(review, memory.rules).length + undecided(review, memory.rules).length) {
+	if (shown < worthFixing(review, memory.rules).length) {
 		return t("moreOfThem", more);
 	}
 
@@ -198,15 +198,17 @@ export function standingOf(
 	}
 
 	if (waiting.length > 0) {
-		const lines = sum(fixes.map((finding) => fixOf(finding, memory.rules)?.lines ?? 0));
+		const worth = worthFixing(review, memory.rules).length;
 
-		if (review.round > 1 && fixes.length === 0) {
+		if (review.round > 1 && worth === 0) {
 			return { said: t("secondNothing"), lines: t("lines", realLines(fixedIn(review))) };
 		}
 
+		const lines = sum(fixes.map((finding) => fixOf(finding, memory.rules)?.lines ?? 0));
+
 		return {
-			said: isCut ? t("canGo", fixes.length) : t("toFix", waiting.length, fixes.length),
-			lines: t("aboutLines", lines),
+			said: isCut ? t("canGo", worth) : t("toFix", waiting.length, worth),
+			...(fixes.length === 0 ? {} : { lines: t("aboutLines", lines) }),
 		};
 	}
 

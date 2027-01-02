@@ -146,6 +146,11 @@ export function toFix(review: Review, rules: Rules): Finding[] {
 	return open(review).filter((finding) => fixOf(finding, rules) !== undefined);
 }
 
+/** The open findings that are worth a fix as things stand, those a person must decide on first. */
+export function worthFixing(review: Review, rules: Rules): Finding[] {
+	return [...undecided(review, rules), ...toFix(review, rules)];
+}
+
 export function underWay({ findings }: Review): Finding[] {
 	return findings.filter((finding) => finding.settled === "fix" && finding.outcome === undefined);
 }
