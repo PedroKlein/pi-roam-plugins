@@ -127,7 +127,7 @@ it("starts when another routine ends the way it waits for, under that routine's 
 	assert.deepEqual(await runsWhen(w, failed, () => true), []);
 });
 
-it("refuses routines that would start each other for ever", async () => {
+it("refuses routines that would start each other for ever, by any of their starts", async () => {
 	w = await newWorld();
 	const world = w;
 	const first = await save(world, "on", draftIn(world, { name: "First" }));
@@ -135,7 +135,7 @@ it("refuses routines that would start each other for ever", async () => {
 	const second = await save(
 		world,
 		"on",
-		draftIn(world, { name: "Second", starts: [{ kind: "routine", routine: first, is: "ended" }] }),
+		draftIn(world, { name: "Second", starts: [DONE, { kind: "routine", routine: first, is: "ended" }] }),
 	);
 
 	for (const other of [first, second]) {

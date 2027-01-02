@@ -28,7 +28,7 @@ import { routinesPlugin } from "../plugin.ts";
 import { isAsking } from "./agent-run.ts";
 import { Clock } from "./clock.ts";
 import { happeningWords } from "./happening-words.ts";
-import { isOpenIn, thingOf } from "./parts.ts";
+import { isOpenIn, thingOf, thingsOf } from "./parts.ts";
 import type { ServerCtx } from "./people.ts";
 
 const LOOK_MS = 5000;
@@ -274,23 +274,32 @@ async function allowed(on: Happening, routine: WorkspaceId, ctx: ServerCtx): Pro
 		throw invalid("args", "That routine isn't in this place, or not open to everyone here.");
 	}
 
-	for (let next: WorkspaceId | undefined = on.routine; next !== undefined; next = await startedBy(next, ctx)) {
+	// Grows while it is gone through.
+	const before = new Set([on.routine]);
+
+	for (const next of before) {
 		if (next === routine) {
 			throw invalid("args", "These routines would start each other for ever.");
+		}
+
+		for (const each of await startedBy(next, ctx)) {
+			before.add(each);
 		}
 	}
 }
 
-/** The routine whose end starts `routine`. */
-async function startedBy(routine: WorkspaceId, ctx: ServerCtx): Promise<WorkspaceId | undefined> {
-	const thing = await thingOf(RoamEvent, routine, ctx);
+/** The routines whose end starts `routine`. */
+async function startedBy(routine: WorkspaceId, ctx: ServerCtx): Promise<WorkspaceId[]> {
+	const found: WorkspaceId[] = [];
 
-	const held =
-		thing === undefined
-			? undefined
-			: withTicks(await ctx.get(RoamEvent.contract, { workspace: routine, thing }), "see");
+	for (const thing of await thingsOf(RoamEvent, routine, ctx)) {
+		const event = withTicks(await ctx.get(RoamEvent.contract, { workspace: routine, thing }), "see");
+		const on = event?.happening.value;
 
-	const on = held?.happening.value;
+		if (on?.kind === "routine") {
+			found.push(on.routine);
+		}
+	}
 
-	return on?.kind === "routine" ? on.routine : undefined;
+	return found;
 }
