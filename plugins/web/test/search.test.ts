@@ -72,22 +72,6 @@ it("goes on with the next provider when one fails, says so, and counts what each
 	);
 });
 
-it("skips a provider without a key without a word", async () => {
-	await w.use("searxng");
-
-	await w.web(async (web, ctx) => {
-		await web.addProvider({ provider: "brave" }, ctx);
-		await web.moveProvider({ provider: "brave", to: 0 }, ctx);
-	});
-
-	w.net.answers.searxng = searxngFinds(PAGE);
-	const found = await search();
-	assert.equal(found.provider, "SearXNG");
-	assert.equal(found.note, undefined);
-	assert.equal(w.net.asked.length, 0);
-	assert.match(w.net.visited[0] ?? "", /format=json/);
-});
-
 it("asks a person once when nobody answers", async () => {
 	await w.use("brave");
 	const [first, second] = [await search(), await search({ query: "something else" })];
@@ -102,7 +86,7 @@ it("asks a person once when nobody answers", async () => {
 	assert.equal(await w.questions(), 1);
 });
 
-it("tries a provider for its settings", async () => {
+it("skips a provider without a key without a word, and tries one for its settings", async () => {
 	await w.use("searxng");
 	const attempt = async () => w.web(async (web, ctx) => web.tryProvider({ provider: "searxng" }, ctx));
 
@@ -113,6 +97,18 @@ it("tries a provider for its settings", async () => {
 	const tried = await attempt();
 	assert.equal(tried.kind === "works" ? tried.results : 0, 2);
 
-	const brave = await w.web(async (web, ctx) => web.tryProvider({ provider: "brave" }, ctx));
+	const brave = await w.web(async (web, ctx) => {
+		await web.addProvider({ provider: "brave" }, ctx);
+		await web.moveProvider({ provider: "brave", to: 0 }, ctx);
+
+		return web.tryProvider({ provider: "brave" }, ctx);
+	});
+
 	assert.deepEqual(brave, { kind: "failed", why: "no-key" });
+
+	const found = await search();
+	assert.equal(found.provider, "SearXNG");
+	assert.equal(found.note, undefined);
+	assert.equal(w.net.asked.length, 0);
+	assert.match(w.net.visited.at(-1) ?? "", /format=json/);
 });

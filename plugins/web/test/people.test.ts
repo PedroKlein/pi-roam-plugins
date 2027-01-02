@@ -1,6 +1,6 @@
 // Someone who runs a project on a Pi that isn't theirs: what of Web reaches the Pi's own machine needs Use on it.
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -90,46 +90,35 @@ afterEach(async () => {
 	await rm(folder, { recursive: true, force: true });
 });
 
-it("lets someone with Use on This device keep the settings in a file and read private addresses", async () => {
-	const web = await makeWeb();
+it("lets someone with Use on This device keep the settings in a file and read private addresses, and nobody else", async () => {
 	const path = join(folder, "web.json");
+	const first = await makeWeb();
 
-	await change(web, async (held, ctx) => {
+	await change(first, async (held, ctx) => {
 		await held.keepIn({ path }, ctx);
 		await held.setReading({ reading: settings(true).reading }, ctx);
 	});
 
-	assert.deepEqual(await readdir(folder), ["web.json"]);
 	assert.match(await readFile(path, "utf8"), /"privateAddresses": true/);
-});
 
-it("refuses both to someone without it, who can still change the rest", async () => {
+	await asAna(async (ctx) => {
+		const move = withTicks(await ctx.get(Workspace, { workspace: project }), "move");
+		assert.ok(move);
+		await move.removeThing({ thing: first }, ctx);
+	});
+
 	await withoutThisDevice();
 	await assert.rejects(makeWeb({ settings: settings(true) }), NOT_HERE);
-	const web = await makeWeb();
-	const theirs = join(folder, "theirs.json");
-	await writeFile(theirs, JSON.stringify({ providers: [{ use: "exa" }] }));
 
-	await assert.rejects(
-		change(web, async (held, ctx) => held.keepIn({ path: theirs }, ctx)),
-		NOT_HERE,
-	);
+	await change(await makeWeb(), async (held, ctx) => {
+		await assert.rejects(held.keepIn({ path }, ctx), NOT_HERE);
+		await assert.rejects(held.keepIn({ path: join(folder, "new.json") }, ctx), NOT_HERE);
+		await assert.rejects(held.setReading({ reading: settings(true).reading }, ctx), NOT_HERE);
 
-	await assert.rejects(
-		change(web, async (held, ctx) => held.keepIn({ path: join(folder, "new.json") }, ctx)),
-		NOT_HERE,
-	);
-
-	await assert.rejects(
-		change(web, async (held, ctx) => held.setReading({ reading: settings(true).reading }, ctx)),
-		NOT_HERE,
-	);
-
-	assert.deepEqual(await readdir(folder), ["theirs.json"]);
-
-	await change(web, async (held, ctx) => {
 		await held.setReading({ reading: { offerBrowser: false, privateAddresses: false } }, ctx);
 		assert.deepEqual(held.settings.value.reading, { offerBrowser: false, privateAddresses: false });
 		assert.equal(held.file.value.path, "");
 	});
+
+	assert.deepEqual(await readdir(folder), ["web.json"]);
 });

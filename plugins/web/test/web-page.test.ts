@@ -162,122 +162,113 @@ const clean = (): void => {
 	assert.deepEqual(page.server.errors, []);
 };
 
-it("opens the passage behind a number in an answer, and drops a page", { skip: BROWSER_SKIP }, async () => {
-	net.pages.set("/limits", {
-		body: "<title>Request limits</title><main><h2>Orders</h2><p>One call accepts up to 200 orders.</p></main>",
-	});
+it(
+	"opens the passage behind each number of an answer, with or without its link, and drops a page",
+	{
+		skip: BROWSER_SKIP,
+	},
+	async () => {
+		const urls = ["/orders", "/refunds"].map((path) => `${net.url}${path}`);
 
-	const url = `${net.url}/limits`;
+		net.pages.set("/orders", {
+			body: "<title>Orders</title><main><h2>Limits</h2><p>One call accepts up to 200 orders.</p></main>",
+		});
 
-	await sessionWith([
-		script(
-			`await ${WEB}__read({ urls: ["${url}"] }); return await ${WEB}__cite({ passages: [{ url: "${url}", quote: "accepts up to 200 orders" }] });`,
-		),
-		`At most 200 orders [1](${url}).`,
-	]);
+		net.pages.set("/refunds", { body: "<title>Refunds</title><p>A refund takes five days.</p>" });
 
-	await say("How many orders?", "At most 200 orders");
-	await press("Show source 1");
-	await reads("accepts up to 200 orders", "[data-web-sources] blockquote");
-	await reads("Under “Orders”", "[data-web-sources]");
-	await press("Drop: Request limits");
-	await reads("Dropped by you", "[data-web-sources]");
-	clean();
-});
+		const passages = [
+			{ url: urls[0], quote: "accepts up to 200 orders" },
+			{ url: urls[1], quote: "A refund takes five days" },
+		];
 
-it("opens the passage behind a number the agent wrote without its link", { skip: BROWSER_SKIP }, async () => {
-	const urls = ["/orders", "/refunds"].map((path) => `${net.url}${path}`);
-	net.pages.set("/orders", { body: "<title>Orders</title><p>One call accepts up to 200 orders.</p>" });
-	net.pages.set("/refunds", { body: "<title>Refunds</title><p>A refund takes five days.</p>" });
+		await sessionWith([
+			script(
+				`await ${WEB}__read({ urls: ${JSON.stringify(urls)} }); return await ${WEB}__cite({ passages: ${JSON.stringify(passages)} });`,
+			),
+			`- **Orders** [1](${urls[0] ?? ""}): at most 200 [1, 2].\n- **Refunds**[2] take days [7], see \`list[1]\`.`,
+		]);
 
-	const passages = [
-		{ url: urls[0], quote: "accepts up to 200 orders" },
-		{ url: urls[1], quote: "A refund takes five days" },
-	];
+		await say("How many orders?", "take days");
+		await page.browser.wait(`document.querySelectorAll("a[data-web-cite]").length === 4`);
 
-	await sessionWith([
-		script(
-			`await ${WEB}__read({ urls: ${JSON.stringify(urls)} }); return await ${WEB}__cite({ passages: ${JSON.stringify(passages)} });`,
-		),
-		"- **Orders** [1]: at most 200 [1, 2].\n- **Refunds**[2] take days [7], see `list[1]`.",
-	]);
-
-	await say("How many orders?", "take days");
-	await page.browser.wait(`document.querySelectorAll("a[data-web-cite]").length === 4`);
-
-	assert.equal(
-		await page.browser.evaluate(
-			`[...document.querySelectorAll("[data-transcript-markdown] li")].map((e) => e.textContent.trim()).join("|")`,
-		),
-		"Orders 1: at most 200 12.|Refunds2 take days [7], see list[1].",
-	);
-
-	await press("Show source 2");
-	await reads("A refund takes five days", "[data-web-sources] blockquote");
-	clean();
-});
-
-it("opens a search to all it found, and a reading to its pages", { skip: BROWSER_SKIP }, async () => {
-	const long = "a-page-with-the-long-address-that-many-real-pages-have/".repeat(2);
-	const urls = Array.from({ length: 9 }, (_, index) => `${net.url}/${long}${String(index)}`);
-	const last = `https://forum.shop.example/${long}last`;
-
-	for (const url of urls) {
-		net.pages.set(new URL(url).pathname, { body: `<title>Limits</title><p>One call accepts up to 200 orders.</p>` });
-	}
-
-	net.answers.brave = braveFinds(...urls, last);
-
-	await sessionWith([
-		script(
-			`await ${WEB}__search({ query: "orders" });`,
-			`return (await ${WEB}__read({ urls: ${JSON.stringify([...urls, `${net.url}/${long}gone`])} })).length;`,
-		),
-		"At most 200 orders.",
-	]);
-
-	await say("How many orders?", "At most 200 orders");
-	await reads("Searched the web for “orders”", "[data-web-moment] summary");
-	await reads("10 results from Brave", "[data-web-moment] summary");
-	await reads("Read 9 pages", "[data-web-moment] summary");
-	await reads("Couldn’t read 127.0.0.1", "[data-web-moment]");
-	await reads("The page doesn’t exist", "[data-web-moment]");
-
-	const links = (inside: string): string =>
-		`[...document.querySelectorAll("[data-web-moment]")].find((e) => e.innerText.includes(${JSON.stringify(inside)})).querySelectorAll("a")`;
-
-	const open = async (inside: string): Promise<unknown> =>
-		page.browser.evaluate(
-			`[...document.querySelectorAll("[data-web-moment] summary")].find((e) => e.innerText.includes(${JSON.stringify(inside)})).click()`,
+		assert.equal(
+			await page.browser.evaluate(
+				`[...document.querySelectorAll("[data-transcript-markdown] li")].map((e) => e.textContent.trim()).join("|")`,
+			),
+			"Orders 1: at most 200 12.|Refunds2 take days [7], see list[1].",
 		);
 
-	await open("10 results");
-	await page.browser.wait(`${links("10 results")}.length === 10`);
-	assert.equal(await page.browser.evaluate(`${links("10 results")}[9].href`), last);
-	await open("Read 9 pages");
-	await page.browser.wait(`${links("Read 9 pages")}.length === 9`);
-	assert.equal(await page.browser.evaluate(`${links("Read 9 pages")}[0].innerText`), "Limits");
-	clean();
-});
+		await press("Show source 2");
+		await reads("A refund takes five days", "[data-web-sources] blockquote");
+		await press("Show source 1");
+		await reads("accepts up to 200 orders", "[data-web-sources] blockquote");
+		await reads("Under “Limits”", "[data-web-sources]");
+		await press("Drop: Orders");
+		await reads("Dropped by you", "[data-web-sources]");
+		clean();
+	},
+);
 
-it("takes a new key in the chat and tells the agent that it can search", { skip: BROWSER_SKIP }, async () => {
-	await sessionWith([
-		script(`return await ${WEB}__search({ query: "orders" });`),
-		"I can't search now.",
-		"Good, I'll search.",
-	]);
+it(
+	"takes a new key in the chat, and opens a search and a reading to their pages",
+	{
+		skip: BROWSER_SKIP,
+	},
+	async () => {
+		const long = "a-page-with-the-long-address-that-many-real-pages-have/".repeat(2);
+		const urls = Array.from({ length: 9 }, (_, index) => `${net.url}/${long}${String(index)}`);
+		const last = `https://forum.shop.example/${long}last`;
 
-	await say("How many orders?", "I can't search now.");
-	await reads("Brave refused the key, and there is no other provider to try.");
-	net.answers.brave = () => Response.json({ web: { results: [] } });
-	await press("Change the key", "[data-web-asks]");
-	await page.browser.wait(`document.querySelector("[data-web-asks] input")`);
-	await page.browser.type("[data-web-asks] input", "new");
-	await page.browser.evaluate(`document.querySelector("[data-web-asks] form").requestSubmit()`);
-	await reads("Good, I'll search.");
-	assert.equal(net.asked.at(-1)?.headers.get("x-subscription-token"), "new");
-	clean();
-});
+		for (const url of urls) {
+			net.pages.set(new URL(url).pathname, {
+				body: `<title>Limits</title><p>One call accepts up to 200 orders.</p>`,
+			});
+		}
+
+		await sessionWith([
+			script(`return await ${WEB}__search({ query: "limits" });`),
+			"I can't search now.",
+			script(
+				`await ${WEB}__search({ query: "orders" });`,
+				`return (await ${WEB}__read({ urls: ${JSON.stringify([...urls, `${net.url}/${long}gone`])} })).length;`,
+			),
+			"At most 200 orders.",
+		]);
+
+		await say("How many orders?", "I can't search now.");
+		await reads("Brave refused the key, and there is no other provider to try.");
+		net.answers.brave = braveFinds(...urls, last);
+		await press("Change the key", "[data-web-asks]");
+		await page.browser.wait(`document.querySelector("[data-web-asks] input")`);
+		await page.browser.type("[data-web-asks] input", "new");
+		await page.browser.evaluate(`document.querySelector("[data-web-asks] form").requestSubmit()`);
+
+		// The answer goes back to the agent, which then searches by itself.
+		await reads("At most 200 orders");
+		assert.equal(net.asked.at(-1)?.headers.get("x-subscription-token"), "new");
+		await reads("Searched the web for “orders”", "[data-web-moment] summary");
+		await reads("10 results from Brave", "[data-web-moment] summary");
+		await reads("Read 9 pages", "[data-web-moment] summary");
+		await reads("Couldn’t read 127.0.0.1", "[data-web-moment]");
+		await reads("The page doesn’t exist", "[data-web-moment]");
+
+		const links = (inside: string): string =>
+			`[...document.querySelectorAll("[data-web-moment]")].find((e) => e.innerText.includes(${JSON.stringify(inside)})).querySelectorAll("a")`;
+
+		const open = async (inside: string): Promise<unknown> =>
+			page.browser.evaluate(
+				`[...document.querySelectorAll("[data-web-moment] summary")].find((e) => e.innerText.includes(${JSON.stringify(inside)})).click()`,
+			);
+
+		await open("10 results");
+		await page.browser.wait(`${links("10 results")}.length === 10`);
+		assert.equal(await page.browser.evaluate(`${links("10 results")}[9].href`), last);
+		await open("Read 9 pages");
+		await page.browser.wait(`${links("Read 9 pages")}.length === 9`);
+		assert.equal(await page.browser.evaluate(`${links("Read 9 pages")}[0].innerText`), "Limits");
+		clean();
+	},
+);
 
 it("opens a page that needs a sign-in in the Browser, and tells the agent", { skip: NEEDS_BROWSER }, async () => {
 	net.pages.set("/orders", { status: 401, body: "<title>Sign in</title>" });
@@ -296,66 +287,68 @@ it("opens a page that needs a sign-in in the Browser, and tells the agent", { sk
 	clean();
 });
 
-it("changes the order and the settings of the providers", { skip: BROWSER_SKIP }, async () => {
-	await openSettings();
-	await reads("Needs a key on this Pi", '[data-web-provider="exa"]');
+it(
+	"changes the providers, and tells which places below search with something else",
+	{
+		skip: BROWSER_SKIP,
+	},
+	async (t) => {
+		const folder = await mkdtemp(join(tmpdir(), "web-page-"));
+		t.after(async () => rm(folder, { recursive: true, force: true }));
+		const path = join(folder, "web.json");
+		const by = { kind: "person", person: page.as.person } as const;
 
-	await page.browser.evaluate(
-		`document.querySelector('[data-web-provider="exa"] button').dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }))`,
-	);
+		const work = await page.server.host.root(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			const project = { workspace: pi, name: "Work", input: { folder: ids.folder("/tmp") }, by };
+			const { workspace } = await makeWorkspace(things, Project, project, ctx);
 
-	await page.browser.wait(`document.querySelector("[data-web-provider]").dataset.webProvider === "exa"`);
+			const settings = {
+				providers: [FIRST_SETTINGS.searxng],
+				reading: { offerBrowser: true, privateAddresses: false },
+			};
 
-	await page.browser.click('[data-web-provider="brave"] button[aria-expanded]');
-	const country = `document.querySelector('[data-web-provider="brave"] select')`;
-	await page.browser.wait(country);
+			const made = await makeThing(things, WebKind, { workspace, name: "Web", input: { settings }, by }, ctx);
 
-	await page.browser.evaluate(
-		`(() => { ${country}.value = "BR"; ${country}.dispatchEvent(new Event("change", { bubbles: true })); })()`,
-	);
+			return { workspace, web: made.thing };
+		}, context);
 
-	net.answers.brave = () => Response.json({ web: { results: [] } });
-	await page.browser.wait(`${country}.value === "BR"`);
-	await press("Try a search");
-	await reads("It works: 0 results");
-	assert.equal(net.asked.at(-1)?.url.searchParams.get("country"), "BR");
+		await withWeb(work.workspace, work.web, async (web, ctx) => web.keepIn({ path }, ctx));
+		await openSettings();
+		await reads("Different below Global", "[data-web-below]");
+		await reads("Work SearXNG only", "[data-web-below]");
+		await reads(path, "[data-web-below]");
+		assert.equal(await page.browser.evaluate(`document.querySelectorAll("[data-web-below] li").length`), 1);
 
-	const label = `[...document.querySelectorAll("label")].find((e) => e.innerText.startsWith("Read private addresses"))`;
-	await page.browser.evaluate(`${label}.click()`);
+		await reads("Needs a key on this Pi", '[data-web-provider="exa"]');
 
-	await page.browser.wait(
-		`${label}.parentElement.querySelector("[role=checkbox]").getAttribute("aria-checked") === "false"`,
-	);
+		await page.browser.evaluate(
+			`document.querySelector('[data-web-provider="exa"] button').dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }))`,
+		);
 
-	clean();
-});
+		await page.browser.wait(`document.querySelector("[data-web-provider]").dataset.webProvider === "exa"`);
 
-it("tells which places below search with something else, and from which file", { skip: BROWSER_SKIP }, async () => {
-	const folder = await mkdtemp(join(tmpdir(), "web-page-"));
-	const path = join(folder, "web.json");
-	const by = { kind: "person", person: page.as.person } as const;
+		await page.browser.click('[data-web-provider="brave"] button[aria-expanded]');
+		const country = `document.querySelector('[data-web-provider="brave"] select')`;
+		await page.browser.wait(country);
 
-	const work = await page.server.host.root(async (ctx) => {
-		const things = await ctx.get(Things, {});
-		const project = { workspace: pi, name: "Work", input: { folder: ids.folder("/tmp") }, by };
-		const { workspace } = await makeWorkspace(things, Project, project, ctx);
+		await page.browser.evaluate(
+			`(() => { ${country}.value = "BR"; ${country}.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+		);
 
-		const settings = {
-			providers: [FIRST_SETTINGS.searxng],
-			reading: { offerBrowser: true, privateAddresses: false },
-		};
+		net.answers.brave = () => Response.json({ web: { results: [] } });
+		await page.browser.wait(`${country}.value === "BR"`);
+		await press("Try a search");
+		await reads("It works: 0 results");
+		assert.equal(net.asked.at(-1)?.url.searchParams.get("country"), "BR");
 
-		const made = await makeThing(things, WebKind, { workspace, name: "Web", input: { settings }, by }, ctx);
+		const label = `[...document.querySelectorAll("label")].find((e) => e.innerText.startsWith("Read private addresses"))`;
+		await page.browser.evaluate(`${label}.click()`);
 
-		return { workspace, web: made.thing };
-	}, context);
+		await page.browser.wait(
+			`${label}.parentElement.querySelector("[role=checkbox]").getAttribute("aria-checked") === "false"`,
+		);
 
-	await withWeb(work.workspace, work.web, async (web, ctx) => web.keepIn({ path }, ctx));
-	await openSettings();
-	await reads("Different below Global", "[data-web-below]");
-	await reads("Work SearXNG only", "[data-web-below]");
-	await reads(path, "[data-web-below]");
-	assert.equal(await page.browser.evaluate(`document.querySelectorAll("[data-web-below] li").length`), 1);
-	await rm(folder, { recursive: true });
-	clean();
-});
+		clean();
+	},
+);
