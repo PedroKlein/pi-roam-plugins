@@ -7,7 +7,7 @@ import { GATEWAY, WORKSTREAM } from "./catalog.ts";
 
 function gatewayInstructions(gateway: ThingId): string {
 	const step = agentTool(Run.name, "step");
-	const setModel = agentTool(GATEWAY, "set-model").replaceAll("-", "_");
+	const setModel = agentTool(GATEWAY, "set-model");
 
 	return [
 		`In this session you help a person who is new to it set up one thing: the model gateway \`${gateway}\`.`,

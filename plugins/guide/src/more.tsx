@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { GuideApp } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { PLUGINS, type PluginId } from "./catalog.ts";
+import { Row } from "./first-page.tsx";
 import styles from "./guide.module.css";
 import type { Standings } from "./standing.ts";
 import { useDemo } from "./starting.ts";
@@ -24,15 +25,11 @@ export function More({ standings }: { readonly standings: Standings }): ReactNod
 			<p className={styles["lead"]}>{t("tourDoneText", others.length)}</p>
 			<ul className={styles["bare"]}>
 				{others.map((id) => (
-					<li className={styles["row"]} data-row={id} key={id}>
-						<div>
-							<a href={homePath([id], GuideApp)}>{t(`${id}Name`)}</a>
-							<p>{t(`${id}Why`)}</p>
-						</div>
+					<Row id={id} key={id} text={t(`${id}Why`)}>
 						<ButtonLink hierarchy="secondary" href={homePath([id], GuideApp)}>
 							{unset.includes(id) ? t("setUp") : t("look")}
 						</ButtonLink>
-					</li>
+					</Row>
 				))}
 			</ul>
 			<div className={styles["moreEnd"]}>

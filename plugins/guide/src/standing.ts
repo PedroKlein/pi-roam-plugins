@@ -1,10 +1,10 @@
 // How each plugin stands on this Pi, as the page says it: also whether one that is on still waits to be set up.
 import { PI_WORKSPACE, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { ProviderRows } from "@earendil-works/pi-roam/v1/providers";
-import { useAction, useHeld, useHost, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { useHeld, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
-import { useEffect, useState } from "react";
 import { Shelf } from "../contract.ts";
+import { useAsked } from "./asked.ts";
 import { GATEWAY, GUARD, NEEDS, type Need, PLUGINS, type PluginId, SANDBOX, WEB } from "./catalog.ts";
 import { type Checks, useChecks } from "./checks.ts";
 
@@ -48,7 +48,11 @@ export function useStandings(): Standings | undefined {
 	const pi = whole.kind === "ready" ? whole.held.data.info.workspace : undefined;
 	const offered = useSessionModels(pi, "new");
 
-	const cannotSearch = useCannotSearch(web);
+	const canSearch = useAsked(
+		async (ctx) => (await ctx.get(Shelf, {})).canSearch({}, ctx),
+		web === "loading" ? undefined : web,
+	);
+
 	const held = shelf.kind === "ready" ? shelf.held.data.plugins : [];
 	const checks = useChecks(held.flatMap(({ id, state }) => (state === "on" ? (NEEDS[id] ?? []) : [])));
 
@@ -86,7 +90,7 @@ export function useStandings(): Standings | undefined {
 			return LACKS[lack] ?? "needsProgram";
 		}
 
-		return id === "web" && cannotSearch ? "needsKey" : "on";
+		return id === "web" && canSearch === false ? "needsKey" : "on";
 	};
 
 	const stands = PLUGINS.map((id) => [id, of(id)] as const);
@@ -105,28 +109,6 @@ export function useStandings(): Standings | undefined {
 		sandbox,
 		providers: rows.filter(({ provider }) => (provider as string) !== gateway),
 	};
-}
-
-/** `false` until it is known. */
-function useCannotSearch(web: ThingId | undefined | "loading"): boolean {
-	const host = useHost();
-	// eslint-disable-next-line @typescript-eslint/unbound-method -- it stays the same function; only its type is a method
-	const { overlap } = useAction();
-	const [cannot, setCannot] = useState(false);
-
-	useEffect(() => {
-		if (web === undefined || web === "loading") {
-			return;
-		}
-
-		void overlap(async (context) =>
-			host.root(async (ctx) => (await ctx.get(Shelf, {})).canSearch({}, ctx), context),
-		).then((answer) => {
-			setCannot(answer.kind === "done" && !answer.value);
-		});
-	}, [host, overlap, web]);
-
-	return cannot;
 }
 
 function useFirst(name: typeof GATEWAY): ThingId | undefined | "loading" {

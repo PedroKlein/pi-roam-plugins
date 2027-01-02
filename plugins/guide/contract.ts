@@ -4,7 +4,6 @@ import {
 	arr,
 	bool,
 	editor,
-	type IdOf,
 	lit,
 	method,
 	nul,
@@ -127,8 +126,6 @@ export const Stage = guidePlugin.thing("stage", {
 		},
 	},
 });
-
-export type StageId = IdOf<typeof Stage>;
 
 export const GuideApp = guidePlugin.view("app");
 

@@ -11,7 +11,6 @@ import { GatewaySetup } from "./gateway-setup.tsx";
 import styles from "./guide.module.css";
 import { PlacesSetup } from "./places-setup.tsx";
 import type { Standings } from "./standing.ts";
-import { WebAction } from "./web-action.tsx";
 
 interface Shown {
 	readonly id: SetupId;
@@ -96,7 +95,7 @@ function useSteps(id: SetupId, standings: Standings): readonly Step[] {
 
 function useOwnSteps(id: SetupId, standings: Standings): readonly Step[] {
 	const { t } = useMessages(messages);
-	const { pi, gateway, sandbox, providers } = standings;
+	const { pi, gateway, sandbox, web, providers } = standings;
 
 	switch (id) {
 		case "sandboxes": {
@@ -123,7 +122,10 @@ function useOwnSteps(id: SetupId, standings: Standings): readonly Step[] {
 					title: t("keyStep"),
 					text: canSearch ? t("keyHere") : t("webUnset"),
 					done: canSearch,
-					action: <WebAction label={canSearch ? t("openSettings") : t("addKey")} standings={standings} />,
+					action:
+						web === undefined ? undefined : (
+							<OpenSettings label={canSearch ? t("openSettings") : t("addKey")} pi={pi} thing={web} />
+						),
 				},
 				{ key: "ask", title: t("webTry"), text: t("webTryText") },
 			];

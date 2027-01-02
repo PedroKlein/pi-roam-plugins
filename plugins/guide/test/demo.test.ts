@@ -151,7 +151,3 @@ it("runs its small part for a plugin the agent has nothing to do with", async ()
 	await talkWith(world, session, "The sign-in page is in");
 	assert.deepEqual(world.server.errors, []);
 });
-
-it("has no tour without any of its plugins", async () => {
-	await assert.rejects(play("titles"), /needs one of the plugins it shows/);
-});

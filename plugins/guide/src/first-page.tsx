@@ -99,7 +99,8 @@ function isDark(): boolean {
 	return colorScheme === "dark" || (colorScheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
 }
 
-function Row(props: { readonly id: PluginId; readonly text: string; readonly children: ReactNode }): ReactNode {
+/** One plugin of a list, with a few words on it. */
+export function Row(props: { readonly id: PluginId; readonly text: string; readonly children: ReactNode }): ReactNode {
 	const { id, text, children } = props;
 	const { t } = useMessages(messages);
 

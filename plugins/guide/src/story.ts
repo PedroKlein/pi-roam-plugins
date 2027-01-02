@@ -17,14 +17,13 @@ export interface Heard {
 /** The next answer: words, or one tool call. */
 export type Said = string | { readonly tool: string; readonly args: JsonObject };
 
-const toolOf = (kind: string, verb: string): string => agentTool(kind, verb);
 const PLAN = "pedroklein.plan.plan";
 
 const call = (tool: string, args: JsonObject): string => `await tools.${tool}(${JSON.stringify(args)});`;
-const step = (to: Step): string => call(toolOf(Run.name, "step"), { step: to });
+const step = (to: Step): string => call(agentTool(Run.name, "step"), { step: to });
 
 const mark = (id: string, status: string, more: JsonObject = {}): string =>
-	call(toolOf(PLAN, "step"), { step: id, status, ...more });
+	call(agentTool(PLAN, "step"), { step: id, status, ...more });
 
 const QUESTION: JsonObject = {
 	label: "Store",
@@ -79,7 +78,7 @@ const PAGES: JsonObject[] = [
 	},
 ];
 
-const mockup = (verb: string, args: JsonObject = {}): string => call(toolOf(MOCKUP, verb), args);
+const mockup = (verb: string, args: JsonObject = {}): string => call(agentTool(MOCKUP, verb), args);
 
 const DRAWING: readonly string[] = [
 	mockup("style", { style: "work" }),
@@ -111,7 +110,7 @@ function beats(chapters: readonly Chapter[], denied: boolean): readonly Beat[] {
 						...(asks ? [step("ask")] : []),
 						...(plans
 							? [
-									call(toolOf(PLAN, "make"), {
+									call(agentTool(PLAN, "make"), {
 										title: "Add a sign-in page",
 										steps: guards ? [...STEPS, CLEAR_OUT] : STEPS,
 									}),

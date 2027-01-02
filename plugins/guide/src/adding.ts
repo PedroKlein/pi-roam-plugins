@@ -1,9 +1,7 @@
 // Adds a plugin from its folder beside Guide's, or turns on one that is off, the one it stands on first. Pi lets owners
 // do it, nobody else.
-
-import { type Static, until } from "@earendil-works/pi-roam/v1";
-import { ControlPlugins, type SwitchedAnswer } from "@earendil-works/pi-roam/v1/control";
-import { type Action, useAction, useHost, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { ControlPlugins } from "@earendil-works/pi-roam/v1/control";
+import { useAction, useHost, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import { Bench, Shelf } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -20,23 +18,25 @@ export interface Adding {
 export function useAdding(id: PluginId): Adding {
 	const { t } = useMessages(messages);
 	const host = useHost();
-	const action: Action = useAction();
+	const action = useAction();
 	const [restart, setRestart] = useState(false);
 
 	const add = async (): Promise<void> => {
 		await action.run(async (context) =>
 			host.root(async (ctx) => {
 				const control = await ctx.get(ControlPlugins, {});
-
-				const standings = await until((await ctx.get(Shelf, {})).plugins, () => true, ctx);
-				const stateOf = (plugin: PluginId) => standings.find((standing) => standing.id === plugin)?.state;
+				const { plugins } = await ctx.get(Shelf, {});
+				const states = new Map(plugins.value.map((row) => [row.id, row.state]));
 
 				for (const plugin of [...(BASES[id] ?? []), id]) {
-					const state = stateOf(plugin);
+					const state = states.get(plugin);
 
 					if (state === "off") {
 						const answer = await control.switch({ plugins: [nameOf(plugin)], on: true }, ctx);
-						refuseUnlessOn(answer, t("addFailed"));
+
+						if (answer.kind === "refused") {
+							throw new Error(t("addFailed"));
+						}
 					}
 
 					if (state !== "missing") {
@@ -68,10 +68,4 @@ export function useAdding(id: PluginId): Adding {
 	};
 
 	return { add, pending: action.pending, error: action.error, restart };
-}
-
-function refuseUnlessOn(answer: Static<typeof SwitchedAnswer>, why: string): void {
-	if (answer.kind === "refused") {
-		throw new Error(why);
-	}
 }

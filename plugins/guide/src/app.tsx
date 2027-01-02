@@ -1,19 +1,12 @@
 // Guide's app: every plugin and Guide's sessions on the left, and the tour with what is missing, one plugin or a session.
 import { type SessionId, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import {
-	type AppProps,
-	homePath,
-	useAction,
-	useHost,
-	useLinks,
-	useMessages,
-	useWorkspace,
-} from "@earendil-works/pi-roam/v1/web";
+import { type AppProps, homePath, useLinks, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { SessionFrame } from "@earendil-works/pi-roam/v1/web/coding";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { GuideApp, Home, Shelf } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { useAsked } from "./asked.ts";
 import { PLUGINS } from "./catalog.ts";
 import { FirstPage } from "./first-page.tsx";
 import styles from "./guide.module.css";
@@ -71,24 +64,12 @@ export function GuideAppView({ route, path }: AppProps<Shown>): ReactNode {
 
 /** The reader's place for Guide's sessions: the one on the path, else their own once they have one. */
 function useOwnHome(onPath: WorkspaceId | undefined): WorkspaceId | undefined {
-	const host = useHost();
-	// eslint-disable-next-line @typescript-eslint/unbound-method -- it stays the same function; only its type is a method
-	const { overlap } = useAction();
-	const [own, setOwn] = useState<WorkspaceId>();
+	const own = useAsked(
+		async (ctx) => (await ctx.get(Shelf, {})).home({}, ctx),
+		onPath === undefined ? "home" : undefined,
+	);
 
-	useEffect(() => {
-		if (onPath !== undefined) {
-			return;
-		}
-
-		void overlap(async (context) => host.root(async (ctx) => (await ctx.get(Shelf, {})).home({}, ctx), context)).then(
-			(answer) => {
-				setOwn(answer.kind === "done" ? (answer.value ?? undefined) : undefined);
-			},
-		);
-	}, [host, overlap, onPath]);
-
-	return onPath ?? own;
+	return onPath ?? own ?? undefined;
 }
 
 function Sessions(props: { readonly home: WorkspaceId; readonly shown: SessionId | undefined }): ReactNode {

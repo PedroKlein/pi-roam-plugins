@@ -44,7 +44,6 @@ import { guidePlugin } from "../plugin.ts";
 import { MOCKUP, nameOf, type PluginId } from "./catalog.ts";
 import { makePractice, removePractice } from "./device.ts";
 import { isThere } from "./shelf.ts";
-import { TOUR } from "./stops.ts";
 import { Store } from "./store.ts";
 
 type ServerCtx = Ctx<PiRoamPrincipal>;
@@ -156,12 +155,7 @@ export function serveStage(host: FacetHost<PiRoamPrincipal>): void {
 				setPromptCache: async (change, ctx) => setPromptCache(promptCache, change, ctx),
 				demo: async (_args, given) =>
 					runtime.value.host.root(async (ctx) => {
-						if (!TOUR.some((id) => isOn(runtime.value, id))) {
-							throw invalid("args", "guide: the tour needs one of the plugins it shows");
-						}
-
 						const chapters = chaptersOn(runtime.value);
-
 						const folder = await makePractice();
 
 						try {
