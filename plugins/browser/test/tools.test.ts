@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, it } from "node:test";
+import { after, afterEach, before, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, idOf, type SessionId, ThingsList } from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
@@ -52,12 +52,18 @@ const ME = "<title>Me</title><p></p><script>document.querySelector('p').textCont
 let t: TestServer | undefined;
 let h: TestHarness | undefined;
 
+before(async () => {
+	if (NO_AGENT_BROWSER === false) {
+		t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+	}
+});
+
+after(async () => t?.close(context));
+
 beforeEach(async () => {
-	if (NO_AGENT_BROWSER !== false) {
+	if (t === undefined) {
 		return;
 	}
-
-	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
 
 	const machine = await t.host.root(
 		async (ctx) => (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value as MachineId,
@@ -72,12 +78,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-	try {
-		await script('await tools.pedroklein__browser__tools__close({}); return "closed";').catch(() => undefined);
-		await h?.close(context);
-	} finally {
-		await t?.close(context);
-	}
+	await script('await tools.pedroklein__browser__tools__close({}); return "closed";').catch(() => undefined);
+	await h?.close(context);
 });
 
 it(
@@ -93,7 +95,8 @@ it(
 		await b.wait({ text: "Hi Ann" });
 		const { content } = await b.read({});
 		const shot = await b.screenshot({});
-		return { title: opened.title, snapshot, content, path: shot.path, mime: shot.image.mimeType, bytes: shot.image.data.length };
+		const unknown = await b.click({ target: "@e99" }).then(() => "clicked", String);
+		return { unknown, title: opened.title, snapshot, content, path: shot.path, mime: shot.image.mimeType, bytes: shot.image.data.length };
 	`);
 
 		assert.equal(answer["title"], "Form");
@@ -102,6 +105,7 @@ it(
 		assert.match(String(answer["path"]), /browser-\d+\.png$/);
 		assert.equal(answer["mime"], "image/png");
 		assert.ok(Number(answer["bytes"]) > 100);
+		assert.match(String(answer["unknown"]), /Unknown ref: e99/);
 	},
 );
 
@@ -170,20 +174,6 @@ it(
 		}
 	},
 );
-
-it("answers agent-browser's error when a ref doesn't exist", { skip: NO_AGENT_BROWSER }, async () => {
-	const answer = await script(`
-		await tools.pedroklein__browser__tools__open({ url: ${JSON.stringify(PAGE)} });
-		try {
-			await tools.pedroklein__browser__tools__click({ target: "@e99" });
-			return { error: null };
-		} catch (error) {
-			return { error: String(error) };
-		}
-	`);
-
-	assert.match(String(answer["error"]), /Unknown ref: e99/);
-});
 
 it("tells of a dialog in the way, and answers it", { skip: NO_AGENT_BROWSER }, async () => {
 	const answer = await script(`

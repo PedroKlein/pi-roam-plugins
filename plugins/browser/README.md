@@ -165,9 +165,8 @@ sign-ins of another.
 ## Develop
 
 `test/tools.test.ts` runs the tools through an agent on a fake model against the real `agent-browser` (and checks that
-they wait while a person has control); `test/pane-page.test.ts` has such an agent open a page and a tab in a real
-session and checks that the watching page's Browser pane opens by itself, live, and is skipped when it isn't installed.
-`test/driving.test.ts` drives a page by hand, `test/controls.test.ts` uses the browser's own controls,
-`test/hand-off.test.ts` hands it to a person and back, `test/sign-ins.test.ts` copies sign-ins from a stand-in for your
-browser only after its owner's yes, and `test/subagents.test.ts` has a subagent browse beside the
-main agent. Try the pane in a lab Pi (`scripts/lab.sh`).
+they wait while a person has control); the tests are skipped when it isn't installed. `test/controls.test.ts` checks that
+the pane opens by itself, live, when an agent browses, and uses the browser's own controls. `test/driving.test.ts` drives
+a page by hand, `test/people.test.ts` shares it between several people, `test/hand-off.test.ts` hands it to a person and
+back, `test/sign-ins.test.ts` copies sign-ins from a stand-in for your browser only after its owner's yes, and
+`test/subagents.test.ts` has a subagent browse beside the main agent. Try the pane in a lab Pi (`scripts/lab.sh`).

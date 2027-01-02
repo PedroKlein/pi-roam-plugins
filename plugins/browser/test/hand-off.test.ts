@@ -35,16 +35,3 @@ it("asks a person to take over, and goes on with their note once they hand back"
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(at.page.server.errors, []);
 });
-
-it("tells the agent when the person can't do it now", { skip: PAGE_SKIP }, async () => {
-	await using at = await browsing([
-		[ASKS, "I asked you."],
-		["return 1", "I'll do without it."],
-	]);
-	const { browser, say } = at;
-	await say("Export the orders.", "I asked you.");
-	await browser.wait(card);
-	await browser.evaluate(`[...${card}.querySelectorAll("button")].at(-1).click()`);
-	await browser.wait(`document.querySelector("[data-browser-ended=declined]")`);
-	await browser.wait(`document.body.innerText.includes("I'll do without it.")`);
-});

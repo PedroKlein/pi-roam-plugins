@@ -11,19 +11,23 @@ const PAGES = {
 	"/orders": `<title>Orders</title><h1>Orders</h1><button onclick="cart.remove()">Delete order</button><input aria-label="Coupon">`,
 };
 
-it("shows what the agent did, where it clicked and the page's errors", { skip: PAGE_SKIP }, async () => {
+it("opens by itself with what the agent did, where it clicked and the page's errors", { skip: PAGE_SKIP }, async () => {
 	await using pages = await site(PAGES);
 	await using at = await browsing([
-		[`return await ${TOOLS}.open({ url: "${pages.url}/orders" })`, "It is open."],
+		[
+			`await ${TOOLS}.open({ url: "${pages.url}/" }); return await ${TOOLS}.tab({ action: "new", url: "${pages.url}/orders" })`,
+			"Both are open.",
+		],
 		[
 			`const b = ${TOOLS}; await b.snapshot({}); await b.fill({ target: "input", text: "SECRET" });
 			await b.click({ target: "@e2" }); return 1`,
 			"It fails.",
 		],
 	]);
-	const { browser, say, steps } = at;
-	await say("Open it.", "It is open.");
+	const { browser, say, steps, tabs } = at;
+	await say("Open both.", "Both are open.");
 	await browser.wait(`document.querySelector("[data-browser-pane] img")?.naturalWidth === 1280`);
+	await until(async () => (await tabs()).join() === "Products,Orders");
 	await say("Delete it.", "It fails.");
 	await browser.wait(`document.querySelector("[data-browser-mark]")?.innerText === "Clicked"`);
 
@@ -34,10 +38,11 @@ it("shows what the agent did, where it clicked and the page's errors", { skip: P
 
 	await browser.screenshot(join(SHOTS, "browser-steps.png"));
 	assert.ok(cutOff <= 0, `the mark's label starts ${String(cutOff)}px outside the page`);
-	await until(async () => (await steps()).length === 4);
+	await until(async () => (await steps()).length === 5);
 
 	assert.deepEqual(await steps(), [
-		"Opened Orders",
+		"Opened Products",
+		`Opened ${pages.url}/orders`,
 		"Filled “input”",
 		"Clicked “Delete order”",
 		"Page error: ReferenceError: cart is not defined",

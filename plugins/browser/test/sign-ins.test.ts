@@ -28,77 +28,72 @@ process.env["PI_BROWSER_DEBUG_PORT"] = String(THEIR_PORT);
 const CHROMIUM = process.env["CHROMIUM_BIN"];
 const SKIP = CHROMIUM === undefined ? "CHROMIUM_BIN isn't set" : PAGE_SKIP;
 
-for (const [answer, who] of [
-	["Yes", "Ann"],
-	["No", "Nobody"],
-] as const) {
-	it(
-		`copies the sign-ins of the sites a person allows, and none before or after a no (${answer})`,
-		{ skip: SKIP },
-		async () => {
-			assert.ok(CHROMIUM !== undefined);
-			await using signedIn = await signInSite();
-			const elsewhere = signedIn.url.replace("127.0.0.1", "localhost");
-			await using _theirs = await theirBrowser(CHROMIUM, `${signedIn.url}app/login`, `${elsewhere}app/login`);
-			await using at = await browsing([
-				[
-					`await ${TOOLS}.open({ url: "data:text/html,<title>Start</title>" }); return await ${TOOLS}.signins({ sites: ["127.0.0.1"] })`,
-					"I asked for your sign-ins.",
-				],
-				[`return 1`, "Going on with the account."],
-			]);
-			const { browser, say } = at;
-			const ana = await person(at.page.server, { name: "Ana", in: [at.home], role: editor }, context);
+it("copies the sign-ins of the sites a person allows, and none before or after a no", { skip: SKIP }, async () => {
+	assert.ok(CHROMIUM !== undefined);
+	await using signedIn = await signInSite();
+	const elsewhere = signedIn.url.replace("127.0.0.1", "localhost");
+	await using _theirs = await theirBrowser(CHROMIUM, `${signedIn.url}app/login`, `${elsewhere}app/login`);
+	const asks = `return await ${TOOLS}.signins({ sites: ["127.0.0.1"] })`;
+	await using at = await browsing([
+		[`await ${TOOLS}.open({ url: "data:text/html,<title>Start</title>" }); ${asks}`, "I asked for your sign-ins."],
+		[`return 1`, "Going on without them."],
+		[asks, "I asked again."],
+		[`return 1`, "Going on with the account."],
+	]);
+	const { browser, say } = at;
+	const ana = await person(at.page.server, { name: "Ana", in: [at.home], role: editor }, context);
 
-			const as = async <T>(one: typeof ana, fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) =>
-				(await at.page.server.client(one, context)).root(fn, context);
+	const as = async <T>(one: typeof ana, fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) =>
+		(await at.page.server.client(one, context)).root(fn, context);
 
-			// Not `look`: it would block the site, which runs in this process.
-			const whoIs = async (url = signedIn.url) => {
-				const run = async (...args: string[]) =>
-					(
-						JSON.parse((await ab("--session", at.name, "--json", ...args)).stdout) as {
-							data: Record<string, unknown>;
-						}
-					).data;
+	// Not `look`: it would block the site, which runs in this process.
+	const whoIs = async (url = signedIn.url) => {
+		const run = async (...args: string[]) =>
+			(JSON.parse((await ab("--session", at.name, "--json", ...args)).stdout) as { data: Record<string, unknown> })
+				.data;
 
-				await run("open", `${url}app/`);
+		await run("open", `${url}app/`);
 
-				return (await run("get", "title"))["title"];
-			};
+		return (await run("get", "title"))["title"];
+	};
 
-			await say("Check my account.", "I asked for your sign-ins.");
-			await browser.wait(`document.body.innerText.includes("Copy your sign-ins for 127.0.0.1")`);
-			assert.equal(await whoIs(), "Nobody");
+	const answer = async (label: string) => {
+		const button = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`;
+		await browser.wait(button);
+		await browser.evaluate(`${button}.click()`);
+	};
 
-			// The browser copied from is the device owner's: another Editor can't answer for them.
-			const [request] = await as(at.page.as, async (ctx) => {
-				const { rows } = await (await ctx.get(RequestInbox, {})).actionablePage({ limit: 10 }, ctx);
+	await say("Check my account.", "I asked for your sign-ins.");
+	await browser.wait(`document.body.innerText.includes("Copy your sign-ins for 127.0.0.1")`);
+	assert.equal(await whoIs(), "Nobody");
 
-				return rows.map((row) => row.request);
-			});
+	// The browser copied from is the device owner's: another Editor can't answer for them.
+	const [request] = await as(at.page.as, async (ctx) => {
+		const { rows } = await (await ctx.get(RequestInbox, {})).actionablePage({ limit: 10 }, ctx);
 
-			assert.ok(request);
+		return rows.map((row) => row.request);
+	});
 
-			await assert.rejects(
-				as(ana, async (ctx) => (await ctx.get(Request, { request })).answer?.({ answer: { allow: true } }, ctx)),
-				/not given to this caller/,
-			);
+	assert.ok(request);
 
-			await browser.screenshot(join(SHOTS, "browser-sign-ins.png"));
-
-			const button = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${JSON.stringify(answer)})`;
-			await browser.wait(button);
-			await browser.evaluate(`${button}.click()`);
-
-			await browser.wait(`document.body.innerText.includes("Going on with the account.")`);
-			assert.equal(await whoIs(), who);
-			assert.equal(await whoIs(elsewhere), "Nobody");
-			assert.deepEqual(browser.errors, []);
-			assert.deepEqual(at.page.server.errors, []);
-		},
+	await assert.rejects(
+		as(ana, async (ctx) => (await ctx.get(Request, { request })).answer?.({ answer: { allow: true } }, ctx)),
+		/not given to this caller/,
 	);
-}
+
+	await browser.screenshot(join(SHOTS, "browser-sign-ins.png"));
+	await answer("No");
+	await browser.wait(`document.body.innerText.includes("Going on without them.")`);
+	assert.equal(await whoIs(), "Nobody");
+
+	await say("Ask me again.", "I asked again.");
+	await answer("Yes");
+	await browser.wait(`document.body.innerText.includes("Going on with the account.")`);
+	assert.equal(await whoIs(), "Ann");
+	assert.equal(await whoIs(elsewhere), "Nobody");
+	assert.deepEqual(browser.errors, []);
+	assert.deepEqual(at.page.server.errors, []);
+});
 
 /** A site whose `/app/login` signs in to `/app` with a cookie pages can't read, and whose pages are titled with who is signed in. */
 async function signInSite(): Promise<{ url: string } & AsyncDisposable> {

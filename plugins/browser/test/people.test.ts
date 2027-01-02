@@ -29,8 +29,10 @@ const MAIN = "1" as ConversationKey;
 const ASKS = `return await ${TOOLS}.handoff({ reason: "Sign in to Northwind." })`;
 
 it(
-	"gives control back when the driver's page goes away, and lets another Editor take over",
-	{ skip: PAGE_SKIP },
+	"lets Editors ask for control, give, keep or take it, and gives it back when the driver's page goes away",
+	{
+		skip: PAGE_SKIP,
+	},
 	async () => {
 		await using pages = await site({ "/": "<title>Orders</title>" });
 		await using at = await browsing([
@@ -39,7 +41,15 @@ it(
 		]);
 		const { browser, page, press, say } = at;
 		const ana = await person(page.server, { name: "Ana", in: [at.home], role: editor }, context);
+		const ben = await person(page.server, { name: "Ben", in: [at.home], role: participant }, context);
+
+		const line = async (text: string) =>
+			browser.wait(`document.querySelector("[data-browser-pane] output")?.innerText === ${JSON.stringify(text)}`);
+
 		await say("Open it.", "It is open.");
+		await press("Take control");
+		await line("You have control. The agent is waiting.");
+		await assert.rejects(view(at, ben, async (held, ctx) => held.askControl({}, ctx)));
 
 		await view(at, ana, async (held, ctx) => {
 			const socket = await viewSocket(at, ana);
@@ -49,11 +59,16 @@ it(
 				socket.addEventListener("error", reject, { once: true });
 			});
 
-			const line = async (text: string) =>
-				browser.wait(`document.querySelector("[data-browser-pane] output")?.innerText === ${JSON.stringify(text)}`);
-
-			await held.take({}, ctx);
+			await held.askControl({}, ctx);
+			await browser.wait(`document.querySelector("[data-browser-asker=Ana]")`);
+			await browser.screenshot(join(SHOTS, "browser-asker.png"));
+			await press("Keep it");
+			await chordUntil(held.askers, (askers) => askers.length === 0, within("the no", ctx));
+			await held.askControl({}, ctx);
+			await press("Give it to Ana");
 			await line("Ana has control. The agent is waiting.");
+			assert.equal(await browser.evaluate(`document.querySelector("[data-browser-asker]")`), null);
+
 			await press("Ask for control");
 			await line("You asked Ana for control.");
 			await press("Take over now");
@@ -66,31 +81,6 @@ it(
 		await say("Read it.", "I read it.");
 	},
 );
-
-it("lets the driver give control to who asks for it, or keep it", { skip: PAGE_SKIP }, async () => {
-	await using pages = await site({ "/": "<title>Orders</title>" });
-	await using at = await browsing([[`return await ${TOOLS}.open({ url: "${pages.url}/" })`, "It is open."]]);
-	const { browser, page, press, say } = at;
-	const ana = await person(page.server, { name: "Ana", in: [at.home], role: editor }, context);
-	const ben = await person(page.server, { name: "Ben", in: [at.home], role: participant }, context);
-	await say("Open it.", "It is open.");
-	await press("Take control");
-	await browser.wait(`document.querySelector("[data-browser-pane] output")?.innerText.startsWith("You have control")`);
-	await assert.rejects(view(at, ben, async (held, ctx) => held.askControl({}, ctx)));
-
-	await view(at, ana, async (held, ctx) => {
-		await held.askControl({}, ctx);
-		await browser.wait(`document.querySelector("[data-browser-asker=Ana]")`);
-		await browser.screenshot(join(SHOTS, "browser-asker.png"));
-		await press("Keep it");
-		await chordUntil(held.askers, (askers) => askers.length === 0, within("the no", ctx));
-		await held.askControl({}, ctx);
-		await press("Give it to Ana");
-		await chordUntil(held.driver, (driver) => driver?.you === true, within("control", ctx));
-	});
-
-	await browser.wait(`!document.querySelector("[data-browser-asker]")`);
-});
 
 it(
 	"opens a page for a person who then has control, but not while someone else has it",

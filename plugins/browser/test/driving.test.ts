@@ -100,42 +100,40 @@ it(
 	},
 );
 
-it("shows the dialog that blocks the page and answers it without taking control", { skip: PAGE_SKIP }, async () => {
-	await using pages = await site({ "/": DELETE });
-	await using at = await browsing([
-		[
-			`await ${TOOLS}.open({ url: "${pages.url}/" }); return await ${TOOLS}.click({ target: "#delete" })`,
-			"The page asks first.",
-		],
-	]);
-	const { browser, look, press, say } = at;
-	await say("Delete it.", "The page asks first.");
-	await browser.wait(`document.querySelector("[data-browser-dialog]")?.innerText.includes("Delete order 1042?")`);
-	await browser.screenshot(join(SHOTS, "browser-dialog.png"));
-	await press("Cancel");
-	await browser.wait(`document.querySelector("[data-browser-dialog]") === null`);
-	assert.equal(look("get", "text", "p")["text"], "kept");
-});
+it(
+	"starts no browser by itself, answers a dialog without taking control, and says when the browser closed",
+	{
+		skip: PAGE_SKIP,
+	},
+	async () => {
+		await using pages = await site({ "/": DELETE });
+		await using at = await browsing([
+			[
+				`await ${TOOLS}.open({ url: "${pages.url}/" }); return await ${TOOLS}.click({ target: "#delete" })`,
+				"The page asks first.",
+			],
+			[`return await ${TOOLS}.close({})`, "It is closed."],
+		]);
+		const { browser, look, openPane, press, say } = at;
+		await openPane();
+		await browser.wait(`document.querySelector("[data-browser-empty=none]")?.innerText.includes("No page yet")`);
+		await new Promise((resolve) => setTimeout(resolve, 1000));
+		assert.equal(look("stream", "status")["connected"], false);
 
-it("starts no browser by itself, and says when the browser closed", { skip: PAGE_SKIP }, async () => {
-	await using pages = await site({ "/": DELETE });
-	await using at = await browsing([
-		[`return await ${TOOLS}.open({ url: "${pages.url}/" })`, "It is open."],
-		[`return await ${TOOLS}.close({})`, "It is closed."],
-	]);
-	const { browser, look, openPane, say } = at;
-	await openPane();
-	await browser.wait(`document.querySelector("[data-browser-empty=none]")?.innerText.includes("No page yet")`);
-	await new Promise((resolve) => setTimeout(resolve, 1000));
-	assert.equal(look("stream", "status")["connected"], false);
-	await say("Open it.", "It is open.");
-	await browser.wait(`document.querySelector("[data-browser-pane] img")?.naturalWidth > 0`);
-	await say("Close it.", "It is closed.");
+		await say("Delete it.", "The page asks first.");
+		await browser.wait(`document.querySelector("[data-browser-dialog]")?.innerText.includes("Delete order 1042?")`);
+		await browser.screenshot(join(SHOTS, "browser-dialog.png"));
+		await press("Cancel");
+		await browser.wait(`document.querySelector("[data-browser-dialog]") === null`);
+		assert.equal(look("get", "text", "p")["text"], "kept");
 
-	await browser.wait(
-		`/The agent closed it at .* The last page was Orders\\./.test(document.querySelector("[data-browser-empty=closed]")?.innerText)`,
-	);
-});
+		await say("Close it.", "It is closed.");
+
+		await browser.wait(
+			`/The agent closed it at .* The last page was Orders\\./.test(document.querySelector("[data-browser-empty=closed]")?.innerText)`,
+		);
+	},
+);
 
 it("doesn't start a browser again that closed while the pane looked at it", { skip: PAGE_SKIP }, async () => {
 	await using at = await browsing([]);
