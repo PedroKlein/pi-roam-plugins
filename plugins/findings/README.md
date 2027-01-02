@@ -1,7 +1,7 @@
 # Findings
 
-A review finds nine things. Three matter. Findings shows what each one costs to fix, lets you choose, and remembers what
-you left.
+A review finds seven things. Three matter. Findings shows what each one costs to fix, lets you choose, and remembers
+what you left.
 
 ![A review in the chat, and its findings beside it: three to fix, four to leave](images/findings.webp)
 
@@ -19,7 +19,7 @@ you left.
 
 ## Review something
 
-Ask for a review in your own words, or type `/` in an empty message box and pick a ready-made request:
+In a session, ask for a review in your own words, or type `/` in the empty message box and pick a ready-made request:
 
 | Request | What it asks for |
 | --- | --- |
@@ -36,35 +36,41 @@ A pick writes the request in the message box. Change it if you like, then send i
 ## Choose what to fix
 
 The chat keeps a short card with what is worth fixing. **Fix 3** there is all you need when you agree. **See all** opens
-the list beside the chat, in two parts:
+the list beside the chat, and so does the line under the message box. The list has two parts:
 
 - **Somebody will hit these.** The agent says who, and what breaks for them. These are set to **Fix**.
 - **Real, but not worth the code.** The agent says why. These are set to **Leave**.
 
 Change any of them. The bottom says how many lines your choice adds, and how many it would be to fix everything. Only a
-person can choose. A finding about security, lost data or something that can't be undone waits for your choice.
+person can choose. A finding about security, lost data or something that can't be undone waits for your choice, and the
+**Fix** button waits with it.
 
-A finding opens to where it is, how the agent saw it happen, and how far a fix can go. When the agent only read the
-code, the list calls the finding a guess. When you leave a finding, you can say why.
+Press a finding to see where it is, how the agent saw it happen, and how far a fix can go. The place opens the file, and
+**Ask about this** sends your question to the agent. When the agent only read the code, the list calls the finding a
+guess. When you leave a finding, you can say why.
 
 ![One finding: who hits it, a failing test, and two ways to fix it](images/one.webp)
 
 ## After the fixes
 
-Each fix shows the lines it took beside the lines the agent had said. When one grew far past that, **Ask for a smaller
-one**. **Look once more** checks the fixes for what is new. When nothing new is worth its code, the list says so.
+Each fix shows the lines it took beside the lines the agent had said. When one took more than twice as many, and over 10
+more, you can **Ask for a smaller one**. **Look once more** checks the fixes for what is new. When nothing new is worth
+its code, the list says so. **Finish** ends the review. While something is still open, the button says **Leave these and
+finish**.
 
 ![The second look: three fixes with their lines, and the advice to stop](images/second-look.webp)
 
 ## Find code that can go
 
-`simplify` gives the same list with **Remove** and **Keep**, and the lines you get rid of.
+`simplify` gives the same list with **Remove** and **Keep**, and the lines you get rid of. The agent is told to leave
+the tests as they are.
 
 ![Three things that can go, 99 lines less](images/simplify.webp)
 
 ## What is remembered for a repo
 
-**Remembered for this repo** opens a page with:
+**Remembered for this repo** stands beside what the agent would leave, and under **Left** once you chose. It opens a
+page with:
 
 - **Who uses this, and how.** Every review reads it before it says who hits a finding. Two sentences change a lot: "Me,
   on two computers" makes most findings about many people at once go away.
@@ -75,7 +81,8 @@ one**. **Look once more** checks the fixes for what is new. When nothing new is 
 
 ![The page of a repo: who uses it, what was left on purpose, and the rules](images/repo.webp)
 
-A repo is known by its `origin` address, so its worktrees and clones on one Pi share the page. A folder without one is known by its name.
+A repo is known by its `origin` address, so its worktrees and clones on one Pi share the page, and so does everybody who
+uses that Pi. A folder without one is known by its name, so two folders with the same name share a page too.
 
 ## On a phone
 
@@ -126,8 +133,8 @@ survive a long conversation and a restart.
 
 - The lines of a fix are the agent's word, before and after. Nothing counts them.
 - Nothing stops an agent from changing code without a finding. It is told not to.
-- The requests behind `/` only write in the message box. Pi Roam lets a plugin do no more there.
-- The line and the tools follow the newest review of the session.
+- The line under the message box and the tools follow the newest review of the session.
+- A review holds up to 100 findings. A repo remembers the last 500 you left.
 - A finding is known by the id the agent gave it. Another agent may give the same one a new id, and it then comes up
   once more.
 - It says "nobody is likely to hit them" on the agent's word. Read a finding before you leave it.

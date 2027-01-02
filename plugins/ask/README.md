@@ -28,14 +28,15 @@ The form shows in the conversation, and in the Inbox like any other request.
 - A question takes one option, several, or a text. Options carry a description, and the agent marks what it recommends.
 - **Something else…** takes an answer of your own. A picked option takes a note.
 - Several questions come one at a time, under steps that show each answer. You can skip some.
+- What you filled in stays while you look around in Pi. Reloading the page clears it.
 - **Let the agent decide** hands the choice back: the agent goes on with what it recommended.
-- A button under the composer leads back to questions that scrolled out of sight.
+- A button under the message box leads back to questions that scrolled out of sight.
 
 ![A question that takes several answers and one of your own](images/several.webp)
 
 Nothing waits for you. The agent goes on with work that doesn't depend on the answer, or ends its turn, and the form can
 say what it does meanwhile. Your answers arrive as a message in the conversation that asked (a subagent's too): between
-two steps when the agent is busy, else they start its next turn. They also arrive after a restart. The composer stays
+two steps when the agent is busy, else they start its next turn. They also arrive after a restart. The message box stays
 free, so you can just write instead.
 
 ![The answers in the conversation, and the agent going on with them](images/answered.webp)
@@ -51,7 +52,8 @@ There are three kinds, and Ask draws them itself:
 - **Files**: folders you can close, a few words on what goes where, and what is new, moved, changed or removed. **Only
   what changes** hides the rest.
 - **Diagrams**: how the parts connect.
-- **Sketches of a screen**: boxes and words, no colours. For more than that, ask the agent for a mockup of its own.
+- **Sketches of a screen**: boxes and words, no colours. For more than that, ask for a mockup with
+  [Mockups](../mockups/README.md).
 
 ![A sketch of a screen beside the question](images/wireframe.webp)
 
@@ -61,7 +63,7 @@ the form too, and the details follow the question you are at. Your answer goes o
 ![Two diagrams to compare](images/compare.webp)
 
 To have an option changed, write it in the line under the picture. It goes to the chat as a message that names the option,
-and the agent asks again with the change. What you had filled in stays with the old form.
+and the agent asks again with the change. The new form starts empty.
 
 In the Inbox and on a phone there is no room beside the chat, so the details open over it.
 
@@ -76,17 +78,19 @@ switch between the two.
 
 ![Redis explained beside the chat, for your eyes only](images/explain.webp)
 
-There are two lines to write in, and they go to different places: the one under an explanation stays private, the one
-under a picture goes to the chat.
+It is private: nothing of it enters the conversation. Mind which line you write in, though. The one under an explanation
+stays private, the one under a picture goes to the chat.
 
-It is private: nothing of it enters the conversation. It needs the right to send messages in the session, and its cost
-counts to the session. Opening one again costs nothing until the page reloads. When you go on to the next question, the
-tab goes along and waits for a press before it explains anything.
+Each explanation and each follow-up is a request to the model, and its cost counts to the session. Going to another
+option's tab asks for that one too. Opening one again costs nothing until the page reloads. When you go on to the next
+question, the tab goes along and waits for a press before it explains anything. You need the right to send messages in
+the session.
 
 ## With several people
 
-Everyone who may send messages in the session is asked. The answer carries the name of whoever gave it, in the
-conversation and for the agent. By default the first answer settles the form. The agent can make it a vote instead:
+Everyone who may send messages in the session is asked, unless the agent names the people it asks. The answer carries
+the name of whoever gave it, in the conversation and for the agent. By default the first answer settles the form. The
+agent can make it a vote instead, by itself or because you ask for one:
 
 - **majority** ends once more than half of the people asked agree on every question, or everyone answered.
 - **everyone** ends once everyone answered.
@@ -94,8 +98,9 @@ conversation and for the agent. By default the first answer settles the form. Th
 ![A vote that waits for the second of two people](images/vote.webp)
 
 **Skip my vote** counts as answered. You see the others' votes once you have voted, and can change yours until the vote
-ends. The option with the most votes wins. In a tie the agent gets all the votes and decides. A question without options
-has no majority to reach, so it waits for everyone. A vote that expires counts the answers it has.
+ends. The option with the most votes wins. In a tie the agent gets all the votes and decides. Written answers count
+together only when their words are the same, so a vote on a question without options usually waits for everyone. A vote
+that expires counts the answers it has.
 
 ## On a phone
 
@@ -107,7 +112,8 @@ Each place has a switch for it in Settings, under Agent tools: **Ask**.
 
 ## What the agent gets
 
-One tool, `pedroklein__ask__tools__ask`, which answers with a receipt at once:
+One tool, `pedroklein__ask__tools__ask`, which answers with a receipt at once. A form has up to 10 questions, and a
+question up to 12 options:
 
 ```js
 await tools.pedroklein__ask__tools__ask({
@@ -116,6 +122,7 @@ await tools.pedroklein__ask__tools__ask({
 			label: "Store",
 			prompt: "Where should login sessions live?",
 			type: "single", // or "multi", "text"
+			context: "Sign-in needs a place to keep who is logged in.",
 			options: [
 				{ label: "Postgres", description: "One more table, no new service.", recommended: true },
 				{ label: "Redis", description: "Faster, one more service to run." },
@@ -124,6 +131,8 @@ await tools.pedroklein__ask__tools__ask({
 	],
 	meanwhile: "I write the tests",
 	decide: "first", // or "majority", "everyone"
+	// why: the reason, when the questions don't show it
+	// to: the people to ask, by id. Without it, everyone who may answer
 });
 ```
 
@@ -177,7 +186,7 @@ line in the prompt tells agents to use the form instead, which is an instruction
 
 ## Limits
 
-- While a vote is open, the form tells how many have not answered, not who.
+- While a vote is open, the form tells how many have answered, not who is missing.
 - This is the Pi Roam version of the pi CLI extension
   [pi-ask](https://github.com/PedroKlein/pi-extensions/tree/main/packages/pi-ask). Its `/answer` (turn the agent's last
   message into a form) isn't here. Ask the agent to put its question in a form.

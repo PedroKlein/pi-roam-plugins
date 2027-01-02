@@ -33,63 +33,45 @@ changed.
 
 ![The card in the chat, and the mockup in a tab beside it](images/tab.webp)
 
-**Make small** puts the mockup in a tab beside the chat. In the large view, drag to move around, or scroll. Hold ⌘ (Ctrl outside
-a Mac) and scroll, or pinch, to zoom. Any edge can be brought to the middle of the view. Press the percentage to see everything
-again. With ⌘ or Ctrl held, drag a box around a part to zoom onto it, or click to zoom in (with Alt, out). Once you have
-clicked on the canvas, **+** and **-** zoom too, and **0** shows everything. A mockup can have several pages, named at the top, and each stays where you left it. Drag the line beside the chat to
-make the chat wider or narrower, or press the arrow keys on it. Double-click the line for the first width. Your browser
-remembers the width for every mockup.
-
 Go on in the chat. The agent changes the screens you talk about and leaves the others alone. **Changed** and **New** mark what
-the last round did, and **Show before** shows how it was.
+the last round did. In the large view, **Show before** shows how a changed screen was.
+
+A mockup can have several pages, named at the top, and each stays where you left it. **Make small** puts the mockup in a tab beside
+the chat.
+
+To get around in the large view:
+
+| To | Do this |
+| --- | --- |
+| move | drag, or scroll |
+| zoom | hold ⌘ (Ctrl outside a Mac) and scroll, or pinch. After a click on the canvas, **+** and **-** zoom too |
+| zoom onto a part | hold ⌘ or Ctrl and drag a box around it, or click. With Alt as well, a click zooms out |
+| see everything | press the percentage, or **0** after a click on the canvas |
+| make the chat wider or narrower | drag the line beside it, or press the arrow keys on that line. Double-click it for the first width |
 
 ## Say what you think
 
-- **Comment**: press a part of a screen, such as a button, and write. The comment stays on that part when the screen changes,
-  also if the part moves. When the part is gone, the comment says so.
+- **Comment**: press a part of a screen, such as a button, and write. In the tab beside the chat, press **Comment** first. The
+  comment stays on that part when the screen changes, also if the part moves. When the part is gone, the comment says so.
 - **Pick** one of the options A, B and C.
-- **Note**: a sticky note beside the screens. Drag notes where you want them. The agent leaves some too, about what it left out
-  or guessed.
+- **Note**, in the large view: a sticky note beside the screens. Drag notes where you want them. The agent leaves some too, about
+  what it left out or guessed.
 
 ![A comment on the button of screen B](images/comment.webp)
 
-The agent gets your picks with your next message. Comments wait until you send them, so write as many as you like and look
-over them first.
-
-### Send comments together
-
-The **Comments** tab beside the canvas lists every comment and where it stands: not sent, waiting for a person, sent to Pi, or
-answered. Press one to go to its part of the screen. Your own comments are ticked, other people's aren't. Tick what the
-agent should get, add a line if you like, and press **Send 3 comments to Pi**. To say it in the chat instead, press **Add to
-this message** above the message box.
+The agent gets your picks with your next message. Comments wait until you send them, so write as many as you like and look over
+them first. The **Comments** tab beside the canvas lists them all. Tick what the agent should get, add a line if you like, and
+press **Send 3 comments to Pi**.
 
 ![The Comments tab, with three comments ticked to go to Pi together](images/comments.webp)
 
-In the tab beside the chat, and on a phone, the button with the number opens the list.
-
-### Reply, and ask someone
-
-Every comment is a thread, and anyone who may comment can reply. Replies between people don't start the agent. It reads the
-thread when the comment is sent. The agent answers in the thread, and can ask you something there. **Resolve** puts a comment
-away.
-
-- **@Ana** asks Ana. The question comes to Ana's Inbox with the part it is about, and they can answer it there or in the
-  thread. The comment waits for the answer and isn't sent until then. **Don't wait** takes the question back.
-- **@Pi** sends that one comment to the agent at once. The others stay unsent.
-
-![A reply that asks someone, with the names to choose from](images/thread.webp)
-
-Point at something you said to get **Edit** and **Remove**. Changed words are marked as edited, and a comment the agent already
-has waits to be sent again. You can remove your own comment until somebody else replies. Who may change the mockup can remove
-anyone's words.
-
-A long thread shows its first words and the newest replies, and scrolls in its own window. Earlier replies come when you
-press for them, and long messages are cut until you open them.
+Every comment is a thread. People can reply without starting the agent, **@Ana** asks Ana in their Inbox, and **@Pi** sends that one
+comment at once. [Artifacts](../artifacts/README.md#comments) says more, also on changing and removing what you wrote.
 
 ## Press through it
 
-**Play** shows one screen at a time. Press its buttons to go on, as in the app, or use the arrow keys. What you type on one
-screen can show on the next, and long screens scroll.
+**Play** shows one screen at a time, and starts at the option you picked. Press its buttons to go on, as in the app, or use the
+arrow keys. What you type on one screen can show on the next, and long screens scroll.
 
 ![Playing the mockup, at the screen Map first](images/play.webp)
 
@@ -100,7 +82,8 @@ people use all day, **Phone**, **Website** and **Console**. Say which you want, 
 
 ![Two screens that follow the Work look](images/work.webp)
 
-Screens have any size: a phone, a tablet on a counter, a desktop app, a whole public page or a wall of machines.
+Screens have any size up to 4,000 pixels a side: a phone, a tablet on a counter, a desktop app, a whole public page or a wall of
+machines.
 
 ![One wide screen in the Console look, with 40 wind turbines](images/wall.webp)
 
@@ -111,8 +94,9 @@ other version.
 ![The Design system tab, with colours to try and parts in their states](images/system.webp)
 
 For a look of your own, ask: "make a design system from our app". The agent reads your styles and parts, and writes it down.
-**Use in all of** your project, at the top of the tab, gives it to every session there. When it changes, all mockups
-and [slides](../presentations/README.md) that draw with it change too. A mockup can also have no look at all.
+**Use in all of** your project, at the top of the tab, gives it to every session there. When it changes, all mockups,
+[slides](../presentations/README.md) and [explainers](../explainers/README.md) that draw with it change too. A mockup can also
+have no look at all.
 
 ## Check what was built
 
@@ -122,7 +106,8 @@ list of what still differs.
 
 ![The mockup beside what was built, with two numbered differences](images/built.webp)
 
-It finds the page at an address, or takes the one its browser is at, for pages behind a sign-in.
+It finds the page at an address. Without one, it takes the page that the session's browser from the
+[Browser](../browser/README.md) plugin is at, which also works for pages behind a sign-in.
 
 ## With several people
 
@@ -131,8 +116,8 @@ see who is here and what each may do, and **Follow** to see what someone else se
 
 ![Three people on one mockup, with a comment by Ben](images/people.webp)
 
-A comment you are still writing is yours alone. Once added, everyone sees it and can reply, and anyone who may comment can send
-it. Pi gets each one with its writer's name. Viewers only look.
+A comment you are still writing is yours alone. Once added, everyone sees it, and anyone who may comment can reply to it or send it.
+Pi gets each one with its writer's name. Viewers only look.
 
 ## Draw a part of Pi Roam
 
@@ -182,9 +167,7 @@ named or when the session has none of its own. People still need to be Editors t
 - An agent can't change a project's design system by itself. It changes a copy in its session, and you press the button.
 - Pi Roam's pages were taken from 1.12.0. On a later version they may look a little off until the plugin is updated. The parts
   themselves are always the running version's.
-- A thread holds 200 messages, and a mockup 500 comments. With a comment the agent gets the first words and the newest 12
-  replies, and can read the earlier ones.
-- Only people who may comment here can be asked with **@**. Viewers can't answer.
+- A mockup holds 200 screens, 30 pages and 300 notes. [Artifacts](../artifacts/README.md#limits) has the limits for comments.
 - In the tab beside the chat you see no cursors: the screens stand in another order there.
 - The icons are [Lucide](https://lucide.dev)'s, and the fonts have Latin letters only. See
   [what comes from others](../artifacts/THIRD-PARTY.md).

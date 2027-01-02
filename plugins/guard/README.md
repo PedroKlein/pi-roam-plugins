@@ -21,9 +21,10 @@ Guard catches mistakes. It is not a sandbox: see [what it does not catch](#what-
 
 The card shows the whole command, marks what is risky in it, and says what could be lost.
 
-- **Allow once** runs this command.
-- **Allow in this session** also lets the session's agents do the same kind of thing for a while: from 15 minutes to a
-  week, or until you take it back.
+- **Allow once** runs this command. The next one like it asks again.
+- **Allow in this session** also allows every command of the same rule for a while: after one `rm -rf`, any recursive
+  delete by any agent of the session. It ends after an hour, unless you choose another end: 15 minutes, up to a week, or
+  when you take it back.
 - **Deny** stops it. Write what the agent should do instead and it reads that and goes on.
 
 ![Denying a delete, with what to do instead](images/deny.webp)
@@ -40,24 +41,35 @@ Commands of all your sessions wait together in the Inbox, on a phone too.
 
 ## Rules
 
-Guard is made once in Global and covers every session. Its Settings list the rules, each **Ask**, **Block** or **Off**,
-with a field to try a command. You can add your own: `terraform destroy`, or `kubectl * --context prod`.
+One Guard in Global covers every session. Open it in Pi's settings: each rule is set to **Ask**, **Block** or **Off**,
+and **Try a command** shows what Guard would do with one. When you have allowed everything a rule asked this month, five
+times or more, its row suggests **Off**.
 
 ![The rules in Settings, trying a command](images/rules.webp)
 
 | Rule | At first |
 | --- | --- |
-| Force push, Git rewrite | Ask |
-| Recursive delete, administrator commands, open permissions, stop processes | Ask |
+| Force push, Git rewrite (`rebase`, `reset --hard`, `clean -f`, `branch -D`) | Ask |
+| Recursive delete, Administrator commands, Open permissions, Stop processes and services | Ask |
 | Write to disks | Block |
-| SQL deletes, publish a package, run a script from the web | Ask |
-| Secret files (`.env`, `*.pem`, `*.key`, `auth.json`; examples and `.pub` files pass) | Block |
+| SQL deletes, Publish a package, Run a script from the web | Ask |
+| Secret files | Block |
 
-A place can have its own rules with **Override here**. The nearest Guard counts alone. Only people change the
-rules; an agent needs Admin at the place to move the Guard or switch it off.
+**Add a rule** makes your own, which asks at first. It is what the command starts with, and `*` stands for anything:
+`terraform destroy`, or `kubectl * --context prod`. Your own rules look at commands, not at the files an agent opens.
 
-It watches `bash`, the agents' terminals (`open` and `send`) and, for secret files, `read`, `write` and `edit`. Commands
-inside scripts and subagents wait too.
+**Secret files** goes by the file's name: `.env` and `.env.*`, `.dev.vars`, `*.pem`, `*.key`, `auth.json`,
+`mcp-auth.json`, `credentials.json`, `service-account*.json` and SSH keys such as `id_ed25519`. Examples, `.env.test`,
+`.env.template` and `.pub` files pass. Other files with secrets in them pass too, such as `~/.aws/credentials` and
+`.npmrc`.
+
+A place can have its own rules with **Override here**. The nearest Guard counts alone, so what Global blocks runs there
+if that Guard doesn't block it too. Only people change the rules. An agent needs Admin at the place to move the Guard,
+switch it off, or put one of its own there.
+
+Guard watches `bash`, the agents' terminals (`open` and `send`) and, for secret files, `read`, `write` and `edit`. It
+does so for subagents too, and when an agent calls these tools from a script. It sees through `&&`, pipes, `sudo`,
+`bash -c`, `xargs` and `ssh host "…"`. A risky command longer than 20,000 characters is refused without asking.
 
 ## With several people
 
@@ -69,10 +81,14 @@ inside scripts and subagents wait too.
 
 ## What it does not catch
 
-An agent set on getting around Guard can:
+Guard catches mistakes. It does not stop an agent that is set on getting around it:
 
-- It reads the command, not what the command runs: `npm run clean`, `python -c`, or a script the agent wrote.
-- It expands nothing: `X=rm; $X -rf dist` passes.
-- `grep -r KEY .` reads `.env` without naming it.
+- It reads the command, not what the command runs: `npm run clean`, `python -c`, or a script file the agent wrote.
+- It doesn't look inside `docker exec` or `kubectl exec`.
+- It expands nothing: `X=rm; $X -rf dist` passes, and so does `cat .e*`.
+- `grep -r KEY .` reads `.env` without naming it. So does copying or packing the whole folder.
+- It knows no other tools: what an agent does with those of another plugin or an MCP server never waits here.
+- It doesn't check what you saved yourself: a [Terminal](../terminal/README.md) app, also when an agent starts it, or the
+  command of a [routine](../routines/README.md).
 - In a terminal it knows only what agents typed. Up and Enter runs an old line unseen, a half-typed line is forgotten
   when the session's worker restarts, and a window typed into by name and by number counts as two.

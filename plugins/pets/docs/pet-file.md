@@ -33,7 +33,7 @@ animates it. This is a whole one:
 | `name`, `about` | Up to 40 and 200 characters. |
 | `nature` | What it is like: `lively`, `curious`, `friendly` and `sleepy`, each from 0 to 10, 5 without. Optional. |
 | `character` | How it talks and behaves, up to 500 characters, for the model that plays it. Optional. |
-| `says` | What it says: `calm`, `work`, `ask`, `done`, `failed`, and when it is `poked` or `petted`. Up to 12 lines of 80 characters each. Optional. |
+| `says` | What it says: `calm`, `work`, `ask`, `done`, `failed`, and when it is `poked` or `petted`. Up to 12 lines for each, of up to 80 characters. Optional. |
 | `size` | Width and height of its grid, up to 64 each. About 20 by 20 suits the others. |
 | `colours` | Up to 32, each with a `key` of one character and a `hex`. |
 | `outline` | The key of the colour drawn around the whole pet. Optional. |
@@ -47,7 +47,7 @@ animates it. This is a whole one:
 `name` and `at` (its left and top pixel; the pet faces right), and exactly one of:
 
 - `rows`: its pixels, a text per line and a colour key per pixel. `.` is empty.
-- `frames`: several `rows`, shown in turn.
+- `frames`: up to 12 `rows`, shown in turn.
 - `oval` or `box`: width and height of a shape filled with `colour`.
 
 And, when you want them:
@@ -78,14 +78,14 @@ And, when you want them:
 | `says` | A line it says meanwhile. Optional. |
 | `steps` | Up to 24, one after the other. |
 | `times` | How often it does all of them, up to 8. Optional. |
-| `parts`, `colours` | What it wears or holds meanwhile, like the parts of a pet. New colours need new keys. Optional. |
+| `parts`, `colours` | What it wears or holds meanwhile, like the parts of a pet, up to 20. New colours need new keys. Optional. |
 
 A step takes `ms` milliseconds, 40 to 4000, and says how the pet is at its end:
 
 - `mood`: how it looks and moves meanwhile, `calm` without.
-- `by`: how far it is from where it stands, right and down, in its own pixels.
-- `turn`: how far it is turned, in degrees.
-- `stretch`: its width and height, in percent.
+- `by`: how far it is from where it stands, right and down, in its own pixels, from -40 to 40.
+- `turn`: how far it is turned, in degrees, from -1080 to 1080.
+- `stretch`: its width and height, in percent, from 20 to 200.
 - `left`: `true` looks left.
 
 A painted pet can have tricks too, without `parts`.
@@ -100,7 +100,8 @@ it.
 | Field | What it is |
 | --- | --- |
 | `sheet` | A PNG or WebP as a `data:` address, up to 1.5 million characters: 8 columns and 9 rows of cells of one size. |
-| `frames` | How many frames each row has, nine numbers. |
+| `frames` | How many frames each row has: nine numbers, each from 0 to 8. |
 | `smooth` | `true` for a painted picture, `false` for pixel art. |
 
-The rows are, from the top: idle, running right, running left, waving, jumping, failed, waiting, working and reading.
+The rows are, from the top: idle, running right, running left, waving, jumping, failed, waiting, working and reading. To
+walk left, Pets mirrors the row for right, and a painted pet sleeps with the idle row.

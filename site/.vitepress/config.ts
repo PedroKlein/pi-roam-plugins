@@ -52,7 +52,16 @@ const groups = [
 			{ text: "Sandboxes", link: "/sandboxes" },
 			{ text: "Send work", link: "/send-work" },
 			{ text: "Coordinator", link: "/coordinator" },
-			{ text: "Routines", link: "/routines" },
+			{
+				text: "Routines",
+				link: "/routines",
+				items: [
+					{ text: "What starts a routine", link: "/routines/starts" },
+					{ text: "Several steps", link: "/routines/steps" },
+					{ text: "Where runs work", link: "/routines/where-runs-work" },
+					{ text: "Routines in code", link: "/routines/in-code" },
+				],
+			},
 			{ text: "Web", link: "/web" },
 			{ text: "Browser", link: "/browser" },
 			{ text: "Away", link: "/away" },

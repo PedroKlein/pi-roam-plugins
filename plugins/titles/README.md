@@ -17,7 +17,8 @@ Gives each session a short written title instead of its first message, and keeps
 ## Use it
 
 There is nothing to set. Pi names a session by its first message as before, and a moment later the title takes its
-place. When the first message says too little (“hi”), the plugin tries again after the next answer.
+place, usually three to six words in the language you write. When the conversation says too little yet (“hi”), the
+plugin tries again after the next answer.
 
 A name you or an agent chose stays. To change a title, rename the session: double-click it in the sidebar.
 
@@ -26,8 +27,9 @@ first message as its name.
 
 ## How it works
 
-The session's own model gets one small request with the start of the conversation, at most 6,000 characters. The request
-and its answer stay out of the conversation. What it costs counts in the session's figures.
+The session's own model gets one small request with the start of the conversation, at most 6,000 characters, and another
+one after each answer until there is a title. The requests and their answers stay out of the conversation. What they
+cost counts in the session's figures.
 
 ## Limits
 

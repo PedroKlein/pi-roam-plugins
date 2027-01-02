@@ -22,16 +22,17 @@ The apps themselves (lazygit, nvim and so on) must be installed on the machine P
 
 ## Open something
 
-**Ctrl+Shift+A**, or the terminal button under the message box, opens the list. Pick an app, or type any command
-and run it.
+**Ctrl+Shift+A**, or the terminal button under the message box, opens the list. Pick an app, or type any command and run
+it. ⌘ Enter (Ctrl Enter elsewhere) opens it beside the chat instead of in a window, or the other way round.
 
 ![The list: what runs in this session, the apps of this place, and the ones for everywhere](images/open.webp)
 
-Four apps are there from the start: lazygit (Ctrl+Shift+G), lazydocker (Ctrl+Shift+D), k9s (Ctrl+Shift+U) and
-nvim (Ctrl+Shift+E). The keys are the same on a Mac. An app's key opens it, hides it and shows it again. It is never started twice in the same folder. ⌘K finds the apps by name too.
+Four apps are there from the start: lazygit (Ctrl+Shift+G), lazydocker (Ctrl+Shift+D), k9s (Ctrl+Shift+U) and nvim
+(Ctrl+Shift+E). The keys are the same on a Mac. An app's key opens it, hides its window and shows it again. The app keeps
+running and is never started twice in the same folder. ⌘K finds the apps by name too.
 
-Escape goes to the app in the terminal, since lazygit and nvim need it. When you quit an app that opened in the window,
-its terminal closes. After an error it stays, so you can read it.
+Escape goes to the app in the terminal, since lazygit and nvim need it. When you quit a saved app that shows as a window,
+its terminal closes too. It stays after an error, so you can read it, and when the app is set to tell Pi.
 
 ## In a window or beside the chat
 
@@ -40,9 +41,9 @@ and **Move beside the chat** and **Open as window** move an open one.
 
 ![The dev server beside the chat, with an error selected](images/beside.webp)
 
-Select lines and press **Add to message** to send them to Pi with your next message.
+Select lines and press **Add to message** to send them to Pi with your next message, or **Copy**.
 
-On a phone the window fills the screen, with keys for Ctrl, Esc, Tab and the arrows.
+On a phone the window fills the screen, with keys such as Ctrl, Esc, Tab and the arrows.
 
 <img src="./images/phone.webp" alt="lazygit on a phone" width="300">
 
@@ -72,11 +73,11 @@ have it too. An app with the same name in a nearer place wins.
 | --- | --- |
 | Opens in | Where Pi works, or always one repo of the workstream. It keeps the repo's name, not a path, so it works on every machine that has the repo. |
 | Shows as | In the window or beside the chat. |
-| Key | Opens, hides and shows it. |
-| Tell Pi when it ends | Pi goes on with the last lines. **Also when it prints** takes a regular expression, such as `error\|failed`. |
+| Key | Opens it, and hides its window. |
+| Tell Pi when it ends | Pi goes on with the last 30 lines. **Also when it prints** takes a regular expression, such as `error\|failed`, and ignores upper and lower case. |
 | Pi may start it | Off at first. Agents see and start only the apps where this is on. |
 
-Only people can change the apps, because one key runs what is saved there.
+Only people can change the apps, because one key runs what is saved there. They need to be an Editor of the place.
 
 ## Let Pi wait
 
@@ -85,7 +86,8 @@ waits for, with **Stop waiting**. You can write to Pi meanwhile.
 
 ![Pi waits for the deploy](images/waiting.webp)
 
-When it ends, a card shows how, with the last lines, and Pi goes on.
+When it ends, a card shows how, with the last lines, and Pi goes on. If it printed what Pi waits for, Pi goes on at once
+and still hears about the end.
 
 ![The deploy ended with an error](images/ended.webp)
 
@@ -94,6 +96,7 @@ Pi can also wait for a terminal you opened yourself: "tell me when the tests in 
 ## Good to know
 
 - These are Pi Roam's own terminals, so **New terminal** and its pane still work, and show the same ones.
+- Opening an app takes an Editor of the session: whoever types into a terminal there can do what Pi can.
 - A session can run 8 terminals that were started through this plugin or by agents at the same time.
 - Archiving a session ends its terminals. They keep running when Pi Roam restarts.
 - Icons in nvim and lazygit need a [Nerd Font](https://www.nerdfonts.com) on the device you look from: Symbols, Hack,
