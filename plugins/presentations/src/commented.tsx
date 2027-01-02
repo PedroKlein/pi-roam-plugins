@@ -1,6 +1,6 @@
 // A slide with what is said about it: pins on its parts, the open thread beside its part, and where the others point.
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import type { FrameHandle } from "../artifacts/drawing.tsx";
 import type { Style } from "../artifacts/looks.ts";
 import { type Box, boxOf, Comment, Cursors, type Draft, NewComment, Pin, Ring, type Room } from "../artifacts/web.tsx";
@@ -224,12 +224,12 @@ function useThrottled(call: (at: Point | undefined) => Promise<void>): (at: Poin
 		[],
 	);
 
-	return useCallback((at) => {
+	return (at) => {
 		last.current = at;
 
 		timer.current ??= setTimeout(() => {
 			timer.current = undefined;
 			void newest.current(last.current);
 		}, CURSOR_MS);
-	}, []);
+	};
 }

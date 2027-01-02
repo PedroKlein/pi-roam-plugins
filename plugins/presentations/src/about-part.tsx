@@ -15,7 +15,6 @@ export function AboutPart({ workspace, artifact, line, children }: ComponentProp
 	const hold = useThing(DeckKind, workspace, artifact as DeckId, READ);
 	const look = useLook(workspace, artifact);
 	const [boxes, setBoxes] = useState<readonly (Box | null)[]>([]);
-	const [parts] = useState([line.part]);
 
 	if (hold.kind !== "ready" || look === undefined) {
 		return null;
@@ -35,7 +34,7 @@ export function AboutPart({ workspace, artifact, line, children }: ComponentProp
 					<Paper
 						held={hold.held}
 						onBoxes={setBoxes}
-						parts={parts}
+						parts={[line.part]}
 						slide={slide}
 						style={look.data.style}
 						width={WIDTH}

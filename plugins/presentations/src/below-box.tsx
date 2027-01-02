@@ -4,7 +4,7 @@ import { callerKeyOf, idOf, type SessionId } from "@earendil-works/pi-roam/v1";
 import { useMe, useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { OpenOnce } from "../artifacts/web.tsx";
 import { type DeckId, DeckKind } from "../contract.ts";
 import { messages } from "../messages.ts";
@@ -56,9 +56,9 @@ function Deck({
 	const me = useMe();
 	const hold = useThing(DeckKind, session, deck, READ);
 
-	const open = useCallback(() => {
+	const open = (): void => {
 		openLarge(session, deck);
-	}, [session, deck]);
+	};
 
 	if (hold.kind !== "ready") {
 		return null;

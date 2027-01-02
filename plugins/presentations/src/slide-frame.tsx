@@ -43,13 +43,10 @@ export function Paper({ held, slide, style, isOther, width, onDrawn, children, .
 					{...frame}
 					isOther={isOther ?? false}
 					load={async () => {
-						if (read === undefined) {
-							return undefined;
-						}
+						const source = await action.overlap(async (context) => read?.source({ slide: id, version }, context));
+						const html = source.kind === "done" ? source.value?.html : undefined;
 
-						const source = await action.overlap(async (context) => read.source({ slide: id, version }, context));
-
-						return source.kind === "done" ? asSlide(source.value.html) : undefined;
+						return html === undefined ? undefined : asSlide(html);
 					}}
 					onDrawn={({ faults }) => {
 						onDrawn?.();

@@ -87,8 +87,11 @@ export function deckTools(
 	const on = opening(open);
 	const reading = opening(openToRead);
 
+	/** The deck as Artifacts knows it. */
+	const placeOf = (deck: DeckId) => ({ workspace: here.info.value.workspace, artifact: deck });
+
 	const talkOf = async (deck: DeckId, ctx: Ctx<PiRoamPrincipal>) => {
-		const talk = await talkAbout({ workspace: here.info.value.workspace, artifact: deck }, ctx);
+		const talk = await talkAbout(placeOf(deck), ctx);
 
 		if (talk === undefined) {
 			throw forbidden("You may only look at this deck.");
@@ -96,12 +99,6 @@ export function deckTools(
 
 		return talk;
 	};
-
-	const lookAt = async (deck: DeckId, ctx: Ctx<PiRoamPrincipal>) =>
-		lookOf({ workspace: here.info.value.workspace, artifact: deck }, ctx);
-
-	const styleAt = async (deck: DeckId, ctx: Ctx<PiRoamPrincipal>) =>
-		styleOf({ workspace: here.info.value.workspace, artifact: deck }, ctx);
 
 	const studio = (): Studio => studioFrom(studioOf());
 
@@ -111,7 +108,7 @@ export function deckTools(
 			async (ref, ctx, id) => {
 				const { html } = await ref.source({ slide }, ctx);
 
-				return studio().draw(asSlide(html), await styleAt(id, ctx), isOther);
+				return studio().draw(asSlide(html), await styleOf(placeOf(id), ctx), isOther);
 			},
 			context,
 		);
@@ -157,7 +154,7 @@ export function deckTools(
 						const run = await runOf(conversationId, context);
 						const ref = await open(deck, ctx);
 
-						await (await lookAt(deck, ctx)).restyle(
+						await (await lookOf(placeOf(deck), ctx)).restyle(
 							{ from: wantedLook(style, "site"), ...(values === undefined ? {} : { tuned: values }) },
 							ctx,
 						);
@@ -216,7 +213,7 @@ export function deckTools(
 					await on(
 						deck,
 						async (_ref, ctx, id) => {
-							await (await lookAt(id, ctx)).restyle(
+							await (await lookOf(placeOf(id), ctx)).restyle(
 								{
 									...(style === undefined ? {} : { from: wantedLook(style, "site") }),
 									...(values === undefined ? {} : { tuned: values }),
@@ -261,7 +258,7 @@ export function deckTools(
 								return finished.join("\n\n");
 							}
 
-							const style = await styleAt(id, ctx);
+							const style = await styleOf(placeOf(id), ctx);
 							const brief = studio().brief(withoutScreens(style), isAll ? {} : asked);
 
 							return [...(isAll ? [HOW_TO] : []), brief, ...finished].join("\n\n");
@@ -354,8 +351,7 @@ export function deckTools(
 					await reading(
 						deck,
 						async (ref, ctx, id) => {
-							const at = { workspace: here.info.value.workspace, artifact: id, kind: DeckKind.name };
-							const said = await commentsText(at, asked, ctx);
+							const said = await commentsText({ ...placeOf(id), kind: DeckKind.name }, asked, ctx);
 
 							return (asked.comment === undefined ? [outline(ref), ...said] : said).join("\n");
 						},

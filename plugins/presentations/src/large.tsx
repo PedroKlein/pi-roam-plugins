@@ -3,7 +3,7 @@ import { Button } from "@earendil-works/elanor-react";
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { plugin, type RouteShape, useMessages, useNarrowViewport, useThing } from "@earendil-works/pi-roam/v1/web";
 import { type ModalRouteProps, openModalRoute } from "@earendil-works/pi-roam/v1/web/kit";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { LookPage, OtherScheme, useLook } from "../artifacts/drawing.tsx";
 import type { Style } from "../artifacts/looks.ts";
 import { ArtifactRoom, Large, type RoomProps, Tabs, Window } from "../artifacts/web.tsx";
@@ -88,10 +88,6 @@ function Whole({
 	if (presenting === null && hasLeft) {
 		setLeft(false);
 	}
-
-	const donePrinting = useCallback(() => {
-		setPrinting(false);
-	}, []);
 
 	return (
 		<DeckRoom
@@ -179,7 +175,16 @@ function Whole({
 							}}
 						/>
 					) : null}
-					{isPrinting ? <Print held={held} isOther={isOther} onDone={donePrinting} style={style} /> : null}
+					{isPrinting ? (
+						<Print
+							held={held}
+							isOther={isOther}
+							onDone={() => {
+								setPrinting(false);
+							}}
+							style={style}
+						/>
+					) : null}
 				</>
 			)}
 		</DeckRoom>
