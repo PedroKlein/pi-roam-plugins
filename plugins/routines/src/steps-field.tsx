@@ -11,7 +11,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 import type { Draft, Level, Step } from "../contract.ts";
-import { backTo } from "./doing.ts";
+import { backTo, LEVELS } from "./doing.ts";
 import { levelWords } from "./level-words.ts";
 import { ModelField } from "./model-field.tsx";
 import { NumberField } from "./number-field.tsx";
@@ -20,7 +20,6 @@ import { stepsProblem, TIMES } from "./walk.ts";
 import { useWords } from "./words.ts";
 
 const STEPS_MAX = 12;
-const LEVELS: readonly Level[] = ["read", "edit", "commands"];
 
 /** `steps` without a way back that is none any more. */
 const tidied = (steps: readonly Step[]): Step[] =>
@@ -162,7 +161,7 @@ export function StepsField({
 }
 
 /** What each kind of step is called. */
-export const KINDS = { agent: "anAgent", command: "stepCommand", approval: "anApproval" } as const;
+const KINDS = { agent: "anAgent", command: "stepCommand", approval: "anApproval" } as const;
 
 function StepFields({
 	step,

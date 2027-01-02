@@ -90,9 +90,6 @@ const tomorrow = (): string => {
 	return `${String(day.getFullYear())}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 };
 
-/** The part of `start` that is a time. */
-export const timeIn = (start: Starting): When | undefined => (isTime(start) ? start : undefined);
-
 const kindOf = (start: Starting): Kind => (isHappening(start) ? happeningKind(start) : start.kind);
 
 function starting(kind: Kind, before: Starting | undefined, other: WorkspaceId | undefined): Starting | undefined {
@@ -182,7 +179,6 @@ function StartField({
 	const t = useWords();
 	const [other] = others;
 	const kind = kindOf(start);
-	const when = timeIn(start);
 
 	return (
 		<div className={styles["item"]} data-routine-start={kind}>
@@ -217,8 +213,12 @@ function StartField({
 			{start.kind === "routine" ? <HappeningField on={start} onChange={onChange} routines={others} /> : null}
 			{isWatched(start) ? <WatchField onChange={onChange} watched={start} /> : null}
 			{start.kind === "session" ? <p className={styles["quiet"]}>{t("sessionsHint")}</p> : null}
-			{when === undefined ? null : <Details onChange={onChange} when={when} />}
-			{when === undefined ? null : <NextTimes when={when} zone={zone} />}
+			{isTime(start) ? (
+				<>
+					<Details onChange={onChange} when={start} />
+					<NextTimes when={start} zone={zone} />
+				</>
+			) : null}
 		</div>
 	);
 }

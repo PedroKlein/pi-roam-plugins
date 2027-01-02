@@ -49,9 +49,6 @@ function nextDay(
 	return undefined;
 }
 
-/** The time zone of this machine. */
-export const localZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
 /** What is wrong with `when` in `zone`, in words, or nothing. */
 export function whenProblem(when: When, zone: string): string | undefined {
 	try {

@@ -16,7 +16,7 @@ export interface StepEnd {
 export type Went = Mark & { readonly report: string };
 
 /** The next step by its place in the list, or how the run ends. */
-export type Next =
+type Next =
 	| { readonly step: number }
 	| {
 			readonly ends: "done" | "failed" | "nothing" | "stopped";

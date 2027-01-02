@@ -52,14 +52,11 @@ import {
 	WAKE_DAYS,
 	WakeUp,
 } from "../contract.ts";
-import { clashes } from "./at-once.ts";
 import { blankDraft } from "./blank-draft.ts";
-import { blanksProblem } from "./blanks.ts";
-import { backTo } from "./doing.ts";
+import { backTo, draftProblem } from "./doing.ts";
 import { AskDraft, theDesk } from "./drafting.ts";
 import { isTime } from "./start-kinds.ts";
 import { draftFrom, withValues } from "./templates.ts";
-import { stepsProblem } from "./walk.ts";
 import { whenWords } from "./when-words.ts";
 
 const MINUTE = 60_000;
@@ -211,7 +208,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 						tells: tells === undefined ? base.tells : { when: tells.when, to: whom(tells.to, here) },
 					};
 
-					const problem = draftProblem(whole);
+					const problem = unclear(whole) ?? draftProblem(whole);
 
 					if (problem !== undefined) {
 						throw invalid("args", problem);
@@ -339,26 +336,15 @@ function filledWith(blanks: readonly Blank[], values: Values): Blank[] {
 	}
 }
 
-function draftProblem(draft: Draft): string | undefined {
-	const { name, prompt, command, steps, blanks } = draft;
-
+/** What an agent left out of `draft`, or said twice. */
+function unclear({ name, prompt, command, steps }: Draft): string | undefined {
 	if (name.trim() === "") {
 		return "Give it a `name`.";
 	}
 
-	if ([prompt !== "", command !== undefined, steps !== undefined].filter((given) => given).length !== 1) {
-		return "Give `prompt`, `command` or `steps`, one of them.";
-	}
+	const given = [prompt !== "", command !== undefined, steps !== undefined].filter((each) => each);
 
-	const wrong = steps === undefined ? undefined : stepsProblem(steps);
-
-	if (wrong !== undefined) {
-		return wrong;
-	}
-
-	return clashes(draft)
-		? "Several runs that change files at the same time need their own copy of the code: `apart`."
-		: blanksProblem(blanks);
+	return given.length === 1 ? undefined : "Give `prompt`, `command` or `steps`, one of them.";
 }
 
 /** The place `inside` is in, past the routine a run is in. */

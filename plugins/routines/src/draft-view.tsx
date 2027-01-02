@@ -9,8 +9,8 @@ import { Filled } from "./filled.tsx";
 import { HappeningLine } from "./happening-field.tsx";
 import { levelWords } from "./level-words.ts";
 import styles from "./routines.module.css";
-import { isHappening, isWatched } from "./start-kinds.ts";
-import { NextTimes, timeIn } from "./starts-field.tsx";
+import { isHappening, isTime, isWatched } from "./start-kinds.ts";
+import { NextTimes } from "./starts-field.tsx";
 import { StepsList } from "./steps-list.tsx";
 import { TellsLine } from "./tells-field.tsx";
 import { watchWords } from "./watch-words.ts";
@@ -29,22 +29,18 @@ export function DraftView({ draft, runsAs }: { readonly draft: Draft; readonly r
 			<dt>{t("starts")}</dt>
 			<dd>
 				{starts.length === 0 ? t("onlyByHand") : null}
-				{starts.map((start) => {
-					const when = timeIn(start);
-
-					return (
-						<div key={JSON.stringify(start)}>
-							{isHappening(start) ? <HappeningLine on={start} /> : null}
-							{isWatched(start) ? <Filled blanks={draft.blanks} text={watchWords(start)} /> : null}
-							{when === undefined ? null : (
-								<>
-									{whenWords(when)}
-									<NextTimes when={when} zone={zone} />
-								</>
-							)}
-						</div>
-					);
-				})}
+				{starts.map((start) => (
+					<div key={JSON.stringify(start)}>
+						{isHappening(start) ? <HappeningLine on={start} /> : null}
+						{isWatched(start) ? <Filled blanks={draft.blanks} text={watchWords(start)} /> : null}
+						{isTime(start) ? (
+							<>
+								{whenWords(start)}
+								<NextTimes when={start} zone={zone} />
+							</>
+						) : null}
+					</div>
+				))}
 			</dd>
 			{check === undefined ? null : (
 				<>

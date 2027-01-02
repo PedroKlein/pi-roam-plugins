@@ -58,19 +58,19 @@ import {
 	type Who,
 } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
-import { clashes } from "./at-once.ts";
-import { blanksProblem, valuesProblem } from "./blanks.ts";
+import { localZone } from "./blank-draft.ts";
+import { valuesProblem } from "./blanks.ts";
+import { draftProblem } from "./doing.ts";
 import { inSandbox } from "./machine.ts";
 import { type Part, thingOf, thingsOf } from "./parts.ts";
 import { asPerson, mayMakeIn, type ServerCtx, whoIs } from "./people.ts";
 import { isEnded } from "./runs.ts";
-import { localZone, nextAfter } from "./schedule.ts";
+import { nextAfter } from "./schedule.ts";
 import { checked } from "./schedules.ts";
 import { Shelf } from "./shelf.ts";
 import { isHappening, isTime, isWatched } from "./start-kinds.ts";
 import { maySpeakIn } from "./telling.ts";
 import { SHIPPED } from "./templates.ts";
-import { stepsProblem } from "./walk.ts";
 
 const TIMES = 3;
 const HANDLED = 200;
@@ -285,17 +285,10 @@ async function fits(
 	who: Who,
 	ctx: ServerCtx,
 ): Promise<void> {
-	const { place, at, prompt, command, steps, check, blanks, starts, tells, routine } = draft;
+	const { place, at, command, steps, check, blanks, starts, tells, routine } = draft;
 	const runs = how === "once" || (how === "on" && starts.length > 0);
 
-	const problem =
-		(steps === undefined ? undefined : stepsProblem(steps)) ??
-		(steps === undefined && command === undefined && prompt.trim() === ""
-			? "It has nothing to do yet."
-			: undefined) ??
-		blanksProblem(blanks) ??
-		(runs ? valuesProblem(blanks, []) : undefined) ??
-		(clashes(draft) ? "Several runs that change files at the same time need `apart`." : undefined);
+	const problem = draftProblem(draft) ?? (runs ? valuesProblem(blanks, []) : undefined);
 
 	if (problem !== undefined) {
 		throw invalid("args", problem);
@@ -327,36 +320,19 @@ async function fits(
 }
 
 const setupOf = ({
-	level,
-	tools,
-	bans,
-	memory,
-	minutes,
-	dollars,
-	failures,
-	blanks,
-	tells,
-	callable,
-	needs,
-	atOnce,
-	apart,
-	at,
-}: Draft): Setup => ({
-	level,
-	tools,
-	bans,
-	memory,
-	minutes,
-	dollars,
-	failures,
-	blanks,
-	tells,
-	callable,
-	needs,
-	...(atOnce === undefined ? {} : { atOnce }),
-	...(apart === undefined ? {} : { apart }),
-	...(at === undefined ? {} : { at }),
-});
+	place: _place,
+	routine: _routine,
+	name: _name,
+	starts: _starts,
+	zone: _zone,
+	check: _check,
+	prompt: _prompt,
+	rounds: _rounds,
+	model: _model,
+	command: _command,
+	steps: _steps,
+	...setup
+}: Draft): Setup => setup;
 
 interface Input<K extends Part> {
 	readonly kind: K;

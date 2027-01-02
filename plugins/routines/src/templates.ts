@@ -1,6 +1,7 @@
 // Templates: routines without what belongs to one person or place, as files, and the ones that come with the plugin.
 import { type ComposeContext, checkValue, type RegistryTable, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { type Blank, type Draft, LEAST, type Step, Template, type Values } from "../contract.ts";
+import { localZone } from "./blank-draft.ts";
 
 const FORMAT = "pi-routine/1";
 
@@ -199,7 +200,7 @@ export function draftFrom({ format: _format, about: _about, tells, ...rest }: Te
 	return {
 		...rest,
 		place,
-		zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+		zone: localZone(),
 		tells: { to: { kind: tells.to }, when: tells.when },
 	};
 }
