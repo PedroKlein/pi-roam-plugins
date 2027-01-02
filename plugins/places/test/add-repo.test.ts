@@ -1,6 +1,6 @@
 // The sheet that adds a repo to a workstream, with another plugin that offers some.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, it } from "node:test";
@@ -48,12 +48,14 @@ it("offers the repos of other plugins next to those on this machine", { skip: BR
 	await openSheet("owner");
 	await page.browser.wait(shows("On this device"));
 	assert.equal(await page.browser.evaluate(shows("Northwind GitHub")), false);
+	const asked = await readFile(join(folder, "asked"), "utf8");
 	await page.browser.type(SEARCH, "payments");
 	await page.browser.wait(shows("Northwind GitHub"));
 	await page.browser.wait(shows("Northwind GitLab can't be searched now: the server doesn't answer"));
 	assert.deepEqual(await headings(), ["On this device", "Northwind GitHub"]);
 	assert.deepEqual(await rows(), ["payments-docs", "payments-api", "payments-web"]);
 	assert.equal(await page.browser.evaluate(shows("Search my GitHub repos")), true);
+	assert.equal(await readFile(join(folder, "asked"), "utf8"), asked, "typing starts no login shell");
 	await page.browser.screenshot(join(SHOTS, "places-add-repo.png"));
 	await add("payments-api");
 	await page.browser.wait(onPage("payments-api"));
@@ -93,7 +95,7 @@ async function openSheet(as: "owner" | "editor"): Promise<void> {
 
 	await writeFile(
 		join(folder, "shell"),
-		`#!/bin/sh\necho '[{ "path": "github.com/northwind/payments-docs", "fullPath": "${docs}" }]'\n`,
+		`#!/bin/sh\necho list >> "${folder}/asked"\necho '[{ "path": "github.com/northwind/payments-docs", "fullPath": "${docs}" }]'\n`,
 		{ mode: 0o755 },
 	);
 

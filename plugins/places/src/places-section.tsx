@@ -1,5 +1,5 @@
 import { Button, ControlAndLabel, Input, Stack } from "@earendil-works/elanor-react";
-import { idOf, type Workspace, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { Workspace, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	AddIcon,
@@ -14,19 +14,17 @@ import {
 	useLinks,
 	useMessages,
 	useSheet,
-	useThing,
-	useThings,
 	useWatch,
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import { type JSX, useState } from "react";
-import { Profile, ReposKind, Workstream } from "../contract.ts";
+import { Profile, Workstream } from "../contract.ts";
 import { messages } from "../messages.ts";
+import type { PlaceNode } from "./joins.ts";
 import styles from "./places.module.css";
 import { Section } from "./section.tsx";
 
 const CHILDREN = ["children"] as const;
-const REPOS = ["repos"] as const;
 const NO_READ = [] as const;
 
 /**
@@ -36,11 +34,13 @@ const NO_READ = [] as const;
 export function PlacesSection({
 	workspace,
 	profile,
+	places,
 	mapped,
 	onMap,
 }: {
 	readonly workspace: WorkspaceId;
 	readonly profile: boolean;
+	readonly places: readonly PlaceNode[];
 	readonly mapped: boolean;
 	readonly onMap: (() => void) | undefined;
 }): JSX.Element | null {
@@ -83,6 +83,7 @@ export function PlacesSection({
 							key={row.workspace}
 							name={row.name}
 							profile={row.kind === Profile.name}
+							repos={places.find((place) => place.workspace === row.workspace)?.repos.length ?? 0}
 							workspace={row.workspace}
 						/>
 					))}
@@ -186,23 +187,17 @@ function PlaceRow({
 	workspace,
 	name,
 	profile,
+	repos,
 }: {
 	readonly workspace: WorkspaceId;
 	readonly name: string;
 	readonly profile: boolean;
+	/** How many repos it has. */
+	readonly repos: number;
 }): JSX.Element {
 	const { t } = useMessages(messages);
 	const links = useLinks();
 	const hold = useWorkspace(workspace, CHILDREN);
-	const listed = useThings(workspace, { kind: ReposKind });
-
-	const thing =
-		listed.kind === "ready"
-			? listed.rows.map((row) => idOf(ReposKind, row)).find((id) => id !== undefined)
-			: undefined;
-
-	const held = useThing(ReposKind, workspace, thing, REPOS);
-	const repos = held.kind === "ready" ? held.held.data.repos.length : 0;
 
 	const sessions =
 		hold.kind === "ready"

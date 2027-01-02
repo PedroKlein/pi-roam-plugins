@@ -47,14 +47,11 @@ export function AddRepoSheet({
 	const pasted = URL_START.test(typed);
 	const { overlap, error } = useOverlap(held);
 
+	// All of them once: the server asks a login shell for the list each time.
 	useEffect(() => {
-		if (pasted) {
-			return;
-		}
-
 		let live = true;
 
-		void overlap(async (ctx) => find.local({ query: typed }, ctx)).then((result) => {
+		void overlap(async (ctx) => find.local({ query: "" }, ctx)).then((result) => {
 			if (live && result.kind === "done") {
 				setLocal(result.value.map((r) => ({ identity: r.identity, detail: r.path })));
 			}
@@ -63,7 +60,7 @@ export function AddRepoSheet({
 		return () => {
 			live = false;
 		};
-	}, [overlap, find, typed, pasted]);
+	}, [overlap, find]);
 
 	useEffect(() => {
 		let live = true;
@@ -147,6 +144,8 @@ export function AddRepoSheet({
 
 	const isNew = (hit: Hit): boolean => !held.data.repos.includes(hit.identity);
 	const isLocal = (hit: Hit): boolean => local?.some(({ identity }) => identity === hit.identity) === true;
+	const onMachine =
+		local?.filter((hit) => isNew(hit) && hit.identity.toLowerCase().includes(typed.toLowerCase())) ?? [];
 	const device = offered?.device === true;
 
 	const sources = (offered?.sources ?? []).map(({ source, repos, problem }) => ({
@@ -200,9 +199,9 @@ export function AddRepoSheet({
 				) : (
 					<>
 						{device &&
-							(typed !== "" || local?.some(isNew) === true) &&
 							local !== undefined &&
-							group(t("onMachine"), local.filter(isNew), t("add"), (hit) => void add(hit))}
+							(typed !== "" || onMachine.length > 0) &&
+							group(t("onMachine"), onMachine, t("add"), (hit) => void add(hit))}
 						{sources
 							.filter(({ hits }) => hits.length > 0)
 							.map(({ source, hits }) => group(source, hits, t("add"), (hit) => void add(hit)))}

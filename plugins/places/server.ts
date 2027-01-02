@@ -48,7 +48,15 @@ import { applyPlaceFile, keepInstructions } from "./src/apply.ts";
 import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
 import { joinsAt, joinsOf, type PlaceNode } from "./src/joins.ts";
-import { cloneRepo, localRepos, readInstructions, readPlaceJson, readSkills, remoteRepos } from "./src/machine.ts";
+import {
+	cachedLocalRepos,
+	cloneRepo,
+	localRepos,
+	readInstructions,
+	readPlaceJson,
+	readSkills,
+	remoteRepos,
+} from "./src/machine.ts";
 import { MemoryTexts } from "./src/memory-text.ts";
 import { offeredRepos, serveOffered } from "./src/offered.ts";
 import { startFor, startRules } from "./src/participants.ts";
@@ -736,7 +744,7 @@ async function profileLinks(folder: string): Promise<{
 
 	const { references, links, connections } = parsePlaceFile(text ?? "{}").meta;
 
-	const local = references.length === 0 ? [] : await localRepos().catch(() => []);
+	const local = references.length === 0 ? [] : await cachedLocalRepos().catch(() => []);
 
 	return {
 		references: references.map((r) => ({ ...r, path: local.find((l) => l.identity === r.repo)?.path ?? "" })),

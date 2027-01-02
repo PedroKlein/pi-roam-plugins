@@ -182,6 +182,7 @@ function Place({
 						<PlacesSection
 							workspace={workspace}
 							profile={profile}
+							places={places}
 							mapped={mapsPlaces}
 							onMap={
 								map.layouts.length === 0
