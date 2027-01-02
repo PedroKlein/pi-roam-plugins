@@ -67,9 +67,15 @@ afterEach(async () => {
 	await page?.close(context);
 });
 
-it("opens by itself with its slides, and leaves a card", { skip: BROWSER_SKIP }, async () => {
-	const { browser, path } = await sessionSaying(opened(), TALK);
+it("opens by itself, takes comments, prints, and fits a tab and a phone", { skip: BROWSER_SKIP }, async () => {
+	await opened().browser.call("Page.addScriptToEvaluateOnNewDocument", {
+		source: `if (window !== top) window.print = () => {
+			top.postMessage({ printed: document.documentElement.outerHTML }, "*");
+			setTimeout(() => dispatchEvent(new Event("afterprint")), 100);
+		}`,
+	});
 
+	const { browser, path } = await sessionSaying(opened(), TALK);
 	await browser.wait(`document.querySelectorAll("${LARGE} nav ${DRAWN}").length === 6`);
 	await reads(browser, `${LARGE} [data-chat]`, "Six slides");
 	await onSlide(browser, "cover");
@@ -84,22 +90,6 @@ it("opens by itself with its slides, and leaves a card", { skip: BROWSER_SKIP },
 	await browser.click(`${STAGE} [data-small-slide="chart"]`);
 	await onSlide(browser, "chart");
 
-	await browser.click(`${LARGE} button[aria-label="Close"]`);
-	await reads(browser, CARD, "6 slides, about 10 minutes");
-	await browser.wait(`document.querySelectorAll("${CARD} ${DRAWN}").length === 6`);
-
-	await opened().open(path);
-	await browser.wait(`document.querySelector("${CARD} ${DRAWN}")?.getBoundingClientRect().height > 100`);
-	await browser.screenshot(join(SHOTS, "deck-card.png"));
-	noErrors(opened(), browser);
-});
-
-it("keeps a comment on a part of a slide, in the large view and in the tab", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), TALK);
-
-	await browser.wait(`document.querySelectorAll("${LARGE} nav ${DRAWN}").length === 6`);
-	await browser.click(`${LARGE} [data-small-slide="chart"]`);
-	await onSlide(browser, "chart");
 	await pressPart(browser, "chart", { x: 0.25, y: 0.6 });
 	await reads(browser, "[data-aside]", "Boardings by hour");
 	await browser.type("[data-aside] textarea", "Count people, not boardings.");
@@ -108,12 +98,39 @@ it("keeps a comment on a part of a slide, in the large view and in the tab", { s
 	await browser.screenshot(join(SHOTS, "deck-comment.png"));
 	await browser.wait(`document.querySelector('${LARGE} [data-small-slide="chart"] [role=img]')?.innerText === "1"`);
 
+	await browser.evaluate(
+		`void addEventListener("message", ({ data }) => { if (data.printed) Object.assign(window, { printed: data.printed, printedAs: document.title }); })`,
+	);
+
+	await press(browser, "PDF", LARGE);
+	await browser.wait(`window.printed !== undefined && document.querySelector("[data-print]") === null`);
+	assert.equal(await browser.evaluate("window.printedAs"), NAME);
+	assert.notEqual(await browser.evaluate("document.title"), NAME);
+	await isOnePageEach(await browser.evaluate<string>("window.printed"));
+
 	await press(browser, "Make small");
 	await browser.wait(`document.querySelector("[data-compact] ${DRAWN}")`);
 	await browser.click('[data-compact] [data-small-slide="chart"]');
 	await reads(browser, "[data-compact]", "Count people, not boardings.");
 	await reads(browser, "[data-compact]", "Send 1 comment to Pi");
 	await browser.screenshot(join(SHOTS, "deck-tab.png"));
+
+	await reads(browser, CARD, "6 slides, about 10 minutes");
+	await opened().open(path);
+	await browser.wait(`document.querySelector("${CARD} ${DRAWN}")?.getBoundingClientRect().height > 100`);
+	await browser.screenshot(join(SHOTS, "deck-card.png"));
+
+	await press(browser, "Open", CARD);
+	await browser.size(PHONE);
+	await browser.wait(`document.querySelector("${LARGE} [data-compact] ${DRAWN}")`);
+	await browser.click(`${LARGE} [data-small-slide="chart"]`);
+	await reads(browser, `${LARGE} [data-notes]`, "Route 4 is the only one");
+	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 7`);
+	await browser.screenshot(join(SHOTS, "deck-phone.png"));
+	assert.equal(await browser.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
+	await press(browser, "Present", LARGE);
+	await browser.wait(`document.querySelector("[data-presenter=chart] ${DRAWN}")`);
+	await browser.screenshot(join(SHOTS, "deck-phone-presenter.png"));
 	noErrors(opened(), browser);
 });
 
@@ -175,68 +192,6 @@ it("shows others the presenter's slide, and lets them look around", { skip: BROW
 	assert.deepEqual(ana.errors, []);
 });
 
-it("fits a phone", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), TALK);
-	await browser.wait(`document.querySelectorAll("${LARGE} nav ${DRAWN}").length === 6`);
-	await browser.size(PHONE);
-	await browser.wait(`document.querySelector("${LARGE} [data-compact] ${DRAWN}")`);
-	await browser.click(`${LARGE} [data-small-slide="chart"]`);
-	await reads(browser, `${LARGE} [data-notes]`, "Route 4 is the only one");
-	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 7`);
-	await browser.screenshot(join(SHOTS, "deck-phone.png"));
-	assert.equal(await browser.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
-	await press(browser, "Present", LARGE);
-	await browser.wait(`document.querySelector("[data-presenter=chart] ${DRAWN}")`);
-	await browser.screenshot(join(SHOTS, "deck-phone-presenter.png"));
-	noErrors(opened(), browser);
-});
-
-it("prints each slide on a page of its own, and nothing else", { skip: BROWSER_SKIP }, async () => {
-	await opened().browser.call("Page.addScriptToEvaluateOnNewDocument", {
-		source: `if (window !== top) window.print = () => {
-			top.postMessage({ printed: document.documentElement.outerHTML }, "*");
-			setTimeout(() => dispatchEvent(new Event("afterprint")), 100);
-		}`,
-	});
-
-	const { browser } = await sessionSaying(opened(), TALK);
-	await browser.wait(`document.querySelectorAll("${LARGE} nav ${DRAWN}").length === 6`);
-
-	await browser.evaluate(
-		`void addEventListener("message", ({ data }) => { if (data.printed) Object.assign(window, { printed: data.printed, printedAs: document.title }); })`,
-	);
-
-	await press(browser, "PDF", LARGE);
-	await browser.wait(`window.printed !== undefined && document.querySelector("[data-print]") === null`);
-	const html = await browser.evaluate<string>("window.printed");
-	assert.equal(await browser.evaluate("window.printedAs"), NAME);
-	assert.notEqual(await browser.evaluate("document.title"), NAME);
-	noErrors(opened(), browser);
-
-	const paper = await Browser.start();
-	others.push(paper);
-
-	const { frameTree } = (await paper.call("Page.getFrameTree")) as { frameTree: { frame: { id: string } } };
-	await paper.call("Page.setDocumentContent", { frameId: frameTree.frame.id, html });
-	await paper.wait(`document.readyState === "complete"`);
-
-	assert.deepEqual(
-		await paper.evaluate(
-			`[...document.querySelectorAll("iframe")].map((frame) => frame.contentDocument.querySelector("h1") !== null)`,
-		),
-		LATE_BUS.map(() => true),
-	);
-
-	const printed = await paper.call("Page.printToPDF", { preferCSSPageSize: true, printBackground: true });
-
-	const pdf = Buffer.from((printed as { readonly data: string }).data, "base64");
-	writeFileSync(join(SHOTS, "deck.pdf"), pdf);
-	const pages = pdf.toString("latin1");
-	assert.equal(pages.match(/\/Type\s*\/Page\b/gu)?.length, 6);
-	assert.match(pages, /\/FontDescriptor/u, "the pages have no words on them");
-	assert.deepEqual([...new Set(pages.match(/\/MediaBox\s*\[[^\]]*\]/gu))], ["/MediaBox [0 0 960 540]"]);
-});
-
 function opened(): OpenedPage {
 	assert.ok(page);
 
@@ -275,6 +230,30 @@ async function signedIn(name: string, home: WorkspaceId): Promise<Browser> {
 	await browser.evaluate(`localStorage.setItem(${JSON.stringify(SIGN_IN_STORAGE)}, ${JSON.stringify(token)})`);
 
 	return browser;
+}
+
+/** Whether what is printed has each slide on a page of its own, with words on it, and nothing else. */
+async function isOnePageEach(html: string): Promise<void> {
+	const paper = await Browser.start();
+	others.push(paper);
+	const { frameTree } = (await paper.call("Page.getFrameTree")) as { frameTree: { frame: { id: string } } };
+	await paper.call("Page.setDocumentContent", { frameId: frameTree.frame.id, html });
+	await paper.wait(`document.readyState === "complete"`);
+
+	assert.deepEqual(
+		await paper.evaluate(
+			`[...document.querySelectorAll("iframe")].map((frame) => frame.contentDocument.querySelector("h1") !== null)`,
+		),
+		LATE_BUS.map(() => true),
+	);
+
+	const printed = await paper.call("Page.printToPDF", { preferCSSPageSize: true, printBackground: true });
+	const pdf = Buffer.from((printed as { readonly data: string }).data, "base64");
+	writeFileSync(join(SHOTS, "deck.pdf"), pdf);
+	const pages = pdf.toString("latin1");
+	assert.equal(pages.match(/\/Type\s*\/Page\b/gu)?.length, 6);
+	assert.match(pages, /\/FontDescriptor/u, "the pages have no words on them");
+	assert.deepEqual([...new Set(pages.match(/\/MediaBox\s*\[[^\]]*\]/gu))], ["/MediaBox [0 0 960 540]"]);
 }
 
 /** Presses a slide with the mouse, at a share of its width and height. */

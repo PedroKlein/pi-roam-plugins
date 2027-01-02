@@ -61,7 +61,7 @@ describe("a deck", () => {
 		assert.deepEqual((await now(owner)).slides, ["cover"]);
 	});
 
-	it("keeps its slides in the order asked for", async () => {
+	it("keeps its slides in the order asked for, and each one's versions", async () => {
 		await make("cover", "chart", "ask");
 		await run(slide("steps", { before: "ask" }));
 		await run(call("slide", { slide: "ask", before: "chart" }));
@@ -69,10 +69,7 @@ describe("a deck", () => {
 		assert.match(await refused(slide("map", { before: "nowhere" })), /no other slide "nowhere"/u);
 		await run(call("remove", { slide: "ask" }));
 		assert.deepEqual((await now(owner)).slides, ["cover", "chart", "steps"]);
-	});
 
-	it("changes a slide with edits, its notes without a new version, and keeps the versions before", async () => {
-		await make("cover");
 		await run(call("slide", { slide: "cover", edits: [{ old: "cover", new: "Late bus" }] }));
 		await run(call("slide", { slide: "cover", notes: "Keep it short." }));
 		assert.match(await run(call("source", { slide: "cover" })), /Late bus/u);
@@ -82,16 +79,20 @@ describe("a deck", () => {
 		assert.match(outline, /notes: Keep it short\./u);
 	});
 
-	it("tells the agent what a page found wrong with the card, and keeps its prompt the same", async () => {
+	it("tells the agent what was said and found on a slide, and keeps its prompt the same", async () => {
 		await make("cover");
 		const before = h.sections().get("pedroklein-presentations");
 		assert.match(before ?? "", /Presentation "Late bus"/u);
 
 		await as(owner, async (deck, ctx) => {
+			const talk = withTicks(await ctx.get(Talk, { workspace: h.workspace, artifact: deck }), "join");
 			const page = withTicks(await ctx.get(DeckKind.contract, { workspace: h.workspace, thing: deck }), "join");
+			const part = { name: "", path: "", text: "" };
+			await talk?.comment({ id: "c1", on: "cover", part, spot: { x: 0, y: 0 }, text: "Shorter." }, ctx);
 			await page?.faults({ slide: "cover", version: 1, faults: ["cut off on the right"] }, ctx);
 		});
 
+		assert.match(await run(call("read", {})), /Comment c1 on the whole of cover \(not sent to you yet\)/u);
 		const shown = await run(`${call("show", {}).replace("return", "const { wrong } =")} return wrong.join();`);
 		assert.match(shown, /cover.*cut off/u);
 		assert.equal(h.sections().get("pedroklein-presentations"), before);
@@ -105,18 +106,6 @@ describe("a deck", () => {
 		assert.deepEqual((await now(owner)).busy, ["cover"]);
 		end?.();
 		assert.deepEqual((await now(owner)).busy, []);
-	});
-
-	it("tells the agent what it was sent about a slide", async () => {
-		await make("cover");
-
-		await as(owner, async (deck, ctx) => {
-			const talk = withTicks(await ctx.get(Talk, { workspace: h.workspace, artifact: deck }), "join");
-			const part = { name: "", path: "", text: "" };
-			await talk?.comment({ id: "c1", on: "cover", part, spot: { x: 0, y: 0 }, text: "Shorter." }, ctx);
-		});
-
-		assert.match(await run(call("read", {})), /Comment c1 on the whole of cover \(not sent to you yet\)/u);
 	});
 });
 
@@ -134,7 +123,7 @@ describe("a deck above the session, as on its workstream", () => {
 });
 
 describe("presenting", () => {
-	it("shows everyone the presenter's slide, until they stop", async () => {
+	it("shows everyone the presenter's slide until they stop, but isn't for those who may only look", async () => {
 		await make("cover", "chart");
 		const ana = await person(t, { name: "Ana", in: [h.workspace], role: participant }, context);
 
@@ -150,10 +139,7 @@ describe("presenting", () => {
 			await can.go({ slide: null }, ctx);
 			await until(can.presenting, (on) => on === null, within("nobody presenting", ctx));
 		});
-	});
 
-	it("isn't for those who may only look", async () => {
-		await make("cover");
 		const vic = await person(t, { name: "Vic", in: [h.workspace], role: viewer }, context);
 
 		await assert.rejects(
