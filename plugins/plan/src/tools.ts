@@ -7,6 +7,7 @@ import {
 	idOf,
 	int,
 	invalid,
+	map,
 	NO_THING,
 	obj,
 	opt,
@@ -14,6 +15,7 @@ import {
 	ShareList,
 	str,
 	ThingsList,
+	unknown,
 	until,
 	WorkspaceId,
 	withTicks,
@@ -25,43 +27,34 @@ import {
 	type CodeModeTool,
 	defineTool,
 	getThingWith,
-	MAKER_NOTE,
 	makeAsAgents,
 	type SessionObjects,
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { CHANGES, NewStep, Note, PlanId, PlanKind, type Step, StepId, StepStatus, Steps } from "../contract.ts";
+import { CHANGES, NewStep, Note, PlanId, PlanKind, type Step, StepId, StepStatus } from "../contract.ts";
 import { followUp } from "./asking.ts";
 import { found } from "./edits.ts";
 import { templateTools } from "./follow.ts";
 import { answerers } from "./people.ts";
-import { type ScriptHost, scriptTools } from "./scripts.ts";
+import { type ScriptHost, scriptTools, Which } from "./scripts.ts";
 import { freeSteps, isFinished, partsOf } from "./steps.ts";
-import { subjectOf, Told, tellChange } from "./told.ts";
+import { subjectOf, type Told, tellChange } from "./told.ts";
 
-const Which = opt(described(PlanId, "The plan's id. Omit for your session's own, its newest."));
-
-const Free = described(arr(StepId), "Steps that can start now.");
+const Free = described(arr(StepId), "Steps that can start now");
 
 const BY_NAME = (verb: string) => agentTool(PlanKind.name, verb);
 
-/** The prompt keeps only its first 120 characters. */
+/** In every prompt, which keeps only its first 120 characters or so. */
 export const PLAN_DESCRIPTION =
-	"Plans people watch, for work of several steps. A script runs one when subagents share a step or a person reviews " +
-	`it. ${BY_NAME("run")} gives a step or a \`part\` of it to a subagent, ${BY_NAME("wait")} holds the script at a ` +
-	"step made with `review: true` until a person answers. Never for a short task.";
+	"Plans people watch, for work of several steps, not a short task. A script can run one: subagents share a step, a " +
+	"person reviews it.";
 
+/** `api()` shows it with the tools while it has at most 400 characters. */
 export const PLAN_INSTRUCTIONS =
-	`Make a plan with ${BY_NAME("make")}, then keep it true: ${BY_NAME("step")} with \`doing\` before you work on a ` +
-	"step and `done` with what came out as soon as it is done, not all at the end. Several steps may be under way at " +
-	`once. When the work turns out different, ${BY_NAME("change")} the plan and say why. Mark a step \`yours: true\` ` +
-	"when only a person can do it (sign in, decide, check a device), and name them in `who` when it is for one of the " +
-	"people here: they are asked in their Inbox once it is free, and the answer comes to you as a message, so never " +
-	"wait for it. A subagent marks its own step: give it the " +
-	"plan's id and the step's. For work larger than one session, make the plan in a place above with `workspace`: each " +
-	"step is then taken by a session, which keeps its own plan for it. The plan is finished once every step is done or " +
-	`skipped. For work a template covers, or when asked for one, start it with ${BY_NAME("follow")} instead of a plan of ` +
-	`your own; ${BY_NAME("templates")} lists them.`;
+	"Mark a step `doing` before you work on it and `done` as soon as it is, not all at the end. People are asked for " +
+	"`yours` steps and their answer comes as a message: go on meanwhile. A subagent marks its own step: give it the " +
+	"plan's id and the step's. For work larger than a session, make the plan in a place above: each session takes a " +
+	"step. For work a template covers, `follow` it.";
 
 export function planTools(objects: SessionObjects, harness: ScriptHost["harness"]): readonly CodeModeTool[] {
 	const { here, agent } = objects;
@@ -75,14 +68,16 @@ export function planTools(objects: SessionObjects, harness: ScriptHost["harness"
 		defineTool({
 			name: "make",
 			description:
-				"Makes a plan in your session, or in a place above to share it with the sessions there " +
-				`(${WORKSPACE_FROM}). Answers its id and the steps that can start now. ${MAKER_NOTE}`,
+				`Makes a plan in your session, or in a place above for the sessions there to share (${WORKSPACE_FROM}). ` +
+				"Each step has a short `id` in kebab case. `doneWhen` is the check that tells a step is done, `after` the ids " +
+				"of the steps to finish first. A step is `yours` when only a person can do it: everyone here is asked, or " +
+				"`who` alone, by name. A script waits at a `review` step for a person's look.",
 			parameters: obj({
-				title: described(str({ min: 1, max: 120 }), "What the plan gets done, in a few words."),
-				steps: described(arr(NewStep, { min: 1, max: 100 }), "The steps, in the order you mean to work."),
+				title: described(str({ min: 1, max: 120 }), "What the plan gets done"),
+				steps: arr(NewStep, { min: 1, max: 100 }),
 				workspace: opt(WorkspaceId),
 			}),
-			structuredOutputSchema: obj({ told: Told, free: Free }),
+			structuredOutputSchema: obj({ plan: PlanId, free: Free }),
 			subject: subjectOf,
 			execute: async ({ title, steps: asked, workspace }, api, context) => {
 				const { plan, made } = await chord(async (ctx) => {
@@ -95,36 +90,31 @@ export function planTools(objects: SessionObjects, harness: ScriptHost["harness"
 
 				await followUp(plan, { steps: made, withdraw: [] }, api, context);
 
-				return answered({
-					told: {
-						kind: "made",
-						plan,
-						steps: made.length,
-						yours: made.filter((step) => step.yours && step.who === undefined).length,
-					},
-					free: idsOf(freeSteps(made)),
-				});
+				const yours = made.filter((step) => step.yours && step.who === undefined).length;
+				const told: Told = { kind: "made", plan, steps: made.length, yours };
+
+				return { ...answered({ plan, free: idsOf(freeSteps(made)) }), details: { told } };
 			},
 		}),
 		defineTool({
 			name: "step",
 			description:
-				"Says where a step is: `doing` when you start it (again with a `note` as it goes on), `stuck` when " +
-				"something is in the way, `done`, `skipped`, or `todo` to put it back.",
+				"Says where a step is: `doing` when you start it and as it goes on, `stuck`, `done`, `skipped`, or `todo` to " +
+				"put it back.",
 			parameters: obj({
 				step: StepId,
 				status: StepStatus,
 				note: opt(
 					described(
 						Note,
-						"One line for the person. doing: how far it is. stuck: what is in the way. done: what came out, with " +
-							"the proof (a commit, a test result). skipped: why.",
+						"One line for people: how far it is, what is in the way, what came out with its proof (a commit, a " +
+							"test result), or why it is skipped",
 					),
 				),
-				part: opt(described(str({ max: 120 }), "Only for a subagent that a script gave a part of the step.")),
+				part: opt(described(str({ max: 120 }), "Only for a subagent a script gave a part to")),
 				plan: Which,
 			}),
-			structuredOutputSchema: obj({ told: Told, free: Free }),
+			structuredOutputSchema: obj({ free: Free }),
 			subject: subjectOf,
 			execute: async ({ step, status, note, part, plan }, api, context) => {
 				const marked = await chord(async (ctx) => {
@@ -155,27 +145,24 @@ export function planTools(objects: SessionObjects, harness: ScriptHost["harness"
 				const { id, before, edited } = marked;
 				await followUp(id, edited, api, context);
 
-				return answered({
-					told: {
-						kind: "step",
-						plan: id,
-						step,
-						title: edited.steps.find((each) => each.id === step)?.title ?? step,
-						status,
-						fresh: part === undefined && before !== status,
-						finished: isFinished(edited.steps),
-					},
-					free: idsOf(freeSteps(edited.steps)),
-				});
+				const told: Told = {
+					kind: "step",
+					plan: id,
+					step,
+					title: found(edited.steps, step).title,
+					status,
+					fresh: part === undefined && before !== status,
+					finished: isFinished(edited.steps),
+				};
+
+				return { ...answered({ free: idsOf(freeSteps(edited.steps)) }), details: { told } };
 			},
 		}),
 		defineTool({
 			name: "change",
-			description:
-				"Changes the plan when the work turns out different: adds steps, edits open ones, skips those not needed " +
-				"any more. The person sees it with your `why`.",
-			parameters: obj({ ...CHANGES, why: described(Note, "What you learned, in a line."), plan: Which }),
-			structuredOutputSchema: obj({ told: Told, free: Free }),
+			description: "Changes the plan when the work turns out different: adds steps, edits open ones, skips others.",
+			parameters: obj({ ...CHANGES, why: described(Note, "What you learned, in a line for people"), plan: Which }),
+			structuredOutputSchema: obj({ free: Free }),
 			subject: subjectOf,
 			execute: async ({ plan, ...change }, api, context) => {
 				const changed = await chord(async (ctx) => {
@@ -197,14 +184,19 @@ export function planTools(objects: SessionObjects, harness: ScriptHost["harness"
 				const { id, edited } = changed;
 				await followUp(id, edited, api, context);
 
-				return answered({ told: tellChange(id, change, edited.steps), free: idsOf(freeSteps(edited.steps)) });
+				return {
+					...answered({ free: idsOf(freeSteps(edited.steps)) }),
+					details: { told: tellChange(id, change, edited.steps) },
+				};
 			},
 		}),
 		defineTool({
 			name: "read",
-			description: "Reads a whole plan: every step with its notes, what came out and what people wrote on it.",
+			description:
+				"Reads a whole plan: its steps as `make` took them, each with its `status`, a `note` on what came out, the " +
+				"`parts` of a script and the `comments` of people.",
 			parameters: obj({ plan: Which }),
-			structuredOutputSchema: obj({ plan: PlanId, title: str(), done: int(), steps: Steps }),
+			structuredOutputSchema: obj({ plan: PlanId, title: str(), done: int(), steps: arr(map(unknown())) }),
 			replay: "safe",
 			execute: async ({ plan }, _api, context) =>
 				answered(

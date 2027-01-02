@@ -47,9 +47,9 @@ export function tellChange(
 	};
 }
 
-/** What a call's card needs, from its answer. */
-export function subjectOf(_args: unknown, outcome?: { readonly structuredOutput: unknown }): Record<string, JsonValue> {
-	const told = (outcome?.structuredOutput as { told?: Told } | undefined)?.told;
+/** What a call's card needs, from the details of its result: the agent doesn't read those. */
+export function subjectOf(_args: unknown, outcome?: { readonly details: unknown }): Record<string, JsonValue> {
+	const told = (outcome?.details as { told?: Told } | undefined)?.told;
 
 	return told === undefined ? {} : { told };
 }

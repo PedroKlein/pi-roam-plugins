@@ -54,6 +54,13 @@ afterEach(async () => {
 	}
 });
 
+it("shows agents its tools whole, which Roam does up to 6,000 characters", async () => {
+	const shown = await script(`return api("pedroklein__plan__plan");`);
+	assert.match(shown, /not all at the end/);
+	assert.match(shown, /while \(!a\.go\)/);
+	assert.doesNotMatch(shown, /describeNamespace|…/);
+});
+
 describe("an agent's plan", () => {
 	it("starts a step only once the steps before it are done", async () => {
 		assert.deepEqual((await run(make())).free, ["chips"]);
@@ -93,7 +100,7 @@ describe("an agent's plan", () => {
 	it("takes steps in, changes and drops them, with why", async () => {
 		await run(make());
 
-		const { told, free } = await run(
+		const { free } = await run(
 			call("change", {
 				why: "The helper breaks both",
 				add: [{ id: "helper", title: "Fix the click helper" }],
@@ -103,7 +110,6 @@ describe("an agent's plan", () => {
 		);
 
 		assert.deepEqual(free, ["helper"]);
-		assert.deepEqual(told["added"], { first: ["Fix the click helper"], more: 0 });
 		const all = await steps();
 		assert.equal(all.find(({ id }) => id === "helper")?.changed, "The helper breaks both");
 		assert.equal(all.find(({ id }) => id === "chips")?.note, "The helper breaks both");
@@ -112,7 +118,7 @@ describe("an agent's plan", () => {
 
 	it("is finished once every step is closed, and open again with a new one", async () => {
 		await run(call("make", { title: "Short", steps: [{ id: "a", title: "A" }] }));
-		assert.equal((await run(step("a", "done"))).told["finished"], true);
+		await run(step("a", "done"));
 		assert.equal(await promptAfter(), undefined);
 		await run(call("change", { why: "More", add: [{ id: "b", title: "B" }] }));
 		assert.match((await promptAfter()) ?? "", /1 of 2 done[\s\S]*- b \[free\]: B/);
@@ -185,12 +191,12 @@ async function script(code: string): Promise<string> {
 	return h.results().at(-1)?.text ?? "";
 }
 
-async function run(code: string): Promise<{ told: Record<string, unknown>; free: string[] }> {
+async function run(code: string): Promise<{ free: string[] }> {
 	const result = await script(`return "<<" + JSON.stringify(await (async () => { ${code} })()) + ">>";`);
 	const json = /<<(.*)>>/s.exec(result)?.[1];
 	assert.ok(json !== undefined, result);
 
-	return JSON.parse(json) as { told: Record<string, unknown>; free: string[] };
+	return JSON.parse(json) as { free: string[] };
 }
 
 async function refused(code: string): Promise<string> {

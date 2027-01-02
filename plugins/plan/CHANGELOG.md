@@ -10,6 +10,7 @@
 - A script can wait at a step of mine until I go on or send the work back with what should change.
 - A step can be for one named person, who alone is asked. The agent names them, or I pick them when I add a step.
 - Notes, answers and finished steps say whose they are, in the plan and to the agent.
+- Agents read how Plan's tools work when they look them up. They saw only the tools' names, as the text was too long.
 
 ## [0.1.0]
 

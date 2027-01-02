@@ -175,17 +175,9 @@ function SentBackLine({
 	);
 }
 
-/** What the call did: its kept subject, else its answer or what it says of itself while its script still runs. */
-function toldBy({ subject, output, details }: ItemCall): Told | undefined {
-	let said: unknown = subject?.["told"] ?? (details as { told?: unknown } | undefined)?.told;
-
-	if (said === undefined && output !== undefined) {
-		try {
-			said = (JSON.parse(output) as { told?: unknown }).told;
-		} catch {
-			return undefined;
-		}
-	}
+/** What the call did: its kept subject, or what it says of itself while its script still runs. */
+function toldBy({ subject, details }: ItemCall): Told | undefined {
+	const said = subject?.["told"] ?? (details as { told?: unknown } | undefined)?.told;
 
 	return checkValue(Told, said) === undefined ? (said as Told) : undefined;
 }

@@ -29,7 +29,7 @@ import { followUp } from "./asking.ts";
 import { found } from "./edits.ts";
 import { SHIPPED } from "./shipped.ts";
 import { isClosed } from "./steps.ts";
-import { subjectOf, Told } from "./told.ts";
+import { subjectOf, type Told } from "./told.ts";
 
 const RUN = agentTool(PlanKind.name, "run");
 const NAME_MAX = 120;
@@ -53,8 +53,7 @@ export function templateTools({ here }: SessionObjects): readonly CodeModeTool[]
 	return [
 		defineTool({
 			name: "templates",
-			description:
-				"Lists the plan templates: steps to follow again and again, which come with Plan or people saved.",
+			description: "Lists the plan templates: those that come with Plan and those people saved.",
 			parameters: obj({}),
 			structuredOutputSchema: obj({
 				templates: arr(obj({ title: str(), about: str(), steps: arr(str()) })),
@@ -72,26 +71,19 @@ export function templateTools({ here }: SessionObjects): readonly CodeModeTool[]
 		defineTool({
 			name: "follow",
 			description:
-				"Makes a plan from a template and runs its first steps with subagents, up to the first step that is a " +
-				"person's or yours. Answers what came out and what to do `next`. It may take long: call it alone.",
+				"Makes a plan from a template and runs its first steps with subagents, up to the first one of a person or " +
+				"yours. Answers what came out and what to do `next`. It may take long: call it alone.",
 			scope: "main",
 			replay: "safe",
 			parameters: obj({
-				template: described(str({ min: 1, max: 200 }), "The template's title."),
-				name: described(str({ min: 1, max: 60 }), 'What it is for, in a few words, such as "Pull request 104".'),
+				template: described(str({ min: 1, max: 200 }), "Its title"),
+				name: described(str({ min: 1, max: 60 }), 'What it is for, such as "Pull request 104"'),
 				about: described(
 					str({ min: 1, max: 2000 }),
-					"What to do it for, such as the change or the folder, with all that the subagents need to know. They " +
-						"see nothing else of your work.",
+					"The same with all that the subagents need to know: they see nothing else of your work",
 				),
 			}),
-			structuredOutputSchema: obj({
-				told: Told,
-				plan: PlanId,
-				came: arr(Came),
-				failed: arr(Failed),
-				next: str(),
-			}),
+			structuredOutputSchema: obj({ plan: PlanId, came: arr(Came), failed: arr(Failed), next: str() }),
 			subject: subjectOf,
 			execute: async ({ template: wanted, name, about }, api, context) => {
 				const made =
@@ -102,23 +94,17 @@ export function templateTools({ here }: SessionObjects): readonly CodeModeTool[]
 				const { came, failed } = await runFirst(made, about, api, context);
 				const { steps } = template;
 
-				return answered({
-					told: {
-						kind: "made",
-						plan,
-						steps: steps.length,
-						yours: steps.filter(({ yours }) => yours === true).length,
-					},
-					plan,
-					came,
-					failed,
-					next:
-						failed.length > 0
-							? `Tell the people what failed. To try again, give each \`failed\` one its task once more with ${RUN}.`
-							: "Tell the people what came out, in the chat. When the next step is a person's, end your turn: their " +
-								"answer comes as a message. Mark their step done with it if it is still open, then do the other steps " +
-								"yourself, each as its detail says, and mark each done when it is, the last one too.",
-				});
+				const next =
+					failed.length > 0
+						? `Tell the people what failed. To try again, give each \`failed\` one its task once more with ${RUN}.`
+						: "Tell the people what came out, in the chat. When the next step is a person's, end your turn: their " +
+							"answer comes as a message. Mark their step done with it if it is still open, then do the other steps " +
+							"yourself, each as its detail says, and mark each done when it is, the last one too.";
+
+				const yours = steps.filter((step) => step.yours === true).length;
+				const told: Told = { kind: "made", plan, steps: steps.length, yours };
+
+				return { ...answered({ plan, came, failed, next }), details: { told } };
 			},
 		}),
 	];

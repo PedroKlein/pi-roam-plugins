@@ -52,7 +52,7 @@ import { found } from "./edits.ts";
 import { refuseEarly } from "./runs.ts";
 import { AT_ONCE, Slots } from "./slots.ts";
 import { heldBy, isClosed, isFinished, partsOf } from "./steps.ts";
-import { cut, subjectOf, Told } from "./told.ts";
+import { cut, subjectOf, type Told } from "./told.ts";
 
 const SPAWN = "pi__subagents__tools__spawn";
 const ANSWER = "pi__subagents__tools__answer";
@@ -78,16 +78,16 @@ export interface ScriptHost extends SessionObjects {
 
 const slotsBySession = new Map<WorkspaceId, Slots>();
 
-const Which = opt(described(PlanId, "The plan's id. Omit for your session's own, its newest."));
+export const Which = opt(described(PlanId, "Omit for your session's newest"));
 
 export function scriptTools(host: ScriptHost): readonly CodeModeTool[] {
 	return [
 		defineTool({
 			name: "run",
 			description:
-				"For scripts: a subagent does a step, or one `part` of it, and the plan shows how it goes. Answers what the " +
-				"subagent said, `{ text }` or with a schema `{ result }`, or `{ error }` when it failed. " +
-				`${String(AT_ONCE)} work at once, more wait their turn, so start all parts of a step together in Promise.all.`,
+				"For scripts: a subagent does a step, or one `part` of it. Answers what it said: `{ text }`, `{ result }` with " +
+				"a `schema`, or `{ error }`. Start all parts of a step together in Promise.all: " +
+				`${String(AT_ONCE)} work at once. Model, tools and location are yours when left out.`,
 			scope: "main",
 			replay: "safe",
 			parameters: obj({
@@ -95,30 +95,21 @@ export function scriptTools(host: ScriptHost): readonly CodeModeTool[] {
 				part: opt(
 					described(
 						str({ min: 1, max: 120 }),
-						"What this subagent takes of the step, as people should read it, such as a file's or a package's name. " +
-							"Omit when one subagent does the whole step.",
+						"What it takes of the step, for people to read, such as a file's name. Omit for the whole step",
 					),
 				),
-				of: opt(
-					described(int({ min: 1, max: 500 }), "How many parts the step has, when you don't start them together."),
-				),
-				task: described(
-					str({ min: 1 }),
-					"Everything the subagent needs to know. It sees nothing else of your work.",
-				),
-				model: opt(described(ModelChoice, "Its model; yours when left out.")),
-				tools: opt(
-					described(ToolsAllowlist, "Its tools, as subagents' spawn takes them; all of yours when left out."),
-				),
-				location: opt(described(PlaceInput, "The folder it works in; yours when left out.")),
-				schema: opt(described(map(unknown()), "A JSON Schema of an object: it then answers with `result`.")),
+				of: opt(described(int({ min: 1, max: 500 }), "How many parts there are, if they don't start together")),
+				task: described(str({ min: 1 }), "All it needs to know: it sees nothing else of your work"),
+				model: opt(ModelChoice),
+				tools: opt(ToolsAllowlist),
+				location: opt(PlaceInput),
+				schema: opt(described(map(unknown()), "A JSON Schema of an object")),
 				plan: Which,
 			}),
 			structuredOutputSchema: obj({
 				text: opt(str()),
 				result: opt(unknown()),
 				error: opt(str()),
-				told: opt(Told),
 			}),
 			subject: subjectOf,
 			execute: async (args, api, context) => run(host, args as RunArgs, api, context),
@@ -126,18 +117,17 @@ export function scriptTools(host: ScriptHost): readonly CodeModeTool[] {
 		defineTool({
 			name: "wait",
 			description:
-				"For scripts: waits until a person looked at the work and answers `{ go, said, by }`. `go: false` means they " +
-				"sent it back, and the card promises them another round, so always wait in a loop: " +
-				"`let answer = await wait({ step, show }); while (!answer.go) { await run({ step: before, part, task: " +
-				"answer.said }); answer = await wait({ step, show }); }`.",
+				"For scripts: waits until a person looked at the work. `go: false` sends it back, with what to change in " +
+				"`said`. They are promised another look, so wait in a loop: `let a = await wait({ step, show }); while (!a.go) " +
+				"{ await run({ step: before, part, task: a.said }); a = await wait({ step, show }); }`.",
 			scope: "main",
 			replay: "safe",
 			parameters: obj({
 				step: StepId,
-				show: described(str(), "What came out so far, for the person: what they should look at, and where."),
+				show: described(str(), "What came out, and where to look"),
 				plan: Which,
 			}),
-			structuredOutputSchema: obj({ go: bool(), said: str(), by: opt(str()), told: opt(Told) }),
+			structuredOutputSchema: obj({ go: bool(), said: str(), by: opt(str()) }),
 			subject: subjectOf,
 			execute: async (args, api, context) => wait(host, args, api, context),
 		}),
@@ -257,13 +247,13 @@ async function run(host: ScriptHost, args: RunArgs, api: ToolExecutionApi, conte
 
 		await followUp(plan, edited, api, context);
 		const now = found(edited.steps, id);
-		const over = now.status !== "doing";
 
-		return answered({
-			...said,
-			...(error === undefined ? {} : { error }),
-			...(opened || over ? { told: tellStep(plan, now, now.status, true, isFinished(edited.steps)) } : {}),
-		});
+		return {
+			...answered({ ...said, ...(error === undefined ? {} : { error }) }),
+			...(now.status === "doing"
+				? {}
+				: { details: { told: tellStep(plan, now, now.status, true, isFinished(edited.steps)) } }),
+		};
 	} catch (error) {
 		const clean = pastTheEnd(context);
 
@@ -579,10 +569,12 @@ async function conclude(
 		? tellStep(plan, step, step.status, true, isFinished(edited.steps))
 		: { kind: "sentBack", plan, title: step.title, said: cut(text, 400), ...(by === undefined ? {} : { by }) };
 
-	return answered({
-		go,
-		said: go && text === "" ? (step.note ?? "") : text,
-		...(by === undefined ? {} : { by: by.name }),
-		told,
-	});
+	return {
+		...answered({
+			go,
+			said: go && text === "" ? (step.note ?? "") : text,
+			...(by === undefined ? {} : { by: by.name }),
+		}),
+		details: { told },
+	};
 }

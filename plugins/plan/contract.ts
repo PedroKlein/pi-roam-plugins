@@ -3,7 +3,6 @@
 import {
 	arr,
 	bool,
-	described,
 	type IdOf,
 	int,
 	method,
@@ -51,35 +50,21 @@ const Asked = str({ min: 1, max: 200 });
 
 const After = arr(StepId, { max: STEPS_MAX });
 
-export const NewStep = obj({
-	id: described(StepId, "Your short name for the step, in kebab case. Other steps and calls refer to it."),
-	title: described(Title, "What gets done, in a few words."),
-	detail: opt(described(Note, "What someone doing the step needs to know, if the title doesn't say it.")),
-	doneWhen: opt(described(Note, "The check that tells the step is done.")),
-	after: opt(described(After, "Ids of the steps that must be done first.")),
-	yours: opt(described(bool(), "True for a step only a person can do. The people here are asked once it is free.")),
-	who: opt(described(Asked, "The one person who should do it, by name. They alone are asked.")),
-	review: opt(
-		described(
-			bool(),
-			"True where a script waits for a person to look at what came out: they say Go on or Send back. Makes it `yours`.",
-		),
-	),
-});
-
-/** A step as an agent or a person writes it. */
-export type NewStep = Static<typeof NewStep>;
-
-const StepEdit = obj({
-	id: StepId,
-	title: opt(Title),
+const STEP = {
 	detail: opt(Note),
 	doneWhen: opt(Note),
 	after: opt(After),
 	yours: opt(bool()),
 	who: opt(Asked),
 	review: opt(bool()),
-});
+};
+
+export const NewStep = obj({ id: StepId, title: Title, ...STEP });
+
+/** A step as an agent or a person writes it. */
+export type NewStep = Static<typeof NewStep>;
+
+const StepEdit = obj({ id: StepId, title: opt(Title), ...STEP });
 
 export const StepStatus = oneOf("todo", "doing", "stuck", "done", "skipped");
 
