@@ -219,7 +219,9 @@ export function servePets(host: FacetHost<PiRoamPrincipal>): void {
 			const others = self.liveQuery(store.drawn.series, series, { first: LOOKS_MAX });
 
 			return {
-				pet: self.derive([kept, drawn], ([a, b]) => a.rows[0]?.pet ?? b.rows[0]?.pet ?? null),
+				pet: self.derive([kept, drawn], ([a, b]) =>
+					a.rows[0] === undefined ? (b.rows[0]?.pet ?? null) : seenByOthers(a.rows[0].pet),
+				),
 				looks: self.derive([drawn, others], ([own, { rows }]) =>
 					(rows.length === 0 ? own.rows : rows.toReversed()).map((look) => ({ id: look.id, pet: look.pet })),
 				),
@@ -242,6 +244,11 @@ export function servePets(host: FacetHost<PiRoamPrincipal>): void {
 			};
 		},
 	});
+}
+
+/** A pet somebody kept, without what only they know of it. */
+function seenByOthers({ character: _character, nature: _nature, says: _says, tricks: _tricks, ...look }: Pet): Pet {
+	return { ...look, about: "" };
 }
 
 function checked(pet: Pet): void {

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.2]
+
+- Others in a session get only the look and the name of your pet, not its character, its lines and its tricks.
+
 ## [0.9.1]
 
 - Pets stay away during a focus in ADHD, and come back after it.

@@ -147,7 +147,7 @@ describe("pets on the server", () => {
 		);
 	};
 
-	it("belong to one person, who changes them and lets them go", async () => {
+	it("belong to one person, who changes them and lets them go; others see only their look and name", async () => {
 		await keep(ana, "kite");
 		await keep(ana, "pip", FIRST);
 		await keep(ana, "kite", { ...KITE, name: "Dragon" });
@@ -158,7 +158,10 @@ describe("pets on the server", () => {
 		await as(ben, async (ctx) => (await ctx.get(Mine, {})).letGo({ id: "kite" }, ctx));
 		assert.deepEqual(await petsOf(ana), ["kite", "pip"]);
 
-		assert.equal((await lookedAt(ben, "kite"))?.name, "Dragon");
+		const own = { character: "Grumpy.", nature: { sleepy: 9 }, says: { calm: ["Ana's late again."] } };
+		const tricks = [{ name: "loop", steps: [{ ms: 400, turn: 360 }] }];
+		await keep(ana, "kite", { ...KITE, name: "Dragon", ...own, tricks });
+		assert.deepEqual(await lookedAt(ben, "kite"), { ...KITE, name: "Dragon", about: "" });
 
 		await as(ana, async (ctx) => (await ctx.get(Mine, {})).letGo({ id: "kite" }, ctx));
 		assert.deepEqual(await petsOf(ana), ["pip"]);
