@@ -85,42 +85,50 @@ afterEach(async () => {
 	}
 });
 
-it("keeps what the agent added, searched and noted in the conversation", { skip: BROWSER_SKIP }, async () => {
+it("shows what the agent added, and lets a person update, remove and add", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = opened();
 	await browser.wait(shows("Added acme/lib, version v1.2.0, to what acme/shop reads"));
 	await browser.wait(shows("Searched acme/lib for “LIMIT”"));
 	await browser.wait(shows("Saved a note on acme/lib"));
 	await browser.wait(shows(NOTE));
 	await browser.screenshot(join(SHOTS, "repos-session.png"));
+
+	await openReads();
+	await browser.wait(shows(NOTE));
+	await browser.screenshot(join(SHOTS, "repos-page.png"));
+	assert.equal(await browser.evaluate(shows("now uses")), false);
+
+	await machine.dependsOn("1.3.0");
+	await opened().open(targetPath([pi, home], { kind: "workspace", workspace: home }));
+	await openReads();
+	await browser.wait(shows("shop now uses 1.3.0."));
+	await browser.screenshot(join(SHOTS, "repos-warning.png"));
+	await press(`e.textContent === "Read 1.3.0 instead"`);
+	await browser.wait(`!${shows("now uses")}`);
+	await browser.wait(shows("at v1.2.0"));
+	await press(`e.getAttribute("aria-label") === "Remove this note"`);
+	await browser.wait(`!${shows(NOTE)}`);
+	await press(`e.getAttribute("aria-label") === "Stop reading acme/lib"`);
+	await browser.wait(shows("Nothing yet."));
+
+	await browser.size(PHONE);
+	await press(`e.textContent === "Add"`);
+	await browser.wait(`document.querySelectorAll("form input").length === 4`);
+
+	for (const [index, text] of ["github.com/acme/shop", LIB, "9.9.9", "The cart."].entries()) {
+		await field(index, text);
+	}
+
+	await browser.click('form button[type="submit"]');
+	await browser.wait(shows("has no such version"));
+	await field(2, "1.2.0");
+	await browser.click('form button[type="submit"]');
+	await browser.wait(`!document.querySelector("form input") && ${shows("The cart.")}`);
+	await browser.screenshot(join(SHOTS, "repos-phone.png"));
+	assert.equal(await browser.evaluate("document.documentElement.scrollWidth > innerWidth"), false);
+	assert.ok((await browser.evaluate<number>(`document.querySelector("[data-read]").offsetWidth`)) > 300);
 	noErrors();
 });
-
-it(
-	"shows what each repo reads, updates it when the repo moves on, and removes it",
-	{ skip: BROWSER_SKIP },
-	async () => {
-		const { browser } = opened();
-		await openReads();
-		await browser.wait(shows(NOTE));
-		await browser.screenshot(join(SHOTS, "repos-page.png"));
-		assert.equal(await browser.evaluate(shows("now uses")), false);
-
-		await machine.dependsOn("1.3.0");
-		await opened().open(targetPath([pi, home], { kind: "workspace", workspace: home }));
-		await openReads();
-		await browser.wait(shows("shop now uses 1.3.0."));
-		await browser.screenshot(join(SHOTS, "repos-warning.png"));
-		await press(`e.textContent === "Read 1.3.0 instead"`);
-		await browser.wait(`!${shows("now uses")}`);
-		await browser.wait(shows("at v1.2.0"));
-
-		await press(`e.getAttribute("aria-label") === "Remove this note"`);
-		await browser.wait(`!${shows(NOTE)}`);
-		await press(`e.getAttribute("aria-label") === "Stop reading acme/lib"`);
-		await browser.wait(shows("Nothing yet."));
-		noErrors();
-	},
-);
 
 it(
 	"moves a repo's list into the repo and back, and shows what an agent then changes",
@@ -153,30 +161,6 @@ it(
 		noErrors();
 	},
 );
-
-it("adds a repo by hand, and fits a phone", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = opened();
-	await openReads();
-	await press(`e.getAttribute("aria-label")?.startsWith("Stop reading") === true`);
-	await browser.wait(shows("Nothing yet."));
-	await browser.size(PHONE);
-	await press(`e.textContent === "Add"`);
-	await browser.wait(`document.querySelectorAll("form input").length === 4`);
-
-	for (const [index, text] of ["github.com/acme/shop", LIB, "9.9.9", "The cart."].entries()) {
-		await field(index, text);
-	}
-
-	await browser.click('form button[type="submit"]');
-	await browser.wait(shows("has no such version"));
-	await field(2, "1.2.0");
-	await browser.click('form button[type="submit"]');
-	await browser.wait(`!document.querySelector("form input") && ${shows("The cart.")}`);
-	await browser.screenshot(join(SHOTS, "repos-phone.png"));
-	assert.equal(await browser.evaluate("document.documentElement.scrollWidth > innerWidth"), false);
-	assert.ok((await browser.evaluate<number>(`document.querySelector("[data-read]").offsetWidth`)) > 300);
-	noErrors();
-});
 
 function opened(): OpenedPage {
 	assert.ok(page);
