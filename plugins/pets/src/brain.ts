@@ -287,22 +287,13 @@ function completed(value: unknown, error?: string) {
 }
 
 /** What the model said, as far as it holds; `problems` says what doesn't. */
-function read(
-	wanted: Wanted,
-	text: string,
-): { readonly value: Answer | Thought[] | Banter[]; readonly problems: readonly string[] } {
+function read(wanted: Wanted, text: string): { readonly value: unknown; readonly problems: readonly string[] } {
 	const said = jsonIn(text);
 
-	if (wanted.kind === "muse") {
-		const wrong = checkValue(Thoughts, said);
+	if (wanted.kind !== "hear") {
+		const wrong = checkValue(wanted.kind === "muse" ? Thoughts : Banters, said);
 
-		return wrong === undefined ? { value: said as Thought[], problems: [] } : { value: [], problems: [wrong] };
-	}
-
-	if (wanted.kind === "banter") {
-		const wrong = checkValue(Banters, said);
-
-		return wrong === undefined ? { value: said as Banter[], problems: [] } : { value: [], problems: [wrong] };
+		return wrong === undefined ? { value: said, problems: [] } : { value: [], problems: [wrong] };
 	}
 
 	const { learned, ...rest } = isRecord(said) ? said : {};

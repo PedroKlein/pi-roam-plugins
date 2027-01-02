@@ -51,8 +51,8 @@ export function routeTo(
 }
 
 function passBetween(from: Ground, to: Ground, rail: Ground | undefined, width: number): Pass | undefined {
-	const [first, last] = [from.left, Math.max(from.left, from.right - width)];
-	const [toFirst, toLast] = [to.left, Math.max(to.left, to.right - width)];
+	const [first, last] = [from.left, from.right - width];
+	const [toFirst, toLast] = [to.left, to.right - width];
 	const x = clamp((toFirst + toLast) / 2, first, last);
 	const toX = clamp(x, toFirst, toLast);
 	const up = to.bottom - from.bottom;
@@ -71,6 +71,7 @@ function passBetween(from: Ground, to: Ground, rail: Ground | undefined, width: 
 		: undefined;
 }
 
-function clamp(value: number, least: number, most: number): number {
-	return Math.min(Math.max(value, least), most);
+/** `value` within `least` and `most`; `least` where there is no room between them. */
+export function clamp(value: number, least: number, most: number): number {
+	return Math.min(Math.max(value, least), Math.max(least, most));
 }

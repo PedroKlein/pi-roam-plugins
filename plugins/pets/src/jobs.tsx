@@ -47,17 +47,10 @@ export type Shown =
 
 interface Card {
 	readonly kind: "card";
-	/** None until the person chose. */
-	readonly to: Target | undefined;
-	readonly among: readonly Target[];
+	/** The session that gets the message, or the place where a new one starts; none until the person chose. */
+	readonly to: Spot | undefined;
+	readonly among: readonly Spot[];
 	readonly message: string;
-}
-
-/** A session that gets the message, or the place where a new one starts. */
-interface Target {
-	readonly workspace: WorkspaceId;
-	readonly name: string;
-	readonly session: Spot["row"];
 }
 
 /** The card for a message that the person asked for with `text`; `here` is the workspace on screen. */
@@ -85,12 +78,7 @@ export function cardFor(job: Job, text: string, spots: readonly Spot[], here: Wo
 	const known = more === undefined ? only : undefined;
 	const to = known ?? (what === "send" ? undefined : (beside ?? PI));
 
-	return {
-		kind: "card",
-		to: to === undefined ? undefined : targetOf(to),
-		among: [...all].map(targetOf),
-		message,
-	};
+	return { kind: "card", to, among: [...all], message };
 }
 
 export function JobNote(props: {
@@ -297,7 +285,7 @@ function SendCard(props: {
 }): ReactNode {
 	const { card, onShow, onSend } = props;
 	const { to, among, message } = card;
-	const session = to?.session;
+	const session = to?.row;
 	const isNew = to !== undefined && session === undefined;
 	const t = useWords();
 	const host = useHost();
@@ -392,9 +380,9 @@ function SendCard(props: {
 					value={to?.workspace ?? ""}
 				>
 					{to === undefined ? <option value="">{t("choose")}</option> : null}
-					{among.map(({ workspace, name, session: old }) => (
+					{among.map(({ workspace, name, row }) => (
 						<option key={workspace} value={workspace}>
-							{old === undefined ? t("newSessionIn", name) : name}
+							{row === undefined ? t("newSessionIn", name) : name}
 						</option>
 					))}
 				</select>
@@ -439,12 +427,6 @@ function SendCard(props: {
 
 		return session !== undefined && isWorking(session) ? t("readsItSoon") : "";
 	}
-}
-
-function targetOf(spot: Spot): Target {
-	const { workspace, name, row } = spot;
-
-	return { workspace, name, session: row };
 }
 
 function isUnread({ row }: Spot): boolean {

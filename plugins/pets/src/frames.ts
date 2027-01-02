@@ -145,14 +145,14 @@ interface Drawing {
 }
 
 function drawPart({ canvas, pet, part, side, mood, tick, colours, bodyX, bodyY }: Drawing): void {
-	const other = part.when?.[mood];
-	const look = { ...part, ...(other !== undefined && isDrawn(other) ? { ...NO_LOOK, ...other } : other) };
+	const other = part.when?.[mood] ?? {};
+	const look = { ...part, ...(isDrawn(other) ? NO_LOOK : {}), ...other };
 
 	if (look.hidden === true) {
 		return;
 	}
 
-	const isClosed = part.moves === "blink" && !isDrawnIn(other) && (mood === "sleep" || (mood !== "ask" && tick === 4));
+	const isClosed = part.moves === "blink" && !isDrawn(other) && (mood === "sleep" || (mood !== "ask" && tick === 4));
 	const pixels = isClosed ? closed(pixelsOf(look, tick)) : pixelsOf(look, tick);
 	const widest = Math.max(0, ...pixels.map((row) => row.length));
 	const [width = 1] = pet.size;
@@ -183,17 +183,11 @@ function drawPart({ canvas, pet, part, side, mood, tick, colours, bodyX, bodyY }
 
 const NO_LOOK = { rows: undefined, frames: undefined, oval: undefined, box: undefined } as const;
 
-type AnyLook = { readonly [Key in keyof Look]?: Look[Key] | undefined };
-
-function isDrawn({ rows, frames, oval, box }: AnyLook): boolean {
+function isDrawn({ rows, frames, oval, box }: Look): boolean {
 	return rows !== undefined || frames !== undefined || oval !== undefined || box !== undefined;
 }
 
-function isDrawnIn(look: Look | undefined): boolean {
-	return look !== undefined && isDrawn(look);
-}
-
-function pixelsOf({ rows, frames, oval, box, colour = "." }: AnyLook, tick: number): readonly (readonly string[])[] {
+function pixelsOf({ rows, frames, oval, box, colour = "." }: Look, tick: number): readonly (readonly string[])[] {
 	const shown = frames === undefined ? rows : frames[tick % frames.length];
 
 	if (shown !== undefined) {

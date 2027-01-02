@@ -263,7 +263,6 @@ export function PetSettings(props: {
 
 /** What holds for all pets, unless something else is chosen for this one. */
 function Behaving(props: { readonly setup: Setup; readonly onChange: (change: Partial<Setup>) => void }): ReactNode {
-	const { setup, onChange } = props;
 	const t = useWords();
 	const [questions] = usePreference(Questions);
 	const [finished] = usePreference(Finished);
@@ -274,90 +273,50 @@ function Behaving(props: { readonly setup: Setup; readonly onChange: (change: Pa
 
 	return (
 		<>
+			<OwnRow {...props} name="questions" options={WAYS} usual={questions} />
+			<OwnRow {...props} name="finished" options={WAYS} usual={finished} />
+			<OwnRow {...props} name="failed" options={WAYS} usual={failed} />
+			<OwnRow {...props} name="free" options={FREE_TIMES} usual={free} />
 			<OwnRow
-				label={t("questions")}
-				onPick={(way) => {
-					onChange({ questions: way });
-				}}
-				options={WAYS}
-				own={setup.questions}
-				usual={questions}
-			/>
-			<OwnRow
-				label={t("finished")}
-				onPick={(way) => {
-					onChange({ finished: way });
-				}}
-				options={WAYS}
-				own={setup.finished}
-				usual={finished}
-			/>
-			<OwnRow
-				label={t("failed")}
-				onPick={(way) => {
-					onChange({ failed: way });
-				}}
-				options={WAYS}
-				own={setup.failed}
-				usual={failed}
-			/>
-			<OwnRow
-				label={t("free")}
-				onPick={(way) => {
-					onChange({ free: way });
-				}}
-				options={FREE_TIMES}
-				own={setup.free}
-				usual={free}
-			/>
-			<OwnRow
+				{...props}
 				hint={t("talksHint")}
-				label={t("talks")}
-				onPick={(talks) => {
-					onChange({ talks });
-				}}
+				name="talks"
 				options={TALKS}
-				own={setup.talks}
 				usual={thinks ? "sometimes" : undefined}
 			/>
-			<OwnRow
-				label={t("size")}
-				onPick={(way) => {
-					onChange({ size: way });
-				}}
-				options={SIZES}
-				own={setup.size}
-				usual={size}
-			/>
+			<OwnRow {...props} name="size" options={SIZES} usual={size} />
 		</>
 	);
 }
 
-function OwnRow<T extends string>(props: {
-	readonly label: string;
+type Choice = "questions" | "finished" | "failed" | "free" | "talks" | "size";
+
+function OwnRow<K extends Choice>(props: {
+	readonly name: K;
 	readonly hint?: string;
-	readonly options: Options<T>;
-	readonly own: T | undefined;
+	readonly options: Options<NonNullable<Setup[K]>>;
 	/** What all pets do; only their own lines without, for how much they talk. */
-	readonly usual: T | undefined;
-	readonly onPick: (own: T | undefined) => void;
+	readonly usual: Setup[K];
+	readonly setup: Setup;
+	readonly onChange: (change: Partial<Setup>) => void;
 }): ReactNode {
-	const { label, hint, options, own, usual, onPick } = props;
+	const { name, hint, options, usual, setup, onChange } = props;
+	const title: Choice = name;
 	const t = useWords();
 	const all = t(options.find(({ value }) => value === usual)?.label ?? "wayOwnLines");
 
 	return (
 		<PickRow
 			description={hint}
-			label={label}
+			label={t(title)}
 			onPick={(picked) => {
-				onPick(options.find(({ value }) => value === picked)?.value);
+				onChange({ [name]: options.find(({ value }) => value === picked)?.value });
 			}}
 			options={[
 				{ value: UNSET, label: t("asAll", all) },
 				...options.map((option) => ({ value: option.value, label: t(option.label) })),
 			]}
-			value={own ?? UNSET}
+			value={setup[name] ?? UNSET}
 		/>
 	);
 }

@@ -2,7 +2,7 @@
 // always goes on from where it really is, also when it is called away halfway.
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Mood, Pet } from "./pet.ts";
-import { routeTo } from "./route.ts";
+import { clamp, routeTo } from "./route.ts";
 import { cycleOf } from "./sprite.tsx";
 import { isLedge } from "./world.ts";
 
@@ -288,24 +288,21 @@ export function useWalk(
 		[],
 	);
 
-	const set = (now: Partial<Going>) => {
-		going.current = {
-			...going.current,
-			legs: [],
-			isClimbing: false,
-			isThere: true,
-			since: performance.now(),
-			...now,
-		};
-
-		go();
-	};
-
 	return {
 		shown,
 		body,
-		carry: (to) => {
-			set({ spot: to, mood: "walk", isCarried: true, isThere: false });
+		carry: (spot) => {
+			going.current = {
+				...going.current,
+				spot,
+				legs: [],
+				mood: "walk",
+				isClimbing: false,
+				isCarried: true,
+				isThere: false,
+			};
+
+			go();
 		},
 		drop: (onto, to) => {
 			const { spot, left: isLeft } = going.current;
@@ -574,10 +571,6 @@ function isSameFloor(one: string, other: string): boolean {
 
 function fallMs(deep: number): number {
 	return Math.max(150, Math.sqrt((2 * deep) / FALL));
-}
-
-function clamp(value: number, least: number, most: number): number {
-	return Math.min(Math.max(value, least), Math.max(least, most));
 }
 
 /** Where a pet is once what it stands on has moved under it; still there if that went too far. */

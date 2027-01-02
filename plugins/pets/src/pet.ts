@@ -181,7 +181,7 @@ export function problemsOf(value: unknown): readonly string[] {
 	const wrong = isRecord(value) && "sheet" in value ? checkValue(Sheet, value) : checkValue(Drawn, value);
 
 	if (wrong !== undefined) {
-		return [typeof wrong === "string" ? wrong : JSON.stringify(wrong)];
+		return [wrong];
 	}
 
 	const pet = value as Pet;
@@ -195,11 +195,7 @@ export function problemsOf(value: unknown): readonly string[] {
 export function trickProblemsOf(pet: Pick<Drawn, "colours">, value: unknown): readonly string[] {
 	const wrong = checkValue(Trick, value);
 
-	if (wrong !== undefined) {
-		return [typeof wrong === "string" ? wrong : JSON.stringify(wrong)];
-	}
-
-	return trickProblems(pet, value as Trick);
+	return wrong === undefined ? trickProblems(pet, value as Trick) : [wrong];
 }
 
 function trickProblems(

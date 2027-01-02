@@ -210,14 +210,11 @@ export function useRoutine(pet: Pet, doing: Doing, life: Life): Routine {
 			life.visit();
 		}
 
-		if (urge === "play") {
-			const game = trickOf(pet, anyOf([...GAMES, ...(pet.tricks ?? []).map(({ name }) => name)]) ?? "jump");
-			const { says, ...quietly } = game ?? { name: "", steps: [] };
-			perform(says === undefined || life.isSilent ? quietly : { ...quietly, says });
-		}
-
-		if (urge === "sit" || urge === "look") {
-			perform(trickOf(pet, urge === "sit" ? "sit" : "look around") ?? { name: "", steps: [] });
+		if (urge === "play" || urge === "sit" || urge === "look") {
+			const games = [...GAMES, ...(pet.tricks ?? []).map(({ name }) => name)];
+			const name = { play: anyOf(games) ?? "jump", sit: "sit", look: "look around" }[urge];
+			const trick = trickOf(pet, name) ?? { name, steps: [] };
+			perform(life.isSilent ? { ...trick, says: undefined } : trick);
 		}
 
 		setIdle(({ at }) => ({ mood: said?.mood ?? mood, at: goes ? Math.random() : at, line: said?.say }));

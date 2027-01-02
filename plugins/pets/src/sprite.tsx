@@ -1,8 +1,8 @@
 // A moving picture of a pet in a mood, cheap enough to live on every page: one strip of frames that
 // slides past a hole. The browser moves it without work for the page, which a moving background would cost at 60 a second.
-import { type CSSProperties, type ReactNode, useMemo } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { type Frame, frameCount, frameSize, framesOf } from "./frames.ts";
-import type { Mood, Pet } from "./pet.ts";
+import type { Drawn, Mood, Pet } from "./pet.ts";
 import styles from "./sprite.module.css";
 
 const FRAME_MS: Record<Mood, number> = {
@@ -46,7 +46,11 @@ export function spriteSize(pet: Pet, scale: number): readonly [number, number] {
 
 /** How long `pet` takes to do `mood` once. */
 export function cycleOf(pet: Pet, mood: Mood): number {
-	return FRAME_MS[mood] * ("sheet" in pet ? Math.max(1, pet.frames[SHEET_ROW[mood]] ?? 1) : frameCount(mood));
+	return FRAME_MS[mood] * framesIn(pet, mood);
+}
+
+function framesIn(pet: Pet, mood: Mood): number {
+	return "sheet" in pet ? Math.max(1, pet.frames[SHEET_ROW[mood]] ?? 1) : frameCount(mood);
 }
 
 export function Sprite(props: {
@@ -60,18 +64,10 @@ export function Sprite(props: {
 }): ReactNode {
 	const { pet, mood, scale, left = false, label } = props;
 	const [width, height] = spriteSize(pet, scale);
+	const frames = framesIn(pet, mood);
 
-	const [image, frames, row, rows, columns] = useMemo(() => {
-		if ("sheet" in pet) {
-			const at = SHEET_ROW[mood];
-
-			return [pet.sheet, Math.max(1, pet.frames[at] ?? 1), at, SHEET_ROWS, SHEET_COLUMNS];
-		}
-
-		const { url, count } = stripOf(pet, mood);
-
-		return [url, count, 0, 1, count];
-	}, [pet, mood]);
+	const [image, row, rows, columns] =
+		"sheet" in pet ? [pet.sheet, SHEET_ROW[mood], SHEET_ROWS, SHEET_COLUMNS] : [stripOf(pet, mood), 0, 1, frames];
 
 	const style: CSSProperties & Record<`--${string}`, string> = {
 		inlineSize: width * columns,
@@ -80,7 +76,7 @@ export function Sprite(props: {
 		backgroundSize: `${String(width * columns)}px ${String(height * rows)}px`,
 		backgroundPositionY: -row * height,
 		"--end": `${String(-width * frames)}px`,
-		animationDuration: `${String(FRAME_MS[mood] * frames)}ms`,
+		animationDuration: `${String(cycleOf(pet, mood))}ms`,
 		animationTimingFunction: `steps(${String(frames)})`,
 		...(left ? { scale: "-1 1" } : {}),
 		...("sheet" in pet && pet.smooth ? { imageRendering: "auto" } : {}),
@@ -96,13 +92,12 @@ export function Sprite(props: {
 	);
 }
 
-function stripOf(pet: Exclude<Pet, { sheet: string }>, mood: Mood): { readonly url: string; readonly count: number } {
-	const frames = framesOf(pet, mood);
+function stripOf(pet: Drawn, mood: Mood): string {
 	const known = strips.get(pet) ?? {};
-	const url = known[mood] ?? painted(frames);
+	const url = known[mood] ?? painted(framesOf(pet, mood));
 	strips.set(pet, { ...known, [mood]: url });
 
-	return { url, count: frames.length };
+	return url;
 }
 
 function painted(frames: readonly Frame[]): string {

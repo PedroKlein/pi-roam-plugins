@@ -161,8 +161,12 @@ export function Resident(props: ResidentProps): ReactNode {
 	const seat = isFree ? world.seat : undefined;
 	const floor = isOver ? grounds.box : (grounds.rail ?? grounds.box);
 	const ground = seat?.ground ?? floor;
-	const room = Math.max(0, floor.right - floor.left - width);
-	const range = isOver ? Math.max(0, room - CLEAR) : room;
+
+	/** How far to the right it can stand on one of its own floors. */
+	const reachOn = ({ name, left: from, right }: Ground) =>
+		Math.max(1, right - from - width - (name === "rail" ? 0 : CLEAR));
+
+	const range = reachOn(floor);
 
 	const [acts, setActs] = useState<readonly Doing[]>([]);
 	const [learned, setLearned] = useState<Trick>();
@@ -248,7 +252,7 @@ export function Resident(props: ResidentProps): ReactNode {
 	);
 
 	const { now, settle, perform, cheer } = routine;
-	const home = isOver ? room - CLEAR - slot * (width + GAP) : Math.min(room, slot * (width - GAP));
+	const home = isOver ? range - slot * (width + GAP) : Math.min(range, slot * (width - GAP));
 	const onFloor = Math.round(floor.left + (now.at === undefined ? Math.max(0, home) : now.at * range));
 	const x = seat === undefined ? onFloor : ground.left + seat.offset;
 	const glance = useGlance(x + width / 2, ground.bottom + height / 2);
@@ -289,13 +293,7 @@ export function Resident(props: ResidentProps): ReactNode {
 				leave();
 			}
 		} else {
-			const at = freeSpot(
-				floor,
-				range,
-				(x - floor.left) / Math.max(1, range),
-				{ width, height },
-				(spot) => !isIn(spot),
-			);
+			const at = freeSpot(floor, range, (x - floor.left) / range, { width, height }, (spot) => !isIn(spot));
 
 			if (at !== undefined) {
 				settle(at);
@@ -337,6 +335,20 @@ export function Resident(props: ResidentProps): ReactNode {
 		onPost({ over: !isLeft, at });
 	};
 
+	/** Stands at `spot` on one of its own floors, or as near as it can, and from now on when it `stays`; answers where. */
+	const standOn = (onto: Ground, spot: number, stays: boolean): number => {
+		world.leave();
+		const reach = reachOn(onto);
+		const at = Math.min(1, Math.max(0, (spot - onto.left) / reach));
+		settle(at);
+
+		if (stays) {
+			onPost({ over: onto !== grounds.rail, at });
+		}
+
+		return Math.round(onto.left + at * reach);
+	};
+
 	/** Goes to a side of another pet; whether it can. */
 	const goToPet = (name: string, isOwn: boolean): boolean => {
 		const other = others.some((one) => isSame(one.name, name)) ? petOnPage(name) : undefined;
@@ -361,18 +373,8 @@ export function Resident(props: ResidentProps): ReactNode {
 			return world.join(on, at);
 		}
 
-		world.leave();
-		const { rail, box } = grounds;
-		const isHome = on === rail?.name;
-		const onto = isHome ? rail : box;
-		const reach = Math.max(1, onto.right - onto.left - width - (isHome ? 0 : CLEAR));
-		const spot = (at + width <= onto.left + reach ? at + width : at - width) - onto.left;
-		const beside = Math.min(1, Math.max(0, spot / reach));
-		settle(beside);
-
-		if (!isOwn) {
-			onPost({ over: !isHome, at: beside });
-		}
+		const onto = on === grounds.rail?.name ? grounds.rail : grounds.box;
+		standOn(onto, at + width <= onto.left + reachOn(onto) ? at + width : at - width, !isOwn);
 
 		return true;
 	};
@@ -410,7 +412,7 @@ export function Resident(props: ResidentProps): ReactNode {
 			onForget(forget);
 		}
 
-		const known = [learned].find((one) => one?.name === trick) ?? trickOf(pet, trick ?? "");
+		const known = learned?.name === trick ? learned : trickOf(pet, trick ?? "");
 
 		// What goes on for a time begins once it is where it should be.
 		const once = seconds === undefined && known?.name !== RUN ? known : undefined;
@@ -537,11 +539,16 @@ export function Resident(props: ResidentProps): ReactNode {
 		say(anyOf(pet.says?.petted));
 	};
 
-	const greet = useEffectEvent(() => {
+	/** Takes a poke, the `count`th in a row. */
+	const flinch = (count: number) => {
 		if (isFree && !isActing) {
-			perform(pokeOf(pet, 1));
+			perform(pokeOf(pet, count));
 			say(anyOf(pet.says?.poked) ?? t("poked"));
 		}
+	};
+
+	const greet = useEffectEvent(() => {
+		flinch(1);
 	});
 
 	useEffect(() => {
@@ -698,11 +705,7 @@ export function Resident(props: ResidentProps): ReactNode {
 		// A message that wasn't sent is never lost.
 		setJob((before) => (before?.kind === "card" ? before : undefined));
 		onOpen(true);
-
-		if (isFree && !isActing) {
-			perform(pokeOf(pet, count));
-			say(anyOf(pet.says?.poked) ?? t("poked"));
-		}
+		flinch(count);
 	};
 
 	const hands = useHands({
@@ -731,15 +734,9 @@ export function Resident(props: ResidentProps): ReactNode {
 				return;
 			}
 
-			world.leave();
 			const { rail, box } = grounds;
-			const isHome = rail !== undefined && handX < rail.right;
-			const onto: Ground = isHome ? rail : box;
-			const reach = Math.max(1, onto.right - onto.left - width - (isHome ? 0 : CLEAR));
-			const at = Math.min(1, Math.max(0, (handX - width / 2 - onto.left) / reach));
-			settle(at);
-			onPost({ over: !isHome, at });
-			drop(onto, Math.round(onto.left + at * reach));
+			const onto = rail !== undefined && handX < rail.right ? rail : box;
+			drop(onto, standOn(onto, handX - width / 2, true));
 		},
 	});
 
@@ -1007,23 +1004,17 @@ function useForAWhile<T>(ms: number) {
 /** Whether a pointer that comes near is on its left; `undefined` while none is near. */
 function useGlance(x: number, up: number): boolean | undefined {
 	const [isLeft, setLeft] = useState<boolean>();
-	const at = useRef({ x, up });
+
+	const look = useEffectEvent(({ clientX, clientY }: PointerEvent) => {
+		const isNear = Math.hypot(clientX - x, window.innerHeight - clientY - up) <= NEAR;
+
+		// A pointer right over it is a hand: it holds still for that.
+		if (!isNear || Math.abs(clientX - x) > 40) {
+			setLeft(isNear ? clientX < x : undefined);
+		}
+	});
 
 	useEffect(() => {
-		at.current = { x, up };
-	}, [x, up]);
-
-	useEffect(() => {
-		const look = ({ clientX, clientY }: PointerEvent) => {
-			const { x: own, up: high } = at.current;
-			const far = Math.hypot(clientX - own, window.innerHeight - clientY - high);
-
-			// A pointer right over it is a hand: it holds still for that.
-			if (Math.abs(clientX - own) > 40 || far > NEAR) {
-				setLeft(far > NEAR ? undefined : clientX < own);
-			}
-		};
-
 		document.addEventListener("pointermove", look, { passive: true });
 
 		return () => {
