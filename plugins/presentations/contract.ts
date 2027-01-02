@@ -60,16 +60,11 @@ const Edit = obj({ old: str({ min: 1, max: HTML_MAX }), new: str({ max: HTML_MAX
 
 /** A slide as an agent writes it: a new one whole, one that exists only in what changes. */
 export const SlideDraft = {
-	slide: described(SlideId, "Your short name for the slide, in kebab case. An existing one is changed."),
-	title: opt(described(Title, "What the slide says, in a few words. Needed for a new one.")),
+	slide: described(SlideId, "Your short name for it, in kebab case. An existing one is changed."),
+	title: opt(described(Title, "What it says, in a few words, for a new one.")),
 	notes: opt(described(Notes, "What the speaker says on it, in a few plain sentences. People watching never see it.")),
-	html: opt(described(Html, "The whole slide: styles of its own in a `style` element, then its content.")),
-	edits: opt(
-		described(
-			arr(Edit, { min: 1, max: 50 }),
-			"Instead of `html`, for a small change: each `old` stands exactly once.",
-		),
-	),
+	html: opt(described(Html, "The whole slide: a `style` element, then its content.")),
+	edits: opt(described(arr(Edit, { min: 1, max: 50 }), "Each `old` stands in the HTML exactly once.")),
 	before: opt(described(SlideId, "Put it before this slide. Omit to keep its place, or go last.")),
 };
 

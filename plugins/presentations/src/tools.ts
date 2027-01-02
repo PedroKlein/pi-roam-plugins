@@ -23,12 +23,11 @@ import {
 	type CodeModeTool,
 	defineTool,
 	getThingWith,
-	MAKER_NOTE,
 	makeAsAgents,
 	type SessionObjects,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { RowId, THREAD_MAX, Words } from "../artifacts/contract.ts";
-import type { Style } from "../artifacts/looks.ts";
+import { type Style, Tuned } from "../artifacts/looks.ts";
 import {
 	Image,
 	imageOf,
@@ -39,7 +38,6 @@ import {
 	type Studio,
 	studioFrom,
 	styleOf,
-	Wrong,
 	wantedLook,
 } from "../artifacts/studio.ts";
 import { commentsText, newestOf, type RunOf, talkAbout } from "../artifacts/worker.ts";
@@ -55,7 +53,7 @@ const Which = opt(DeckId);
 const SIZE = { width: SLIDE.w, height: SLIDE.h };
 /** Smaller than this, nobody reads it from the back of a room. */
 const SMALLEST = 16;
-const Long = opt(described(Minutes, "How many minutes the talk takes to give, with what is said."));
+const Long = opt(described(Minutes, "How many minutes the talk takes."));
 
 type ToolApi = Pick<Parameters<CodeModeTool["execute"]>[1], "env" | "conversationId">;
 type Read = Awaited<ReturnType<typeof openToRead>>;
@@ -143,15 +141,14 @@ export function deckTools(
 		defineTool({
 			name: "make",
 			description:
-				"Makes an empty deck, before its first `slide`. It opens for the person with its first slide, and leaves a " +
-				"card in the conversation. Only for a new talk: go on with the one there is otherwise. Without `style` it " +
-				`follows the session's design system, or \`site\` if there is none. ${MAKER_NOTE}`,
+				"Makes an empty deck, for a new talk only: go on with the one there is otherwise. Without `style` it follows " +
+				"the session's design system, or else `site`.",
 			parameters: obj({
 				title: described(Title, 'The talk\'s title, such as "Full huts, empty beds".'),
 				minutes: Long,
 				...STYLE_ARGS,
 			}),
-			structuredOutputSchema: obj({ deck: DeckId, name: str(), did: str(), told: Told }),
+			structuredOutputSchema: obj({ told: Told }),
 			subject: subjectOf,
 			execute: async ({ title, minutes, style, values }, { conversationId }, context) =>
 				answered(
@@ -174,22 +171,17 @@ export function deckTools(
 							await ref.hear({ run }, ctx);
 						}
 
-						return {
-							deck,
-							name: title,
-							did: "made",
-							told: { deck, ...(await ref.leaveCard({}, ctx)) },
-						};
+						return { told: { deck, ...(await ref.leaveCard({}, ctx)) } };
 					}, context),
 				),
 		}),
 		defineTool({
 			name: "slide",
 			description:
-				"Makes a slide people see at once, and answers what is wrong with it: print that. Give `html` for a new one, " +
-				"`edits` for a small change, and only what changes otherwise.",
+				"Makes a slide people see at once, and answers what is `wrong` with it. `html` for a new one, `edits` for a " +
+				"small change; leave out what stays.",
 			parameters: obj({ ...SlideDraft, deck: Which }),
-			structuredOutputSchema: obj({ deck: DeckId, did: str(), wrong: Wrong }),
+			structuredOutputSchema: obj({ wrong: arr(str()) }),
 			execute: async ({ deck, ...drawing }, api, context) => {
 				if (drawing.html !== undefined && !read.has(String(api.conversationId))) {
 					throw invalid(
@@ -206,8 +198,6 @@ export function deckTools(
 				);
 
 				return answered({
-					deck: id,
-					did: `${slide.version === 1 ? "made" : "changed"} ${slide.title}`,
 					wrong:
 						drawing.html === undefined && drawing.edits === undefined
 							? []
@@ -218,9 +208,8 @@ export function deckTools(
 		defineTool({
 			name: "style",
 			description:
-				"Changes the look of all slides at once: another `style`, or other `values`. `values` replaces the ones tried " +
-				"before. To keep values for the whole project, write them to its design system.",
-			parameters: obj({ ...STYLE_ARGS, deck: Which }),
+				"Changes the look of all slides, with `style` and `values` as for `make`. New `values` replace all earlier ones.",
+			parameters: obj({ style: opt(str({ min: 1, max: 80 })), values: opt(Tuned), deck: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ deck, style, values }, _api, context) =>
 				answered(
@@ -244,8 +233,8 @@ export function deckTools(
 		defineTool({
 			name: "look",
 			description:
-				"How to make good slides, and what with: classes, tokens, parts, rules. The first call answers all of it, and " +
-				"the first `slide` waits for that. `slide` adds the finished slides nearest to yours, to begin from.",
+				"How to make good slides, and with what: classes, tokens, parts, rules. The first call answers all of it, and " +
+				"the first `slide` waits for that.",
 			parameters: obj({
 				slide: opt(
 					described(
@@ -284,14 +273,14 @@ export function deckTools(
 		defineTool({
 			name: "see",
 			description:
-				"A picture of a slide as people see it, and what is wrong with it. Always see a slide before you say it is " +
-				"done, and fix what looks weak. Show it to yourself with `image(result.image)`; never print its `data`.",
+				"A picture of a slide, and what is wrong with it. Show it to yourself with `image(result.image)`; never print " +
+				"its `data`.",
 			parameters: obj({
 				slide: SlideId,
-				other: opt(described(bool(), "The look's other version: dark where it is light.")),
+				other: opt(described(bool(), "The look's other version, dark or light.")),
 				deck: Which,
 			}),
-			structuredOutputSchema: obj({ image: Image, wrong: Wrong }),
+			structuredOutputSchema: obj({ image: Image, wrong: arr(str()) }),
 			execute: async ({ deck, slide, other }, api, context) => {
 				const { html, faults } = await drawn(deck, slide, other === true, context);
 				const picture = await seen(html, api, context);
@@ -304,10 +293,9 @@ export function deckTools(
 		}),
 		defineTool({
 			name: "show",
-			description:
-				"Ends a round: leaves a card of what you made since people last wrote. Call it once, when all is right.",
+			description: "Leaves a card of what you made since people last wrote. Call it once, when all is right.",
 			parameters: obj({ minutes: Long, deck: Which }),
-			structuredOutputSchema: obj({ deck: DeckId, name: str(), did: str(), told: Told }),
+			structuredOutputSchema: obj({ told: Told }),
 			subject: subjectOf,
 			execute: async ({ deck, minutes }, _api, context) =>
 				answered(
@@ -319,9 +307,6 @@ export function deckTools(
 							}
 
 							return {
-								deck: id,
-								name: ref.name.value,
-								did: "shown",
 								told: { deck: id, ...(await ref.leaveCard({}, ctx)) },
 							};
 						},
@@ -332,8 +317,7 @@ export function deckTools(
 		defineTool({
 			name: "start",
 			description:
-				"Says which slides you are about to change, before you write them: people see that on them. Skip it when you " +
-				"write them at once.",
+				"Marks slides you are about to change, so that people see it on them. Skip it when you write them at once.",
 			parameters: obj({ slides: arr(SlideId, { min: 1, max: 50 }), deck: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ deck, slides }, _api, context) =>
@@ -352,8 +336,8 @@ export function deckTools(
 		defineTool({
 			name: "read",
 			description:
-				"What is in a deck: slides with their notes (without their HTML) and comments, with their ids. With " +
-				"`comment`, that one's thread: its first words and the `last` ones, 30 unless you say.",
+				"What is in a deck, with ids: slides, their notes, and comments. With `comment`, its thread: the first words and " +
+				"the `last` ones, 30 unless you say.",
 			parameters: obj({
 				comment: opt(RowId),
 				last: opt(int({ min: 1, max: THREAD_MAX })),
@@ -384,8 +368,7 @@ export function deckTools(
 		}),
 		defineTool({
 			name: "reply",
-			description:
-				"Answers a comment, in a line: what you did, or why not. People look at it then, and close it themselves.",
+			description: "Answers a comment, in a line: what you did, or why not. People close it themselves.",
 			parameters: obj({ comment: RowId, text: Words, deck: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ deck, comment, text }, _api, context) =>
@@ -404,11 +387,10 @@ export function deckTools(
 		defineTool({
 			name: "ask",
 			description:
-				"Puts a question of yours on a slide, where people answer it. For what you can't know and can go on without: " +
-				"a figure, a name, a date.",
+				"Puts a question on a slide, for what you can't know and can go on without: a figure, a name, a date.",
 			parameters: obj({
 				slide: SlideId,
-				part: opt(described(str({ min: 1, max: 120 }), "The part's `data-name`. Omit for the whole slide.")),
+				part: opt(described(str({ min: 1, max: 120 }), "Its `data-name`. Omit for the whole slide.")),
 				text: Words,
 				deck: Which,
 			}),
