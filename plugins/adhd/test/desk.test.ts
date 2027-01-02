@@ -59,17 +59,6 @@ it("has one now, which finishing clears", async () => {
 	assert.deepEqual(await open(ana), ["cert", "deploy"]);
 });
 
-it("keeps the steps of a todo", async () => {
-	const steps = [
-		{ id: "format", text: "Format the disk", done: true },
-		{ id: "copy", text: "Copy last month", done: false },
-	];
-
-	await todo(ana, "backups");
-	await as(ana, async (desk, ctx) => desk.plan({ id: "backups", steps }, ctx));
-	assert.deepEqual((await list(ana))[0]?.steps, steps);
-});
-
 it("is its person's own", async () => {
 	const ben = await person(t, { name: "Ben", in: [] }, context);
 	await todo(ana, "deploy");

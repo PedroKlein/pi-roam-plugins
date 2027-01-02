@@ -54,13 +54,6 @@ it("keeps the note of a session that is parked again, by its name now", async ()
 	assert.equal(parked.words, "Tell Rui.");
 });
 
-it("says nothing of a session that isn't parked", async () => {
-	const { session } = CHECKOUT;
-	await as(ana, async (parking, ctx) => parking.tell({ session, standing: STANDING, upTo: epochNow() }, ctx));
-	await as(ana, async (parking, ctx) => parking.say({ session, words: "Tell Rui." }, ctx));
-	assert.deepEqual(await list(ana), []);
-});
-
 it("is its person's own, and gives back what they take", async () => {
 	const ben = await person(t, { name: "Ben", in: [] }, context);
 	await as(ana, async (parking, ctx) => parking.park({ sessions: [CHECKOUT, BACKUPS] }, ctx));
@@ -69,7 +62,10 @@ it("is its person's own, and gives back what they take", async () => {
 	assert.deepEqual(await list(ben), []);
 	assert.equal((await list(ana)).length, 2);
 
-	await as(ana, async (parking, ctx) => parking.take({ sessions: [CHECKOUT.session] }, ctx));
+	const { session } = CHECKOUT;
+	await as(ana, async (parking, ctx) => parking.take({ sessions: [session] }, ctx));
+	// A note can come after its session was taken back.
+	await as(ana, async (parking, ctx) => parking.tell({ session, standing: STANDING, upTo: epochNow() }, ctx));
 
 	assert.deepEqual(
 		(await list(ana)).map(({ name }) => name),

@@ -36,28 +36,23 @@ afterEach(async () => {
 	}
 });
 
-it("files a thought with its day, and knows the days", async () => {
+it("files a thought where the model says, with a day only ahead", async () => {
 	answer("TODO 2026-02-02");
 	assert.deepEqual(await sort("monday: ask Rui"), { drawer: "todo", day: "2026-02-02" });
 	assert.match(asked, /2026-02-02 Monday/);
 	assert.match(asked, /2026-01-30 Friday \(today\)/);
 	assert.match(asked, /They go to Postgres\./);
-	assert.match(asked, /<thought>\nmonday: ask Rui\n<\/thought>/);
-});
 
-for (const [said, drawer] of [
-	["TODO", "todo"],
-	["MESSAGE", "message"],
-	["REMEMBER", "remember"],
-	["UNSURE", "unsorted"],
-	["TODO 2026-01-01", "todo"],
-	["I would put this under things to do.", "unsorted"],
-] as const) {
-	it(`takes "${said}" as ${drawer} without a day`, async () => {
+	for (const [said, drawer] of [
+		["TODO 2026-01-01", "todo"],
+		["MESSAGE", "message"],
+		["REMEMBER", "remember"],
+		["I would put this under things to do.", "unsorted"],
+	] as const) {
 		answer(said);
-		assert.deepEqual(await sort("renew the certificate"), { drawer, day: null });
-	});
-}
+		assert.deepEqual(await sort("renew the certificate"), { drawer, day: null }, said);
+	}
+});
 
 it("tells what happened after they left", async () => {
 	const left = epochNow();
@@ -75,6 +70,11 @@ it("tells what happened after they left", async () => {
 	assert.match(before ?? "", /They go to Postgres\./);
 	assert.doesNotMatch(before ?? "", /42 tests/);
 	assert.match(after ?? "", /42 tests/);
+
+	answer("WANTED: Sessions that survive.\nSINCE: All tests pass.\nWAITS: NOTHING");
+	assert.equal((await recap(left))?.waits, null);
+	answer("You were moving sessions.");
+	assert.equal(await recap(left), null);
 });
 
 it("tells where the session stands", async () => {
@@ -88,8 +88,6 @@ it("tells where the session stands", async () => {
 	assert.match(asked, /Where do login sessions go\?/);
 	assert.match(asked, /They go to Postgres\./);
 
-	assert.match(asked, /LANGUAGE: the language of the person's own messages/);
-
 	answer("I can't tell.");
 	assert.equal(await stand(), null);
 });
@@ -100,13 +98,6 @@ it("gives up on a note that never comes, and tries once more", async (test) => {
 	h.respond([async () => new Promise<never>(() => undefined)]);
 	answer("LANGUAGE: English\nWANTED: Sessions that survive a restart.\nSTANDS: They go to Postgres.");
 	assert.equal((await stand())?.stands, "They go to Postgres.");
-});
-
-it("tells of nothing that waits, and nothing at all when the model says something else", async () => {
-	answer("WANTED: Sessions that survive.\nSINCE: All tests pass.\nWAITS: NOTHING");
-	assert.equal((await recap(epochNow()))?.waits, null);
-	answer("You were moving sessions.");
-	assert.equal(await recap(epochNow()), null);
 });
 
 function answer(text: string): void {

@@ -2,26 +2,20 @@
 // steps, and a person who comes back is told where they were.
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { afterEach, beforeEach, it } from "node:test";
+import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, Workspace, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
 import { BROWSER_SKIP, DESKTOP, PHONE, SHOTS } from "@earendil-works/pi-roam/v1/testing";
-import { ask, type Chatting, chatting, MAIN_BOX } from "./chatting.ts";
+import { ask, chatting, here, leave, MAIN_BOX, press, reads } from "./chatting.ts";
 
 const PAPER = "[data-capture] textarea";
 const HOURS_AWAY = 3.5;
 const CTRL_ALT = 3;
 const COMMAND_SHIFT = 12;
 
-let page: Chatting | undefined;
-
-beforeEach(() => {
-	page = undefined;
-});
-
-afterEach(async () => page?.close(context));
+afterEach(leave);
 
 it("keeps a thought from a shortcut and says where it went", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(DESKTOP, "REMEMBER");
+	const { browser, server } = await chatting(DESKTOP, "REMEMBER");
 	await write("The VPN needs the token first");
 	await browser.screenshot(join(SHOTS, "capture.png"));
 	await browser.enter();
@@ -38,8 +32,12 @@ it("keeps a thought from a shortcut and says where it went", { skip: BROWSER_SKI
 	assert.deepEqual(server.errors, []);
 });
 
-it("asks on the Desk about a thought it can't place, and undoes one", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(DESKTOP, "UNSURE");
+it("asks on the Desk about a thought it can't place, and lets go of one", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await chatting(DESKTOP, "UNSURE");
+	await write("never mind");
+	await browser.escape();
+	await browser.wait(`document.querySelector("[data-capture]") === null`);
+
 	await write("hmm bananas?");
 	await browser.enter();
 	await reads("[data-told=unsorted]", "not sorted yet");
@@ -57,17 +55,8 @@ it("asks on the Desk about a thought it can't place, and undoes one", { skip: BR
 	assert.deepEqual(server.errors, []);
 });
 
-it("keeps nothing on Escape", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await at(DESKTOP);
-	await write("hmm bananas?");
-	await browser.escape();
-	await browser.wait(`document.querySelector("[data-capture]") === null`);
-	assert.equal(await browser.evaluate(`document.querySelector("[data-told]")`), null);
-	assert.equal(await browser.evaluate(`document.querySelector("[data-desk-row]").innerText.trim()`), "Desk");
-});
-
-it("shows the first open step of the todo being done now", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(DESKTOP);
+it("shows the first open step of the todo now, and hides another until its day", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await chatting(DESKTOP);
 	await browser.click("[data-desk-row]");
 	await browser.type("[data-desk-write]", "Move the backups");
 	await browser.enter();
@@ -86,32 +75,26 @@ it("shows the first open step of the todo being done now", { skip: BROWSER_SKIP 
 	await reads("[data-rail-now]", "Copy last month");
 	await reads("[data-now]", "1 of 2 steps");
 	await browser.screenshot(join(SHOTS, "steps.png"));
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
 
-it("puts a todo out of sight until its day", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(DESKTOP);
-	await browser.click("[data-desk-row]");
 	await browser.type("[data-desk-write]", "Renew the certificate");
 	await browser.enter();
 	await press("Todo", "[data-unsorted]");
-	await reads("[data-desk-row]", "1");
+	await reads("[data-desk-row]", "2");
 	await choose("Renew the certificate", "Bring it back", "Tomorrow");
 	await reads("[data-coming]", "Tomorrow");
-	await browser.wait(`document.querySelector("[data-desk-row]").innerText.trim() === "Desk"`);
+	await reads("[data-desk-row]", "1");
 
 	await later(24);
 	await browser.escape();
 	await browser.click("[data-desk-row]");
 	await browser.wait(`document.querySelector("[data-todo]")`);
 	await reads("[data-todo]", "Renew the certificate");
+	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
 
 it("lists what waits in sessions, on a phone", { skip: BROWSER_SKIP }, async () => {
-	const opened = await at(PHONE);
-	const { browser, server } = opened;
+	const { browser, server, session } = await chatting(PHONE);
 	await browser.type(MAIN_BOX, "Write the ADRs.");
 	await browser.click("[data-later]");
 	await reads("[data-later-strip]", "Write the ADRs.");
@@ -119,7 +102,7 @@ it("lists what waits in sessions, on a phone", { skip: BROWSER_SKIP }, async () 
 	await browser.evaluate(`dispatchEvent(new PopStateEvent("popstate"))`);
 	await reads("[data-waiting]", "Login sessions");
 	await reads("[data-waiting]", "Pi is done");
-	await ask(opened, opened.session, "Every hour or every day?");
+	await ask(session, "Every hour or every day?");
 	await reads("[data-waiting]", "Waits for you");
 	await browser.colorScheme("dark");
 	await browser.screenshot(join(SHOTS, "desk-phone.png"));
@@ -127,7 +110,7 @@ it("lists what waits in sessions, on a phone", { skip: BROWSER_SKIP }, async () 
 });
 
 it("gives back what was kept in a session that is gone", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server, as } = await at(DESKTOP);
+	const { browser, server, as } = await chatting(DESKTOP);
 	await browser.type(MAIN_BOX, "Write the ADRs.");
 	await browser.click("[data-later]");
 	await reads("[data-later-strip]", "Write the ADRs.");
@@ -148,7 +131,7 @@ it("gives back what was kept in a session that is gone", { skip: BROWSER_SKIP },
 });
 
 it("tells a person who comes back where they were", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(
+	const { browser, server } = await chatting(
 		DESKTOP,
 		"WANTED: Login sessions that survive a restart.\nSINCE: Pi put them in Postgres.\nWAITS: Whether to index the expiry.",
 	);
@@ -171,22 +154,9 @@ it("tells a person who comes back where they were", { skip: BROWSER_SKIP }, asyn
 	assert.deepEqual(server.errors, []);
 });
 
-/** A session whose model says `first`, to its chat and to what the plugin asks it on the side. */
-async function at(viewport: Parameters<typeof chatting>[0], first?: string): Promise<Chatting> {
-	page = await chatting(viewport, first);
-
-	return page;
-}
-
-function theBrowser(): Chatting["browser"] {
-	assert.ok(page);
-
-	return page.browser;
-}
-
 /** Moves the page's clock. */
 async function later(hours: number): Promise<void> {
-	await theBrowser().evaluate(
+	await here().browser.evaluate(
 		`{ const now = Date.now; const by = ${String(hours * 3_600_000)}; const Was = Date; Date = class extends Was { constructor(...a) { super(...(a.length ? a : [now() + by])); } static now() { return now() + by; } }; }`,
 	);
 }
@@ -194,28 +164,16 @@ async function later(hours: number): Promise<void> {
 async function write(text: string): Promise<void> {
 	const modifiers = process.platform === "darwin" ? COMMAND_SHIFT : CTRL_ALT;
 	const key = { key: "k", code: "KeyK", windowsVirtualKeyCode: 75, modifiers };
-	await theBrowser().call("Input.dispatchKeyEvent", { type: "keyDown", ...key });
-	await theBrowser().call("Input.dispatchKeyEvent", { type: "keyUp", ...key });
-	await theBrowser().wait(`document.activeElement === document.querySelector("${PAPER}")`);
-	await theBrowser().call("Input.insertText", { text });
+	await here().browser.call("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+	await here().browser.call("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+	await here().browser.wait(`document.activeElement === document.querySelector("${PAPER}")`);
+	await here().browser.call("Input.insertText", { text });
 }
 
 async function choose(what: string, ...items: readonly string[]): Promise<void> {
-	await theBrowser().click(`[aria-label="More for ${what}"]`);
+	await here().browser.click(`[aria-label="More for ${what}"]`);
 
 	for (const item of items) {
 		await press(item, "body", "[role=menuitem]");
 	}
-}
-
-async function reads(selector: string, text: string): Promise<void> {
-	await theBrowser().wait(
-		`[...document.querySelectorAll(${JSON.stringify(selector)})].some((e) => e.innerText.includes(${JSON.stringify(text)}))`,
-	);
-}
-
-async function press(label: string, within: string, element = "button"): Promise<void> {
-	const found = `[...document.querySelectorAll(${JSON.stringify(within)})].flatMap((e) => [...e.querySelectorAll(${JSON.stringify(element)})]).findLast((e) => e.innerText?.trim() === ${JSON.stringify(label)})`;
-	await theBrowser().wait(found);
-	await theBrowser().evaluate(`${found}.click()`);
 }

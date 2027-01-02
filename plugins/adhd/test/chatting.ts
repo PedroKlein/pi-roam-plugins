@@ -1,4 +1,5 @@
-// A session open in a browser, for the plugin's page tests.
+// A session open in a browser, for the plugin's page tests, and what they all do on it.
+import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import {
 	BACKGROUND_CONTEXT as context,
@@ -33,6 +34,21 @@ export interface Chatting extends OpenedPage {
 	readonly session: SessionId;
 	/** Opens a session in the same place. */
 	readonly goTo: (session: SessionId) => Promise<void>;
+}
+
+let page: Chatting | undefined;
+
+/** The page of the test that runs. */
+export function here(): Chatting {
+	assert.ok(page);
+
+	return page;
+}
+
+/** Closes it. */
+export async function leave(): Promise<void> {
+	await page?.close(context);
+	page = undefined;
 }
 
 /** A person at a session whose agent has said `first`, as every conversation there does; `second` and SECOND come next. */
@@ -75,11 +91,29 @@ export async function chatting(viewport: Viewport, first = ANSWER, second = SECO
 		`document.querySelector("[data-transcript-answer]")?.innerText.includes(${JSON.stringify(first.split("\n")[0])})`,
 	);
 
-	return { ...opened, home, session, goTo };
+	page = { ...opened, home, session, goTo };
+
+	return page;
+}
+
+/** Waits until one of `selector` says `text`. */
+export async function reads(selector: string, text: string): Promise<void> {
+	await here().browser.wait(
+		`[...document.querySelectorAll(${JSON.stringify(selector)})].some((e) => e.innerText.replace(/\\n+/g, "\\n").includes(${JSON.stringify(text)}))`,
+	);
+}
+
+/** Presses what says `label` inside one of `within`, the last if there are several. */
+export async function press(label: string, within: string, element = "button"): Promise<void> {
+	const found = `[...document.querySelectorAll(${JSON.stringify(within)})].flatMap((e) => [...e.querySelectorAll(${JSON.stringify(element)})]).findLast((e) => e.innerText?.trim() === ${JSON.stringify(label)})`;
+	await here().browser.wait(found);
+	await here().browser.evaluate(`${found}.click()`);
 }
 
 /** Puts a question of `session` in the person's Inbox, as an agent that waits for an answer does. */
-export async function ask({ server, as }: OpenedPage, session: SessionId, question: string): Promise<void> {
+export async function ask(session: SessionId, question: string): Promise<void> {
+	const { server, as } = here();
+
 	await server.host.root(async (ctx) => {
 		const by = { kind: "person", person: as.person } as const;
 		const raise = { workspace: session, input: { question, choices: ["Yes", "No"] }, why: "", by, key: question };

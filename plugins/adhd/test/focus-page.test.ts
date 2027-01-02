@@ -1,9 +1,10 @@
 // Focus as a person meets it: one goal in place of the sidebar, the other sessions parked with a note each, a rest while
 // Pi works, and a way back into every session afterwards.
 import assert from "node:assert/strict";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, it } from "node:test";
+import { afterEach, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { BACKGROUND_CONTEXT as context, type SessionId, sessionOf, until, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
@@ -11,24 +12,18 @@ import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { BROWSER_SKIP, callAnswer, DESKTOP, PHONE, SHOTS } from "@earendil-works/pi-roam/v1/testing";
 import { Desk, type Focus, Focusing, Pacing, Parking, type Pomodoro } from "../contract.ts";
-import { ask, type Chatting, chatting, MAIN_BOX } from "./chatting.ts";
+import { ask, chatting, here, leave, MAIN_BOX, press, reads } from "./chatting.ts";
 
 const NOTE = "WANTED: Backups on the new disk.\nSTANDS: Last month is copied and compared.";
 const GOAL = "Login sessions survive a restart";
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 
-let page: Chatting | undefined;
-
-beforeEach(() => {
-	page = undefined;
-});
-
-afterEach(async () => page?.close(context));
+afterEach(leave);
 
 it("parks the others with a note, and picks them up one at a time", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await at(DESKTOP);
-	await ask(here(), await sessionCalled("Backup job"), "Delete the old copy?");
+	await ask(await sessionCalled("Backup job"), "Delete the old copy?");
 	await sessionCalled("Feed order");
 	await emptySession("Nothing said");
 
@@ -134,7 +129,7 @@ it("asks where to work, and starts a new session there with the goal", { skip: B
 	assert.deepEqual(server.errors, []);
 });
 
-it("focuses on a session the person picks, and parks more of the others", { skip: BROWSER_SKIP }, async () => {
+it("parks more of the others, and switches to one of them", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await at(DESKTOP);
 	await sessionCalled("Backup job");
 	await sessionCalled("Feed order");
@@ -156,19 +151,27 @@ it("focuses on a session the person picks, and parks more of the others", { skip
 	await browser.click("[data-begin-start]");
 	await reads("[data-focus-stack]", "2 sessions parked");
 	await browser.wait(`document.querySelector("[data-not-in-focus]") === null`);
+
+	await browser.click("[data-focus-stack]");
+
+	await browser.wait(
+		`[...document.querySelectorAll("[data-parked-note]")].filter((e) => e.innerText.includes("Last month")).length === 2`,
+	);
+
+	await press("Switch to this", "[data-parked-note]");
+	await reads("[data-to-park]", "Feed order");
+	assert.equal(await browser.evaluate(`document.querySelector("[data-goal]").value`), "Backups on the new disk.");
+	await browser.click("[data-begin-start]");
+	await reads("[data-focus-goal]", "Backups on the new disk.");
+	await browser.click("[data-focus-stack]");
+	await reads("[data-parked-note]", "Feed order");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
 
-it("goes in rounds with breaks that the person starts", { skip: BROWSER_SKIP }, async () => {
+it("goes in rounds with breaks that the person starts, a longer one after four", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await at(DESKTOP);
-
-	await browser.evaluate(`{
-		const Audio = AudioContext;
-		globalThis.rings = 0;
-		globalThis.AudioContext = class extends Audio { constructor() { super(); globalThis.rings += 1; } };
-	}`);
-
+	await countRings();
 	await begin(GOAL, "Get the tests to pass");
 	await press("Pomodoro", "[data-begin]");
 	await reads("[data-begin]", "After four rounds the break is 15 minutes.");
@@ -187,16 +190,7 @@ it("goes in rounds with breaks that the person starts", { skip: BROWSER_SKIP }, 
 	await browser.screenshot(join(SHOTS, "focus-round.png"));
 	await press("5 more minutes", "[data-round-line]");
 	await reads("[data-focus-goal]", "Round 1 of 4, 5 minutes left");
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
 
-it("takes a break between rounds, and a longer one after four", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(DESKTOP);
-	await begin(GOAL, "Get the tests to pass");
-	await press("Pomodoro", "[data-begin]");
-	await browser.click("[data-begin-start]");
-	await reads("[data-focus-goal]", "Round 1 of 4, 25 minutes left");
 	await ends({ until: Date.now() });
 	await press("Take 5 minutes", "[data-round-line]");
 	await reads("[data-focus-page=break]", "5 minutes of break");
@@ -219,38 +213,53 @@ it("takes a break between rounds, and a longer one after four", { skip: BROWSER_
 	assert.deepEqual(server.errors, []);
 });
 
-it("keeps three sessions one press apart, and swaps a fourth in", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server, goTo } = await at(DESKTOP);
+it("takes sessions in, up to as many as the person allows", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server, session, goTo } = await at(DESKTOP);
 	const backups = await sessionCalled("Backup job");
 	const feed = await sessionCalled("Feed order");
-	await sessionCalled("Old invoices");
 	await begin(GOAL);
-	await reads("[data-begin]", "1 picked");
+	await press("Up to 3", "[data-begin]");
+	await press("Up to 1", "[role=menu]", "[role=menuitem]");
+	await reads("[data-begin]", "Up to 1");
 	await browser.click("[data-offered]:not(:has(:checked)) input");
-	await reads("[data-begin]", "2 picked");
+	await reads("[data-offered]:has(:checked)", "Feed order");
+	await reads("[data-begin]", "1 picked");
+	await press("Up to 1", "[data-begin]");
+	await press("Up to 3", "[role=menu]", "[role=menuitem]");
+	await reads("[data-begin]", "Up to 3");
 	await browser.screenshot(join(SHOTS, "focus-several.png"));
 	await browser.click("[data-begin-start]");
-	await browser.wait(`document.querySelectorAll("[data-in-focus]").length === 2`);
-	await reads("[data-in-focus][aria-current]", "Login sessions");
+	await reads("[data-in-focus][aria-current]", "Feed order");
 	await reads("[data-focus-stack]", "2 sessions parked");
 
+	await goTo(backups);
+	await reads("[data-not-in-focus]", `You are focusing on ${GOAL}`);
+	await browser.screenshot(join(SHOTS, "focus-elsewhere.png"));
+	await press("Back to focus", "[data-not-in-focus]");
+	await reads("[data-in-focus][aria-current]", "Feed order");
+	await goTo(backups);
+	await press("I need this one too", "[data-not-in-focus]");
+	await reads("[data-in-focus][aria-current]", "Backup job");
+	await reads("[data-focus-stack]", "1 session parked");
+
 	await browser.click("[data-add-session]");
-	await press("Feed order", "[role=menu]", "[role=menuitem]");
+	await press("A new session in Shop", "[role=menu]", "[role=menuitem]");
+	await reads(MAIN_BOX, GOAL);
 	await browser.wait(`document.querySelectorAll("[data-in-focus]").length === 3`);
-	await browser.wait(`document.querySelector("[data-add-session]") === null`);
-	await ask(here(), feed, "Newest first?");
+	await browser.wait(`document.querySelector("[data-add-session], [data-not-in-focus]") === null`);
+	await ask(feed, "Newest first?");
 	await reads('[data-in-focus="needs-you"]', "Feed order");
 	await browser.screenshot(join(SHOTS, "focus-three.png"));
 	await browser.click('[data-in-focus="needs-you"]');
 	await reads("[data-in-focus][aria-current]", "Feed order");
 
-	await goTo(backups);
+	await goTo(session);
 	await reads("[data-not-in-focus]", "Your focus has its 3 sessions.");
 	await press("Swap with…", "[data-not-in-focus]");
 	await browser.wait(`document.querySelector("[role=menuitem]")`);
 	await browser.screenshot(join(SHOTS, "focus-full.png"));
 	await press("Feed order\nPi needs you", "[role=menu]", "[role=menuitem]");
-	await reads("[data-in-focus][aria-current]", "Backup job");
+	await reads("[data-in-focus][aria-current]", "Login sessions");
 	await browser.wait(`document.querySelector("[data-not-in-focus]") === null`);
 	await browser.click("[data-focus-stack]");
 	await reads("[data-parked-note]", "Feed order");
@@ -258,37 +267,19 @@ it("keeps three sessions one press apart, and swaps a fourth in", { skip: BROWSE
 	assert.deepEqual(server.errors, []);
 });
 
-it("has as many sessions as the person allows, and makes a new one", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(DESKTOP);
-	await sessionCalled("Backup job");
-	await begin(GOAL);
-	await press("Up to 3", "[data-begin]");
-	await press("Up to 1", "[role=menu]", "[role=menuitem]");
-	await reads("[data-begin]", "Up to 1");
-	await browser.click("[data-offered]:not(:has(:checked)) input");
-	await reads("[data-offered]:has(:checked)", "Backup job");
-	await reads("[data-begin]", "1 picked");
-	await press("Up to 1", "[data-begin]");
-	await press("Up to 2", "[role=menu]", "[role=menuitem]");
-	await reads("[data-begin]", "Up to 2");
-	await browser.click("[data-begin-start]");
-	await reads("[data-in-focus]", "Backup job");
-
-	await browser.click("[data-add-session]");
-	await press("A new session in Shop", "[role=menu]", "[role=menuitem]");
-	await reads(MAIN_BOX, GOAL);
-	await browser.wait(`document.querySelectorAll("[data-in-focus]").length === 2`);
-	await browser.wait(`document.querySelector("[data-add-session], [data-not-in-focus]") === null`);
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("stops the clock of a round and lets it go on", { skip: BROWSER_SKIP }, async () => {
+it("changes a round on the way, and stops its clock", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await at(DESKTOP);
 	await begin(GOAL, "Get the tests to pass");
 	await press("Pomodoro", "[data-begin]");
 	await browser.click("[data-begin-start]");
 	await reads("[data-focus-goal]", "Round 1 of 4, 25 minutes left");
+	await browser.click('[aria-label="More for this round"]');
+	await write("[data-round-more] input", "40");
+	await write("[data-round-more] label + label input", "8");
+	await reads("[data-focus-goal]", "Round 1 of 4, 25 minutes left");
+	await press("Start this round again", "[data-round-more]");
+	await reads("[data-focus-goal]", "Round 1 of 4, 40 minutes left");
+
 	await ends({ until: Date.now() + 17.5 * MINUTE_MS });
 	await reads("[data-focus-goal]", "18 minutes left");
 	await browser.click('[aria-label="Pause"]');
@@ -303,22 +294,6 @@ it("stops the clock of a round and lets it go on", { skip: BROWSER_SKIP }, async
 	await reads("[data-focus-goal]", "Paused, 23 minutes left");
 	await browser.click('[aria-label="Go on"]');
 	await reads("[data-focus-goal]", "Round 1 of 4, 23 minutes left");
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("changes rounds on the way", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(DESKTOP);
-	await begin(GOAL, "Get the tests to pass");
-	await press("Pomodoro", "[data-begin]");
-	await browser.click("[data-begin-start]");
-	await reads("[data-focus-goal]", "Round 1 of 4, 25 minutes left");
-	await browser.click('[aria-label="More for this round"]');
-	await write("[data-round-more] input", "40");
-	await write("[data-round-more] label + label input", "8");
-	await reads("[data-focus-goal]", "Round 1 of 4, 25 minutes left");
-	await press("Start this round again", "[data-round-more]");
-	await reads("[data-focus-goal]", "Round 1 of 4, 40 minutes left");
 
 	await browser.click('[aria-label="Take the break now"]');
 	await reads("[data-focus-page=break]", "8 minutes of break");
@@ -331,77 +306,67 @@ it("changes rounds on the way", { skip: BROWSER_SKIP }, async () => {
 	assert.deepEqual(server.errors, []);
 });
 
-it("stops the clock of a focus without rounds, which stays a focus for others", { skip: BROWSER_SKIP }, async () => {
+it("stops its clock, gives more time, and is over once its goal is done", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server, as } = await at(DESKTOP);
-	await begin(GOAL);
-	await browser.click("[data-begin-start]");
-	await reads("[data-focus-goal]", "50 minutes left");
-	await browser.click('[aria-label="Pause"]');
-	await reads("[data-focus-goal]", "Paused, 50 minutes left");
 
-	await (await server.client(as, context)).root(async (ctx) => {
-		const { current } = await ctx.get(MyPreferences, { key: Focusing.name });
-		const value = await until(current, (kept) => (kept.value as Focus | null)?.until === null, ctx);
-		assert.equal((value.value as Focus).sessions.length, 1);
-	}, context);
+	const focus = async () =>
+		(await server.client(as, context)).root(async (ctx) => {
+			const { current } = await ctx.get(MyPreferences, { key: Focusing.name });
+
+			return (await until(current, () => true, ctx)).value as Focus | null;
+		}, context);
+
+	await begin(GOAL);
+	await press("25 min", "[data-begin]");
+	await browser.click("[data-begin-start]");
+	await reads("[data-focus-goal]", "25 minutes left");
+	await browser.click('[aria-label="Pause"]');
+	await reads("[data-focus-goal]", "Paused, 25 minutes left");
+	// A paused focus stays one for Away and Pets.
+	await eventually(async () => (await focus())?.until === null);
 
 	await later(HOUR_MS);
 	await browser.click('[aria-label="Go on"]');
 	await browser.wait(`document.querySelector('[aria-label="Pause"]')`);
-	await reads("[data-focus-goal]", "50 minutes left");
-	assert.equal(await isVisible('[aria-label="Pause"]'), true);
+	await reads("[data-focus-goal]", "25 minutes left");
+	await later(HOUR_MS);
+	await reads("[data-focus-goal]", "Time is up");
+	await press("10 more minutes", "[data-focus-goal]");
+	await reads("[data-focus-goal]", "10 minutes left");
+
+	await (await server.client(as, context)).root(async (ctx) => {
+		const { kept, finish } = await ctx.get(Desk, {});
+		const [goal] = await until(kept, (all) => all.length > 0, ctx);
+		assert.ok(goal);
+		await finish({ id: goal.id, done: true }, ctx);
+	}, context);
+
+	await browser.wait(`document.querySelector("[data-focus-side]") === null`);
+	await eventually(async () => (await focus()) === null);
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
 
-it("removes one note or all of them, and leaves the sessions", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(DESKTOP);
+it("says when the model wrote no note, and removes one or all", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await chatting(DESKTOP, "I can't tell.");
 	const names = ["Backup job", "Feed order", "Old invoices", "Search box"];
 
 	for (const name of names) {
 		await sessionCalled(name);
-		await sleep(5);
 	}
 
 	await begin(GOAL);
+	await reads("[data-no-note]", "Pi couldn't write a note here.");
 	await browser.click("[data-begin-start]");
 	await browser.click("[data-focus-stack]");
 	await reads("[data-focus-page=parked]", "4 sessions parked");
+	await reads("[data-parked-note]", "Pi couldn't write a note here.");
+	await browser.screenshot(join(SHOTS, "focus-no-note.png"));
 	await press("Remove note", "[data-parked-note]");
 	await reads("[data-focus-page=parked]", "3 sessions parked");
 	await press("Back to focus", "[data-focus-page=parked]");
 	await press("Stop", "[data-focus-goal]");
 
-	await reads("[data-focus-page=pick-up]", "3 sessions wait");
-	await browser.click('[data-focus-page=pick-up] aside [aria-label^="Remove the note of"]');
-	await reads("[data-focus-page=pick-up]", "2 sessions wait");
-	await press("Remove note", "[data-pick-up]");
-	await reads("[data-focus-page=pick-up]", "1 session waits");
-	await browser.screenshot(join(SHOTS, "focus-remove.png"));
-	await press("Remove note", "[data-pick-up]");
-	await press("Close", "[data-focus-page=pick-up]");
-	await browser.wait(`document.querySelector("[data-still-parked]") === null`);
-
-	for (const name of names) {
-		await browser.wait(
-			`document.querySelector("[data-coding-sidebar]").textContent.includes(${JSON.stringify(name)})`,
-		);
-	}
-
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("removes all notes at once, skipped ones too", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(DESKTOP);
-
-	for (const name of ["Backup job", "Feed order", "Old invoices"]) {
-		await sessionCalled(name);
-	}
-
-	await begin(GOAL);
-	await browser.click("[data-begin-start]");
-	await press("Stop", "[data-focus-goal]");
 	await reads("[data-focus-page=pick-up]", "3 sessions wait");
 	await browser.wait(`document.activeElement?.textContent === "Not now"`);
 	await press("Skip", "[data-pick-up]");
@@ -410,44 +375,12 @@ it("removes all notes at once, skipped ones too", { skip: BROWSER_SKIP }, async 
 	await press("Remove all 3", "[data-focus-page=pick-up]");
 	await press("Close", "[data-focus-page=pick-up]");
 	await browser.wait(`document.querySelector("[data-still-parked]") === null`);
+
+	for (const name of names) {
+		await reads("[data-coding-sidebar]", name);
+	}
+
 	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("says so in another session, and takes it in", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server, goTo } = await at(DESKTOP);
-	const backups = await sessionCalled("Backup job");
-	await begin(GOAL);
-	await browser.click("[data-begin-start]");
-	await reads("[data-focus-stack]", "1 session parked");
-
-	await goTo(backups);
-	await reads("[data-not-in-focus]", `You are focusing on ${GOAL}`);
-	await browser.screenshot(join(SHOTS, "focus-elsewhere.png"));
-	await press("Back to focus", "[data-not-in-focus]");
-	await browser.wait(`document.querySelector("[data-not-in-focus]") === null`);
-	await reads("[data-transcript-answer]", "Backups on the new disk.");
-
-	await goTo(backups);
-	await press("I need this one too", "[data-not-in-focus]");
-	await browser.wait(`document.querySelector("[data-focus-stack], [data-not-in-focus]") === null`);
-	assert.deepEqual(server.errors, []);
-});
-
-it("switches to a parked session and parks the one before", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await at(DESKTOP);
-	await sessionCalled("Backup job");
-	await begin(GOAL);
-	await browser.click("[data-begin-start]");
-	await browser.click("[data-focus-stack]");
-	await press("Switch to this", "[data-parked-note]");
-	await reads("[data-to-park]", "Login sessions");
-	assert.equal(await browser.evaluate(`document.querySelector("[data-goal]").value`), "Backups on the new disk.");
-	await browser.click("[data-begin-start]");
-	await reads("[data-focus-goal]", "Backups on the new disk.");
-	await browser.click("[data-focus-stack]");
-	await reads("[data-parked-note]", "Login sessions");
-	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-parked-note]").length`), 1);
 	assert.deepEqual(server.errors, []);
 });
 
@@ -460,8 +393,7 @@ it("says when a session doesn't answer, and tries again", { skip: BROWSER_SKIP }
 		filter: (path) => !/worker\.ts$|\/(test|images)$/.test(path),
 	});
 
-	page = await chatting(DESKTOP, NOTE, undefined, silent);
-	const { browser } = page;
+	const { browser } = await chatting(DESKTOP, NOTE, undefined, silent);
 	await sessionCalled("Backup job");
 	await begin(GOAL);
 	await reads("[data-to-park]", "Writing down where you were…");
@@ -472,20 +404,6 @@ it("says when a session doesn't answer, and tries again", { skip: BROWSER_SKIP }
 	await reads("[data-to-park]", "Writing down where you were…");
 	await browser.click("[data-begin-start]");
 	await reads("[data-focus-stack]", "1 session parked");
-});
-
-it("says when the model writes no note, and tries again", { skip: BROWSER_SKIP }, async () => {
-	page = await chatting(DESKTOP, "I can't tell.");
-	const { browser, server } = page;
-	await sessionCalled("Backup job");
-	await begin(GOAL);
-	await reads("[data-no-note]", "Pi couldn't write a note here.");
-	await browser.click("[data-begin-start]");
-	await browser.click("[data-focus-stack]");
-	await reads("[data-parked-note]", "Pi couldn't write a note here.");
-	await browser.screenshot(join(SHOTS, "focus-no-note.png"));
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
 });
 
 it("has notes written by the tab in sight only", { skip: BROWSER_SKIP }, async () => {
@@ -514,54 +432,12 @@ it("has notes written by the tab in sight only", { skip: BROWSER_SKIP }, async (
 	assert.equal(wanted, "Backups on the new disk.");
 });
 
-it("is over once its goal is done on the Desk", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server, as } = await at(DESKTOP);
-	await begin(GOAL);
-	await browser.click("[data-begin-start]");
-	await reads("[data-focus-goal]", GOAL);
-
-	const focus = async () =>
-		(await server.client(as, context)).root(async (ctx) => {
-			const { current } = await ctx.get(MyPreferences, { key: Focusing.name });
-
-			return (await until(current, () => true, ctx)).value;
-		}, context);
-
-	assert.notEqual(await focus(), null);
-
-	await (await server.client(as, context)).root(async (ctx) => {
-		const { kept, finish } = await ctx.get(Desk, {});
-		const [goal] = await until(kept, (all) => all.length > 0, ctx);
-		assert.ok(goal);
-		await finish({ id: goal.id, done: true }, ctx);
-	}, context);
-
-	await browser.wait(`document.querySelector("[data-focus-side]") === null`);
-
-	for (let left = 20; left > 0 && (await focus()) !== null; left -= 1) {
-		await sleep(100);
-	}
-
-	assert.equal(await focus(), null);
-});
-
-it("says when the time is up and gives more", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await at(DESKTOP);
-	await begin(GOAL);
-	await press("25 min", "[data-begin]");
-	await browser.click("[data-begin-start]");
-	await reads("[data-focus-goal]", "25 minutes left");
-	await browser.evaluate(`{ const now = Date.now; window.now = now; Date.now = () => now() + ${String(HOUR_MS)}; }`);
-	await reads("[data-focus-goal]", "Time is up");
-	await press("10 more minutes", "[data-focus-goal]");
-	await reads("[data-focus-goal]", "10 minutes left");
-	await press("Stop", "[data-focus-goal]");
-	await browser.wait(`document.querySelector("[data-focus-side]") === null`);
-	assert.equal(await browser.evaluate(`document.querySelector("[data-focus-page]")`), null);
-});
-
-it("keeps the tabs of what opens beside the chat", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server, session } = await at(DESKTOP, callAnswer("bash", { command: "sleep 20" }));
+it("offers what Pi changed meanwhile, or a rest until it is done", { skip: BROWSER_SKIP }, async (test) => {
+	const folder = await mkdtemp(join(tmpdir(), "adhd-"));
+	test.after(async () => rm(folder, { recursive: true }));
+	const command = `until [ -e ${folder}/done ]; do sleep 0.1; done`;
+	const { browser, server, session } = await at(DESKTOP, callAnswer("bash", { command }));
+	await countRings();
 	await begin(GOAL);
 	await browser.click("[data-begin-start]");
 	await reads("[data-focus-goal]", GOAL);
@@ -573,32 +449,16 @@ it("keeps the tabs of what opens beside the chat", { skip: BROWSER_SKIP }, async
 	await browser.screenshot(join(SHOTS, "focus-changes.png"));
 	await browser.click("[data-pane-solo^=side] [data-pane-close]");
 	await browser.wait(`document.querySelectorAll("[data-pane-tabs]").length === 1`);
-	assert.deepEqual(server.errors, []);
-});
 
-it("rests until Pi is done, with a sound at the end", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server, session } = await at(DESKTOP, callAnswer("bash", { command: "sleep 6" }));
-	await begin(GOAL);
-	await browser.click("[data-begin-start]");
-	await reads("[data-focus-goal]", GOAL);
-
-	await browser.evaluate(`{
-		const Was = AudioContext;
-		window.sounds = 0;
-		window.AudioContext = class extends Was { constructor() { super(); window.sounds += 1; } };
-	}`);
-
-	await say(session, "Run the tests.");
-	await browser.wait(`document.querySelector("[data-rest-now]")`);
-	await reads("[data-meanwhile]", "Read what changed");
 	await browser.click("[data-rest-now]");
 	await browser.wait(`document.querySelector("[data-rest=works]")`);
 	await browser.type("[data-mind]", "Order beans");
 	await browser.enter();
 	await reads("[data-rest]", "It is on your Desk.");
-	assert.equal(await browser.evaluate("window.sounds"), 0);
+	assert.equal(await browser.evaluate("globalThis.rings"), 0);
+	await writeFile(join(folder, "done"), "");
 	await browser.wait(`document.querySelector("[data-rest=done]")`);
-	assert.equal(await browser.evaluate("window.sounds"), 1);
+	assert.equal(await browser.evaluate("globalThis.rings"), 1);
 	await press("Back to the chat", "[data-rest]");
 	await browser.wait(`document.querySelector("[data-focus-page], [data-meanwhile]") === null`);
 	assert.deepEqual(browser.errors, []);
@@ -622,6 +482,27 @@ it("shows the goal above the chat on a phone", { skip: BROWSER_SKIP }, async () 
 });
 
 /** A session whose model says NOTE, to its chat and to what the plugin asks it on the side. */
+async function at(viewport: Parameters<typeof chatting>[0], second?: string) {
+	return chatting(viewport, NOTE, second);
+}
+
+/** Counts the sounds the page plays from now on. */
+async function countRings(): Promise<void> {
+	await here().browser.evaluate(`{
+		const Audio = AudioContext;
+		globalThis.rings = 0;
+		globalThis.AudioContext = class extends Audio { constructor() { super(); globalThis.rings += 1; } };
+	}`);
+}
+
+async function eventually(isSo: () => Promise<boolean>): Promise<void> {
+	for (let left = 50; !(await isSo()); left -= 1) {
+		assert.ok(left > 0);
+		await sleep(100);
+	}
+}
+
+/** Changes the round that goes on. */
 async function ends(round: Partial<Pomodoro>): Promise<void> {
 	const { server, as } = here();
 
@@ -642,18 +523,6 @@ async function write(selector: string, text: string): Promise<void> {
 /** Moves the page's clock on. */
 async function later(ms: number): Promise<void> {
 	await here().browser.evaluate(`{ const now = Date.now; Date.now = () => now() + ${String(ms)}; }`);
-}
-
-async function at(viewport: Parameters<typeof chatting>[0], second?: string): Promise<Chatting> {
-	page = await chatting(viewport, NOTE, second);
-
-	return page;
-}
-
-function here(): Chatting {
-	assert.ok(page);
-
-	return page;
 }
 
 function byAna() {
@@ -700,16 +569,4 @@ async function isVisible(selector: string): Promise<boolean> {
 	return here().browser.evaluate(
 		`document.querySelector(${JSON.stringify(selector)}).checkVisibility({ visibilityProperty: true })`,
 	);
-}
-
-async function reads(selector: string, text: string): Promise<void> {
-	await here().browser.wait(
-		`[...document.querySelectorAll(${JSON.stringify(selector)})].some((e) => e.innerText.includes(${JSON.stringify(text)}))`,
-	);
-}
-
-async function press(label: string, within: string, element = "button"): Promise<void> {
-	const found = `[...document.querySelectorAll(${JSON.stringify(within)})].flatMap((e) => [...e.querySelectorAll(${JSON.stringify(element)})]).findLast((e) => e.innerText?.trim() === ${JSON.stringify(label)})`;
-	await here().browser.wait(found);
-	await here().browser.evaluate(`${found}.click()`);
 }

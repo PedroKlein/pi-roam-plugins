@@ -110,18 +110,11 @@ it("hears before each question what the main chat did since the last one, and wh
 	assert.doesNotMatch(news, /Move the sessions out of memory/);
 });
 
-it("knows nothing of the main chat when it starts with nothing", async () => {
-	const { heard, step } = listening("A cookie rule.");
+it("starts with nothing, and only with tools that read, which the main chat isn't given", async () => {
+	const { heard, tools, step } = listening("A cookie rule.");
 	h.respond([step]);
 	await answered(await ask({ startWith: "nothing" }, "What does SameSite do?"));
-
 	assert.doesNotMatch(heard(), /<main_chat>|Postgres/);
-});
-
-it("has only tools that read, which the main chat isn't given", async () => {
-	const { tools, step } = listening("Nothing to add.");
-	h.respond([step]);
-	await answered(await ask(FROM_CHAT, "Anything else?"));
 	assert.deepEqual(tools(), ["list_files", "search_files"]);
 
 	const own = listening("Done.");
@@ -169,11 +162,13 @@ it("goes on with the model settings the main chat has now", async () => {
 	assert.equal(await chosen(conversationId(conversation)), "high");
 });
 
-it("tells of a new answer until its person has seen it", async () => {
+it("is its person's own, new until they saw it, and gone once forgotten", async () => {
+	const ben = await person(t, { name: "Ben", in: [h.workspace] }, context);
 	h.respond([says("You already run Postgres.")]);
 	const conversation = await ask(FROM_CHAT, "Why Postgres?");
-	const chat = await answered(conversation);
-	assert.equal(chat.seen, null);
+	assert.equal((await answered(conversation)).seen, null);
+	assert.deepEqual(await mine(ben), []);
+	await assert.rejects(ask({ conversation }, "And Redis?", ben), /no such side chat of yours/);
 
 	await as(ana, async (chats, ctx) => chats.see({ conversation }, ctx));
 
@@ -181,66 +176,37 @@ it("tells of a new answer until its person has seen it", async () => {
 		(await mine(ana)).map(({ seen, answeredAt }) => seen === answeredAt),
 		[true],
 	);
+
+	await as(ana, async (chats, ctx) => chats.forget({ conversation }, ctx));
+	assert.deepEqual(await mine(ana), []);
 });
 
-it("is its person's own", async () => {
-	const ben = await person(t, { name: "Ben", in: [h.workspace] }, context);
-	h.respond([says("You already run Postgres.")]);
-	const conversation = await ask(FROM_CHAT, "Why Postgres?");
-	await answered(conversation);
-
-	assert.deepEqual(await mine(ben), []);
-	await assert.rejects(ask({ conversation }, "And Redis?", ben), /no such side chat of yours/);
-});
-
-it("writes the brief for a new session, and keeps it out of the side chat", async () => {
+it("writes a brief and a summary, and keeps both out of the side chat", async () => {
 	h.respond([says("Index the expiry column.")]);
 	const conversation = await ask(FROM_CHAT, "What if we grow?");
 	await answered(conversation);
 
-	const { heard, step } = listening("Add an index on sessions.expires_at.");
-	h.respond([step]);
+	const forBrief = listening("Add an index on sessions.expires_at.");
+	h.respond([forBrief.step]);
 
 	const brief = await as(ana, async (chats, ctx) =>
 		chats.brief({ conversation, answer: "Index the expiry column." }, ctx),
 	);
 
 	assert.deepEqual(brief, { text: "Add an index on sessions.expires_at." });
-	assert.match(heard(), /Move the sessions out of memory\./);
+	assert.match(forBrief.heard(), /Move the sessions out of memory\./);
 
-	const next = listening("Yes.");
-	h.respond([next.step]);
-	await ask({ conversation }, "Sure?");
-	await answered(conversation);
-	assert.doesNotMatch(next.heard(), /sessions\.expires_at/);
-});
-
-it("sums the side chat up, and keeps the summary out of it", async () => {
-	h.respond([says("Index the expiry column.")]);
-	const conversation = await ask(FROM_CHAT, "What if we grow?");
-	await answered(conversation);
-
-	const { heard, step } = listening("The expiry column needs an index.");
-	h.respond([step]);
+	const forSummary = listening("The expiry column needs an index.");
+	h.respond([forSummary.step]);
 	const summary = await as(ana, async (chats, ctx) => chats.summary({ conversation }, ctx));
-
 	assert.deepEqual(summary, { text: "The expiry column needs an index." });
-	assert.match(heard(), /What if we grow\?[\s\S]*Index the expiry column\./);
+	assert.match(forSummary.heard(), /What if we grow\?[\s\S]*Index the expiry column\./);
 
 	const next = listening("Yes.");
 	h.respond([next.step]);
 	await ask({ conversation }, "Sure?");
 	await answered(conversation);
-	assert.doesNotMatch(next.heard(), /needs an index/);
-});
-
-it("is gone once forgotten", async () => {
-	h.respond([says("You already run Postgres.")]);
-	const conversation = await ask(FROM_CHAT, "Why Postgres?");
-	await answered(conversation);
-	await as(ana, async (chats, ctx) => chats.forget({ conversation }, ctx));
-
-	assert.deepEqual(await mine(ana), []);
+	assert.doesNotMatch(next.heard(), /sessions\.expires_at|needs an index/);
 });
 
 function says(text: string): AssistantMessage {
