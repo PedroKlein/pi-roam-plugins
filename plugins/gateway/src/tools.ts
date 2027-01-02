@@ -101,7 +101,7 @@ function changing<A extends { readonly gateway: GatewayId }>(
 ): CodeModeTool {
 	return defineTool({
 		name,
-		description: `${description} ${GATEWAY_FROM}. Answers the gateway as \`read\` does.`,
+		description: `${description} ${GATEWAY_FROM}.`,
 		parameters,
 		structuredOutputSchema: Shown,
 		execute: async (args, _api, context) =>
