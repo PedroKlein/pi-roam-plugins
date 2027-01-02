@@ -14,7 +14,8 @@ import { inOrder } from "./pieces.ts";
 import { useSize } from "./size.ts";
 import { toldBy } from "./told.ts";
 
-const READ = ["name", "pieces", "recordings", "cards"] as const;
+const CARDS = ["cards"] as const;
+const READ = ["name", "pieces", "recordings"] as const;
 const WIDTH = 760;
 /** How much of a part shows, as a share of its width. */
 const TALL = 0.4;
@@ -25,17 +26,26 @@ export function ExplainerCard({ call }: { readonly call: ItemCall }): ReactNode 
 	return told === undefined ? null : <OfRound {...told} session={call.session} />;
 }
 
-function OfRound({
-	session,
-	explainer,
-	round,
-	card,
-}: {
+interface OfCall {
 	readonly session: ItemCall["session"];
 	readonly explainer: ExplainerId;
 	readonly round: number;
-	readonly card: string;
-}): ReactNode {
+}
+
+/** Only the newest card of a round shows. */
+function OfRound({ card, ...call }: OfCall & { readonly card: string }): ReactNode {
+	const hold = useThing(ExplainerKind, call.session, call.explainer, CARDS);
+
+	if (hold.kind !== "ready") {
+		return null;
+	}
+
+	const newest = hold.held.data.cards.find(({ round }) => round === call.round);
+
+	return newest === undefined || newest.card === card ? <Newest {...call} /> : null;
+}
+
+function Newest({ session, explainer, round }: OfCall): ReactNode {
 	const { t } = useMessages(messages);
 	const hold = useThing(ExplainerKind, session, explainer, READ);
 	const look = useLook(session, explainer);
@@ -46,13 +56,7 @@ function OfRound({
 	}
 
 	const { held } = hold;
-	const { name, pieces, cards } = held.data;
-	const newest = cards.find((each) => each.round === round);
-
-	if (newest !== undefined && newest.card !== card) {
-		return null;
-	}
-
+	const { name, pieces } = held.data;
 	const all = inOrder(pieces).map(({ piece }) => piece);
 	const changed = round > 1 ? all.filter((piece) => piece.round === round) : [];
 	const added = changed.filter((piece) => piece.madeRound === round);
