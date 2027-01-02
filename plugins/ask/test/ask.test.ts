@@ -131,15 +131,6 @@ it("lets the agent go on while the form is open, then brings it every answer", a
 	assert.deepEqual(t.errors, []);
 });
 
-it("tells the agent to decide when the person leaves it to them", async () => {
-	const session = await sessionWith([asking([STORE]), "Waiting.", "Postgres, then."]);
-	await say(session, "Go.");
-	const request = await asked();
-	await as(owner, async (ctx) => (await ctx.get(Request, { request })).decline?.({}, ctx));
-	const view = await answerIn(session, "Postgres, then.");
-	assert.equal(answersIn(view)?.split("\n")[0], `${owner.name} left this to you: Where should sessions live?`);
-});
-
 it("brings the answers after the server restarted", async () => {
 	const session = await sessionWith([asking([STORE]), "Waiting.", "Thanks."]);
 	await say(session, "Go.");
@@ -175,11 +166,34 @@ it("starts no turn for a form the agent withdrew", async () => {
 	assert.equal(answersIn(await answerIn(session, "Still here.")), undefined);
 });
 
-it("refuses a form that can't be answered, and an answer the form doesn't have", async () => {
-	const session = await sessionWith([asking([{ ...STORE, options: [] }]), asking([STORE]), "Waiting."]);
+it("refuses a form that can't be answered or shown, and an answer the form doesn't have", async () => {
+	const wireframe = (rows: string[], parts: object) => ({ wireframe: { rows, parts } });
+
+	const refused = [
+		[wireframe(["a a", "b"], { a: "", b: "" }), /every row needs the same number of names/],
+		[wireframe(["a b", "b a"], { a: "", b: "" }), /"a" is not a rectangle/],
+		[wireframe(["a b"], { a: "" }), /"b" is in rows but not in parts/],
+		[wireframe(["a ."], { a: "", b: "" }), /"b" is in parts but not in rows/],
+		[{ files: [{ path: "src/a.ts" }, { path: "src/a.ts" }] }, /"src\/a.ts" is listed twice/],
+		[{ diagram: "```mermaid\nflowchart LR\n  A --> B\n```" }, /without a code fence/],
+		[{ files: [{ path: "src" }, { path: "src/a.ts" }] }, /"src\/a.ts" lies in something listed as a file/],
+	] as const;
+
+	const session = await sessionWith([
+		asking([{ ...STORE, options: [] }]),
+		...refused.map(([picture]) => asking([{ ...STORE, options: [{ label: "Postgres", picture }] }])),
+		asking([STORE]),
+		"Waiting.",
+	]);
+
 	await say(session, "Go.");
-	const view = await answerIn(session, "Waiting.");
-	assert.match(toolResults(view)[0] ?? "", /"Store" needs options/);
+	const [empty = "", ...results] = toolResults(await answerIn(session, "Waiting."));
+	assert.match(empty, /"Store" needs options/);
+
+	for (const [index, [, problem]] of refused.entries()) {
+		assert.match(results[index] ?? "", problem);
+	}
+
 	const request = await asked();
 
 	for (const answers of [
@@ -198,34 +212,6 @@ it("refuses a form that can't be answered, and an answer the form doesn't have",
 	assert.equal(await inboxCount(), 1);
 });
 
-it("tells the agent what is wrong with an option's picture", async () => {
-	const wireframe = (rows: string[], parts: object) => ({ wireframe: { rows, parts } });
-
-	const refused = [
-		[wireframe(["a a", "b"], { a: "", b: "" }), /every row needs the same number of names/],
-		[wireframe(["a b", "b a"], { a: "", b: "" }), /"a" is not a rectangle/],
-		[wireframe(["a b"], { a: "" }), /"b" is in rows but not in parts/],
-		[wireframe(["a ."], { a: "", b: "" }), /"b" is in parts but not in rows/],
-		[{ files: [{ path: "src/a.ts" }, { path: "src/a.ts" }] }, /"src\/a.ts" is listed twice/],
-		[{ diagram: "```mermaid\nflowchart LR\n  A --> B\n```" }, /without a code fence/],
-		[{ files: [{ path: "src" }, { path: "src/a.ts" }] }, /"src\/a.ts" lies in something listed as a file/],
-	] as const;
-
-	const session = await sessionWith([
-		...refused.map(([picture]) => asking([{ ...STORE, options: [{ label: "Postgres", picture }] }])),
-		"I give up.",
-	]);
-
-	await say(session, "Go.");
-	const results = toolResults(await answerIn(session, "I give up."));
-
-	for (const [index, [, problem]] of refused.entries()) {
-		assert.match(results[index] ?? "", problem);
-	}
-
-	assert.equal(await inboxCount(), 0);
-});
-
 it("says who answered alone, and who left it to the agent", async () => {
 	const { ana, ben } = await withPeople();
 	const session = await sessionWith([asking([STORE]), "Waiting.", "Thanks.", asking([STORE]), "Again.", "Alone."]);
@@ -240,7 +226,11 @@ it("says who answered alone, and who left it to the agent", async () => {
 	await say(session, "Ask again.");
 	await answerIn(session, "Again.");
 	await vote(ben, await asked());
-	assert.match(answersIn(await answerIn(session, "Alone.")) ?? "", /^Ben left this to you: /);
+
+	assert.match(
+		answersIn(await answerIn(session, "Alone.")) ?? "",
+		/^Ben left this to you: Where should sessions live\?/,
+	);
 });
 
 it("ends a majority vote once more than half agree", async () => {
@@ -264,7 +254,8 @@ it("ends a majority vote once more than half agree", async () => {
 
 it("waits for everyone, counts who skips, and names no winner in a tie", async () => {
 	const { ana, ben, vic } = await withPeople();
-	const session = await sessionWith([asking([STORE], "everyone"), "Waiting.", "Thanks."]);
+	const everyone = asking([STORE], "everyone");
+	const session = await sessionWith([everyone, "Waiting.", "Thanks.", everyone, "Again.", "Nobody voted."]);
 	await say(session, "Go.");
 	const request = await asked();
 	await vote(ana, request, "Postgres");
@@ -277,13 +268,16 @@ it("waits for everyone, counts who skips, and names no winner in a tie", async (
 		answersIn(await answerIn(session, "Thanks.")) ?? "",
 		/- Store: a tie, so weigh the votes yourself\. Votes: Postgres \(Ana\); Redis \(Ben\)$/,
 	);
-});
 
-it("leaves it to the agent when everyone skips the vote", async () => {
-	const session = await sessionWith([asking([STORE], "everyone"), "Waiting.", "Thanks."]);
-	await say(session, "Go.");
-	await vote(owner, await asked());
-	assert.match(answersIn(await answerIn(session, "Thanks.")) ?? "", /left this to you: /);
+	await say(session, "Ask again.");
+	await answerIn(session, "Again.");
+	const again = await asked();
+
+	for (const who of [ana, ben, vic, owner]) {
+		await vote(who, again);
+	}
+
+	assert.match(answersIn(await answerIn(session, "Nobody voted.")) ?? "", /left this to you: /);
 });
 
 async function withPeople() {

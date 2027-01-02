@@ -21,7 +21,6 @@ import {
 	owner,
 	PHONE,
 	person,
-	SHOTS,
 	TEST_MODEL_PROVIDER,
 	targetPath,
 	testModelProvider,
@@ -137,8 +136,6 @@ it("answers several questions, explained in private first", { skip: BROWSER_SKIP
 		"text",
 	);
 
-	await browser.screenshot(join(SHOTS, "ask-form.png"));
-
 	await press(browser, '[data-ask-option="Postgres"] [role="radio"]');
 	await write(browser, '[data-ask-option-note="Postgres"]', "Same database as users");
 
@@ -149,13 +146,11 @@ it("answers several questions, explained in private first", { skip: BROWSER_SKIP
 	assert.equal(await browser.evaluate(`document.querySelector("[data-ask-form] [data-ask-explanation]")`), null);
 	await press(browser, '[data-ask-suggestion="When would I regret it?"]');
 	await explained(browser, 2);
-	await browser.screenshot(join(SHOTS, "ask-explain.png"));
 
 	await press(browser, '[data-ask-explain=""]');
 	await explained(browser, 1);
 	await press(browser, '[data-ask-suggestion="Compare the options"]');
 	await explained(browser, 2);
-	await browser.screenshot(join(SHOTS, "ask-explain-question.png"));
 
 	await press(browser, '[data-ask-explain-tab="Redis"]');
 	await explained(browser, 2);
@@ -173,10 +168,8 @@ it("answers several questions, explained in private first", { skip: BROWSER_SKIP
 	await press(browser, '[data-ask-option="Lint and types"] [role="checkbox"]');
 	await press(browser, '[data-ask-option="Browser tests"] [role="checkbox"]');
 	await write(browser, "[data-ask-custom]", "A smoke test after deploy");
-	await browser.screenshot(join(SHOTS, "ask-multi.png"));
 	await press(browser, "[data-ask-next]");
 	await browser.wait(`document.querySelector("[data-ask-form]").innerText.includes("1 not answered")`);
-	await browser.screenshot(join(SHOTS, "ask-last.png"));
 	await press(browser, "[data-ask-send]");
 
 	await browser.wait(`document.querySelector('[data-ask-answers="resolved"]')`);
@@ -208,60 +201,87 @@ it("answers several questions, explained in private first", { skip: BROWSER_SKIP
 		false,
 	);
 
-	await browser.screenshot(join(SHOTS, "ask-answered.png"));
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
 
 it("shows who voted for what, and lets me change my vote", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await sessionAsking({ questions: [STORE], decide: "everyone" });
+	const { browser, server } = await sessionAsking({ questions: [FOLDERS], decide: "everyone" });
 
-	const picked = (option: string, by: string) =>
-		`document.querySelector('[data-ask-voted] [data-ask-option="${option}"][data-picked="true"]')?.innerText.includes("${by}")`;
+	const mine = (option: string) =>
+		`document.querySelector('[data-ask-voted] [data-ask-option="${option}"][data-picked="true"]')?.innerText.includes("You") && document.querySelector('[data-ask-pictures="${option}"]')?.innerText.includes("Votes: You")`;
 
 	await browser.wait(`document.querySelector("[data-ask-vote]")?.innerText.includes("0 of 2 answered")`);
-	await press(browser, '[data-ask-option="Redis"] [role="radio"]');
+	await press(browser, '[data-ask-details="By feature"]');
+	await press(browser, '[data-ask-pick="By feature"]');
 	await press(browser, "[data-ask-send]");
-	await browser.wait(picked("Redis", "You"));
+	await browser.wait(mine("By feature"));
+	await browser.wait(`!document.querySelector("[data-ask-pick]")`);
+	await press(browser, '[data-ask-voted] [data-ask-details="By layer"]');
 	await press(browser, "[data-ask-change]");
-	await press(browser, '[data-ask-option="Postgres"] [role="radio"]');
+	await press(browser, '[data-ask-option="By layer"] [role="radio"]');
 	await press(browser, "[data-ask-send]");
-	await browser.wait(picked("Postgres", "You"));
+	await browser.wait(mine("By layer"));
 	await browser.wait(`document.querySelector("[data-ask-vote]").innerText.includes("1 of 2 answered")`);
-	await browser.screenshot(join(SHOTS, "ask-voted.png"));
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
 
-it("leads back to questions that scrolled out of sight", { skip: BROWSER_SKIP }, async () => {
+it("leads back to the form, and keeps it half-filled in the Inbox", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await sessionAsking(
-		{ questions: [STORE, CHECKS] },
+		{ questions: [STORE, FOLDERS] },
 		Array.from({ length: 40 }, (_, line) => `Step ${String(line)} is done.`).join("\n\n"),
 	);
 
 	await browser.wait(`document.querySelector("[data-ask-waiting]")?.innerText.includes("2 questions are waiting")`);
-	await browser.screenshot(join(SHOTS, "ask-waiting.png"));
 	await press(browser, "[data-ask-waiting]");
 	await browser.wait(`!document.querySelector("[data-ask-waiting]")`);
 	await press(browser, '[data-ask-option="Redis"] [role="radio"]');
 	await browser.wait(`document.querySelector('[data-ask-option="Redis"] [aria-checked="true"]')`);
+
+	await browser.evaluate(
+		`[...document.querySelectorAll("a, button")].find((e) => /^inbox/i.test(e.getAttribute("aria-label") ?? "")).click()`,
+	);
+
+	await browser.wait(
+		`!document.querySelector("[data-ask-form]") && document.body.innerText.includes("Waiting for me")`,
+	);
+
+	const row = `[...document.querySelectorAll("a, button")].find((e) => e.textContent.includes("Store, Folders"))`;
+	await browser.wait(row);
+	await browser.evaluate(`${row}.click()`);
+
+	await browser.wait(`document.querySelector("[data-ask-form]")`);
+	await browser.wait(`document.querySelector('[data-ask-option="Redis"] [aria-checked="true"]')`);
+	await press(browser, "[data-ask-next]");
+	await press(browser, '[data-ask-details="By feature"]');
+	await browser.wait(`document.querySelector('[role="dialog"] [data-ask-pictures]')`);
+	await press(browser, '[data-ask-pick="By feature"]');
+	await press(browser, '[role="dialog"]:has([data-ask-pictures]) button[aria-label="Close"]');
+	await browser.wait(`document.querySelector('[data-ask-option="By feature"] [aria-checked="true"]')`);
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
 
-it("explains over the form on a phone", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await sessionAsking({ questions: [STORE, CHECKS] });
+it("explains and shows pictures over the form on a phone", { skip: BROWSER_SKIP }, async () => {
+	const { browser, server } = await sessionAsking({ questions: [STORE, FOLDERS] });
 	await browser.size(PHONE);
-	await browser.colorScheme("dark");
 	await press(browser, '[data-ask-option="Redis"] [role="radio"]');
-	await browser.screenshot(join(SHOTS, "ask-phone.png"));
 	await press(browser, '[data-ask-explain="Redis"]');
 	await browser.wait(`document.querySelector('[role="dialog"] [data-ask-explained]')`);
 	await explained(browser, 1);
-	await browser.screenshot(join(SHOTS, "ask-phone-explain.png"));
 	await browser.evaluate(`history.back()`);
 	await browser.wait(`!document.querySelector("[data-ask-explained]")`);
 	await browser.wait(`document.querySelector('[data-ask-option="Redis"] [aria-checked="true"]')`);
+
+	await press(browser, "[data-ask-next]");
+	await press(browser, '[data-ask-details="By feature"]');
+	await browser.wait(`document.querySelector('[role="dialog"] [data-ask-pictures]')`);
+	await press(browser, '[data-ask-show="1"]');
+	await press(browser, '[data-ask-pick="By layer"]');
+	await browser.evaluate(`history.back()`);
+	await browser.wait(`!document.querySelector("[data-ask-pictures]")`);
+	await browser.wait(`document.querySelector('[data-ask-option="By layer"] [aria-checked="true"]')`);
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
@@ -308,7 +328,7 @@ it("shows the pictures of options beside the chat, in step with the form", { ski
 	assert.deepEqual(server.errors, []);
 });
 
-it("sends a line about an option to the chat", { skip: BROWSER_SKIP }, async () => {
+it("sends a line to the chat, and leaves the question to the agent", { skip: BROWSER_SKIP }, async () => {
 	const files = Array.from({ length: 80 }, (_, index) => ({ path: `shop/page-${String(index)}.ts` }));
 	const options = [{ label: "By layer", picture: { files } }];
 	const { browser, server } = await sessionAsking({ questions: [{ ...FOLDERS, options }] });
@@ -329,77 +349,10 @@ it("sends a line about an option to the chat", { skip: BROWSER_SKIP }, async () 
 	);
 
 	await browser.wait(`document.querySelector("[data-ask-line]").value === ""`);
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
 
-it("shows votes in the details once I voted, and takes a changed one there", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await sessionAsking({ questions: [FOLDERS], decide: "everyone" });
-	await press(browser, '[data-ask-details="By feature"]');
-	await press(browser, '[data-ask-pick="By feature"]');
-	await press(browser, "[data-ask-send]");
-	await browser.wait(`document.querySelector("[data-ask-pictures]")?.innerText.includes("Votes: You")`);
-	await browser.wait(`!document.querySelector("[data-ask-pick]")`);
-	await press(browser, '[data-ask-voted] [data-ask-details="By layer"]');
-	await press(browser, "[data-ask-change]");
-	await press(browser, '[data-ask-pick="By layer"]');
-	await press(browser, "[data-ask-send]");
-	await browser.wait(`document.querySelector('[data-ask-pictures="By layer"]')?.innerText.includes("Votes: You")`);
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("shows the pictures over the form on a phone", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await sessionAsking({ questions: [FOLDERS] });
-	await browser.size(PHONE);
-	await press(browser, '[data-ask-details="By feature"]');
-	await browser.wait(`document.querySelector('[role="dialog"] [data-ask-pictures]')`);
-	await press(browser, '[data-ask-show="1"]');
-	await press(browser, '[data-ask-pick="By layer"]');
-	await browser.evaluate(`history.back()`);
-	await browser.wait(`!document.querySelector("[data-ask-pictures]")`);
-	await browser.wait(`document.querySelector('[data-ask-option="By layer"] [aria-checked="true"]')`);
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("leaves one question to the agent", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await sessionAsking({ questions: [STORE] });
-	await browser.wait(`document.querySelector("[data-ask-send]")?.disabled === true`);
-	await browser.screenshot(join(SHOTS, "ask-single.png"));
+	assert.equal(await browser.evaluate(`document.querySelector("[data-ask-send]").disabled`), true);
 	await press(browser, "[data-ask-decide]");
 	await browser.wait(`document.querySelector('[data-ask-answers="declined"]')`);
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("keeps a half-filled form when I go on in the Inbox", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await sessionAsking({ questions: [STORE, FOLDERS] });
-	await press(browser, '[data-ask-option="Redis"] [role="radio"]');
-	await browser.wait(`document.querySelector('[data-ask-option="Redis"] [aria-checked="true"]')`);
-
-	await browser.evaluate(
-		`[...document.querySelectorAll("a, button")].find((e) => /^inbox/i.test(e.getAttribute("aria-label") ?? "")).click()`,
-	);
-
-	await browser.wait(
-		`!document.querySelector("[data-ask-form]") && document.body.innerText.includes("Waiting for me")`,
-	);
-
-	await browser.evaluate(
-		`[...document.querySelectorAll("a, button")].find((e) => e.textContent.includes("Store, Folders")).click()`,
-	);
-
-	await browser.wait(`document.querySelector("[data-ask-form]")`);
-	await browser.wait(`document.querySelector('[data-ask-option="Redis"] [aria-checked="true"]')`);
-	await browser.screenshot(join(SHOTS, "ask-inbox.png"));
-	await press(browser, "[data-ask-next]");
-	await press(browser, '[data-ask-details="By feature"]');
-	await browser.wait(`document.querySelector('[role="dialog"] [data-ask-pictures]')`);
-	await press(browser, '[data-ask-pick="By feature"]');
-	await browser.screenshot(join(SHOTS, "ask-inbox-details.png"));
-	await press(browser, '[role="dialog"]:has([data-ask-pictures]) button[aria-label="Close"]');
-	await browser.wait(`document.querySelector('[data-ask-option="By feature"] [aria-checked="true"]')`);
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
