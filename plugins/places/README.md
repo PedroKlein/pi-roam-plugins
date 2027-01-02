@@ -176,7 +176,7 @@ The **⋯** menu applies `place.json` again, imports and exports:
   imported before with the same `id` is updated instead (folder, `place.json` applied, a workstream's repos,
   references and connections set to the file's). A
   `memory.md` becomes a workstream's memory when it has none yet.
-- **Export** writes a place and the places in it into `<folder>/<name>/`: `place.json` (id, kind, name, a workstream's
+- **Export** writes a place and the places in it that you can see into `<folder>/<name>/`: `place.json` (id, kind, name, a workstream's
   repos, references and connections, and its
   config folder's settings), `instructions.md`, `skills/` and, if asked, `memory.md`. A place without an id gets one.
 

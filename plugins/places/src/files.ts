@@ -8,8 +8,9 @@ import { applyPlaceFile } from "./apply.ts";
 import { type PlaceExport, type PlaceTree, readInstructions, readPlaceJson, readTree, writeExport } from "./machine.ts";
 import { MemoryTexts } from "./memory-text.ts";
 import type { WantedWorkstream } from "./place-file.ts";
-import { instructionsAt, livePlace, makerOf } from "./roam.ts";
+import { instructionsAt, makerOf } from "./roam.ts";
 import type { PlacesStore } from "./store.ts";
+import { visibleRows } from "./visible.ts";
 
 type Store = Reference<typeof PlacesStore>;
 
@@ -221,9 +222,9 @@ export async function exportPlace(
 	store: Store,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<string[]> {
-	const rows = await store.all({}, ctx);
-	const byId = new Map(rows.map((row) => [row.workspace, row]));
-	const top = byId.get(workspace);
+	const rows = await visibleRows(store, ctx);
+	const top = rows.find((row) => row.workspace === workspace);
+	const fileIds = new Map(rows.map((row) => [row.workspace, row.fileId]));
 	const linkedBy = new Map((await store.allWorkstreamLinks({}, ctx)).map((l) => [l.workspace, l.workstreams]));
 	const referring: { readonly placeJson: Record<string, unknown>; readonly workspace: string }[] = [];
 
@@ -232,13 +233,13 @@ export async function exportPlace(
 	}
 
 	const build = async (row: (typeof rows)[number], idPath: string): Promise<PlaceExport> => {
-		const live = await livePlace(row.workspace, ctx);
-		const name = live?.name ?? row.name;
+		const { name } = row;
 		const dir = slugOf(name);
 		const fileId = row.fileId === "" ? `${idPath}${idPath === "" ? "" : "."}${dir}` : row.fileId;
 
 		if (row.fileId === "") {
 			await store.setFileId({ workspace: row.workspace, fileId }, ctx);
+			fileIds.set(row.workspace, fileId);
 		}
 
 		const own = row.configFolder === "" ? {} : await placeJsonOf(row.configFolder);
@@ -280,7 +281,6 @@ export async function exportPlace(
 	};
 
 	const tree = await build(top, "");
-	const fileIds = new Map((await store.all({}, ctx)).map((row) => [row.workspace, row.fileId]));
 
 	// After the build, which gave the places in it their ids; one outside it without an id is left out.
 	for (const { placeJson, workspace: at } of referring) {

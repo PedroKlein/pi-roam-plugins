@@ -59,6 +59,7 @@ import { isSandbox, reposInSandboxes } from "./src/sandbox.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
 import { summaries } from "./src/summaries.ts";
 import { checkThisDevice, mayUseThisDevice } from "./src/this-device.ts";
+import { visibleRows } from "./src/visible.ts";
 
 // Version 2 added the import and export switches, version 3 reference, unreference, connect and disconnect: a stored
 // list of switches off stays as it was.
@@ -518,68 +519,6 @@ type RepoReference = Static<typeof RepoReferenceSchema>;
 type RepoConnection = Static<typeof RepoConnectionSchema>;
 
 type WorkstreamLink = Static<typeof WorkstreamLinkSchema>;
-
-/**
- * Every place the caller may see, with its live name and parent (renames and moves show at once): where a person is
- * present; for a session's agents, who are present only in their session, every place outside a Private one and every
- * place their session sits in.
- */
-async function visibleRows(store: StoreRef, ctx: Ctx<PiRoamPrincipal>) {
-	const rows = await store.all({}, ctx);
-	const { principal } = ctx;
-
-	if (principal?.kind === "worker" && server.host !== undefined) {
-		return server.host.root(async (root) => agentRows(rows, principal.session, root), ctx);
-	}
-
-	const live = await Promise.all(rows.map(async (row) => livePlace(row.workspace, ctx)));
-
-	return rows.flatMap((row, i) => {
-		const now = live[i];
-
-		return now === undefined ? [] : [{ ...row, name: now.name, parent: now.parent }];
-	});
-}
-
-/** The places a session's agents may see (read as the server): those outside any Private one, and those above them. */
-async function agentRows<R extends { readonly workspace: string }>(
-	rows: readonly R[],
-	session: string,
-	root: Ctx<PiRoamPrincipal>,
-) {
-	const live = new Map<string, Awaited<ReturnType<typeof livePlace>>>();
-
-	await Promise.all(
-		rows.map(async (row) => {
-			live.set(row.workspace, await livePlace(row.workspace, root));
-		}),
-	);
-
-	const above = new Set<string>();
-
-	for (let at = (await livePlace(session, root))?.parent ?? ""; at !== "" && above.size < 50; ) {
-		above.add(at);
-		at = live.get(at)?.parent ?? (await livePlace(at, root))?.parent ?? "";
-	}
-
-	const open = (workspace: string): boolean => {
-		for (let at = live.get(workspace), n = 0; at !== undefined && n < 50; at = live.get(at.parent), n++) {
-			if (at.private) {
-				return false;
-			}
-		}
-
-		return true;
-	};
-
-	return rows.flatMap((row) => {
-		const now = live.get(row.workspace);
-
-		return now === undefined || !(above.has(row.workspace) || open(row.workspace))
-			? []
-			: [{ ...row, name: now.name, parent: now.parent }];
-	});
-}
 
 async function visibleWorkstreams(store: StoreRef, ctx: Ctx<PiRoamPrincipal>) {
 	return summaries(await visibleRows(store, ctx));

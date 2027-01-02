@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -7,13 +7,16 @@ import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
+	editor,
 	type PiRoamPrincipal,
 	type Reference,
 	Workspace,
 	type WorkspaceId,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { Things } from "@earendil-works/pi-roam/v1/server";
-import { type TestServer, testServer } from "@earendil-works/pi-roam/v1/testing";
+import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { owner, person, type TestServer, testServer } from "@earendil-works/pi-roam/v1/testing";
+import { IndexKind } from "../contract.ts";
 import { exportPlace, type Imported, importFolder } from "../src/files.ts";
 import { PlacesStore } from "../src/store.ts";
 
@@ -207,5 +210,28 @@ describe("export", () => {
 		const job = JSON.parse(await readFile(join(out, "job", "place.json"), "utf8")) as Record<string, unknown>;
 		assert.equal(job["name"], "Job");
 		assert.equal(job["id"], "work");
+	});
+
+	it("leaves out a Private place whoever exports isn't in", async () => {
+		await owner(t, context);
+		const { workspace } = await importIt(await writeTree());
+
+		const [pi, index] = await withDeps(async (deps, ctx) => {
+			const kms = (await deps.store.byFileId({ fileId: "work.kms" }, ctx)) as WorkspaceId;
+			await withTicks(await ctx.get(Workspace, { workspace: kms }), "share")?.setPrivate({ private: true }, ctx);
+
+			return [deps.pi, (await ctx.get(OneThing, { kind: IndexKind.name })).thing.value] as const;
+		});
+
+		const ana = await person(t, { name: "Ana", in: [pi], role: editor }, context);
+		const out = join(folder, "out");
+
+		await (await t.client(ana, context)).root(async (ctx) => {
+			const files = withTicks(await ctx.get(IndexKind.contract, { workspace: pi, thing: index }), "files");
+			assert.ok(files);
+			await files.exportPlace({ workspace, folder: out, memory: true }, ctx);
+		}, context);
+
+		assert.deepEqual((await readdir(join(out, "work"))).toSorted(), ["instructions.md", "place.json", "skills"]);
 	});
 });

@@ -15,8 +15,9 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { makeThing, makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
-import { TEST_MODEL_PROVIDER, type TestServer, testHarness, testServer } from "@earendil-works/pi-roam/v1/testing";
+import { ids, TEST_MODEL_PROVIDER, type TestServer, testHarness, testServer } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { type IndexId, IndexKind, Profile, type ReposId, ReposKind, Workstream } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
@@ -416,9 +417,24 @@ describe("an agent", () => {
 				).workspace;
 
 				await make(secret, "Vault", "vault");
-				const held = withTicks(await ctx.get(Workspace, { workspace: secret }), "share");
-				assert.ok(held);
-				await held.setPrivate({ private: true }, ctx);
+
+				// A project is no place of this plugin's, so it is not among its rows.
+				const hidden = (
+					await makeWorkspace(
+						things,
+						Project,
+						{ workspace: pi, name: "Hidden", input: { folder: ids.folder(folder) }, by: BY },
+						ctx,
+					)
+				).workspace;
+
+				await make(hidden, "Cellar", "cellar");
+
+				for (const workspace of [secret, hidden]) {
+					const held = withTicks(await ctx.get(Workspace, { workspace }), "share");
+					assert.ok(held);
+					await held.setPrivate({ private: true }, ctx);
+				}
 			});
 
 			h.respond([
@@ -437,7 +453,7 @@ describe("an agent", () => {
 			const found = h.results()[0]?.text ?? "";
 
 			assert.match(found, /Shop/);
-			assert.doesNotMatch(found, /Vault/);
+			assert.doesNotMatch(found, /Vault|Cellar/);
 		} finally {
 			await h.close(context);
 		}

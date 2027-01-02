@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Agents don't find a workstream inside a Private project any more, nor its memory. Only Private profiles and workstreams
+  hid what is in them.
+- An export leaves out the places you can't see, and puts one that was moved where it is now. It wrote Private ones with
+  their memory too.
 - With the [Send work](../send-work/README.md) plugin, work goes to the workstream or profile whose memory, instructions and
   repos fit it (`PlaceNotes`). Nothing changes without that plugin.
 - An Admin can let Participants start sessions from a workstream's page, always in the sandbox of its Session defaults and
