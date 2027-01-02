@@ -11,7 +11,7 @@ const NOTE_MAX = 200;
 export const CUT_OFF = "Pi restarted or updated while it ran";
 
 /** How a command ended: `refused` by its own error code, `failed` when it couldn't run. */
-export interface CommandEnd {
+interface CommandEnd {
 	readonly state: "done" | "failed" | "refused";
 	readonly note: string;
 	/** The end of what it printed. */
@@ -24,7 +24,7 @@ interface Running {
 	end?: CommandEnd;
 }
 
-export interface CommandRuns {
+interface CommandRuns {
 	readonly start: (key: string, order: Order, runtime: ServerRuntime, machines: MachineKeep) => Promise<void>;
 	/** How it goes; nothing for one that this process doesn't know. */
 	readonly stands: (key: string) => CommandEnd | "running" | undefined;

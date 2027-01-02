@@ -4,7 +4,6 @@ import {
 	arr,
 	bool,
 	type FacetHost,
-	forbidden,
 	int,
 	invalid,
 	nul,
@@ -38,7 +37,7 @@ import { followSession, messageOf, NEW_TALK, openSession, stopSession, tellSessi
 import { filled } from "./blanks.ts";
 import { blockOf } from "./block.ts";
 import { CUT_OFF, commandRuns } from "./command-run.ts";
-import { asPerson, type ServerCtx, whoIs } from "./people.ts";
+import { asPerson, onlyServer, type ServerCtx, whoIs } from "./people.ts";
 import { lastResult, nextOf, type StepEnd, told } from "./walk.ts";
 
 /** Ended runs whose steps can still be looked at. */
@@ -135,9 +134,7 @@ export function serveSteps(host: FacetHost<PiRoamPrincipal>): void {
 			const machines = self.registry(MachineConnections);
 
 			const asServer = async <T>(work: (ctx: ServerCtx) => Promise<T>, ctx: ServerCtx): Promise<T> => {
-				if (caller.kind !== "server") {
-					throw forbidden("Only the routine's own clock does this.");
-				}
+				onlyServer(caller);
 
 				return runtime.value.host.root(work, ctx);
 			};
@@ -245,19 +242,7 @@ export function serveSteps(host: FacetHost<PiRoamPrincipal>): void {
 						rounds: step.rounds ?? 1,
 						said,
 						runtime: runtime.value,
-						change: async ({ round, answered, failed }) =>
-							keep(
-								going.run,
-								(now) => ({
-									...now,
-									talk: {
-										round: round ?? now.talk.round,
-										answered: answered ?? now.talk.answered,
-										failed: failed ?? now.talk.failed,
-									},
-								}),
-								ctx,
-							),
+						change: async (next) => keep(going.run, (now) => ({ ...now, talk: { ...now.talk, ...next } }), ctx),
 					},
 					ctx,
 				);

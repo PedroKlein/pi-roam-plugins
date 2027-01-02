@@ -1,11 +1,11 @@
 // A session's wake-up on the server: a message the session gets when it is time, or at once when a person says so.
-import { type FacetHost, forbidden, invalid, type PiRoamPrincipal, sessionOf } from "@earendil-works/pi-roam/v1";
+import { type FacetHost, invalid, type PiRoamPrincipal, sessionOf } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { WAKE_DAYS, Wake, WakeUp } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
 import { Clock } from "./clock.ts";
-import type { ServerCtx } from "./people.ts";
+import { onlyServer, type ServerCtx } from "./people.ts";
 
 const MINUTE = 60_000;
 const LONGEST_MS = WAKE_DAYS * 24 * 60 * MINUTE;
@@ -57,9 +57,7 @@ export function serveWakeUps(host: FacetHost<PiRoamPrincipal>): void {
 					return asServer(remove, ctx);
 				},
 				step: async (_args, given) => {
-					if (caller.kind !== "server") {
-						throw forbidden("Only the plugin's own clock does this.");
-					}
+					onlyServer(caller);
 
 					const { at, text, every, until } = wake.value.value;
 					const now = Date.now();

@@ -2,6 +2,7 @@
 import {
 	type Ctx,
 	callerKeyOf,
+	forbidden,
 	mayMake,
 	type PersonId,
 	type PiRoamPrincipal,
@@ -23,6 +24,13 @@ export async function mayMakeIn(place: WorkspaceId, person: PersonId, ctx: Serve
 	const answer = await things.answerOf({ workspace: place, thing: place, callerKey }, ctx);
 
 	return mayMake(answer?.makes ?? [], Routine);
+}
+
+/** Refuses everyone but this plugin's own server. */
+export function onlyServer({ kind }: { readonly kind: string }): void {
+	if (kind !== "server") {
+		throw forbidden("Only the plugin's own clock does this.");
+	}
 }
 
 /** Runs `work` as `who` would from their page, so every check is theirs. */

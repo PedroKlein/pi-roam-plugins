@@ -3,7 +3,6 @@ import {
 	arr,
 	bool,
 	type FacetHost,
-	forbidden,
 	int,
 	invalid,
 	obj,
@@ -21,7 +20,7 @@ import { routinesPlugin } from "../plugin.ts";
 import { followSession, messageOf, NEW_TALK, openSession, stopSession, tellSession } from "./agent-run.ts";
 import { filled } from "./blanks.ts";
 import { inSandbox } from "./machine.ts";
-import type { ServerCtx } from "./people.ts";
+import { onlyServer, type ServerCtx } from "./people.ts";
 
 const OVER_KEPT = 10;
 
@@ -74,9 +73,7 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>): void {
 
 			/** Only for the rules: `begin` takes whom a run works as on trust. */
 			const asServer = async <T>(work: (ctx: ServerCtx) => Promise<T>, ctx: ServerCtx): Promise<T> => {
-				if (caller.kind !== "server") {
-					throw forbidden("Only the routine's own clock does this.");
-				}
+				onlyServer(caller);
 
 				return runtime.value.host.root(work, ctx);
 			};

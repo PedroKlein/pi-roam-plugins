@@ -1,11 +1,12 @@
 // The command of a routine, in place of an agent.
-import { arr, type FacetHost, forbidden, type PiRoamPrincipal, str } from "@earendil-works/pi-roam/v1";
+import { arr, type FacetHost, type PiRoamPrincipal, str } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { CommandLine, type Followed, Printed } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
 import { blockOf } from "./block.ts";
 import { CUT_OFF, commandRuns } from "./command-run.ts";
+import { onlyServer } from "./people.ts";
 
 /** More than can run at the same time. */
 const KEPT = 12;
@@ -37,19 +38,13 @@ export function serveCommands(host: FacetHost<PiRoamPrincipal>): void {
 			const runtime = self.registry(ServerRuntime);
 			const machines = self.registry(MachineConnections);
 
-			const onlyServer = (): void => {
-				if (caller.kind !== "server") {
-					throw forbidden("Only the routine's own clock does this.");
-				}
-			};
-
 			return {
 				label: () => command.value,
 				command: () => command.value,
 				printed: () => self.derive([printed.value], ([all]) => all[0] ?? NOTHING),
 				setCommand: async (next, ctx) => command.update(() => next.command, ctx),
 				begin: async ({ run, text, person, values, at }, ctx) => {
-					onlyServer();
+					onlyServer(caller);
 
 					// A command isn't run twice for one run: nobody knows how far the first got.
 					if (printed.value.value.some((each) => each.run === run)) {
@@ -67,7 +62,7 @@ export function serveCommands(host: FacetHost<PiRoamPrincipal>): void {
 					return { session: null };
 				},
 				follow: async ({ run }, ctx) => {
-					onlyServer();
+					onlyServer(caller);
 					const stands = running.stands(run);
 
 					if (stands === "running") {
@@ -95,7 +90,7 @@ export function serveCommands(host: FacetHost<PiRoamPrincipal>): void {
 						: followed(now);
 				},
 				halt: async ({ run }) => {
-					onlyServer();
+					onlyServer(caller);
 					running.cancel(run);
 
 					return Promise.resolve(null);

@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import {
 	arr,
 	type FacetHost,
-	forbidden,
 	int,
 	obj,
 	type PiRoamPrincipal,
@@ -20,9 +19,9 @@ import { Clock } from "./clock.ts";
 import { askGitHub, itemsOf, LIMIT } from "./github.ts";
 import { endedWith, ranBy } from "./machine.ts";
 import { thingOf } from "./parts.ts";
-import type { ServerCtx } from "./people.ts";
+import { onlyServer, type ServerCtx } from "./people.ts";
 import { watchWords } from "./watch-words.ts";
-import { type Item, linesOf, newIn } from "./watching.ts";
+import { Happened, type Item, linesOf, newIn, startsSince } from "./watching.ts";
 
 const MINUTE = 60_000;
 const SECONDS = 60;
@@ -31,9 +30,6 @@ const SECONDS = 60;
 const OFF_MS = 5000;
 
 const KEPT = 40;
-
-/** The routine asks for what happened since it asked last: this much more, as the two run beside each other. */
-const OVERLAP_MS = 2000;
 
 const WatchedValue = routinesPlugin.thingValue(Watch, "watched", {
 	version: 1,
@@ -45,7 +41,7 @@ const Seen = obj({
 	/** When it looked first since the routine is on; 0 before. */
 	since: int(),
 	known: arr(obj({ key: str(), gone: int() })),
-	happened: arr(obj({ at: int(), key: str(), title: str(), text: str() })),
+	happened: Happened,
 	/** Why it couldn't look. */
 	problem: str(),
 });
@@ -109,18 +105,9 @@ export function serveWatches(host: FacetHost<PiRoamPrincipal>): void {
 
 					return clock.set({ thing, workspace, kind: "watch", at: Date.now() }, ctx);
 				},
-				look: async ({ since, now }) =>
-					Promise.resolve({
-						starts: seen.value.value.happened
-							.filter(({ at }) => at > since - OVERLAP_MS && at <= now)
-							.slice(0, 20)
-							.map(({ key, title, text }) => ({ key, title, text })),
-						again: 0,
-					}),
+				look: async (times) => Promise.resolve(startsSince(seen.value.value.happened, times)),
 				step: async (_args, given) => {
-					if (caller.kind !== "server") {
-						throw forbidden("Only the plugin's own clock does this.");
-					}
+					onlyServer(caller);
 
 					return runtime.value.host.root(async (ctx) => {
 						const id = await thingOf(Rules, workspace, ctx);

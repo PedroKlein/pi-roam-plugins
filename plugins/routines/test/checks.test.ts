@@ -148,7 +148,7 @@ it("lets nobody have it run as somebody else", async () => {
 				ctx,
 			),
 		),
-		/Only the routine's own clock/,
+		/Only the plugin's own clock/,
 	);
 
 	await assert.rejects(rm(join(world.folder, "ran")), /ENOENT/);

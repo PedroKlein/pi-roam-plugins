@@ -1,13 +1,13 @@
 // The check of a routine: a command that decides whether a run is worth starting, before a model is asked anything.
 
 import { createHash } from "node:crypto";
-import { arr, bool, type FacetHost, forbidden, obj, type PiRoamPrincipal, str } from "@earendil-works/pi-roam/v1";
+import { arr, bool, type FacetHost, obj, type PiRoamPrincipal, str } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { Check, Last, TEXT_MAX } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
 import { endedWith, ranBy } from "./machine.ts";
-import type { ServerCtx } from "./people.ts";
+import { onlyServer, type ServerCtx } from "./people.ts";
 
 const SECONDS = 60;
 
@@ -48,12 +48,6 @@ export function serveChecks(host: FacetHost<PiRoamPrincipal>): void {
 			const runtime = self.registry(ServerRuntime);
 			const machines = self.registry(MachineConnections);
 
-			const onlyServer = (): void => {
-				if (caller.kind !== "server") {
-					throw forbidden("Only the routine's own clock does this.");
-				}
-			};
-
 			const note = async (said: Last["said"], text: string, ctx: ServerCtx): Promise<void> => {
 				await last.update(() => ({ at: Date.now(), said, note: text }), ctx);
 			};
@@ -70,7 +64,7 @@ export function serveChecks(host: FacetHost<PiRoamPrincipal>): void {
 					return checking.update(() => next, ctx);
 				},
 				ask: async ({ run, person, values, at }, ctx) => {
-					onlyServer();
+					onlyServer(caller);
 					const { command, changed } = checking.value.value;
 					let printed: string;
 
@@ -104,7 +98,7 @@ export function serveChecks(host: FacetHost<PiRoamPrincipal>): void {
 					return { go, text: printed.slice(0, TEXT_MAX) };
 				},
 				settled: async ({ run, well }, ctx) => {
-					onlyServer();
+					onlyServer(caller);
 
 					await told.update(({ open, settled }) => {
 						const mine = open.find((each) => each.run === run);

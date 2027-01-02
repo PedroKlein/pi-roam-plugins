@@ -3,10 +3,8 @@
 import {
 	arr,
 	type FacetHost,
-	forbidden,
 	int,
 	invalid,
-	lit,
 	obj,
 	oneOf,
 	type PiRoamPrincipal,
@@ -15,7 +13,6 @@ import {
 	type SessionId,
 	type Static,
 	str,
-	union,
 	until,
 	Workspace,
 	type WorkspaceId,
@@ -23,28 +20,23 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl, type SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
-import { type Happening, RoamEvent, Routine, Rules, SessionsHere, type Start, TEXT_MAX } from "../contract.ts";
+import { Happening, RoamEvent, Routine, Rules, SessionsHere, type Start, TEXT_MAX } from "../contract.ts";
 import { routinesPlugin } from "../plugin.ts";
 import { isAsking } from "./agent-run.ts";
 import { Clock } from "./clock.ts";
 import { happeningWords } from "./happening-words.ts";
 import { isOpenIn, thingOf, thingsOf } from "./parts.ts";
-import type { ServerCtx } from "./people.ts";
+import { onlyServer, type ServerCtx } from "./people.ts";
+import { Happened, startsSince } from "./watching.ts";
 
 const LOOK_MS = 5000;
 const KEPT = 20;
-
-/** The routine asks for what happened since it asked last: this much more, as the two run beside each other. */
-const OVERLAP_MS = 2000;
 
 const NEVER: Happening = { kind: "session", is: "failed" };
 
 const HappeningValue = routinesPlugin.thingValue(RoamEvent, "happening", {
 	version: 1,
-	schema: union([
-		obj({ kind: lit("session"), is: oneOf("done", "failed", "asks") }),
-		obj({ kind: lit("routine"), routine: str<WorkspaceId>(), is: oneOf("ended", "done", "failed") }),
-	]),
+	schema: Happening,
 	empty: NEVER,
 });
 
@@ -52,12 +44,10 @@ const Seen = obj({ row: str(), is: oneOf("busy", "idle", "failed", "asks"), answ
 
 type Seen = Static<typeof Seen>;
 
-const Happened = obj({ at: int(), key: str(), title: str(), text: str() });
-
 /** How things stood at `at`, when it last saw a change (0 before the first look), and what happened lately. */
 const SeenValue = routinesPlugin.thingValue(RoamEvent, "seen", {
 	version: 1,
-	schema: obj({ at: int(), name: str(), rows: arr(Seen), happened: arr(Happened) }),
+	schema: obj({ at: int(), name: str(), rows: arr(Seen), happened: Happened }),
 	empty: { at: 0, name: "", rows: [], happened: [] },
 });
 
@@ -86,17 +76,9 @@ export function serveEvents(host: FacetHost<PiRoamPrincipal>): void {
 
 					return clock.set({ thing, workspace, kind: "event", at: Date.now() }, given);
 				},
-				look: async ({ since, now }) =>
-					Promise.resolve({
-						starts: seen.value.value.happened
-							.filter(({ at }) => at > since - OVERLAP_MS && at <= now)
-							.map(({ key, title, text }) => ({ key, title, text })),
-						again: 0,
-					}),
+				look: async (times) => Promise.resolve(startsSince(seen.value.value.happened, times)),
 				step: async (_args, given) => {
-					if (caller.kind !== "server") {
-						throw forbidden("Only the plugin's own clock does this.");
-					}
+					onlyServer(caller);
 
 					return runtime.value.host.root(async (ctx) => {
 						const at = Date.now();

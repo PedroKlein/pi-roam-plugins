@@ -34,7 +34,7 @@ const RETRY_MS = 60_000;
  * How far the talk with a session is: the time of the newest answer it was told to go on after, and of the failure it
  * was told to go on after (0: none yet).
  */
-export interface Talk {
+interface Talk {
 	readonly session: string;
 	readonly round: number;
 	readonly answered: number;
@@ -97,7 +97,7 @@ interface Following {
 	readonly said: Said | null;
 	readonly runtime: ServerRuntime;
 	/** Keeps how far the talk is. */
-	readonly change: (next: Partial<Talk>) => Promise<unknown>;
+	readonly change: (next: Partial<Omit<Talk, "session">>) => Promise<unknown>;
 }
 
 /** How the work goes. Has the session go on when it stopped too early, or once when its model failed. */
@@ -125,9 +125,8 @@ export async function followSession(
 			return { ...followed, state: "running", note: "" };
 		}
 
-		const next = { ...talk, failed: failedAt };
-		await tellSession(key, next, TRY_AGAIN, ctx);
-		await change(next);
+		await tellSession(key, { ...talk, failed: failedAt }, TRY_AGAIN, ctx);
+		await change({ failed: failedAt });
 
 		return { ...followed, state: "running", note: "" };
 	}
@@ -137,9 +136,9 @@ export async function followSession(
 	}
 
 	if (talk.round < rounds) {
-		const next = { ...talk, round: talk.round + 1, answered: answeredAt };
-		await tellSession(key, next, GO_ON(next.round, rounds), ctx);
-		await change(next);
+		const round = talk.round + 1;
+		await tellSession(key, { ...talk, round }, GO_ON(round, rounds), ctx);
+		await change({ round, answered: answeredAt });
 
 		return { ...followed, state: "running" };
 	}

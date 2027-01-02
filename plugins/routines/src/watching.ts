@@ -1,4 +1,6 @@
-// What is new in a list that is read again and again.
+// What is new in a list that is read again and again, and what of it a routine comes for.
+import { arr, int, obj, str } from "@earendil-works/pi-roam/v1";
+import type { Start } from "../contract.ts";
 
 /** One thing in the list. */
 export interface Item {
@@ -11,7 +13,7 @@ export interface Item {
 }
 
 /** One that was there, and how many looks ago it was there last. */
-export interface Known {
+interface Known {
 	readonly key: string;
 	readonly gone: number;
 }
@@ -40,6 +42,25 @@ export function newIn(
 
 	return { fresh, known: [...[...here].map((key) => ({ key, gone: 0 })), ...missing].slice(0, KNOWN_MAX) };
 }
+
+/** What was new lately, the newest first. */
+export const Happened = arr(obj({ at: int(), key: str(), title: str(), text: str() }));
+
+/** The routine asks for what happened since it asked last: this much more, as the two run beside each other. */
+const OVERLAP_MS = 2000;
+const STARTS_MAX = 20;
+
+/** What of `happened` starts the routine that looks at `now`, and looked at `since` before. */
+export const startsSince = (
+	happened: readonly (Start & { readonly at: number })[],
+	{ since, now }: { readonly since: number; readonly now: number },
+): { starts: Start[]; again: number } => ({
+	starts: happened
+		.filter(({ at }) => at > since - OVERLAP_MS && at <= now)
+		.slice(0, STARTS_MAX)
+		.map(({ key, title, text }) => ({ key, title, text })),
+	again: 0,
+});
 
 /** The lines of `printed`, each once. */
 export const linesOf = (printed: string): Item[] =>

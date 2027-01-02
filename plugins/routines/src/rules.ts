@@ -56,7 +56,7 @@ import { valuesOf, valuesProblem } from "./blanks.ts";
 import { Clock } from "./clock.ts";
 import { copyFor, dropCopy } from "./copies.ts";
 import { inSandbox } from "./machine.ts";
-import { asPerson, mayMakeIn, type ServerCtx, whoIs } from "./people.ts";
+import { asPerson, mayMakeIn, onlyServer, type ServerCtx, whoIs } from "./people.ts";
 import {
 	changed,
 	type Ending,
@@ -718,9 +718,7 @@ function rulesOf({ thing, workspace, caller, self }: ThingImplementArgs<typeof R
 			return null;
 		},
 		step: async (_args: object, given: ServerCtx) => {
-			if (caller.kind !== "server") {
-				throw forbidden("Only the plugin's own clock does this.");
-			}
+			onlyServer(caller);
 
 			return asServer(async (ctx) => {
 				await look(ctx);
