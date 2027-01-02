@@ -135,7 +135,7 @@ it("branches off a branch, before a message it has from where it started", async
 	assert.doesNotMatch(requests.at(-1) ?? "", /Three/);
 });
 
-it("says while a left branch still works, and names a branch until the name is taken away", async () => {
+it("says while a left branch still works, and names and hides a branch until that is taken back", async () => {
 	await h.ask("One", context);
 	const [root] = await branches(([main]) => main?.turns.length === 1);
 
@@ -153,8 +153,15 @@ it("says while a left branch still works, and names a branch until the name is t
 
 	await act(async (tree, ctx) => tree.rename({ conversation: side.conversation, name: " Redis " }, ctx));
 	await branches((now) => now[1]?.name === "Redis");
+
+	const hide = async (hidden: boolean) =>
+		act(async (tree, ctx) => tree.hide({ conversation: side.conversation, hidden }, ctx));
+
+	await hide(true);
 	await h.restart(context);
-	await branches((now) => now[1]?.name === "Redis" && now[1].turns.length === 1);
+	await branches((now) => now[1]?.name === "Redis" && now[1].hiddenAt !== undefined && now[1].turns.length === 1);
+	await hide(false);
+	await branches((now) => now[1] !== undefined && now[1].hiddenAt === undefined);
 	await act(async (tree, ctx) => tree.rename({ conversation: side.conversation, name: "" }, ctx));
 	await branches((now) => now[1] !== undefined && now[1].name === undefined);
 });
@@ -203,18 +210,6 @@ it("finds words in messages and answers, also in a branch the chat left", async 
 	assert.deepEqual(await find("person="), [], "not what Roam tells the model");
 });
 
-it("hides a branch until it is brought back", async () => {
-	await h.ask("One", context);
-
-	const at = async (hidden: boolean) =>
-		act(async (tree, ctx) => tree.hide({ conversation: ROOT_CONVERSATION, hidden }, ctx));
-
-	await at(true);
-	await branches(([main]) => main?.hiddenAt !== undefined && main.turns.length === 1);
-	await at(false);
-	await branches(([main]) => main?.hiddenAt === undefined);
-});
-
 it("describes and measures a branch without what it shares with the others", async () => {
 	await h.ask("Shared", context);
 	await h.ask("Use Postgres", context);
@@ -251,49 +246,22 @@ it("describes and measures a branch without what it shares with the others", asy
 	assert.deepEqual((await act(async (tree, ctx) => tree.measure(part, ctx))).files, ["compose.yml"]);
 });
 
-it("copies a chat up to an answer into an empty session, once", async () => {
-	await h.ask("One", context);
-	await h.ask("Two", context);
-	const [root] = await branches(([main]) => main?.turns.length === 2);
-
-	const piece = await act(async (tree, ctx) =>
-		tree.copy({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0), start: 0 }, ctx),
-	);
-
-	await assert.rejects(
-		act(async (tree, ctx) => tree.fill({ start: 0, ...piece }, ctx)),
-		/has a chat already/,
-	);
-
-	const other = await testHarness(t, { plugins: [ROOT] }, context);
-
-	try {
-		const read: string[] = [];
-
-		other.respond([
-			(request) => {
-				read.push(JSON.stringify(request));
-
-				return fauxAssistantMessage([fauxText("Done.")]);
-			},
-		]);
-
-		await act(async (tree, ctx) => tree.fill({ start: 0, ...piece }, ctx), other);
-		await other.ask("Three", context);
-		assert.match(read[0] ?? "", /One.*Done\..*Three/);
-		assert.doesNotMatch(read[0] ?? "", /Two/);
-	} finally {
-		await other.close(context);
-	}
-});
-
-it("copies a side branch with one very long message, in pieces", async () => {
+it("copies a side branch with one very long message in pieces, only into an empty session", async () => {
 	await h.ask("One", context);
 	await h.ask("Two", context);
 	const [root] = await branches(([main]) => main?.turns.length === 2);
 
 	const { conversation } = await act(async (tree, ctx) =>
 		tree.after({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0) }, ctx),
+	);
+
+	const short = await act(async (tree, ctx) =>
+		tree.copy({ conversation: ROOT_CONVERSATION, turn: turnOf(root, 0), start: 0 }, ctx),
+	);
+
+	await assert.rejects(
+		act(async (tree, ctx) => tree.fill({ start: 0, ...short }, ctx)),
+		/has a chat already/,
 	);
 
 	const long = "né 🙂 ".repeat(20_000);

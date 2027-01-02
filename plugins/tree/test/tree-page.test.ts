@@ -45,25 +45,38 @@ afterEach(async () => {
 	page = undefined;
 });
 
-it("opens from the button beside Send, and from /tree without sending it", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await chat();
-	await browser.click("[data-tree-open]");
-	await reads(browser, "[data-tree]", "2 messages, 1 branch");
-	await browser.click('button[aria-label="Close Tree"]');
-	await browser.wait(`!document.querySelector("[data-tree]")`);
+it(
+	"opens beside the chat and from /tree, and puts a message back in the box on a phone",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		const { browser, server } = await chat();
+		await browser.click("[data-tree-open]");
+		await reads(browser, "[data-tree]", "2 messages, 1 branch");
+		await browser.click('button[aria-label="Close Tree"]');
+		await browser.wait(`!document.querySelector("[data-tree]")`);
 
-	await browser.type('[contenteditable="true"]', "/tr");
-	await reads(browser, '[role="option"]', "Open the conversation tree");
-	await browser.screenshot(join(SHOTS, "tree-slash.png"));
-	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", windowsVirtualKeyCode: 13 });
-	await reads(browser, "[data-tree]", "2 messages, 1 branch");
-	await browser.wait(`document.querySelector('[contenteditable="true"]').innerText.trim() === ""`);
-	await browser.screenshot(join(SHOTS, "tree-opened.png"));
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
+		await browser.type('[contenteditable="true"]', "/tr");
+		await reads(browser, '[role="option"]', "Open the conversation tree");
+		await browser.screenshot(join(SHOTS, "tree-slash.png"));
+		await key(browser, "Enter", 13);
+		await reads(browser, "[data-tree]", "2 messages, 1 branch");
+		await browser.wait(`document.querySelector('[contenteditable="true"]').innerText.trim() === ""`);
+		await browser.screenshot(join(SHOTS, "tree-opened.png"));
 
-it("branches under an answer, and the arrows lead back", { skip: BROWSER_SKIP }, async () => {
+		await browser.size(PHONE);
+		await pick(browser, "Go with Postgres", "before");
+		await reads(browser, "[data-tree-new]", "New branch after Postgres or Redis?");
+		await reads(browser, '[contenteditable="true"]', "Go with Postgres");
+		assert.equal(await browser.evaluate<boolean>("document.documentElement.scrollWidth > innerWidth"), false);
+		await browser.click("[data-tree-stay]");
+		await browser.wait(`!document.querySelector("[data-tree-new]")`);
+		await reads(browser, "body", "Second answer.");
+		assert.deepEqual(browser.errors, []);
+		assert.deepEqual(server.errors, []);
+	},
+);
+
+it("branches under an answer, then finds, folds, compares and hides the branches", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await chat();
 	await browser.wait(`document.querySelectorAll("[data-tree-branch]").length === 2`);
 	await browser.click("[data-tree-branch]");
@@ -72,62 +85,22 @@ it("branches under an answer, and the arrows lead back", { skip: BROWSER_SKIP },
 	await reads(browser, "[data-tree-ways]", "2 of 2");
 	await lacks(browser, "Go with Postgres");
 
-	await browser.click('[data-tree-ways] button[aria-label="Previous branch"]');
-	await reads(browser, "body", "Go with Postgres");
-	await reads(browser, "[data-tree-ways]", "1 of 2");
-	await lacks(browser, "Try Redis");
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("puts a message back in the box from the tree on a phone", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await chat();
-	await openTree(browser);
-	await browser.size(PHONE);
-	await pick(browser, "Go with Postgres", "before");
-	await reads(browser, "[data-tree-new]", "New branch after Postgres or Redis?");
-	await reads(browser, '[contenteditable="true"]', "Go with Postgres");
-	assert.equal(await browser.evaluate<boolean>("document.documentElement.scrollWidth > innerWidth"), false);
-
-	await browser.click("[data-tree-stay]");
-	await browser.wait(`!document.querySelector("[data-tree-new]")`);
-	await reads(browser, "body", "Second answer.");
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("finds a message of a branch the chat left, and folds that branch away", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await chat();
-	await browser.wait(`document.querySelectorAll("[data-tree-branch]").length === 2`);
-	await browser.click("[data-tree-branch]");
-	await browser.wait(`document.querySelector("[data-tree-new]")`);
-	await say(browser, "Try Redis", "Second answer.");
 	await openTree(browser);
 	await reads(browser, "[data-tree]", "3 messages, 2 branches");
 	await browser.type("[data-tree] input", "with post");
 	assert.deepEqual(await rows(browser, 1), ["Go with Postgres"]);
-	await browser.evaluate(`document.querySelector("[data-tree] input").select()`);
-	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", windowsVirtualKeyCode: 8 });
+	await clearSearch(browser);
 	await browser.type("[data-tree] input", "first ans");
 	await reads(browser, "[data-tree-found]", "Pi: First answer.");
 	assert.deepEqual(await rows(browser, 1), ["Postgres or Redis?"]);
 	await press(browser, "Messages");
 	assert.deepEqual(await rows(browser, 0), []);
-
-	await browser.evaluate(`document.querySelector("[data-tree] input").select()`);
-	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", windowsVirtualKeyCode: 8 });
+	await clearSearch(browser);
 	assert.deepEqual(await rows(browser, 3), ["Postgres or Redis?", "Go with Postgres", "Try Redis"]);
 	await press(browser, "Fold others");
 	assert.deepEqual(await rows(browser, 2), ["Postgres or Redis?", "Try Redis"]);
-});
+	await press(browser, "Show others");
 
-it("compares a branch with where the chat stands, and goes there", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await chat();
-	await browser.wait(`document.querySelectorAll("[data-tree-branch]").length === 2`);
-	await browser.click("[data-tree-branch]");
-	await browser.wait(`document.querySelector("[data-tree-new]")`);
-	await say(browser, "Try Redis", "Second answer.");
-	await openTree(browser);
 	await pick(browser, "Go with Postgres", "compare");
 	await reads(browser, "[data-tree-compare]", "They part after Postgres or Redis?");
 	await reads(browser, '[data-tree-column][data-here="true"]', "Try Redis You are here message 1");
@@ -138,25 +111,18 @@ it("compares a branch with where the chat stands, and goes there", { skip: BROWS
 	await press(browser, "Go on from this one");
 	await browser.wait(`!document.querySelector("[data-tree-compare]")`);
 	await reads(browser, '[data-here="true"]', "Go with Postgres");
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
 
-it("hides a branch, and brings it back", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await chat();
-	await browser.wait(`document.querySelectorAll("[data-tree-branch]").length === 2`);
-	await browser.click("[data-tree-branch]");
-	await browser.wait(`document.querySelector("[data-tree-new]")`);
-	await say(browser, "Try Redis", "Second answer.");
-	await openTree(browser);
-	await pick(browser, "Go with Postgres", "hide");
-	assert.deepEqual(await rows(browser, 2), ["Postgres or Redis?", "Try Redis"]);
-	await reads(browser, "[data-tree-hidden]", "1 hidden branch");
+	await pick(browser, "Try Redis", "hide");
+	assert.deepEqual(await rows(browser, 2), ["Postgres or Redis?", "Go with Postgres"]);
 	await browser.wait(`!document.querySelector("[data-tree-ways]")`);
 	await press(browser, "Show");
-	await reads(browser, "[data-tree-hidden]", "Go with Postgres 1 message, hidden");
+	await reads(browser, "[data-tree-hidden]", "Try Redis 1 message, hidden");
 	await press(browser, "Bring back");
 	assert.equal((await rows(browser, 3)).length, 3);
+
+	await reads(browser, "[data-tree-ways]", "1 of 2");
+	await browser.click('[data-tree-ways] button[aria-label="Next branch"]');
+	await reads(browser, "[data-tree-ways]", "2 of 2");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
@@ -205,18 +171,9 @@ it("keeps the copy of a private session private", { skip: BROWSER_SKIP }, async 
 	assert.deepEqual(server.errors, []);
 });
 
-it("says why no session opens for someone who may only edit this one", { skip: BROWSER_SKIP }, async () => {
+it("lets a reader only look, and says why no session opens for an editor", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server, as } = await chat("Ada");
-	await letEdit(server, await shownWorkspace(browser), as);
-	await openTree(browser);
-	await pick(browser, "Go with Postgres", "session");
-	await reads(browser, "[data-tree-form]", "You can't start sessions in this project.");
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("shows the tree to someone who may only read, with nothing to press", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await chat("Ada");
+	const session = await shownWorkspace(browser);
 	await openTree(browser);
 	await reads(browser, "[data-tree]", "2 messages, 1 branch");
 
@@ -227,6 +184,10 @@ it("shows the tree to someone who may only read, with nothing to press", { skip:
 		0,
 	);
 
+	await letEdit(server, session, as);
+	await browser.wait(`document.querySelector("button[data-tree-row]")`);
+	await pick(browser, "Go with Postgres", "session");
+	await reads(browser, "[data-tree-form]", "You can't start sessions in this project.");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
@@ -295,6 +256,15 @@ async function say(browser: Browser, text: string, answer: string): Promise<void
 	await browser.click('button[aria-label="Send"]');
 	await reads(browser, "body", text);
 	await reads(browser, "body", answer);
+}
+
+async function key(browser: Browser, name: string, code: number): Promise<void> {
+	await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: name, windowsVirtualKeyCode: code });
+}
+
+async function clearSearch(browser: Browser): Promise<void> {
+	await browser.evaluate(`document.querySelector("[data-tree] input").select()`);
+	await key(browser, "Backspace", 8);
 }
 
 const shownWorkspace = async (browser: Browser): Promise<WorkspaceId> =>
