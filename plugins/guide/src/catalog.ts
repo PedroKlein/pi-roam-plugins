@@ -16,6 +16,7 @@ export const PluginId = oneOf(
 	"guard",
 	"sandboxes",
 	"send-work",
+	"pull-requests",
 	"coordinator",
 	"routines",
 	"web",
@@ -53,7 +54,18 @@ export const GROUPS = [
 	},
 	{
 		group: "work",
-		plugins: ["guard", "sandboxes", "send-work", "coordinator", "routines", "web", "browser", "away", "pets"],
+		plugins: [
+			"guard",
+			"sandboxes",
+			"send-work",
+			"pull-requests",
+			"coordinator",
+			"routines",
+			"web",
+			"browser",
+			"away",
+			"pets",
+		],
 	},
 	{ group: "own", plugins: ["places", "repos", "terminal", "gateway", "titles", "oidc", "themes", "workbench"] },
 ] as const satisfies readonly { readonly group: string; readonly plugins: readonly PluginId[] }[];
@@ -64,13 +76,24 @@ export const isPlugin = (text: string): text is PluginId => PLUGINS.some((id) =>
 
 export const nameOf = (id: PluginId): string => `pedroklein.${id}`;
 
-export const Need = oneOf("docker", "agentBrowser", "mac", "swift", "themesCli", "reposCli", "git", "oidcLibrary");
+export const Need = oneOf(
+	"gh",
+	"docker",
+	"agentBrowser",
+	"mac",
+	"swift",
+	"themesCli",
+	"reposCli",
+	"git",
+	"oidcLibrary",
+);
 
 /** A program or a system a plugin can't do without. */
 export type Need = Static<typeof Need>;
 
 export const NEEDS: Readonly<Partial<Record<PluginId, readonly Need[]>>> = {
 	sandboxes: ["docker"],
+	"pull-requests": ["gh"],
 	mockups: ["agentBrowser"],
 	presentations: ["agentBrowser"],
 	explainers: ["agentBrowser"],
@@ -134,6 +157,7 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 	web: "web/sources",
 	browser: "browser/pane",
 	"send-work": "send-work/page",
+	"pull-requests": "pull-requests/list",
 	away: "away/menu",
 	pets: "pets/ask",
 	places: "places/workstream",

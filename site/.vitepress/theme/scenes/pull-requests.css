@@ -1,0 +1,53 @@
+.pulls {
+	display: grid;
+	gap: 18px;
+	padding: 12px 4px;
+}
+
+.pulls h4 {
+	margin: 0 0 4px;
+	font-size: 1.15em;
+}
+
+.pulls .pr {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+	padding-block: 8px;
+	min-height: 52px;
+	border-top: 1px solid #ddd;
+}
+
+.pulls .pr > div {
+	flex: 1 0 260px;
+}
+
+.pulls .pr b,
+.pulls .pr small {
+	display: block;
+}
+
+.pulls .pr small {
+	opacity: 0.65;
+}
+
+.pulls .state {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-inline-end: auto;
+}
+
+.pulls .state.bad {
+	color: #8a4b00;
+}
+
+.pulls .state.good .i {
+	color: #2c7043;
+}
+
+.pulls .gone {
+	opacity: 0.35;
+	text-decoration: line-through;
+}

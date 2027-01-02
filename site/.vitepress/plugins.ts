@@ -167,6 +167,16 @@ export const GROUPS: readonly Group[] = [
 				friends: { places: "Says what each place is for, so work lands in the right one." },
 			},
 			{
+				id: "pull-requests",
+				name: "Pull requests",
+				promise: "A check fails, and the session that opened the pull request fixes it.",
+				problem: "I have eight open pull requests and no idea which session to go back to when one fails.",
+				friends: {
+					findings: "Reviews someone else’s change, which this list leaves out.",
+					coordinator: "What its threads open shows here too.",
+				},
+			},
+			{
 				id: "coordinator",
 				name: "Coordinator",
 				promise: "One chat hands out the work and hears how each part went.",

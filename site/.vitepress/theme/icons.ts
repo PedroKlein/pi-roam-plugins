@@ -27,6 +27,7 @@ const PATHS = {
 	pencil: '<path d="m4 20 1-5L16 4l4 4L9 19z"/>',
 	branch:
 		'<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 5-12 3-12 7"/>',
+	pull: '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-4m2.5-2.5L11 6l2.5 2.5"/>',
 	list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>',
 	terminal: '<path d="M3 5h18v14H3zM7 9l3 3-3 3M12 15h5"/>',
 	play: '<path d="M7 4l12 8-12 8z"/>',

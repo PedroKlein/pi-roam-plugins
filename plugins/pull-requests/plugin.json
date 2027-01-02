@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "pedroklein.pull-requests",
+	"version": "0.1.0",
+	"title": "Pull requests",
+	"description": "Your own pull requests, from the session that opened them until they are merged and cleaned up: failed checks go back to that session.",
+	"requires": ["pi.coding", "pi.sessions", "pi.transcript"]
+}

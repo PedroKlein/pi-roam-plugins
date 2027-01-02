@@ -35,6 +35,7 @@ export async function pictureOf(id: Pictured, guide: string): Promise<string | n
 }
 
 const COMMANDS: Readonly<Record<Exclude<Need, "mac" | "oidcLibrary">, string>> = {
+	gh: "gh auth status",
 	docker: "docker info",
 	agentBrowser: "command -v agent-browser",
 	swift: "xcrun --find swiftc",

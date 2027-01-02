@@ -123,6 +123,8 @@ export const messages = guidePlugin.messages({
 		checking: "Looking…",
 		youHaveIt: "You have it.",
 		roamNeed: "Pi Roam 1.12",
+		ghNeed: "gh",
+		ghMissing: "Not found or not signed in. Install GitHub’s command line tool and run gh auth login.",
 		dockerNeed: "Docker",
 		dockerMissing: "Not running on this device. Start Docker Desktop, OrbStack or Colima.",
 		agentBrowserNeed: "agent-browser",
@@ -416,6 +418,19 @@ export const messages = guidePlugin.messages({
 		"send-workGood3": "A quick question, in a session that deletes itself after a day",
 		"send-workLimit": "The box over other apps and dictation need Pi on a Mac, with Apple’s Command Line Tools.",
 		"send-workAlt": "The page to send work from, with what was sent today below the box",
+		"pull-requestsName": "Pull requests",
+		"pull-requestsWhy":
+			"Agents open pull requests in many sessions. One list shows which of them need you, and Pi fixes what fails.",
+		"pull-requestsHead":
+			"A check fails an hour after the agent was done, and you no longer know which session it was.",
+		"pull-requestsDoes":
+			"Pull requests lists yours with their checks and comments. It sends failures back to the session that opened them, merges, and cleans up after the merge.",
+		"pull-requestsGood1": "Several sessions that each open a pull request",
+		"pull-requestsGood2": "Checks that take long and fail after you left",
+		"pull-requestsGood3": "Worktrees and branches that pile up after merges",
+		"pull-requestsLimit": "It shows only your own. To review someone else’s, ask for a review with Findings.",
+		"pull-requestsAlt":
+			"The list: a pull request with two failed checks, one that is ready to merge, and two that were merged",
 		coordinatorName: "Coordinator",
 		coordinatorWhy: "Work in several repos gets a thread for each, and one short chat that keeps you up to date.",
 		coordinatorHead: "Big work in one chat gets long, slow and hard to follow.",
