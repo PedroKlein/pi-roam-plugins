@@ -1,8 +1,23 @@
-// Reading a conversation's entries, those of the conversations it came from included.
+// Reading a session's branches, and the entries of one, those of the branches it came from included.
 import { inputAuthor } from "@earendil-works/pi-roam/v1/harness";
-import type { ConversationId, EntryId, EntryRecord, Tx } from "@earendil-works/pi-roam/v1/worker";
+import type { ConversationId, ConversationRecord, EntryId, EntryRecord, Tx } from "@earendil-works/pi-roam/v1/worker";
 
 const PAGE = 200;
+
+/** The conversations a person can talk in, oldest first: one that a task owns is a subagent's or another plugin's. */
+export async function* branchesIn(tx: Tx): AsyncGenerator<ConversationRecord> {
+	let page = await tx.scanConversations({ order: "ascending" }, PAGE);
+
+	for (;;) {
+		yield* page.items.filter(({ owner }) => owner === undefined);
+
+		if (page.next === undefined) {
+			return;
+		}
+
+		page = await tx.scanConversations({ order: "ascending" }, PAGE, page.next);
+	}
+}
 
 /** The entries visible in conversation `id` from entry `from` on, oldest first. */
 export async function* entriesFrom(tx: Tx, id: ConversationId, from?: EntryId): AsyncGenerator<EntryRecord> {

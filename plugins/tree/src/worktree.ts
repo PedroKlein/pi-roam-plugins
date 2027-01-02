@@ -1,42 +1,36 @@
 // A git worktree for a session of its own, made beside the folder a branch works in.
-import type { Context } from "@earendil-works/pi-roam/v1";
+import { type Context, invalid } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
 
 const TRIES_MAX = 20;
 
-/** The top folder of the repository `folder` is in, and the way from it down to `folder`; `undefined` in none. */
+/** The top folder of the repository `folder` is in, and the way from it down to `folder`. */
 async function repositoryAt(
 	env: ExecutionEnv,
 	folder: string,
 	context: Context,
-): Promise<{ readonly top: string; readonly below: string } | undefined> {
+): Promise<{ readonly top: string; readonly below: string }> {
 	const { ok, out } = await git(env, folder, ["rev-parse", "--show-toplevel", "--show-prefix"], context);
+
+	if (!ok) {
+		throw invalid("args", `${folder} is in no git repository`);
+	}
+
 	const [top = "", below = ""] = out.split("\n");
 
-	return ok && top !== "" ? { top, below: below.replace(/\/$/u, "") } : undefined;
+	return { top, below: below.replace(/\/$/u, "") };
 }
 
 export async function inRepository(env: ExecutionEnv, folder: string, context: Context): Promise<boolean> {
-	return (await repositoryAt(env, folder, context)) !== undefined;
+	return (await git(env, folder, ["rev-parse", "--show-toplevel"], context)).ok;
 }
 
 /**
  * Adds a worktree of the repository of `folder`, on a new branch called after `name`, with a number if that is
  * taken; answers its folder.
  */
-export async function addWorktree(
-	env: ExecutionEnv,
-	folder: string,
-	name: string,
-	context: Context,
-): Promise<{ readonly folder: string } | { readonly error: string }> {
-	const repository = await repositoryAt(env, folder, context);
-
-	if (repository === undefined) {
-		return { error: `${folder} is in no git repository` };
-	}
-
-	const { top, below } = repository;
+export async function addWorktree(env: ExecutionEnv, folder: string, name: string, context: Context): Promise<string> {
+	const { top, below } = await repositoryAt(env, folder, context);
 	const wanted = branchName(name);
 
 	// The worktrees of a bare clone lie side by side in one folder, each called after its branch.
@@ -55,38 +49,25 @@ export async function addWorktree(
 		const { ok, out } = await git(env, top, ["worktree", "add", "-b", branch, worktree, "HEAD"], context);
 
 		if (ok) {
-			return { folder: below === "" ? worktree : `${worktree}/${below}` };
+			return below === "" ? worktree : `${worktree}/${below}`;
 		}
 
 		if (nth === TRIES_MAX || !out.includes("already exists")) {
-			return { error: out.trim() };
+			throw invalid("args", out.trim());
 		}
 	}
 }
 
-/** Removes the worktree `folder` is in and its branch, seen from `from`; answers git's error, if any. */
-export async function removeWorktree(
-	env: ExecutionEnv,
-	from: string,
-	folder: string,
-	context: Context,
-): Promise<string | undefined> {
-	const repository = await repositoryAt(env, folder, context);
-
-	if (repository === undefined) {
-		return `${folder} is in no git repository`;
-	}
-
+/** Removes the worktree `folder` is in and its branch, seen from `from`. */
+export async function removeWorktree(env: ExecutionEnv, from: string, folder: string, context: Context): Promise<void> {
+	const { top } = await repositoryAt(env, folder, context);
 	const branch = (await git(env, folder, ["branch", "--show-current"], context)).out.trim();
-	const removed = await git(env, from, ["worktree", "remove", repository.top], context);
+	const removed = await git(env, from, ["worktree", "remove", top], context);
+	const { ok, out } = removed.ok ? await git(env, from, ["branch", "-d", branch], context) : removed;
 
-	if (!removed.ok) {
-		return removed.out.trim();
+	if (!ok) {
+		throw invalid("args", out.trim());
 	}
-
-	const { ok, out } = await git(env, from, ["branch", "-d", branch], context);
-
-	return ok ? undefined : out.trim();
 }
 
 async function commonConfig(env: ExecutionEnv, top: string, context: Context): Promise<string> {

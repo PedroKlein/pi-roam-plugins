@@ -42,7 +42,7 @@ export interface Tree {
 	readonly hidden: readonly Hidden[];
 }
 
-export interface Hidden {
+interface Hidden {
 	readonly node: Node;
 	readonly messages: number;
 	readonly at: number;

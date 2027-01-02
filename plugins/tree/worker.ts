@@ -50,6 +50,9 @@ export default defineFacet((host) => {
 				return open;
 			};
 
+			const commit = async <T>(run: (tx: Tx) => Promise<T>, context: Context): Promise<T> =>
+				(await opened(context)).durable.commit(run, context);
+
 			const branches = self.follow(harness, async (open: OpenHarness, observer, context) =>
 				followBranches(open.durable, observer, context),
 			);
@@ -57,7 +60,7 @@ export default defineFacet((host) => {
 			return {
 				branches: () => branches,
 				before: async ({ conversation, turn }, ctx) =>
-					(await opened(ctx)).durable.commit(async (tx) => {
+					commit(async (tx) => {
 						const from = conversationId(conversation);
 						const said = saidIn(await messageAt(tx, turn));
 						const at = await entryBefore(tx, from, turn);
@@ -68,7 +71,7 @@ export default defineFacet((host) => {
 						return { conversation: conversationKey(id), said };
 					}, ctx),
 				after: async ({ conversation, turn }, ctx) =>
-					(await opened(ctx)).durable.commit(async (tx) => {
+					commit(async (tx) => {
 						const from = conversationId(conversation);
 						await messageAt(tx, turn);
 						const { id } = await tx.forkConversation(from, await entryAfter(tx, from, turn), OWN);
@@ -76,7 +79,7 @@ export default defineFacet((host) => {
 						return { conversation: conversationKey(id) };
 					}, ctx),
 				rename: async ({ conversation, name }, ctx) =>
-					(await opened(ctx)).durable.commit(async (tx) => {
+					commit(async (tx) => {
 						const { names } = await tx.doc(NamesDoc);
 
 						if (name.trim() === "") {
@@ -88,7 +91,7 @@ export default defineFacet((host) => {
 						return null;
 					}, ctx),
 				hide: async ({ conversation, hidden: hides }, ctx) =>
-					(await opened(ctx)).durable.commit(async (tx) => {
+					commit(async (tx) => {
 						const { hidden } = await tx.doc(HiddenDoc);
 
 						if (hides) {
@@ -99,9 +102,9 @@ export default defineFacet((host) => {
 
 						return null;
 					}, ctx),
-				find: async ({ words }, ctx) => (await opened(ctx)).durable.commit(async (tx) => find(tx, words), ctx),
+				find: async ({ words }, ctx) => commit(async (tx) => find(tx, words), ctx),
 				measure: async ({ conversation, others }, ctx) =>
-					(await opened(ctx)).durable.commit(async (tx) => measure(tx, conversation, others), ctx),
+					commit(async (tx) => measure(tx, conversation, others), ctx),
 				describe: async ({ conversation, others }, ctx) => {
 					const { text, model, cost } = await write(
 						(await opened(ctx)).durable,
@@ -119,7 +122,7 @@ export default defineFacet((host) => {
 					return null;
 				},
 				copy: async ({ conversation, turn, start }, ctx) =>
-					(await opened(ctx)).durable.commit(async (tx) => {
+					commit(async (tx) => {
 						const from = conversationId(conversation);
 						await messageAt(tx, turn);
 						const last = await entryAfter(tx, from, turn);
@@ -173,36 +176,19 @@ export default defineFacet((host) => {
 					}, ctx);
 				},
 				inRepository: async ({ conversation }, ctx) => {
-					const place = await placeOf(await opened(ctx), conversation, ctx);
+					const { env, location } = await placeOf(await opened(ctx), conversation, ctx);
 
-					return place !== undefined && (await inRepository(place.env, place.location.folder, ctx));
+					return inRepository(env, location.folder, ctx);
 				},
 				addWorktree: async ({ conversation, name }, ctx) => {
-					const place = await placeOf(await opened(ctx), conversation, ctx);
+					const { env, location } = await placeOf(await opened(ctx), conversation, ctx);
+					const folder = await addWorktree(env, location.folder, name, ctx);
 
-					if (place === undefined) {
-						throw invalid("args", "tree: the branch works in no folder");
-					}
-
-					const made = await addWorktree(place.env, place.location.folder, name, ctx);
-
-					if ("error" in made) {
-						throw invalid("args", made.error);
-					}
-
-					return { ...place.location, folder: made.folder as typeof place.location.folder };
+					return { ...location, folder: folder as typeof location.folder };
 				},
 				removeWorktree: async ({ conversation, folder }, ctx) => {
-					const place = await placeOf(await opened(ctx), conversation, ctx);
-
-					const error =
-						place === undefined
-							? "tree: the branch works in no folder"
-							: await removeWorktree(place.env, place.location.folder, folder, ctx);
-
-					if (error !== undefined) {
-						throw invalid("args", error);
-					}
+					const { env, location } = await placeOf(await opened(ctx), conversation, ctx);
+					await removeWorktree(env, location.folder, folder, ctx);
 
 					return null;
 				},
@@ -228,7 +214,11 @@ async function placeOf(open: OpenHarness, conversation: ConversationKey, context
 	const location = await open.location(conversation, context);
 	const env: ExecutionEnv | undefined = location === undefined ? undefined : await open.env(location, context);
 
-	return location === undefined || env === undefined ? undefined : { location, env };
+	if (location === undefined || env === undefined) {
+		throw invalid("args", "tree: the branch works in no folder");
+	}
+
+	return { location, env };
 }
 
 async function summarize(

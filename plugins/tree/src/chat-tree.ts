@@ -1,9 +1,9 @@
 // A session's tree on the page, and moving its chat from one branch to another.
 import type { Context, SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { type Held, useHeld } from "@earendil-works/pi-roam/v1/web";
+import { type Held, useAction, useHeld } from "@earendil-works/pi-roam/v1/web";
 import { useMainConversation, useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
-import { useMemo } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { type Branch, Tree as TreeContract } from "../contract.ts";
 import { type Node, type Tree, treeOf } from "./tree.ts";
 
@@ -88,6 +88,22 @@ export function useChatTree(session: SessionId): ChatTree | undefined {
 			},
 		};
 	}, [session, held, branches, main, tree, setMain]);
+}
+
+/** What the session's worker answers to `ask`, asked again for another `key`; `undefined` until it did. */
+export function useAsked<T>(held: HeldTree, key: string, ask: (context: Context) => Promise<T>): T | undefined {
+	// eslint-disable-next-line @typescript-eslint/unbound-method -- a plain function per visit; only its type is a method
+	const { run } = useAction(held);
+	const [answer, setAnswer] = useState<T>();
+	const asks = useEffectEvent(async (_key: string) => run(ask));
+
+	useEffect(() => {
+		void asks(key).then((asked) => {
+			setAnswer(asked.kind === "done" ? () => asked.value : undefined);
+		});
+	}, [key]);
+
+	return answer;
 }
 
 interface Left {

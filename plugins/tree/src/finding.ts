@@ -2,9 +2,8 @@
 import type { ConversationId, EntryRecord, Tx } from "@earendil-works/pi-roam/v1/worker";
 import type { Excerpt, Found } from "../contract.ts";
 import { saidIn } from "./branches.ts";
-import { entriesFrom, isMessage } from "./entries.ts";
+import { branchesIn, entriesFrom, isMessage } from "./entries.ts";
 
-const PAGE = 200;
 const BEFORE = 40;
 const AFTER = 120;
 
@@ -16,21 +15,11 @@ export async function find(tx: Tx, words: string): Promise<Found[]> {
 		"iu",
 	);
 
-	let page = await tx.scanConversations({ order: "ascending" }, PAGE);
-
-	for (;;) {
-		for (const { id, owner, parent } of page.items) {
-			if (owner === undefined) {
-				found.push(...(await findIn(tx, id, parent?.at, wanted)));
-			}
-		}
-
-		if (page.next === undefined) {
-			return found;
-		}
-
-		page = await tx.scanConversations({ order: "ascending" }, PAGE, page.next);
+	for await (const { id, parent } of branchesIn(tx)) {
+		found.push(...(await findIn(tx, id, parent?.at, wanted)));
 	}
+
+	return found;
 }
 
 async function findIn(

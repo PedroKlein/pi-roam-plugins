@@ -4,7 +4,7 @@ import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { ErrorLine, Menu, Sentence, slot, useAction, usePopup } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import type { Description } from "../contract.ts";
-import type { ChatTree, Move } from "./chat-tree.ts";
+import { type ChatTree, type Move, useAsked } from "./chat-tree.ts";
 import styles from "./tree.module.css";
 import { type Node, treeOf } from "./tree.ts";
 import { saidBy, useWords, type Words } from "./words.ts";
@@ -126,7 +126,10 @@ function Column({ chat, move, conversation, others, own, onLeave, onClose }: Col
 	const [start] = own;
 	const name = branches.find((branch) => branch.conversation === conversation)?.name;
 	const key = [session, conversation, ...others, start?.turn?.entry, own.at(-1)?.turn?.answeredAt].join(" ");
-	const { cost, files } = useMeasure(chat, conversation, others, key);
+
+	const { cost, files } =
+		useAsked(held, key, async (context) => held.can.read?.measure({ conversation, others: [...others] }, context)) ??
+		{};
 
 	const goOn = async () => {
 		onLeave(true);
@@ -216,25 +219,27 @@ function Described({ chat: { held }, conversation, others, stamp }: DescribedPro
 	const { run, pending, error } = useAction(held);
 	const [said, setSaid] = useState(written.get(stamp));
 
-	const [round, setRound] = useState(0);
-
-	const ask = useEffectEvent(async (_round: number) => {
+	const write = async () => {
 		const asked = await run(async (context) =>
 			held.can.configure?.describe({ conversation, others: [...others] }, context),
 		);
 
-		if (asked.kind === "done" && asked.value !== undefined) {
-			written.set(stamp, asked.value);
+		const description = asked.kind === "done" ? asked.value : undefined;
+
+		if (description !== undefined) {
+			written.set(stamp, description);
 		}
 
-		return written.get(stamp);
-	});
+		return description;
+	};
+
+	const first = useEffectEvent(write);
 
 	useEffect(() => {
-		if (said === undefined) {
-			void ask(round).then(setSaid);
+		if (!written.has(stamp)) {
+			void first().then(setSaid);
 		}
-	}, [said, round]);
+	}, [stamp]);
 
 	return (
 		<>
@@ -254,9 +259,8 @@ function Described({ chat: { held }, conversation, others, stamp }: DescribedPro
 						density="compact"
 						hierarchy="tertiary"
 						onClick={() => {
-							written.delete(stamp);
 							setSaid(undefined);
-							setRound(round + 1);
+							void write().then(setSaid);
 						}}
 					>
 						{t("writeAgain")}
@@ -290,29 +294,4 @@ function Lines({
 			)}
 		</section>
 	);
-}
-
-function useMeasure(
-	{ held }: ChatTree,
-	conversation: ConversationKey,
-	others: readonly ConversationKey[],
-	stamp: string,
-): { readonly cost?: number; readonly files?: readonly string[] } {
-	// eslint-disable-next-line @typescript-eslint/unbound-method -- a plain function per visit; only its type is a method
-	const { run } = useAction(held);
-	const [measured, setMeasured] = useState<{ cost: number; files: readonly string[] }>();
-
-	const ask = useEffectEvent(async (_stamp: string) => {
-		const asked = await run(async (context) =>
-			held.can.read?.measure({ conversation, others: [...others] }, context),
-		);
-
-		return asked.kind === "done" ? asked.value : undefined;
-	});
-
-	useEffect(() => {
-		void ask(stamp).then(setMeasured);
-	}, [stamp]);
-
-	return measured ?? {};
 }

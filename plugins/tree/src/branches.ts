@@ -15,9 +15,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker";
 import { type Branch, SAID_MAX, type Turn } from "../contract.ts";
 import { treePlugin } from "../plugin.ts";
-import { entriesFrom, isMessage } from "./entries.ts";
-
-const PAGE = 200;
+import { branchesIn, entriesFrom, isMessage } from "./entries.ts";
 
 export const NamesDoc = defineDoc<{ names: Record<ConversationKey, string> }>({
 	kind: treePlugin.id("names"),
@@ -41,6 +39,11 @@ interface Seen {
 	working: boolean | undefined;
 }
 
+interface Docs {
+	names?: Readonly<Record<ConversationKey, string>> | undefined;
+	hidden?: Readonly<Record<ConversationKey, number>> | undefined;
+}
+
 /** Follows the branches of `durable`'s session with `observer`. */
 export async function followBranches(
 	durable: Harness,
@@ -48,15 +51,14 @@ export async function followBranches(
 	context: Context,
 ): Promise<Observation<Branch[]>> {
 	const seen = new Map<ConversationId, Seen>();
-	let names: Readonly<Record<ConversationKey, string>> | undefined;
-	let hidden: Readonly<Record<ConversationKey, number>> | undefined;
+	const docs: Docs = {};
 	let attached = false;
 
 	const now = (): Branch[] =>
 		[...seen.values()].map(({ record: { id, parent }, turns, working = false }) => {
 			const conversation = conversationKey(id);
-			const name = names?.[conversation];
-			const hiddenAt = hidden?.[conversation];
+			const name = docs.names?.[conversation];
+			const hiddenAt = docs.hidden?.[conversation];
 
 			return {
 				conversation,
@@ -75,29 +77,7 @@ export async function followBranches(
 			advance: ({ changes }, at) => {
 				const moved = changes
 					.toSorted((a, b) => order(a) - order(b))
-					.map((change) => {
-						if (
-							change.type === "document" &&
-							change.kind === "change" &&
-							change.record.kind === NamesDoc.definition.kind
-						) {
-							names = (change.value as { names: Record<ConversationKey, string> }).names;
-
-							return true;
-						}
-
-						if (
-							change.type === "document" &&
-							change.kind === "change" &&
-							change.record.kind === HiddenDoc.definition.kind
-						) {
-							hidden = (change.value as { hidden: Record<ConversationKey, number> }).hidden;
-
-							return true;
-						}
-
-						return takes(seen, change);
-					})
+					.map((change) => takes(seen, docs, change))
 					.includes(true);
 
 				if (moved && attached) {
@@ -115,8 +95,8 @@ export async function followBranches(
 		return observing;
 	}, context);
 
-	names ??= (await durable.snapshot(NamesDoc, context))?.names;
-	hidden ??= (await durable.snapshot(HiddenDoc, context))?.hidden;
+	docs.names ??= (await durable.snapshot(NamesDoc, context))?.names;
+	docs.hidden ??= (await durable.snapshot(HiddenDoc, context))?.hidden;
 
 	for (const [id, each] of seen) {
 		each.working ??= (await durable.snapshot(LiveDoc, id, context))?.run !== undefined;
@@ -144,38 +124,40 @@ function order(change: Change): number {
 }
 
 async function readAll(tx: Tx, seen: Map<ConversationId, Seen>): Promise<void> {
-	let page = await tx.scanConversations({ order: "ascending" }, PAGE);
-
-	for (;;) {
-		for (const record of page.items) {
-			takeConversation(seen, record);
-		}
-
-		if (page.next === undefined) {
-			break;
-		}
-
-		page = await tx.scanConversations({ order: "ascending" }, PAGE, page.next);
+	for await (const record of branchesIn(tx)) {
+		takeConversation(seen, record);
 	}
 
-	for (const id of seen.keys()) {
-		for await (const entry of entriesFrom(tx, id, seen.get(id)?.record.parent?.at)) {
+	for (const [id, { record }] of seen) {
+		for await (const entry of entriesFrom(tx, id, record.parent?.at)) {
 			takeEntry(seen, entry, id);
 		}
 	}
 }
 
 /** Takes a stored change in; whether the branches are others now. */
-function takes(seen: Map<ConversationId, Seen>, change: Change): boolean {
+function takes(seen: Map<ConversationId, Seen>, docs: Docs, change: Change): boolean {
 	switch (change.type) {
 		case "conversation":
 			return takeConversation(seen, change.value);
 		case "entry":
 			return takeEntry(seen, change.value, change.value.conversationId);
 		case "document": {
+			if (change.kind !== "change") {
+				return false;
+			}
+
+			const { kind } = change.record;
+
+			if (kind === NamesDoc.definition.kind || kind === HiddenDoc.definition.kind) {
+				Object.assign(docs, change.value);
+
+				return true;
+			}
+
 			const each = change.conversationId === undefined ? undefined : seen.get(change.conversationId);
 
-			if (each === undefined || change.kind !== "change" || change.record.kind !== LiveDoc.definition.kind) {
+			if (each === undefined || kind !== LiveDoc.definition.kind) {
 				return false;
 			}
 

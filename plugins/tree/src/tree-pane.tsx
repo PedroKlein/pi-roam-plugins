@@ -76,6 +76,8 @@ function Pane({ chat }: { readonly chat: ChatTree }): ReactNode {
 
 	const shown = words === "" ? rows.filter(({ onPath }) => onPath || !folded) : rows.filter(finds);
 
+	const lanes = words === "" ? Math.max(...rows.map(({ lane }) => lane)) + 1 : undefined;
+
 	const leave = (leaves: boolean) => {
 		if (leaves) {
 			leaving.set(chat.session, chat.main);
@@ -134,7 +136,7 @@ function Pane({ chat }: { readonly chat: ChatTree }): ReactNode {
 						}}
 						onLeave={leave}
 						key={row.node.turn?.entry ?? "new"}
-						lines={words === "" ? lanesOf(rows) : undefined}
+						lines={lanes}
 						row={folded ? { ...row, passing: [] } : row}
 						showsOthers={folded && words === ""}
 					/>
@@ -159,8 +161,6 @@ function Pane({ chat }: { readonly chat: ChatTree }): ReactNode {
 type Place = "inAll" | "inMessages" | "inAnswers" | "inBranch";
 
 const PLACES: readonly Place[] = ["inAll", "inMessages", "inAnswers", "inBranch"];
-
-const lanesOf = (rows: readonly Row[]): number => Math.max(...rows.map(({ lane }) => lane)) + 1;
 
 /** What to show of a hit where only messages are searched: not the answer. */
 function foundIn(hit: Found | undefined, place: Place): Found | undefined {

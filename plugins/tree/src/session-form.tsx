@@ -4,9 +4,9 @@ import { type Context, sessionOf, type WorkspaceId, withTicks } from "@earendil-
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { useAction, useHost, useLinks, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Tree } from "../contract.ts";
-import type { ChatTree, SentNode } from "./chat-tree.ts";
+import { type ChatTree, type SentNode, useAsked } from "./chat-tree.ts";
 import { Form } from "./form.tsx";
 import styles from "./tree.module.css";
 import type { Node } from "./tree.ts";
@@ -31,8 +31,8 @@ export function SessionForm({ chat: { session, main, held }, node, onClose }: Se
 	const agent = useSessionAgent(session, ["conversations"]);
 	const [name, setName] = useState(saidBy(node, t).slice(0, 60));
 	const [wantsWorktree, setWantsWorktree] = useState(false);
-	const canWorktree = useInRepository(held, main);
 	const read = held.can.read;
+	const canWorktree = useAsked(held, main, async (context) => read?.inRepository({ conversation: main }, context));
 	const makes = place.kind === "ready" ? place.held.can.make : undefined;
 
 	const cantMake =
@@ -142,7 +142,7 @@ export function SessionForm({ chat: { session, main, held }, node, onClose }: Se
 					</>
 				) : null}
 			</dl>
-			{canWorktree ? (
+			{canWorktree === true ? (
 				<div>
 					<SelectionControlAndLabel
 						control={
@@ -174,18 +174,4 @@ function countTo(node: Node | undefined): number {
 	}
 
 	return count;
-}
-
-function useInRepository(held: ChatTree["held"], conversation: ChatTree["main"]): boolean {
-	// eslint-disable-next-line @typescript-eslint/unbound-method -- a plain function per visit; only its type is a method
-	const { run } = useAction(held);
-	const [found, setFound] = useState(false);
-
-	useEffect(() => {
-		void run(async (context) => held.can.read?.inRepository({ conversation }, context)).then((asked) => {
-			setFound(asked.kind === "done" && asked.value === true);
-		});
-	}, [run, held, conversation]);
-
-	return found;
 }
