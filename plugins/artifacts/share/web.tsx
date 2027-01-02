@@ -198,7 +198,8 @@ export interface OpenOnceProps {
 	readonly open: () => void;
 }
 
-const TOKENS = {
+/** The parts' names, for the plugin that draws them. */
+export const PARTS = {
 	window: base.component<{ readonly close: () => void; readonly children: ReactNode }>("window"),
 	room: base.component<RoomProps>("room"),
 	large: base.component<LargeProps>("large"),
@@ -216,9 +217,6 @@ const TOKENS = {
 	openOnce: base.component<OpenOnceProps>("open-once"),
 } as const;
 
-/** The parts' names, for the plugin that draws them. */
-export const PARTS = TOKENS;
-
 /** A part drawn by whoever has the token's component. */
 export function drawn<P extends object>(token: Parameters<typeof useComponent<P>>[0]): (props: P) => ReactNode {
 	return function Drawn(props: P): ReactNode {
@@ -229,30 +227,30 @@ export function drawn<P extends object>(token: Parameters<typeof useComponent<P>
 }
 
 /** The whole page's window, for an artifact's large view. */
-export const Window = drawn(TOKENS.window);
-export const ArtifactRoom = drawn(TOKENS.room);
+export const Window = drawn(PARTS.window);
+export const ArtifactRoom = drawn(PARTS.room);
 /** The large view: the artifact, with the session's chat and the comments beside it. */
-export const Large = drawn(TOKENS.large);
+export const Large = drawn(PARTS.large);
 /** The artifact in a tab. */
-export const Small = drawn(TOKENS.small);
+export const Small = drawn(PARTS.small);
 /** The artifact's pages by name. */
-export const Tabs = drawn(TOKENS.tabs);
+export const Tabs = drawn(PARTS.tabs);
 /** A row of buttons over the artifact's foot. */
-export const Tools = drawn(TOKENS.tools);
+export const Tools = drawn(PARTS.tools);
 /** Marks that one sees what someone else does; its buttons are the way out. */
-export const Following = drawn(TOKENS.following);
-export const Pin = drawn(TOKENS.pin);
-export const Ring = drawn(TOKENS.ring);
+export const Following = drawn(PARTS.following);
+export const Pin = drawn(PARTS.pin);
+export const Ring = drawn(PARTS.ring);
 /** A comment's thread, as wide as what it stands in. */
-export const Comment = drawn(TOKENS.comment);
-export const NewComment = drawn(TOKENS.newComment);
-export const Face = drawn(TOKENS.face);
+export const Comment = drawn(PARTS.comment);
+export const NewComment = drawn(PARTS.newComment);
+export const Face = drawn(PARTS.face);
 /** The others' cursors on a page, in what they point at. */
-export const Cursors = drawn(TOKENS.cursors);
+export const Cursors = drawn(PARTS.cursors);
 /** An artifact in the conversation. */
-export const Card = drawn(TOKENS.card);
+export const Card = drawn(PARTS.card);
 /** Opens an artifact that was made while the person had the session open, once, and never over what they write. */
-export const OpenOnce = drawn(TOKENS.openOnce);
+export const OpenOnce = drawn(PARTS.openOnce);
 
 /** A question about a comment, away from the artifact's page. */
 export interface About {

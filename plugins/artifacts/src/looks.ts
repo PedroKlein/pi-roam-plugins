@@ -4,7 +4,7 @@ import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { SystemKind } from "../contract.ts";
 import { Look } from "../share/looks.ts";
 import { withOwnTicks } from "./access.ts";
-import { EMPTY } from "./empty.ts";
+import { EMPTY } from "./starters.ts";
 import { NO_STYLE, StyleStore } from "./style-store.ts";
 import { styleFrom } from "./styling.ts";
 

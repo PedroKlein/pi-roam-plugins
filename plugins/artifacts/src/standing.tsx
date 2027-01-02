@@ -1,7 +1,7 @@
 // What the comments' list, their threads and the message box share: where each thread stands, which comments are ticked
 // to be sent, and the names in what people wrote.
 import { plugin, useMessages, usePageSlot } from "@earendil-works/pi-roam/v1/web";
-import { Fragment, type ReactNode, useMemo } from "react";
+import { Fragment, type ReactNode } from "react";
 import { messages } from "../messages.ts";
 import type { Line } from "../share/contract.ts";
 import { artifactsPlugin } from "../share/plugin.ts";
@@ -57,21 +57,23 @@ export function useTicks(
 /** What people wrote, with the names they mentioned set off. */
 export function Text({ children, people }: { readonly children: string; readonly people: People }): ReactNode {
 	const { t } = useMessages(messages);
-	const pi = t("pi");
-	const names = useMemo(() => [pi, ...people.names].toSorted((a, b) => b.length - a.length), [pi, people.names]);
 
-	return partsOf(children, names).map(({ text, isName }, at) => (
+	return partsOf(children, [t("pi"), ...people.names]).map(({ text, isName }, at) => (
 		// biome-ignore lint/suspicious/noArrayIndexKey: parts of one fixed text
 		<Fragment key={at}>{isName ? <span className={styles["at"]}>{text}</span> : text}</Fragment>
 	));
 }
 
-/** `text` cut at each "@name" of `names`, the longest of which come first. */
+/** `text` cut at each "@name" of `names`. */
 function partsOf(
 	text: string,
 	names: readonly string[],
 ): readonly { readonly text: string; readonly isName: boolean }[] {
-	const known = names.map((name) => name.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")).join("|");
+	// The longest first: "@Ana Maria" isn't "@Ana".
+	const known = names
+		.toSorted((a, b) => b.length - a.length)
+		.map((name) => name.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
+		.join("|");
 
 	return text
 		.split(new RegExp(`(?<=^|[\\s(])(@(?:${known}))(?![\\p{L}\\p{N}])`, "gu"))
@@ -81,9 +83,7 @@ function partsOf(
 
 /** Those of `names` that `text` mentions. */
 export function mentionedIn(text: string, names: readonly string[]): readonly string[] {
-	const longest = names.toSorted((a, b) => b.length - a.length);
-
-	return partsOf(text, longest)
+	return partsOf(text, names)
 		.filter(({ isName }) => isName)
 		.map((part) => part.text.slice(1));
 }

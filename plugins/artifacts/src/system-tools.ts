@@ -26,9 +26,8 @@ import { SystemChange, SystemId, SystemKind } from "../contract.ts";
 import { Starter, type System } from "../share/looks.ts";
 import { LOOK_ARGS } from "../share/studio.ts";
 import { brief } from "./brief.ts";
-import { EMPTY } from "./empty.ts";
 import { HOW_TO_MAKE } from "./guide.ts";
-import { isStarter, STARTERS } from "./starters.ts";
+import { EMPTY, isStarter, STARTERS } from "./starters.ts";
 import { systemsIn } from "./styling.ts";
 
 const Which = opt(described(SystemId, "The design system's id. Omit for the session's nearest."));

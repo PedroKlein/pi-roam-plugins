@@ -226,3 +226,6 @@ export const STARTERS: Readonly<Record<"work" | "phone" | "site" | "console", Sy
 };
 
 export const isStarter = (name: string): name is Starter => Object.hasOwn(STARTERS, name);
+
+/** A design system that says nothing yet. */
+export const EMPTY: System = { about: "", scheme: "light", tokens: [], css: "", parts: [], rules: [], screens: [] };
