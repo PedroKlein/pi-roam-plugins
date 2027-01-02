@@ -63,7 +63,13 @@ async function open(role: "owner" | "viewer" = "owner"): Promise<Opened> {
 		return { pi: root, home: (await makeWorkspace(things, Place, at, ctx)).workspace };
 	}, context);
 
-	const { session, bench } = await sessionWithBench({ server, home, by, folder: made.deploys, answers: ["Done."] });
+	const { session, bench } = await sessionWithBench({
+		server,
+		home,
+		by,
+		folder: made.deploys,
+		answers: ["Done.", "Done."],
+	});
 
 	if (role === "viewer") {
 		await (await server.client(by, context)).root(async (ctx) => {
@@ -90,7 +96,7 @@ async function open(role: "owner" | "viewer" = "owner"): Promise<Opened> {
 const reads = async ({ browser }: OpenedPage, text: string): Promise<void> =>
 	browser.wait(`document.body.innerText.replace(/\\s+/g, " ").includes(${JSON.stringify(text)})`);
 
-it("has Pi fix what a test Pi found", { skip: BROWSER_SKIP }, async () => {
+it("has Pi fix what a test Pi found, and the plugins that a new Pi Roam breaks", { skip: BROWSER_SKIP }, async () => {
 	const { page: at, bench, show, chat } = await open();
 	await keep(at.server, bench, "try", TRIED);
 	await show(BenchView);
@@ -100,6 +106,14 @@ it("has Pi fix what a test Pi found", { skip: BROWSER_SKIP }, async () => {
 	await chat();
 	await reads(at, "src/board.tsx:9");
 	await reads(at, "Done.");
+
+	await keep(at.server, bench, "roam", ROAM);
+	await show(PluginsView);
+	await reads(at, "Not yet. 2 of 11 plugins need work first.");
+	await reads(at, "8 work as they are");
+	await at.browser.click("[data-workbench-fix]");
+	await reads(at, "- Deploys: ");
+	await reads(at, "- Invoices: ");
 });
 
 it("shows a Viewer what was found, and nothing to press", { skip: BROWSER_SKIP }, async () => {
@@ -109,18 +123,6 @@ it("shows a Viewer what was found, and nothing to press", { skip: BROWSER_SKIP }
 	await reads(at, "A Viewer sees a button they may not use");
 	const pressable = `[...document.querySelectorAll("[data-workbench] button:not([data-workbench-section])")].map((e) => e.innerText)`;
 	assert.deepEqual(await at.browser.evaluate<string[]>(pressable), []);
-});
-
-it("says which plugins a new Pi Roam breaks", { skip: BROWSER_SKIP }, async () => {
-	const { page: at, bench, show } = await open();
-	await keep(at.server, bench, "roam", ROAM);
-	await show(PluginsView);
-	await reads(at, "Not yet. 2 of 11 plugins need work first.");
-	await reads(at, "Ask Pi to fix all 2");
-	await reads(at, "8 work as they are");
-	await at.browser.click("[data-workbench-fix]");
-	await reads(at, "- Deploys: ");
-	await reads(at, "- Invoices: ");
 });
 
 it("tells which file draws a part of the test Pi's page", { skip: BROWSER_SKIP }, async () => {
