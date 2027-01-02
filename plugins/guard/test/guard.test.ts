@@ -31,16 +31,10 @@ const type = (keys: readonly string[]): string =>
 
 const OPEN = `await tools.pi__terminals__tools__open({ name: "work" });`;
 
-it("runs a harmless command without asking", async () => {
-	const session = await world.session([bash("echo hi > hi.txt")]);
-	await session.done();
-	assert.ok(existsSync(join(world.folder, "hi.txt")));
-	assert.equal(await world.waiting(), 0);
-});
-
-it("holds a risky command until it is allowed once, and asks again the next time", async () => {
-	const session = await world.session([bash("rm -rf data"), bash("rm -rf other")]);
+it("holds a risky command alone, until it is allowed once, and counts each answer", async () => {
+	const session = await world.session([bash("echo hi > hi.txt"), bash("rm -rf data"), bash("rm -rf other")]);
 	const first = await world.asked();
+	assert.ok(existsSync(join(world.folder, "hi.txt")), "ran without asking");
 	assert.ok(kept(), "waits");
 
 	assert.deepEqual(
@@ -52,8 +46,11 @@ it("holds a risky command until it is allowed once, and asks again the next time
 	const second = await world.asked(first.request);
 	assert.ok(!kept(), "ran");
 	assert.equal(second.input.command, "rm -rf other");
-	await second.answer(ONCE);
-	await session.done();
+	await second.decline();
+	assert.match(await session.done(), /A person denied this/);
+
+	const [tally] = await world.guard((guard) => guard.read.tallies.value);
+	assert.deepEqual([tally?.rule, tally?.asked, tally?.allowed], ["recursiveDelete", 2, 1]);
 });
 
 it("tells the agent why a denied command didn't run", async () => {
@@ -63,15 +60,15 @@ it("tells the agent why a denied command didn't run", async () => {
 	assert.ok(kept());
 });
 
-it("takes a plain decline as a no", async () => {
-	const session = await world.session([bash("rm -rf data")]);
-	await (await world.asked()).decline();
-	assert.match(await session.done(), /A person denied this/);
-	assert.ok(kept());
-});
+it("allows a rule in this session until it is taken back or its time is over", async () => {
+	const session = await world.session([
+		bash("rm -rf data"),
+		bash("rm -rf other"),
+		"Done.",
+		bash("rm -rf third"),
+		bash("rm -rf fourth"),
+	]);
 
-it("allows a rule in this session until it is taken back", async () => {
-	const session = await world.session([bash("rm -rf data"), bash("rm -rf other"), "Done.", bash("rm -rf third")]);
 	const asked = await world.asked();
 	await asked.answer({ decision: "session" });
 	await session.done();
@@ -82,14 +79,10 @@ it("allows a rule in this session until it is taken back", async () => {
 
 	await world.guard(async ({ edit }, ctx) => edit.takeBack({ session: session.id, rules: ["recursiveDelete"] }, ctx));
 	await session.send();
-	assert.equal((await world.asked(asked.request)).input.command, "rm -rf third");
-});
-
-it("asks again once the time given is over", async () => {
-	await world.session([bash("rm -rf data"), bash("rm -rf other")]);
-	const asked = await world.asked();
-	await asked.answer({ decision: "session", until: (Date.now() - 1) as NonNullable<GuardAnswer["until"]> });
-	assert.equal((await world.asked(asked.request)).input.command, "rm -rf other");
+	const again = await world.asked();
+	assert.equal(again.input.command, "rm -rf third");
+	await again.answer({ decision: "session", until: (Date.now() - 1) as NonNullable<GuardAnswer["until"]> });
+	assert.equal((await world.asked(again.request)).input.command, "rm -rf fourth");
 });
 
 it("blocks without asking, and says which rule", async () => {
@@ -98,15 +91,6 @@ it("blocks without asking, and says which rule", async () => {
 	const told = await session.done();
 	assert.match(told, /Guard blocks this here \(Secret files\)/);
 	assert.doesNotMatch(told, /hunter2/);
-	assert.equal(await world.waiting(), 0);
-});
-
-it("runs a waiting command and withdraws its question once its rule is off", async () => {
-	const session = await world.session([bash("rm -rf data")]);
-	await world.asked();
-	await world.guard(async ({ edit }, ctx) => edit.setAction({ rule: "recursiveDelete", action: "off" }, ctx));
-	await session.done();
-	assert.ok(!kept());
 	assert.equal(await world.waiting(), 0);
 });
 
@@ -119,33 +103,39 @@ it("runs a waiting command that is allowed after the server restarted", async ()
 	assert.ok(!kept());
 });
 
-it("asks about a rule of one's own", async () => {
+it("asks about a rule of one's own, and runs the waiting command once the rule is gone", async () => {
 	await world.guard(async ({ edit }, ctx) => edit.addRule({ name: "Touch", pattern: "touch *.lock" }, ctx));
-	await world.session([bash("touch a.lock")]);
+	const session = await world.session([bash("touch a.lock")]);
+	const { rules } = (await world.asked()).input;
 
 	assert.deepEqual(
-		(await world.asked()).input.rules.map(({ name }) => name),
+		rules.map(({ name }) => name),
 		["Touch"],
 	);
+
+	await world.guard(async ({ edit }, ctx) =>
+		Promise.all(rules.map(async ({ rule }) => edit.removeRule({ rule }, ctx))),
+	);
+
+	await session.done();
+	assert.ok(existsSync(join(world.folder, "a.lock")));
+	assert.equal(await world.waiting(), 0);
 });
 
-it("counts each answer once", async () => {
-	const session = await world.session([bash("rm -rf data"), bash("rm -rf other")]);
+it("holds the command a script runs, and the one it opens a terminal with", async () => {
+	await world.session([
+		script(`
+			await tools.bash({ command: "rm -rf data" });
+			return await tools.pi__terminals__tools__open({ command: "rm -rf other" });
+		`),
+	]);
+
 	const first = await world.asked();
-	await first.answer(ONCE);
-	await (await world.asked(first.request)).answer({ decision: "deny" });
-	await session.done();
-	const [tally] = await world.guard((guard) => guard.read.tallies.value);
-	assert.deepEqual([tally?.rule, tally?.asked, tally?.allowed], ["recursiveDelete", 2, 1]);
-});
-
-it("holds a command inside a script", async () => {
-	const session = await world.session([script(`return await tools.bash({ command: "rm -rf data" });`)]);
-	const asked = await world.asked();
 	assert.ok(kept());
-	await asked.answer(ONCE);
-	await session.done();
+	await first.answer(ONCE);
+	const { input } = await world.asked(first.request);
 	assert.ok(!kept());
+	assert.deepEqual([input.kind, input.command], ["terminal", "rm -rf other"]);
 });
 
 it("holds a subagent's command and names the subagent", async () => {
@@ -171,12 +161,6 @@ it("holds the Enter that sends off a line typed over several calls", async () =>
 	await asked.answer(ONCE);
 	await session.done();
 	await world.until(() => !kept());
-});
-
-it("holds a terminal opened with a risky command", async () => {
-	await world.session([script(`return await tools.pi__terminals__tools__open({ command: "rm -rf data" });`)]);
-	assert.equal((await world.asked()).input.kind, "terminal");
-	assert.ok(kept());
 });
 
 it("still holds a line typed in a terminal after the server restarted", async () => {

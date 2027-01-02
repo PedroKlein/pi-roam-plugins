@@ -8,6 +8,7 @@ import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
 	type FolderPath,
+	type IdOf,
 	idOf,
 	PI_WORKSPACE,
 	type PiRoamPrincipal,
@@ -120,7 +121,7 @@ export class World {
 	}
 
 	/** A session whose model answers with `script`, "Done." after its last call, sent a first message. */
-	async session(script: readonly (Call | string)[], first = "Go.", name = "Errands"): Promise<GuardedSession> {
+	async session(script: readonly (Call | string)[]): Promise<GuardedSession> {
 		const answers = [...script, "Done."].map((step) =>
 			typeof step === "string" ? step : callAnswer(step.tool, step.args as never),
 		);
@@ -135,13 +136,14 @@ export class World {
 			const things = await ctx.get(Things, {});
 			const by = { kind: "person", person: this.owner.person } as const;
 			const input = { model: { provider, model: ids.model("faux-1"), thinking: "off" } } as const;
-			const made = await makeWorkspace(things, SessionWorkspace, { workspace: this.home, name, input, by }, ctx);
+			const at = { workspace: this.home, name: "Errands", input, by };
+			const made = await makeWorkspace(things, SessionWorkspace, at, ctx);
 
 			return sessionOf(made.workspace);
 		}, context);
 
 		const session = new GuardedSession(this, id);
-		await session.send(first);
+		await session.send();
 
 		return session;
 	}
@@ -218,7 +220,8 @@ export class World {
 
 type OwnGuard = Awaited<ReturnType<typeof ownGuard>>;
 
-async function guardId(ctx: RootCtx) {
+/** The Guard that came with the plugin. */
+export async function guardId(ctx: RootCtx): Promise<IdOf<typeof GuardKind>> {
 	const { list } = await ctx.get(ThingsList, { workspace: PI_WORKSPACE, kind: GuardKind.name, from: "" });
 	const [row] = (await until(list, ({ rows }) => rows.length > 0, within("the Guard", ctx))).rows;
 	const thing = row === undefined ? undefined : idOf(GuardKind, row);
