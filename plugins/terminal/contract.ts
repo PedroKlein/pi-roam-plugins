@@ -96,6 +96,11 @@ const Checkout = obj({
 /** A folder to open in, as people know it. */
 export type Checkout = Static<typeof Checkout>;
 
+/** Where a terminal is: the repo's name and branch, or the folder's name. */
+const Place = obj({ name: str(), branch: opt(str()) });
+
+export type Place = Static<typeof Place>;
+
 const RepoHere = obj({ repo: RepoIdentity, checkout: union([Checkout, nul()]) });
 
 const Checkouts = obj({
@@ -121,14 +126,13 @@ export type Wait = Static<typeof Wait>;
  * can do what Pi can, so that takes the tick of an Editor.
  */
 export const Runner = terminalPlugin.remote("runner", {
-	version: 1,
+	version: 2,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
 	admission: obj({}),
 	state: { waits: whileFollowed(arr(Wait)) },
 	methods: {
-		/** The repo and branch a terminal of the session is in. */
-		checkout: method(obj({ terminal: TerminalId }), Checkout),
+		place: method(obj({ terminal: TerminalId }), Place),
 		/** The last lines a terminal shows. */
 		tail: method(obj({ terminal: TerminalId, lines: int({ min: 1, max: 100 }) }), str()),
 		checkouts: method(obj({}), Checkouts),
@@ -141,7 +145,7 @@ export const Runner = terminalPlugin.remote("runner", {
 		stopWaiting: method(obj({ id: str() })),
 	},
 	ticks: {
-		read: { gives: ["waits", "checkout", "tail"] },
+		read: { gives: ["waits", "place", "tail"] },
 		send: { gives: ["stopWaiting"] },
 		configure: { gives: ["checkouts", "folderOf", "missing", "run"] },
 	},

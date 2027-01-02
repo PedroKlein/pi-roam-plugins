@@ -14,7 +14,7 @@ import { admitBySessionAccess, type ExecutionEnv } from "@earendil-works/pi-roam
 import type { OpenHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { SessionHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Runner, WorkstreamOf } from "../contract.ts";
-import { checkoutAt, checkoutsFrom, folderOfRepo } from "./checkouts.ts";
+import { checkoutsFrom, folderOfRepo, placeAt } from "./checkouts.ts";
 import { mainChat } from "./main-chat.ts";
 import { Terminals, TerminalTools } from "./roam-terminals.ts";
 import { loginOutput, quote } from "./shell.ts";
@@ -67,10 +67,10 @@ export function serveRunner(host: FacetHost<PiRoamPrincipal>): void {
 						],
 						([{ waits }]) => waits,
 					),
-				checkout: async ({ terminal }, ctx) => {
+				place: async ({ terminal }, ctx) => {
 					const { env, location } = await at(terminal, ctx);
 
-					return checkoutAt(env, location.folder, ctx);
+					return placeAt(env, location.folder, ctx);
 				},
 				tail: async ({ terminal, lines }, ctx) => {
 					const target = { kind: "terminal", terminal } as const;

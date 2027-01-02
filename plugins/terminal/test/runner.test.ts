@@ -71,8 +71,9 @@ it("follows the session to another folder, while its terminals stay", async () =
 	await move(w.machine.orders);
 
 	const { here } = await as(async (runner, ctx) => runner.checkouts({}, ctx));
-	const shown = await as(async (runner, ctx) => runner.checkout({ terminal }, ctx));
-	assert.deepEqual([here?.name, shown.name], ["orders-api", "storefront"]);
+	const place = await as(async (runner, ctx) => runner.place({ terminal }, ctx));
+	assert.equal(here?.name, "orders-api");
+	assert.deepEqual(place, { name: "storefront", branch: "main" });
 });
 
 it("looks on the machine Pi works on, not on the server's", async () => {

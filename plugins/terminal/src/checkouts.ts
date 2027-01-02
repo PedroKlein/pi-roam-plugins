@@ -1,7 +1,7 @@
 // The folders a session's apps can open in, read with `git` and `repos` on the machine Pi works on.
 import type { Context } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/worker";
-import type { Checkout, Checkouts } from "../contract.ts";
+import type { Checkout, Checkouts, Place } from "../contract.ts";
 import { loginOutput, outputOf } from "./shell.ts";
 
 const WORKTREES_MAX = 30;
@@ -62,8 +62,22 @@ export async function checkoutsFrom(
 	};
 }
 
+/** What `folder` is called, without its changes: a page asks again and again, and git is slow to tell them in a big repo. */
+export async function placeAt(env: ExecutionEnv, folder: string, context: Context): Promise<Place> {
+	const [identity, worktrees, branch = ""] = await Promise.all([
+		identityAt(env, folder, context),
+		worktreesOf(env, folder, context),
+		git(env, folder, ["branch", "--show-current"], context),
+	]);
+
+	return {
+		name: lastOf(identity ?? worktrees[0]?.folder ?? folder),
+		...(branch.trim() !== "" && { branch: branch.trim() }),
+	};
+}
+
 /** What `folder` is a checkout of; the folder itself when it is in no repo. */
-export async function checkoutAt(env: ExecutionEnv, folder: string, context: Context): Promise<Checkout> {
+async function checkoutAt(env: ExecutionEnv, folder: string, context: Context): Promise<Checkout> {
 	const root = await rootOf(env, folder, context);
 
 	if (root === undefined) {
