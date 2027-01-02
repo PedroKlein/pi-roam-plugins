@@ -60,6 +60,34 @@ it("rests a provider as long as its answer asks, and only a minute when it doesn
 	assert.deepEqual([wait(rests.get(w.first.provider)), wait(rests.get(w.second.provider))], [10, 1]);
 });
 
+it("goes on with the next provider when a key is refused, and says so for an hour", async (t) => {
+	const w = await world(t);
+	w.first.answer = fails(401, "Incorrect API key provided: key-of-first");
+	const before = Date.now();
+	const answer = await (await w.session()).ask("Hi");
+	assert.deepEqual([answer.text, answer.error], ["second here", undefined]);
+
+	const [rest] = await w.gatewayAs(async (ref) => Promise.resolve(ref.resting.value));
+	assert.equal(rest?.provider, w.first.provider);
+	assert.equal(rest.reason, "its key or sign-in was refused. Incorrect API key provided: [redacted]");
+	assert.equal(Math.round((rest.until - before) / 60_000), 60);
+});
+
+it("knows a used-up balance and a spending limit sent as 400", async (t) => {
+	const w = await world(t);
+	w.first.answer = fails(400, "Your credit balance is too low. Please go to Plans & Billing to purchase credits.");
+	w.second.answer = fails(
+		400,
+		"You have reached your specified API usage limits. You will regain access on 2027-02-01.",
+	);
+	await (await w.session()).ask("Hi");
+
+	assert.deepEqual(await w.gatewayAs(async (ref) => Promise.resolve(ref.resting.value.map(({ cause }) => cause))), [
+		"limit",
+		"limit",
+	]);
+});
+
 it("leaves a refused request with the provider that refused it, awake", async (t) => {
 	const w = await world(t);
 	w.first.answer = fails(400, "messages: must not be empty");

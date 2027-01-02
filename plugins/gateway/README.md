@@ -37,9 +37,10 @@ message goes on to the next one, and the failed provider rests:
 
 | The provider answers | It rests | The message |
 | --- | --- | --- |
-| 402, or an error about a quota, credit, budget or usage limit | until its limit resets | goes to the next provider |
+| 402, an error about a quota, credit, budget or usage limit, or a used-up balance sent as 400 | until its limit resets | goes to the next provider |
+| 401: its key or sign-in is refused | an hour. The page says so; press **Use it again** once it is fixed | goes to the next provider |
 | 408, 429, 5xx, or a dropped connection | as long as `retry-after` asks (an hour at most), else a minute | goes to the next provider |
-| anything else, such as 400 | no | ends with that error |
+| anything else, such as another 400 | no | ends with that error |
 
 - Rests are shared by every session that uses the gateway. Resting providers go to the back of the queue. They are
   still tried when nobody else can answer.
