@@ -53,9 +53,8 @@ const IS_BESIDE = `(() => {
 	return mark.bottom <= ring.top + 10 || mark.top >= ring.bottom - 10;
 })()`;
 
-/** Whether a card's picture has a size: after a reload the card is there before what it shows. */
-const pictureOf = (card: string): string =>
-	`document.querySelector("${card} ${DRAWN}")?.getBoundingClientRect().height > 100`;
+/** Whether the card's picture has a size: after a reload the card is there before what it shows. */
+const PICTURE = `document.querySelector("${CARD} ${DRAWN}")?.getBoundingClientRect().height > 100`;
 
 let page: OpenedPage | undefined;
 let folder: string;
@@ -78,36 +77,7 @@ afterEach(async () => {
 	rmSync(folder, { recursive: true });
 });
 
-it("opens by itself with its parts, and leaves a card", { skip: BROWSER_SKIP }, async () => {
-	const { browser, path } = await sessionSaying(opened(), EXPLAINED, folder);
-	await browser.wait(`document.querySelectorAll("${COLUMN} ${DRAWN}").length === 2`);
-	await reads(browser, `${LARGE} [data-chat]`, "Two parts.");
-	await reads(browser, `${LARGE} nav`, "Pull the plug");
-	await browser.screenshot(join(SHOTS, "explainer-large.png"));
-	await inMacWindow(browser);
-	assert.ok(await isClearOfWindow(browser, LARGE), "the window's buttons cover it");
-	await browser.screenshot(join(SHOTS, "explainer-mac.png"));
-
-	await browser.click(`${LARGE} button[aria-label="Close"]`);
-	await reads(browser, CARD, "2 parts, 1 of them recorded");
-	await browser.wait(pictureOf(CARD));
-	await opened().open(path);
-	await browser.wait(pictureOf(CARD));
-	await browser.screenshot(join(SHOTS, "explainer-card.png"));
-	noErrors(opened(), browser);
-
-	await browser.call("Page.addScriptToEvaluateOnNewDocument", {
-		source: `const load = fetch; window.fetch = async (url, ...more) => {
-			if (String(url).endsWith("/kit")) throw new Error("offline");
-			return load(url, ...more);
-		}`,
-	});
-
-	await opened().open(path);
-	await reads(browser, CARD, "can’t be shown");
-});
-
-it("grows where somebody asks", { skip: BROWSER_SKIP }, async () => {
+it("opens by itself, grows where somebody asks, and fits a tab and a phone", { skip: BROWSER_SKIP }, async () => {
 	const answer = script(
 		`const [, id] = /Comment (\\S+) on Save 5/.exec(await tools.pedroklein__explainers__explainer__read({}));`,
 		`await tools.pedroklein__explainers__explainer__part({ ...${JSON.stringify(MORE)}, answers: id });`,
@@ -116,13 +86,15 @@ it("grows where somebody asks", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [...EXPLAINED, answer, "It is below the picture."], folder);
 	await browser.wait(`document.querySelectorAll("${COLUMN} ${DRAWN}").length === 2`);
 	await reads(browser, `${LARGE} [data-chat]`, "Two parts.");
+	await reads(browser, `${LARGE} nav`, "Pull the plug");
+	await browser.screenshot(join(SHOTS, "explainer-large.png"));
+
 	await pointAt(browser, "saves", "Save 5");
 	assert.ok(await browser.evaluate<boolean>(IS_BESIDE), "the mark hides what one points at");
 	await press(browser, "Ask about Save 5", COLUMN);
 	await browser.wait(`document.querySelector("[data-aside] textarea")`);
 	await browser.screenshot(join(SHOTS, "explainer-ask.png"));
 	await press(browser, "Explain this", "[data-aside]");
-
 	await browser.wait(`document.querySelector('[data-piece="saves"] [data-piece="save-5"] ${DRAWN}')`);
 	await reads(browser, `${LARGE} nav`, "What save 5 wrote");
 	await reads(browser, `${LARGE} nav em`, "New");
@@ -133,15 +105,30 @@ it("grows where somebody asks", { skip: BROWSER_SKIP }, async () => {
 	await browser.wait(`document.querySelector('[data-piece="save-5"]') === null`);
 	await press(browser, "Show What save 5 wrote", COLUMN);
 	await browser.wait(`document.querySelector('[data-piece="save-5"] ${DRAWN}')`);
+
+	await inMacWindow(browser);
+	assert.ok(await isClearOfWindow(browser, LARGE), "the window's buttons cover it");
+	await browser.screenshot(join(SHOTS, "explainer-mac.png"));
+
+	await press(browser, "Make small");
+	await browser.wait(`document.querySelectorAll("[data-column] ${DRAWN}").length === 3`);
+	await browser.screenshot(join(SHOTS, "explainer-tab.png"));
+	await browser.size(PHONE);
+	await press(browser, "Open large");
+	await browser.wait(`document.querySelectorAll("${COLUMN} ${DRAWN}").length === 3`);
+	await browser.screenshot(join(SHOTS, "explainer-phone.png"));
+	assert.equal(await browser.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
 	noErrors(opened(), browser);
 });
 
-it("says where a part comes from, and when that changed", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), EXPLAINED, folder);
+it("leaves a card, and says where a part comes from and when that changed", { skip: BROWSER_SKIP }, async () => {
+	const { browser, path } = await sessionSaying(opened(), EXPLAINED, folder);
 	await browser.wait(`document.querySelectorAll("${COLUMN} ${DRAWN}").length === 2`);
 	await reads(browser, `${LARGE} [data-chat]`, "Two parts.");
 	await reads(browser, '[data-sources="plug"]', "Read in tasks.md");
 	await browser.click(`${LARGE} button[aria-label="Close"]`);
+	await reads(browser, CARD, "2 parts, 1 of them recorded");
+	await browser.wait(PICTURE);
 	writeFileSync(join(folder, "tasks.md"), NOTES.replace("again", "from its last save"));
 
 	await press(browser, "Open", CARD);
@@ -163,22 +150,22 @@ it("says where a part comes from, and when that changed", { skip: BROWSER_SKIP }
 	await browser.colorScheme("light");
 	await press(browser, "Check it again", '[data-sources="saves"]');
 	await reads(browser, `${COLUMN} output`, "Pi is explaining");
-	noErrors(opened(), browser);
-});
 
-it("fits a tab beside the chat, and a phone", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), EXPLAINED, folder);
-	await browser.wait(`document.querySelectorAll("${COLUMN} ${DRAWN}").length === 2`);
-	await press(browser, "Make small");
-	await browser.wait(`document.querySelectorAll("[data-column] ${DRAWN}").length === 2`);
-	await browser.screenshot(join(SHOTS, "explainer-tab.png"));
-
-	await browser.size(PHONE);
-	await press(browser, "Open large");
-	await browser.wait(`document.querySelectorAll("${COLUMN} ${DRAWN}").length === 2`);
-	await browser.screenshot(join(SHOTS, "explainer-phone.png"));
-	assert.equal(await browser.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
+	await browser.click(`${LARGE} button[aria-label="Close"]`);
+	await opened().open(path);
+	await browser.wait(PICTURE);
+	await browser.screenshot(join(SHOTS, "explainer-card.png"));
 	noErrors(opened(), browser);
+
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", {
+		source: `const load = fetch; window.fetch = async (url, ...more) => {
+			if (String(url).endsWith("/kit")) throw new Error("offline");
+			return load(url, ...more);
+		}`,
+	});
+
+	await opened().open(path);
+	await reads(browser, CARD, "can’t be shown");
 });
 
 function opened(): OpenedPage {
@@ -186,5 +173,3 @@ function opened(): OpenedPage {
 
 	return page;
 }
-
-/** Moves the mouse over a part's drawing until it is over what is named so. */

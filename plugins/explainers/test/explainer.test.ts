@@ -71,11 +71,15 @@ afterEach(async () => {
 });
 
 describe("an explainer", () => {
-	it("makes no part before the agent read how", async () => {
+	it("makes parts once the agent read how, in the order asked for, and keeps their versions", async () => {
 		assert.match(await refused(part("saves")), /First read how to explain/u);
 		assert.match(await run(call("look", {})), /One part, one idea, one picture/u);
-		await run(part("saves"));
-		assert.deepEqual(await outline(), ["saves"]);
+
+		await run(part("saves") + part("plug") + part("roles", { before: "plug" }));
+		assert.deepEqual(await outline(), ["saves", "roles", "plug"]);
+		await run(call("part", { part: "plug", edits: [{ old: "plug", new: "Pull it" }] }));
+		assert.match(await run(call("source", { part: "plug" })), /Pull it/u);
+		assert.match(await run(call("source", { part: "plug", version: 1 })), /<p>plug/u);
 	});
 
 	it("opens an answer under what somebody asked about, and settles the question", async () => {
@@ -96,15 +100,6 @@ describe("an explainer", () => {
 		assert.deepEqual(await outline(), ["plug"]);
 		assert.doesNotMatch(await run(call("read", {})), /c1/u);
 	});
-
-	it("keeps parts in the order asked for, and their versions", async () => {
-		await learn();
-		await run(part("saves") + part("plug") + part("roles", { before: "plug" }));
-		assert.deepEqual(await outline(), ["saves", "roles", "plug"]);
-		await run(call("part", { part: "plug", edits: [{ old: "plug", new: "Pull it" }] }));
-		assert.match(await run(call("source", { part: "plug" })), /Pull it/u);
-		assert.match(await run(call("source", { part: "plug", version: 1 })), /<p>plug/u);
-	});
 });
 
 describe("an explainer above the session, as on its workstream", () => {
@@ -121,13 +116,11 @@ describe("an explainer above the session, as on its workstream", () => {
 });
 
 describe("what the agent reads", () => {
-	it("says all that the tools say, not cut short", async () => {
+	it("holds all that the tools say, and stays the same while people and pages add to it", async () => {
 		const text = await run(`return await api("pedroklein__explainers__explainer");`);
 		assert.match(text, /explainer__remove/u);
 		assert.doesNotMatch(text, /…/u);
-	});
 
-	it("keeps its prompt the same while parts are made, comments come and go, and a page finds faults", async () => {
 		await learn();
 		await run(part("saves"));
 		const before = h.sections().get("pedroklein-explainers");
@@ -153,7 +146,7 @@ describe("what the agent reads", () => {
 });
 
 describe("where a part comes from", () => {
-	it("keeps a recording as the program wrote it, for the parts that draw it", async () => {
+	it("keeps a recording as the program wrote it, and says when a file it ran is different now", async () => {
 		await learn();
 		assert.match(await refused(part("saves", { recordings: ["trace"] })), /no recording "trace" here yet/u);
 		assert.match(await run(record("trace.json")), /kept as JSON/u);
@@ -169,6 +162,13 @@ describe("where a part comes from", () => {
 			const { recordings } = await can.source({ piece: "saves" }, ctx);
 			assert.deepEqual(recordings, [{ id: "trace", text: `[{"task":"</script>Read"}]` }]);
 		});
+
+		assert.deepEqual(await changed(), []);
+		writeFileSync(join(folder, "trace.mjs"), "run(2)");
+		assert.match(await run(call("check", {})), /saves\): trace\.mjs, run for trace, changed/u);
+		assert.deepEqual(await changed(), [{ piece: "saves", file: "trace.mjs", from: "trace" }]);
+		await run(record("trace.json"));
+		assert.deepEqual(await changed(), []);
 	});
 
 	it("says when lines it was read from change, but not when they only move", async () => {
@@ -191,20 +191,6 @@ describe("where a part comes from", () => {
 
 		rmSync(join(folder, "tasks.md"));
 		assert.deepEqual(await changed(), [{ piece: "saves", file: "tasks.md", from: 3, isGone: true }]);
-	});
-
-	it("says when a file that a recording ran is different now", async () => {
-		await learn();
-		await run(record("trace.json"));
-		await run(part("saves", { recordings: ["trace"] }));
-		assert.deepEqual(await changed(), []);
-
-		writeFileSync(join(folder, "trace.mjs"), "run(2)");
-		assert.match(await run(call("check", {})), /saves\): trace\.mjs, run for trace, changed/u);
-		assert.deepEqual(await changed(), [{ piece: "saves", file: "trace.mjs", from: "trace" }]);
-
-		await run(record("trace.json"));
-		assert.deepEqual(await changed(), []);
 	});
 
 	it("makes a part although one of its sources is no good, and says which", async () => {
