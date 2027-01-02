@@ -98,6 +98,9 @@ it("is set up in its settings, and tried before it is saved", { skip }, async ()
 	await browser.call("Input.insertText", { text: "touch /etc/ready" });
 	await browser.click("[data-try]");
 	await browser.wait(shows("It works."));
+	await browser.evaluate(`document.querySelector('input[aria-label="CPUs"]').select()`);
+	await browser.call("Input.insertText", { text: "2" });
+	await browser.wait(`!${shows("It works.")}`);
 	await browser.click("[data-save]");
 	await browser.wait('document.querySelector("[data-save]").disabled');
 	await shot("settings-saved");

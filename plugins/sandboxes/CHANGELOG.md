@@ -15,4 +15,5 @@
 - The Sandbox tab beside the chat shows what only the sandbox has. **Bring back** puts it on a branch in your folder. A
   sandbox can also do so by itself each time it stops.
 - Containers stop when nobody uses them and start again with their files.
-- Settings: the image, a setup script, files to copy besides, limits, and when it stops.
+- Settings: the image, a setup script, files to copy besides, limits, and when it stops. **Try it** prepares the image
+  before you save, and its "It works" goes away once you change something.

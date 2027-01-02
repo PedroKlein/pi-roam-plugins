@@ -76,7 +76,7 @@ export function SandboxSettings({
 	const { t } = useMessages(messages);
 	const kept = held.data.making;
 	const [typed, setTyped] = useState<Draft>();
-	const [tried, setTried] = useState<Draft>();
+	const [isTried, setTried] = useState(false);
 	const draft = typed ?? draftOf(kept);
 	const making = makingOf(draft);
 	const edit = readOnly ? undefined : held.can.edit;
@@ -86,7 +86,17 @@ export function SandboxSettings({
 	return (
 		<div className={styles["settings"]} data-sandbox-settings="">
 			<p className={styles["quiet"]}>{t("about")}</p>
-			<Fields draft={draft} known={held.data.runners} onChange={edit === undefined ? undefined : setTyped} />
+			<Fields
+				draft={draft}
+				known={held.data.runners}
+				onChange={
+					edit &&
+					((next) => {
+						setTyped(next);
+						setTried(false);
+					})
+				}
+			/>
 			<ErrorLine text={saving.error ?? trying.error} />
 			{edit === undefined ? null : (
 				<div className={styles["actions"]}>
@@ -115,11 +125,11 @@ export function SandboxSettings({
 						hierarchy="secondary"
 						onClick={() =>
 							void trying.run(async (ctx) => {
-								setTried(undefined);
+								setTried(false);
 
 								if (making !== undefined) {
 									await edit.prepare(making, ctx);
-									setTried(draft);
+									setTried(true);
 								}
 							})
 						}
@@ -129,7 +139,7 @@ export function SandboxSettings({
 					</Button>
 					<output className={styles["quiet"]}>
 						{trying.pending ? t("trying") : null}
-						{tried === undefined ? null : t("tried")}
+						{isTried ? t("tried") : null}
 					</output>
 				</div>
 			)}
@@ -199,7 +209,7 @@ function Fields({
 	);
 
 	return (
-		<div className={styles["fields"]}>
+		<div>
 			<Field hint={t("imageHint")} label={t("image")}>
 				<Input
 					aria-label={t("image")}
