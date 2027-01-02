@@ -12,16 +12,17 @@ import {
 	exists,
 	getRepo,
 	localFolder,
+	manifestsOf,
 	packageName,
 	readReposFile,
 	repoOf,
 	searchCode,
-	versionUsed,
 	visibilityOf,
 	writeReposFile,
 } from "./src/machine.ts";
 import { merged, parseReposFile, reposFileText, sameRead } from "./src/repos-file.ts";
 import { checkThisDevice, isThisDevice, mayUseThisDevice } from "./src/this-device.ts";
+import { versionUsed } from "./src/versions.ts";
 
 const ReadsValue = reposPlugin.thingValue(ReadsKind, "list", { version: 1, schema: Reads, empty: [] });
 
@@ -118,9 +119,11 @@ export default defineFacet((host) => {
 			const readerOf = async (by: string, place: Place, isUnpublished: (repo: string) => Promise<boolean>) => {
 				const { root, kept } = place;
 				const { inFile, rest } = entriesOf(by, place);
+				const isPinned = [...inFile, ...rest].some(({ read }) => read.version !== undefined);
+				const manifests = root !== undefined && isPinned ? await manifestsOf(root) : [];
 
 				const listed = async ({ read, notes: own }: Entry, stays: boolean, isInFile: boolean): Promise<Listed> => {
-					const uses = root === undefined ? undefined : await versionUsed(root, read);
+					const uses = versionUsed(manifests, read);
 
 					return {
 						read,

@@ -1,4 +1,5 @@
 // Which version of a package a repo names in its package.json or go.mod files, and whether another one fits it.
+import type { Read } from "../contract.ts";
 
 type Numbers = readonly [major: number, minor: number, patch: number];
 
@@ -47,6 +48,32 @@ export function rangesInGoMod(text: string, repo: string): string[] {
 			? [version]
 			: [];
 	});
+}
+
+/** A file in which a repo names the versions it uses. */
+export interface Manifest {
+	readonly file: string;
+	readonly text: string;
+}
+
+/** The version of a read's repo that `manifests` name, when it isn't the one read. */
+export function versionUsed(
+	manifests: readonly Manifest[],
+	{ repo, version, package: name }: Pick<Read, "repo" | "version" | "package">,
+): string | undefined {
+	if (version === undefined) {
+		return undefined;
+	}
+
+	const ranges = manifests.flatMap(({ file, text }) => {
+		if (file.endsWith("go.mod")) {
+			return rangesInGoMod(text, repo);
+		}
+
+		return name === undefined ? [] : rangesInPackageJson(text, name);
+	});
+
+	return otherVersion(version, ranges);
 }
 
 /**

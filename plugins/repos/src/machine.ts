@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { Found, Move } from "../contract.ts";
 import { foundIn, searchArgs } from "./found.ts";
 import { identityOf, sameRepo } from "./identity.ts";
-import { nameInPackageJson, otherVersion, rangesInGoMod, rangesInPackageJson } from "./versions.ts";
+import { type Manifest, nameInPackageJson } from "./versions.ts";
 
 const LOCAL_TTL_MS = 60_000;
 const VISIBILITY_TTL_MS = 600_000;
@@ -94,31 +94,12 @@ export async function visibilityOf(repo: string): Promise<Visibility> {
 	return visibility;
 }
 
-/** The version of `repo` that the checkout at `root` names, when `version` isn't it. */
-export async function versionUsed(
-	root: string,
-	{ repo, version, package: name }: { readonly repo: string; readonly version?: string; readonly package?: string },
-): Promise<string | undefined> {
-	if (version === undefined) {
-		return undefined;
-	}
-
+/** The package.json and go.mod files of the checkout at `root`. */
+export async function manifestsOf(root: string): Promise<Manifest[]> {
 	const listed = await git(root, ["ls-files", "-z", "--", "package.json", "**/package.json", "go.mod", "**/go.mod"]);
 	const files = listed.out.split("\0").filter((file) => file !== "");
 
-	const ranges = await Promise.all(
-		files.map(async (file) => {
-			const text = (await readText(join(root, file))) ?? "";
-
-			if (file.endsWith("go.mod")) {
-				return rangesInGoMod(text, repo);
-			}
-
-			return name === undefined ? [] : rangesInPackageJson(text, name);
-		}),
-	);
-
-	return otherVersion(version, ranges.flat());
+	return Promise.all(files.map(async (file) => ({ file, text: (await readText(join(root, file))) ?? "" })));
 }
 
 /** The name in the package.json at the top of `root`. */
