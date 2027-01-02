@@ -7,8 +7,6 @@ export const EMPTY_SETUP: Setup = { providers: [], aliases: [], pinned: null };
 
 const HOUR_MS = 3_600_000;
 
-type ProviderSetup = Setup["providers"][number];
-
 /** `setup` with `alias` in it. */
 export function withAlias(setup: Setup, alias: ModelId): Setup {
 	return setup.aliases.some((row) => row.alias === alias)
@@ -66,25 +64,16 @@ export function withProviderFields(
 	provider: ProviderId,
 	fields: { readonly reserve?: boolean; readonly resets?: Resets; readonly position?: number },
 ): Setup {
-	const current = setup.providers.find((row) => row.provider === provider);
+	const at = setup.providers.findIndex((row) => row.provider === provider);
+	const current = setup.providers[at];
 
 	if (current === undefined) {
 		return setup;
 	}
 
-	const changed: ProviderSetup = {
-		provider,
-		reserve: fields.reserve ?? current.reserve,
-		resets: fields.resets ?? current.resets,
-	};
+	const { position = at, ...changes } = fields;
 
-	if (fields.position === undefined) {
-		return { ...setup, providers: setup.providers.map((row) => (row.provider === provider ? changed : row)) };
-	}
-
-	const others = setup.providers.filter((row) => row.provider !== provider);
-
-	return { ...setup, providers: others.toSpliced(fields.position, 0, changed) };
+	return { ...setup, providers: setup.providers.toSpliced(at, 1).toSpliced(position, 0, { ...current, ...changes }) };
 }
 
 /** The rests of `resting` still running at `now`. */

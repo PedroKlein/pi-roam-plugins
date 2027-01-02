@@ -41,33 +41,25 @@ export function gatewayProvider(source: GatewaySource): Provider {
 		auth: { apiKey: { name: "Gateway", resolve: async () => Promise.resolve(undefined) } },
 		getModels: () => [],
 		stream: (model, context, options) =>
-			lazyStream(
-				model,
-				async () =>
-					Promise.resolve(
-						failover(source, model, options, (code, real, sent) => code.stream(real, context, sent)),
-					),
-				undefined,
-				options?.signal,
-			),
+			run(source, model, options, (code, real, sent) => code.stream(real, context, sent)),
 		streamSimple: (model, context, options) =>
-			lazyStream(
-				model,
-				async () =>
-					Promise.resolve(
-						failover<SimpleStreamOptions>(source, model, options, (code, real, sent) => {
-							const level = clampThinkingLevel(real, sent.reasoning ?? "off");
+			run<SimpleStreamOptions>(source, model, options, (code, real, sent) => {
+				const level = clampThinkingLevel(real, sent.reasoning ?? "off");
 
-							return code.streamSimple(real, context, {
-								...sent,
-								reasoning: level === "off" ? undefined : level,
-							});
-						}),
-					),
-				undefined,
-				options?.signal,
-			),
+				return code.streamSimple(real, context, { ...sent, reasoning: level === "off" ? undefined : level });
+			}),
 	};
+}
+
+function run<O extends StreamOptions>(
+	source: GatewaySource,
+	model: Model<Api>,
+	options: O | undefined,
+	send: Send<O>,
+): AssistantMessageEventStream {
+	const events = async () => Promise.resolve(failover(source, model, options, send));
+
+	return lazyStream(model, events, undefined, options?.signal);
 }
 
 async function* failover<O extends StreamOptions>(
@@ -88,7 +80,7 @@ async function* failover<O extends StreamOptions>(
 
 	const alias = model.id as ModelId;
 	const tried: ProviderId[] = [];
-	let held: AssistantMessageEvent[] = [];
+	const held: AssistantMessageEvent[] = [];
 
 	for (;;) {
 		const next = await router.route({ alias, tried }, context);
@@ -106,7 +98,7 @@ async function* failover<O extends StreamOptions>(
 
 		const { route } = next;
 		tried.push(route.provider);
-		held = [];
+		held.length = 0;
 		let answer: Answer | undefined;
 		let answered = false;
 		const code = await source.code(route.kind);
@@ -130,19 +122,15 @@ async function* failover<O extends StreamOptions>(
 		let failed = false;
 
 		for await (const event of events) {
+			if (event.type === "start") {
+				held.push(event);
+
+				continue;
+			}
+
 			if (event.type !== "error") {
-				if (answered || event.type === "start") {
-					if (answered) {
-						yield event;
-					} else {
-						held.push(event);
-					}
-
-					continue;
-				}
-
 				answered = true;
-				yield* held;
+				yield* held.splice(0);
 				yield event;
 
 				continue;
@@ -156,7 +144,7 @@ async function* failover<O extends StreamOptions>(
 			}
 
 			if (answered || failure === undefined) {
-				yield* answered ? [] : held;
+				yield* held;
 				yield clean;
 
 				return;

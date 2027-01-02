@@ -94,20 +94,7 @@ export function serveGatewayModels(host: FacetHost<PiRoamPrincipal>): void {
 			() => undefined,
 		);
 
-		let changed = Promise.withResolvers<unknown>();
-
-		self.on(file.value, () => {
-			changed.resolve(undefined);
-			changed = Promise.withResolvers();
-		});
-
-		self.onLive(async (context) => {
-			await followFile(
-				{ gateway, setup, file, host: () => runtime.value.host },
-				async () => changed.promise,
-				context,
-			);
-		});
+		self.onLive(async (context) => followFile({ gateway, setup, file, host: () => runtime.value.host }, context));
 
 		self.on(setup.value, async (_change, ctx) => refresh(ctx));
 

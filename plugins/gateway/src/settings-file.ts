@@ -3,7 +3,6 @@
 import { readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import {
 	arr,
 	type Context,
@@ -12,6 +11,7 @@ import {
 	obj,
 	type PiRoamPrincipal,
 	reportWarning,
+	sleep,
 	str,
 	until,
 	type WorkspaceId,
@@ -165,22 +165,19 @@ export async function readAgain(held: Held, ctx: Context): Promise<void> {
 	});
 }
 
-/** Follows the gateway's file until `context` ends; `changed` answers at the next change of which file that is. */
-export async function followFile(held: Held, changed: () => Promise<unknown>, context: Context): Promise<void> {
-	const ended = endOf(context);
-	const over = () => context.abortSignal?.aborted === true;
-
-	while (!over()) {
+/** Follows the gateway's file, whichever it is, until `context` ends. */
+export async function followFile(held: Held, context: Context): Promise<void> {
+	while (context.abortSignal?.aborted !== true) {
 		const { path, workspace } = held.file.value.value;
 		const { context: here, cancel } = withCancel(context);
 		const following = path === "" ? undefined : followOne(held, path, workspace, here);
 
-		while (held.file.value.value.path === path && !over()) {
-			await Promise.race([changed(), ended]);
+		try {
+			await until(held.file.value, (now) => now.path !== path, context);
+		} finally {
+			cancel();
+			await following;
 		}
-
-		cancel();
-		await following;
 	}
 }
 
@@ -188,36 +185,19 @@ export async function followFile(held: Held, changed: () => Promise<unknown>, co
 async function followOne(held: Held, path: string, workspace: WorkspaceId, context: Context): Promise<void> {
 	const again = async () => readAgain(held, context);
 
-	await Promise.all([
-		held.host().root(async (root) => {
+	await held
+		.host()
+		.root(async (root) => {
 			const models = await root.get(SessionModels, { workspace, agents: "new" });
 			const listed = await models.listed.watch(root);
 			listed.start(async (call) => (call.kind === "value" ? again() : undefined));
-			await endOf(root);
-			await listed.stop();
-		}, context),
-		followChanges(path, again, context),
-	]).catch((error: unknown) => {
-		if (context.abortSignal?.aborted !== true) {
-			reportWarning(`gateway: not following ${path}: ${reasonOf(error)}`, context);
-		}
-	});
-}
-
-async function endOf({ abortSignal }: Context): Promise<void> {
-	await new Promise<void>((ended) => {
-		if (abortSignal?.aborted === true) {
-			ended();
-		} else {
-			abortSignal?.addEventListener(
-				"abort",
-				() => {
-					ended();
-				},
-				{ once: true },
-			);
-		}
-	});
+			await followChanges(path, again, root);
+		}, context)
+		.catch((error: unknown) => {
+			if (context.abortSignal?.aborted !== true) {
+				reportWarning(`gateway: not following ${path}: ${reasonOf(error)}`, context);
+			}
+		});
 }
 
 async function followChanges(path: string, changed: () => Promise<void>, context: Context): Promise<void> {
@@ -231,7 +211,7 @@ async function followChanges(path: string, changed: () => Promise<void>, context
 			await changed();
 		}
 
-		await sleep(LOOK_MS, undefined, { signal: context.abortSignal });
+		await sleep(LOOK_MS, context);
 	}
 }
 
