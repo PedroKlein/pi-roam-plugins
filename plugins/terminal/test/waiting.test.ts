@@ -1,6 +1,6 @@
 // Pi goes on when a terminal ends or prints something, on a real worker with a scripted model.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { until } from "@earendil-works/pi-roam/v1";
 import { callAnswer } from "@earendil-works/pi-roam/v1/testing";
 import type { App } from "../contract.ts";
@@ -18,11 +18,11 @@ const DEPLOY: App = {
 
 let w: World;
 
-beforeEach(async () => {
+before(async () => {
 	w = await world();
 });
 
-afterEach(async () => {
+after(async () => {
 	await w.close();
 });
 

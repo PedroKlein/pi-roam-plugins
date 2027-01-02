@@ -1,6 +1,6 @@
 // What the session's worker does for the page, on a real machine with real shells and git.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
+import { after, before, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, viewer as viewerRole } from "@earendil-works/pi-roam/v1";
 import { person } from "@earendil-works/pi-roam/v1/testing";
 import { INFRA, ORDERS, STOREFRONT } from "./machine.ts";
@@ -8,11 +8,11 @@ import { type World, world } from "./world.ts";
 
 let w: World;
 
-beforeEach(async () => {
+before(async () => {
 	w = await world();
 });
 
-afterEach(async () => {
+after(async () => {
 	await w.close();
 });
 

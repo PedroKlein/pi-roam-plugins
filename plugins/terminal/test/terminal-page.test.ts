@@ -33,10 +33,11 @@ afterEach(async () => {
 });
 
 describe("an app's key", () => {
-	it("opens the app in the window where Pi works, and hides and shows it", async () => {
+	it("opens the app once in the window where Pi works, hides and shows it, and closes the window with it", async () => {
 		p = await page(DESKTOP);
 		await p.save(KEYS);
 		await p.goTo((await p.session()).session);
+		await commandReady("nvim");
 		await commandReady("Keys");
 
 		await press("X", CTRL | SHIFT);
@@ -52,45 +53,19 @@ describe("an app's key", () => {
 
 		await press("X", CTRL | SHIFT);
 		await shows(WINDOW, "got $'\\E'");
+		assert.equal(await count(`${WINDOW} [role="tab"]`), 1);
+
+		await keysInside();
+		await press("q");
+		await gone(WINDOW);
 	});
 
-	it("puts the keys into another app that its key shows instead", async () => {
+	it("shows the list or another app from inside one, whose keys go to what shows", async () => {
 		p = await page(DESKTOP);
 		await p.save(KEYS);
 		await p.save({ ...KEYS, id: "more", name: "More", key: "ctrl+shift+y" });
 		await p.goTo((await p.session()).session);
 		await commandReady("More");
-
-		await press("X", CTRL | SHIFT);
-		await shows(WINDOW, p.machine.storefront);
-		await keysInside();
-		await press("Y", CTRL | SHIFT);
-		await p.browser.wait(`document.querySelector('${WINDOW} [aria-selected="true"]')?.innerText.includes("More")`);
-		await shows(WINDOW, p.machine.storefront);
-		await keysInside();
-		await press("m");
-		await shows(WINDOW, "got m");
-		await press("X", CTRL | SHIFT);
-		await p.browser.wait(`document.querySelector('${WINDOW} [aria-selected="true"]')?.innerText.includes("Keys")`);
-		await shows(WINDOW, p.machine.storefront);
-		await keysInside();
-		await press("k");
-		await shows(WINDOW, "got k");
-	});
-
-	it("is Ctrl+Shift for the list and the apps that come with the plugin", async () => {
-		p = await page(DESKTOP);
-		await p.goTo((await p.session()).session);
-		await commandReady("nvim");
-		await press("A", CTRL | SHIFT);
-		await shows(LIST, "Everywhere");
-	});
-
-	it("opens the list from inside an app, which doesn't get the key", async () => {
-		p = await page(DESKTOP);
-		await p.save(KEYS);
-		await p.goTo((await p.session()).session);
-		await commandReady("Keys");
 		await press("X", CTRL | SHIFT);
 		await shows(WINDOW, p.machine.storefront);
 		await keysInside();
@@ -105,28 +80,26 @@ describe("an app's key", () => {
 		await keysInside();
 		await press("m");
 		await shows(WINDOW, "got m");
-		assert.equal(await count(`${WINDOW} [role="tab"]`), 1);
 		assert.ok(!(await p.browser.evaluate<string>(`document.querySelector('${WINDOW}').innerText`)).includes("001"));
-	});
 
-	it("starts nothing twice, and closes the window when the person quits the app", async () => {
-		p = await page(DESKTOP);
-		await p.save(KEYS);
-		await p.goTo((await p.session()).session);
-		await commandReady("Keys");
+		await press("Y", CTRL | SHIFT);
+		await p.browser.wait(`document.querySelector('${WINDOW} [aria-selected="true"]')?.innerText.includes("More")`);
+		await shows(WINDOW, p.machine.storefront);
+		await keysInside();
+		await press("n");
+		await shows(WINDOW, "got n");
 
 		await press("X", CTRL | SHIFT);
-		await shows(WINDOW, p.machine.storefront);
-		assert.equal(await count(`${WINDOW} [role="tab"]`), 1);
-
+		await p.browser.wait(`document.querySelector('${WINDOW} [aria-selected="true"]')?.innerText.includes("Keys")`);
+		await shows(WINDOW, "got m");
 		await keysInside();
-		await press("q");
-		await gone(WINDOW);
+		await press("k");
+		await shows(WINDOW, "got k");
 	});
 });
 
 describe("the list to open from", () => {
-	it("opens an app in another worktree of the repo, beside the one where Pi works", async () => {
+	it("opens an app in another worktree, which Escape goes back from, beside the one where Pi works", async () => {
 		p = await page(DESKTOP);
 		await p.save(KEYS);
 		await p.goTo((await p.session()).session);
@@ -136,7 +109,12 @@ describe("the list to open from", () => {
 		await press("X", CTRL | SHIFT);
 		await gone(WINDOW);
 
-		await openList("Keys");
+		await openList("");
+		await p.browser.click("[data-terminal-where]");
+		await shows(LIST, "Pi works here");
+		await press("Escape");
+		await shows(LIST, "Everywhere");
+		await find("Keys");
 		await p.browser.click("[data-terminal-where]");
 		await shows(LIST, "Not on this machine");
 		await choose("checkout-redesign");
@@ -169,28 +147,6 @@ describe("the list to open from", () => {
 		await shows(WINDOW, "got k");
 	});
 
-	it("runs a typed command", async () => {
-		p = await page(DESKTOP);
-		await p.goTo((await p.session()).session);
-
-		await openList("echo typed $((40+2))");
-		await choose("Run");
-
-		await shows(WINDOW, "typed 42");
-		await shows(WINDOW, "Ended with exit code 0");
-	});
-
-	it("goes back from the folders with Escape", async () => {
-		p = await page(DESKTOP);
-		await p.goTo((await p.session()).session);
-
-		await openList("");
-		await p.browser.click("[data-terminal-where]");
-		await shows(LIST, "Pi works here");
-		await press("Escape");
-		await shows(LIST, "Everywhere");
-	});
-
 	it("offers the session's own repo without Places", async () => {
 		p = await page(DESKTOP, false);
 		await p.goTo((await p.session()).session);
@@ -201,41 +157,31 @@ describe("the list to open from", () => {
 		await shows(LIST, "Another folder");
 		assert.doesNotMatch(await p.browser.text(LIST), /orders-api|Places/);
 	});
+});
 
-	it("fills a phone, and opens the window there", async () => {
+describe("in the desktop app, which draws its buttons over the page's top", { timeout: 60_000 }, () => {
+	it("keeps everything below them, and runs a typed command", async () => {
+		p = await page(DESKTOP);
+		await p.goTo((await p.session()).session);
+		await listBelowButtons();
+		await openList("echo typed $((40+2))");
+		await choose("Run");
+		await shows(WINDOW, "typed 42");
+		await shows(WINDOW, "Ended with exit code 0");
+		assert.ok((await p.browser.box(WINDOW)).y >= 60);
+	});
+
+	it("does so on a phone, which the list fills and where every app opens in the window", async () => {
 		p = await page(PHONE);
 		await p.save({ ...KEYS, shows: "beside" });
 		await p.goTo((await p.session()).session);
-
+		await listBelowButtons();
 		await openList("Keys");
 		assert.equal((await p.browser.box(LIST)).width, PHONE.width);
 		await choose("Keys");
 		await shows(WINDOW, p.machine.storefront);
+		assert.ok((await p.browser.box(WINDOW)).y >= 60);
 	});
-});
-
-describe("in the desktop app, which draws its buttons over the page's top", () => {
-	for (const [size, viewport] of Object.entries({ DESKTOP, PHONE })) {
-		it(`keeps everything below them (${size})`, async () => {
-			p = await page(viewport);
-			await p.goTo((await p.session()).session);
-
-			await p.browser.evaluate(
-				`document.documentElement.style.cssText += "--titlebar-area-y: 0px; --titlebar-area-height: 60px"`,
-			);
-
-			await openList("");
-			assert.ok((await p.browser.box(LIST)).y >= 60);
-			await p.browser.click("[data-terminal-edit]");
-			assert.ok((await p.browser.box("[data-terminal-apps]")).y >= 60);
-			await p.browser.click("[data-terminal-apps] [aria-label='Close']");
-			await gone("[data-terminal-apps]");
-			await openList("sleep 60");
-			await choose("Run");
-			await shows(WINDOW, "sleep 60");
-			assert.ok((await p.browser.box(WINDOW)).y >= 60);
-		});
-	}
 });
 
 describe("beside the chat", () => {
@@ -312,6 +258,19 @@ describe("what Pi waits for", () => {
 	});
 });
 
+async function listBelowButtons(): Promise<void> {
+	await p.browser.evaluate(
+		`document.documentElement.style.cssText += "--titlebar-area-y: 0px; --titlebar-area-height: 60px"`,
+	);
+
+	await openList("");
+	assert.ok((await p.browser.box(LIST)).y >= 60);
+	await p.browser.click("[data-terminal-edit]");
+	assert.ok((await p.browser.box("[data-terminal-apps]")).y >= 60);
+	await p.browser.click("[data-terminal-apps] [aria-label='Close']");
+	await gone("[data-terminal-apps]");
+}
+
 async function press(key: string, modifiers = 0): Promise<void> {
 	const code = /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key;
 	const windowsVirtualKeyCode = key === "Escape" ? 27 : key.toUpperCase().charCodeAt(0);
@@ -362,9 +321,13 @@ async function openList(query: string): Promise<void> {
 	await shows(LIST, "Everywhere");
 
 	if (query !== "") {
-		await p.browser.type(`${LIST} input`, query);
-		await p.browser.wait(`!document.querySelector('${LIST}').innerText.includes("Everywhere")`);
+		await find(query);
 	}
+}
+
+async function find(query: string): Promise<void> {
+	await p.browser.type(`${LIST} input`, query);
+	await p.browser.wait(`!document.querySelector('${LIST}').innerText.includes("Everywhere")`);
 }
 
 /** Cmd+K lists the app's command, so its key works too. */
