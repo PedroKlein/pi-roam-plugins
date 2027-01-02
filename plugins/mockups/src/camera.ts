@@ -19,7 +19,8 @@ interface View {
 	readonly k: number;
 }
 
-interface Point {
+/** A place on the canvas, or in the window onto it. */
+export interface Point {
 	readonly x: number;
 	readonly y: number;
 }

@@ -45,7 +45,6 @@ function Crop({
 	readonly style: Style;
 }): ReactNode {
 	const [boxes, setBoxes] = useState<readonly (Box | null)[]>([]);
-	const [parts] = useState([line.part]);
 	const { w, h } = sizeOn(screen, "session");
 	const box = boxOf(line, { w, h }, boxes[0]);
 	const k = Math.max(CROP.w / w, Math.min(LARGEST, (CROP.w - 24) / Math.max(1, box.w)));
@@ -72,7 +71,7 @@ function Crop({
 				<ScreenFrame
 					held={held}
 					onBoxes={setBoxes}
-					parts={parts}
+					parts={[line.part]}
 					screen={screen}
 					stage="session"
 					style={style}

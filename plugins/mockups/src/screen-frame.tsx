@@ -35,19 +35,10 @@ export function ScreenFrame({
 	const isPlain = screen.look === "plain";
 
 	const load = async (): Promise<string | Drawing | undefined> => {
-		if (read === undefined) {
-			return undefined;
-		}
+		const source = await action.overlap(async (context) => read?.source({ screen: screen.id, version }, context));
+		const html = source.kind === "done" ? source.value?.html : undefined;
 
-		const source = await action.overlap(async (context) => read.source({ screen: screen.id, version }, context));
-
-		if (source.kind !== "done") {
-			return undefined;
-		}
-
-		const { html } = source.value;
-
-		return isPlain ? html : drawnOnRoam(html, stage, held.data.name);
+		return isPlain || html === undefined ? html : drawnOnRoam(html, stage, held.data.name);
 	};
 
 	return (

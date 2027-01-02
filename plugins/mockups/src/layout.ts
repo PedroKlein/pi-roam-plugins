@@ -1,5 +1,7 @@
 // Where everything on a page stands. Everyone's canvas has the same units, so a place on one is the same on all.
+import type { Area } from "../artifacts/contract.ts";
 import type { Note, Screen } from "../contract.ts";
+import type { Point } from "./camera.ts";
 
 /** The width the distances are drawn for; wider screens get wider ones, up to a phone's. */
 const DRAWN_FOR = 212;
@@ -16,16 +18,8 @@ const LINE = 21;
 const LETTERS = 25;
 const NOTE_FRAME = 60;
 
-/** A place and size on the canvas. */
-interface Rect {
-	readonly x: number;
-	readonly y: number;
-	readonly w: number;
-	readonly h: number;
-}
-
 /** A screen where it stands. */
-export interface PlacedScreen extends Rect {
+export interface PlacedScreen extends Area {
 	readonly screen: Screen;
 }
 
@@ -37,7 +31,7 @@ export interface PlacedSection {
 	readonly y: number;
 	readonly w: number;
 	readonly screens: readonly PlacedScreen[];
-	readonly column: Rect;
+	readonly column: Area;
 	readonly notes: readonly Note[];
 	readonly moved: readonly Note[];
 	/** Whether each screen has a name of its own above it. */
@@ -45,7 +39,7 @@ export interface PlacedSection {
 }
 
 /** A page laid out: `unit` is what the distances, texts and notes grow with. */
-export interface Placed extends Rect {
+export interface Placed extends Area {
 	readonly unit: number;
 	readonly sections: readonly PlacedSection[];
 }
@@ -193,10 +187,7 @@ export function layOut(
 }
 
 /** The screen at a point of the canvas. */
-export function screenAt(
-	{ sections }: Placed,
-	point: { readonly x: number; readonly y: number },
-): PlacedScreen | undefined {
+export function screenAt({ sections }: Placed, point: Point): PlacedScreen | undefined {
 	return sections
 		.flatMap(({ screens }) => screens)
 		.find(({ x, y, w, h }) => point.x >= x && point.x <= x + w && point.y >= y && point.y <= y + h);

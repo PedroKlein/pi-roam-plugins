@@ -91,8 +91,11 @@ export function mockupTools(
 	const on = opening(open);
 	const reading = opening(openToRead);
 
+	/** The mockup as Artifacts knows it. */
+	const at = (mockup: MockupId) => ({ workspace: here.info.value.workspace, artifact: mockup });
+
 	const talkOf = async (mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) => {
-		const talk = await talkAbout({ workspace: here.info.value.workspace, artifact: mockup }, ctx);
+		const talk = await talkAbout(at(mockup), ctx);
 
 		if (talk === undefined) {
 			throw forbidden("You may only look at this mockup.");
@@ -100,12 +103,6 @@ export function mockupTools(
 
 		return talk;
 	};
-
-	const lookAt = async (mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) =>
-		lookOf({ workspace: here.info.value.workspace, artifact: mockup }, ctx);
-
-	const styleAt = async (mockup: MockupId, ctx: Ctx<PiRoamPrincipal>) =>
-		styleOf({ workspace: here.info.value.workspace, artifact: mockup }, ctx);
 
 	const studio = (): Studio => studioFrom(studioOf());
 
@@ -127,7 +124,7 @@ export function mockupTools(
 
 		const { html } = await ref.source({ screen: screen.id }, ctx);
 
-		return studio().draw(html, await styleAt(id, ctx), isOther);
+		return studio().draw(html, await styleOf(at(id), ctx), isOther);
 	};
 
 	const seeing = async (
@@ -139,10 +136,10 @@ export function mockupTools(
 	) => {
 		const { screen, html, faults } = await reading(
 			mockup,
-			async (ref, ctx, at) => {
+			async (ref, ctx, mockupId) => {
 				const wanted = found(ref.screens.value, id);
 
-				return { screen: wanted, ...(await sightOf(ref, at, wanted, isOther, ctx)) };
+				return { screen: wanted, ...(await sightOf(ref, mockupId, wanted, isOther, ctx)) };
 			},
 			context,
 		);
@@ -157,19 +154,22 @@ export function mockupTools(
 
 	/** What is wrong with a screen just drawn, as far as this session can tell without a browser or an open page. */
 	const wrongWith = async (screen: Screen, mockup: MockupId, api: ToolApi, context: Context): Promise<string[]> => {
-		const { html, style, isOpen } = await on(
+		const isRoam = screen.look === "roam";
+
+		const { known, isOpen } = await on(
 			mockup,
-			async (ref, ctx, id) => ({
-				html: (await ref.source({ screen: screen.id }, ctx)).html,
-				style: await styleAt(id, ctx),
-				isOpen: (await talkOf(id, ctx)).here.value.length > 0,
-			}),
+			async (ref, ctx) => {
+				const { html } = await ref.source({ screen: screen.id }, ctx);
+
+				return {
+					known: isRoam ? unknownParts(html) : studio().draw(html, await styleOf(at(mockup), ctx)).faults,
+					isOpen: (await talkOf(mockup, ctx)).here.value.length > 0,
+				};
+			},
 			context,
 		);
 
-		const known = screen.look === "roam" ? unknownParts(html) : studio().draw(html, style).faults;
-
-		if (screen.look === "roam" && isAlone && !isOpen) {
+		if (isRoam && isAlone && !isOpen) {
 			return [...known];
 		}
 
@@ -226,7 +226,7 @@ export function mockupTools(
 						const ref = await open(id, ctx);
 						const from = wantedLook(style, "work");
 
-						await (await lookAt(id, ctx)).restyle(
+						await (await lookOf(at(id), ctx)).restyle(
 							{ from, ...(values === undefined ? {} : { tuned: values }) },
 							ctx,
 						);
@@ -250,7 +250,7 @@ export function mockupTools(
 			execute: async ({ mockup, ...drawing }, api, context) => {
 				const { screen, id } = await on(
 					mockup,
-					async (ref, ctx, at) => {
+					async (ref, ctx, mockupId) => {
 						const look =
 							drawing.look ?? ref.screens.value.find((each) => each.id === drawing.screen)?.look ?? "plain";
 
@@ -258,7 +258,7 @@ export function mockupTools(
 							mustHaveRead(api.conversationId, look);
 						}
 
-						return { screen: await ref.draw(drawing, ctx), id: at };
+						return { screen: await ref.draw(drawing, ctx), id: mockupId };
 					},
 					context,
 				);
@@ -284,7 +284,7 @@ export function mockupTools(
 					await on(
 						mockup,
 						async (_ref, ctx, id) => {
-							await (await lookAt(id, ctx)).restyle(
+							await (await lookOf(at(id), ctx)).restyle(
 								{
 									...(style === undefined ? {} : { from: wantedLook(style, "work") }),
 									...(values === undefined ? {} : { tuned: values }),
@@ -309,7 +309,7 @@ export function mockupTools(
 					await reading(
 						mockup,
 						async (_ref, ctx, id) => {
-							const style = await styleAt(id, ctx);
+							const style = await styleOf(at(id), ctx);
 							const how = Object.keys(asked).length === 0 ? howTo(conversationId, "plain") : "";
 
 							return how + studio().brief(style, asked);
@@ -352,16 +352,16 @@ export function mockupTools(
 
 				const { screen, html, labels } = await on(
 					mockup,
-					async (ref, ctx, at) => {
+					async (ref, ctx, mockupId) => {
 						const wanted = found(ref.screens.value, id);
-						const tokens = (await styleAt(at, ctx)).look?.tokens ?? [];
+						const tokens = (await styleOf(at(mockupId), ctx)).look?.tokens ?? [];
 
 						return {
 							screen: wanted,
 							labels: new Map(
 								tokens.filter(({ kind }) => kind === "colour").map(({ name, label }) => [name, label]),
 							),
-							...(await sightOf(ref, at, wanted, false, ctx)),
+							...(await sightOf(ref, mockupId, wanted, false, ctx)),
 						};
 					},
 					context,
@@ -451,8 +451,7 @@ export function mockupTools(
 					await reading(
 						mockup,
 						async (ref, ctx, id) => {
-							const at = { workspace: here.info.value.workspace, artifact: id, kind: MockupKind.name };
-							const said = await commentsText(at, asked, ctx);
+							const said = await commentsText({ ...at(id), kind: MockupKind.name }, asked, ctx);
 
 							return (asked.comment === undefined ? [outline(ref), ...said] : said).join("\n");
 						},
@@ -595,10 +594,9 @@ export function mockupTools(
 					await on(
 						mockup,
 						async (ref, ctx) => {
-							const { title } = found(ref.screens.value, screen);
 							await ref.removeScreen({ screen }, ctx);
 
-							return `removed ${title}`;
+							return "removed the screen";
 						},
 						context,
 					),

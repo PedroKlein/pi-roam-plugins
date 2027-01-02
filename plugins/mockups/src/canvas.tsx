@@ -6,7 +6,6 @@ import {
 	type CSSProperties,
 	type ReactNode,
 	type RefObject,
-	useCallback,
 	useEffect,
 	useEffectEvent,
 	useLayoutEffect,
@@ -33,7 +32,7 @@ import {
 import type { Page, Screen } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { BesideScreen } from "./beside-screen.tsx";
-import { type Camera, ZOOM_STEP } from "./camera.ts";
+import { type Camera, type Point, ZOOM_STEP } from "./camera.ts";
 import styles from "./canvas.module.css";
 import { STAGES, type Stage, sizeOn } from "./drawn.ts";
 import { layOut, type Placed, type PlacedScreen, type PlacedSection, screenAt, stack } from "./layout.ts";
@@ -88,11 +87,6 @@ interface CanvasProps {
 	readonly onMoved?: () => void;
 }
 
-interface Hover {
-	readonly screen: string;
-	readonly box: Box;
-}
-
 export function Canvas(props: CanvasProps): ReactNode {
 	const {
 		held,
@@ -114,7 +108,7 @@ export function Canvas(props: CanvasProps): ReactNode {
 	const pageId = page?.id ?? "";
 	const [stage, setStage] = useState<Stage>("session");
 	const [draft, setDraft] = useState<Draft>();
-	const [hover, setHover] = useState<Hover>();
+	const [hover, setHover] = useState<{ readonly screen: string; readonly box: Box }>();
 	const frame = useRef<HTMLDivElement>(null);
 	const frames = useRef(new Map<string, FrameHandle>());
 
@@ -129,41 +123,35 @@ export function Canvas(props: CanvasProps): ReactNode {
 		return isSmall ? stack(shown, beside, sizeOf, isWide ? 1 : columns) : layOut(shown, beside, sizeOf);
 	}, [screens, notes, pageId, isBefore, round, stage, isSmall, columns]);
 
-	const comment = useCallback(
-		async (point: { readonly x: number; readonly y: number }): Promise<void> => {
-			const on = screenAt(placed, point);
-			const handle = on === undefined ? undefined : frames.current.get(on.screen.id);
-			setOpen(undefined);
+	/** The screen at a point of the canvas, and which of its parts is there. */
+	const pointed = async (point: Point) => {
+		const on = screenAt(placed, point);
+		const handle = on === undefined ? undefined : frames.current.get(on.screen.id);
 
-			if (on === undefined || handle === undefined) {
-				setDraft(undefined);
+		return on === undefined || handle === undefined
+			? undefined
+			: { on, found: await handle.at(point.x - on.x, point.y - on.y) };
+	};
 
-				return;
-			}
+	const comment = async (point: Point): Promise<void> => {
+		setOpen(undefined);
+		const at = await pointed(point);
 
-			const found = await handle.at(point.x - on.x, point.y - on.y);
-			const whole = { part: { name: "", path: "", text: "" }, box: { x: 0, y: 0, w: on.w, h: on.h } };
-			setDraft({ on: on.screen.id, size: { w: on.w, h: on.h }, ...(found ?? whole) });
-		},
-		[placed, setOpen],
-	);
+		if (at === undefined) {
+			setDraft(undefined);
 
-	const hint = useCallback(
-		async (point: { readonly x: number; readonly y: number } | undefined): Promise<void> => {
-			const on = point === undefined ? undefined : screenAt(placed, point);
-			const handle = on === undefined ? undefined : frames.current.get(on.screen.id);
+			return;
+		}
 
-			if (point === undefined || on === undefined || handle === undefined) {
-				setHover(undefined);
+		const { screen, w, h } = at.on;
+		const whole = { part: { name: "", path: "", text: "" }, box: { x: 0, y: 0, w, h } };
+		setDraft({ on: screen.id, size: { w, h }, ...(at.found ?? whole) });
+	};
 
-				return;
-			}
-
-			const found = await handle.at(point.x - on.x, point.y - on.y);
-			setHover(found === null ? undefined : { screen: on.screen.id, box: found.box });
-		},
-		[placed],
-	);
+	const hint = async (point: Point | undefined): Promise<void> => {
+		const at = point === undefined ? undefined : await pointed(point);
+		setHover(at?.found ? { screen: at.on.screen.id, box: at.found.box } : undefined);
+	};
 
 	const canComment = tool === "comment" && held.can.join !== undefined;
 	const world = useCanvas({ ...props, frame, placed, pageId, comment, hint, canComment });
@@ -349,15 +337,6 @@ function OneScreen({
 	const isPicked = held.data.picks.some(({ by, ...pick }) => by.key === people.me && pick.screen === screen.id);
 	const name = screen.option === undefined ? screen.title : `${screen.option} ${screen.title}`;
 
-	const hold = useCallback(
-		(handle: FrameHandle | null) => {
-			if (handle !== null) {
-				frames.current.set(screen.id, handle);
-			}
-		},
-		[frames, screen.id],
-	);
-
 	return (
 		<section
 			aria-label={name}
@@ -386,7 +365,11 @@ function OneScreen({
 					isOther={isOther}
 					onBoxes={setBoxes}
 					parts={comments.map(({ part }) => part)}
-					ref={hold}
+					ref={(handle) => {
+						if (handle !== null) {
+							frames.current.set(screen.id, handle);
+						}
+					}}
 					screen={screen}
 					stage={stage}
 					title={name}
@@ -623,11 +606,6 @@ function useColumns(frame: RefObject<HTMLElement | null>, isSmall: boolean): num
 	}, [frame, isSmall]);
 
 	return columns;
-}
-
-interface Point {
-	readonly x: number;
-	readonly y: number;
 }
 
 /** Moves the canvas by pointer, wheel, touch and keys, and tells the others what this person does on it. */

@@ -1,7 +1,7 @@
 // A mockup opens by itself, large, once its first screen is there: only one made while the person had the session open.
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { useThing } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { OpenOnce } from "../artifacts/web.tsx";
 import { type MockupId, MockupKind } from "../contract.ts";
 import { openLarge } from "./large.tsx";
@@ -25,9 +25,12 @@ export function Opening({
 function OnceDrawn({ session, mockup }: { readonly session: SessionId; readonly mockup: MockupId }): ReactNode {
 	const hold = useThing(MockupKind, session, mockup, READ);
 
-	const open = useCallback(() => {
-		openLarge(session, mockup);
-	}, [session, mockup]);
-
-	return <OpenOnce isReady={hold.kind === "ready" && hold.held.data.screens.length > 0} open={open} />;
+	return (
+		<OpenOnce
+			isReady={hold.kind === "ready" && hold.held.data.screens.length > 0}
+			open={() => {
+				openLarge(session, mockup);
+			}}
+		/>
+	);
 }

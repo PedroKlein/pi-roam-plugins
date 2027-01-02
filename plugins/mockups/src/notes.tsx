@@ -4,18 +4,13 @@ import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState
 import type { People } from "../artifacts/web.tsx";
 import type { Note } from "../contract.ts";
 import { messages } from "../messages.ts";
-import type { Camera } from "./camera.ts";
+import type { Camera, Point } from "./camera.ts";
 import type { PlacedSection } from "./layout.ts";
 import styles from "./notes.module.css";
 import type { HeldMockup } from "./screen-frame.tsx";
 
 /** How far a press moves before it drags. */
 export const DRAGGED = 4;
-
-interface Shift {
-	readonly x: number;
-	readonly y: number;
-}
 
 export function SectionNotes({
 	section,
@@ -66,8 +61,8 @@ function Sticky({
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const [isEditing, setEditing] = useState(false);
-	const [shift, setShift] = useState<Shift>();
-	const from = useRef<Shift>(undefined);
+	const [shift, setShift] = useState<Point>();
+	const from = useRef<Point>(undefined);
 	const join = held.can.join;
 	const isMine = note.by.key === people.me;
 	const { spot } = note;

@@ -319,7 +319,10 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 						throw invalid("args", "This note isn't on the mockup any more.");
 					}
 
-					await room(tx, rows.notes, of.notes(mockup), NOTES_MAX, "notes");
+					if ((await allOf(tx, rows.notes, of.notes(mockup))).length >= NOTES_MAX) {
+						throw invalid("args", `A mockup holds at most ${String(NOTES_MAX)} notes.`);
+					}
+
 					const placed = spot === undefined ? {} : { spot };
 
 					tx.put(rows.notes, {
@@ -605,16 +608,4 @@ async function allOf<C extends Columns, K extends readonly string[]>(
 	rows: Query<C, K>,
 ): Promise<readonly RowOf<C>[]> {
 	return (await tx.page(table, rows, ROWS_MAX)).items;
-}
-
-async function room<C extends Columns, K extends readonly string[]>(
-	tx: Tx,
-	table: Table<C, K>,
-	rows: Query<C, K>,
-	max: number,
-	name: string,
-): Promise<void> {
-	if ((await allOf(tx, table, rows)).length >= max) {
-		throw invalid("args", `A mockup holds at most ${String(max)} ${name}.`);
-	}
 }

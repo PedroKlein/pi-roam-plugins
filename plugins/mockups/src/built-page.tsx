@@ -107,13 +107,7 @@ function Pictures({
 	const action = useAction(held);
 
 	const load = useEffectEvent(async (): Promise<string | undefined> => {
-		const read = held.can.read;
-
-		if (read === undefined) {
-			return undefined;
-		}
-
-		const loaded = await action.overlap(async (context) => read.picture({ screen: screen.id }, context));
+		const loaded = await action.overlap(async (context) => held.can.read?.picture({ screen: screen.id }, context));
 
 		return loaded.kind === "done" ? loaded.value : undefined;
 	});

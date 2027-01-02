@@ -94,11 +94,8 @@ function likeness(part: ReadPart, each: ReadPart): number {
 }
 
 function alike(a: string, b: string): number {
-	const [x, y] = [a, b].map((text) => new Set(text.toLowerCase().split(" ")));
-
-	if (x === undefined || y === undefined) {
-		return 0;
-	}
+	const x = new Set(a.toLowerCase().split(" "));
+	const y = new Set(b.toLowerCase().split(" "));
 
 	return [...x].filter((word) => y.has(word)).length / Math.max(x.size, y.size);
 }

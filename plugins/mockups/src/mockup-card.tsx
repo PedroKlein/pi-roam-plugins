@@ -36,10 +36,9 @@ function OfRound({
 }): ReactNode {
 	const { t } = useMessages(messages);
 	const hold = useThing(MockupKind, session, mockup, READ);
+	const style = useLook(session, mockup)?.data.style;
 
-	const look = useLook(session, mockup);
-
-	if (hold.kind !== "ready" || look === undefined) {
+	if (hold.kind !== "ready" || style === undefined) {
 		return null;
 	}
 
@@ -76,7 +75,7 @@ function OfRound({
 											held={hold.held}
 											screen={screen}
 											stage="session"
-											style={look.data.style}
+											style={style}
 											title={screen.title}
 											version={screen.version}
 										/>
