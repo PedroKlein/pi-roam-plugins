@@ -1,9 +1,10 @@
 // The question about a routine that paused itself: why, and what an Editor can do about it.
-import { Button, ButtonLink, Notice } from "@earendil-works/elanor-react";
+import { Button, ButtonLink } from "@earendil-works/elanor-react";
 import { type RequestFormProps, useLinks } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 import type { PausedWhy, Stop, StopAnswer } from "../contract.ts";
 import styles from "./routines.module.css";
+import { SendFailed } from "./send-failed.tsx";
 import { useWords, type Words } from "./words.ts";
 
 /** Why a routine paused itself, in a line and a sentence. */
@@ -35,12 +36,7 @@ export function PausedForm(props: RequestFormProps<Stop, StopAnswer>): ReactNode
 					))}
 				</ul>
 			)}
-			{failed ? (
-				<Notice.Root live={false} semantic="negative">
-					<Notice.Icon />
-					<Notice.Title role="alert">{t("sendFailed")}</Notice.Title>
-				</Notice.Root>
-			) : null}
+			{failed ? <SendFailed /> : null}
 			<div className={styles["actions"]}>
 				{open ? (
 					<>

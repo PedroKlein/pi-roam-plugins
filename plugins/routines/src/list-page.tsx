@@ -97,6 +97,10 @@ export function RoutinesPage(): ReactNode {
 	const groups = Map.groupBy(shown, ({ row }) => row.parent);
 	const [first] = places;
 
+	const filling = sheet.isOpen("fill");
+	const empty = sheet.isOpen("new") && first !== undefined ? blankDraft(first.place) : undefined;
+	const drafting = filling ? filled : empty;
+
 	const fill = (template: Template): void => {
 		if (first !== undefined) {
 			setFilled(draftFrom(template, first.place));
@@ -195,10 +199,10 @@ export function RoutinesPage(): ReactNode {
 					onUse={fill}
 				/>
 			) : null}
-			{sheet.isOpen("fill") && filled !== undefined ? (
+			{drafting === undefined ? null : (
 				<DraftSheet
-					fill
-					first={filled}
+					fill={filling}
+					first={drafting}
 					onClose={() => {
 						sheet.close();
 					}}
@@ -207,19 +211,7 @@ export function RoutinesPage(): ReactNode {
 					}}
 					places={places}
 				/>
-			) : null}
-			{sheet.isOpen("new") && first !== undefined ? (
-				<DraftSheet
-					first={blankDraft(first.place)}
-					onClose={() => {
-						sheet.close();
-					}}
-					onSaved={(routine) => {
-						links.open({ kind: "workspace", workspace: routine });
-					}}
-					places={places}
-				/>
-			) : null}
+			)}
 		</div>
 	);
 }

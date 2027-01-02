@@ -1,10 +1,11 @@
 // A routine's page: its runs, when it starts, what it does and may use, what it remembers, and who is here.
 import { Button, Heading, InlineCode, Switch, Text } from "@earendil-works/elanor-react";
-import { type IdOf, idOf, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type IdOf, idOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	EditIcon,
 	ErrorLine,
 	type Held,
+	type Read,
 	Share,
 	useAction,
 	useHeldEach,
@@ -39,6 +40,7 @@ import { DraftSheet } from "./draft-sheet.tsx";
 import { Filled } from "./filled.tsx";
 import { levelWords } from "./level-words.ts";
 import { MemorySection } from "./memory-section.tsx";
+import type { Part } from "./parts.ts";
 import { pausedWords } from "./paused-form.tsx";
 import styles from "./routines.module.css";
 import { RunRow } from "./run-row.tsx";
@@ -64,42 +66,30 @@ const FIRST_RUNS = 8;
 
 export type HeldRules = Held<(typeof Rules)["contract"], typeof RULES>;
 
-type Part =
-	| typeof Agent
-	| typeof Check
-	| typeof CommandLine
-	| typeof RoamEvent
-	| typeof Rules
-	| typeof Schedule
-	| typeof Steps
-	| typeof Watch;
-
-/** The things of `kind` in `workspace`; nothing until known. */
-function useAll<K extends Part>(kind: K, workspace: WorkspaceId): readonly IdOf<K>[] | undefined {
+/** What the things of `kind` in `workspace` hold, and whether all of them are there. */
+function useParts<K extends Part, const R extends Read<K["contract"]>>(kind: K, workspace: WorkspaceId, read: R) {
 	const listed = useThings(workspace, { kind, from: "here" });
+	const things = listed.kind === "ready" ? listed.rows.flatMap((row) => idOf(kind, row) ?? []) : [];
+	const params = things.map((thing) => ({ workspace, thing }));
+	const holds = useHeldEach(kind.contract as K["contract"], params as never, read);
+	const held = holds.flatMap((hold) => (hold.kind === "ready" ? [hold.held.data] : []));
 
-	return listed.kind === "ready" ? listed.rows.flatMap((row) => idOf(kind, row) ?? []) : undefined;
+	return { held, loaded: listed.kind === "ready" && held.length === things.length };
 }
 
 export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 	const t = useWords();
-	const rulesId = useAll(Rules, workspace)?.[0];
+	const listed = useThings(workspace, { kind: Rules, from: "here" });
+	const [row] = listed.kind === "ready" ? listed.rows : [];
+	const rulesId = row === undefined ? undefined : idOf(Rules, row);
 	const rules = useThing(Rules, workspace, rulesId, RULES);
-	const agents = useAll(Agent, workspace);
-	const agent = useThing(Agent, workspace, agents?.[0], TASK);
-	const commands = useAll(CommandLine, workspace);
-	const command = useThing(CommandLine, workspace, commands?.[0], COMMAND);
-	const stepped = useAll(Steps, workspace);
-	const steps = useThing(Steps, workspace, stepped?.[0], STEPS);
-	const checks = useAll(Check, workspace);
-	const check = useThing(Check, workspace, checks?.[0], CHECKS);
-	const schedules = useAll(Schedule, workspace);
-	const events = useAll(RoamEvent, workspace);
-	const watches = useAll(Watch, workspace);
-	const at = (things: readonly ThingId[] = []) => things.map((thing) => ({ workspace, thing }));
-	const times = useHeldEach(Schedule.contract, at(schedules) as never, TIMES);
-	const happenings = useHeldEach(RoamEvent.contract, at(events) as never, HAPPENING);
-	const watching = useHeldEach(Watch.contract, at(watches) as never, WATCHED);
+	const agents = useParts(Agent, workspace, TASK);
+	const commands = useParts(CommandLine, workspace, COMMAND);
+	const stepped = useParts(Steps, workspace, STEPS);
+	const checks = useParts(Check, workspace, CHECKS);
+	const schedules = useParts(Schedule, workspace, TIMES);
+	const events = useParts(RoamEvent, workspace, HAPPENING);
+	const watches = useParts(Watch, workspace, WATCHED);
 	const own = useWorkspace(workspace, INFO);
 	const info = own.kind === "ready" ? own.held.data.info : undefined;
 	const above = useWorkspace(info?.parent ?? undefined, INFO);
@@ -108,32 +98,28 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 		return <Text>{rules.kind === "loading" ? t("loading") : t("notReady")}</Text>;
 	}
 
-	const timed = times.flatMap((hold) => (hold.kind === "ready" ? [hold.held.data.times] : []));
-	const happens = happenings.flatMap((hold) => (hold.kind === "ready" ? [hold.held.data.happening] : []));
-	const watched = watching.flatMap((hold) => (hold.kind === "ready" ? [hold.held.data.watched] : []));
-	const checked = check.kind === "ready" ? check.held.data : undefined;
-	const ordered = command.kind === "ready" ? command.held.data : undefined;
-
 	// Saving a draft that lacks a part that is still loading would remove the part.
-	const whole =
-		schedules?.length === timed.length &&
-		events?.length === happens.length &&
-		watches?.length === watched.length &&
-		(checks?.length === 0 || checked !== undefined) &&
-		(commands?.length === 0 || ordered !== undefined) &&
-		(stepped?.length === 0 || steps.kind === "ready") &&
-		(agents?.length === 0 || agent.kind === "ready");
+	const whole = [agents, commands, stepped, checks, schedules, events, watches].every(({ loaded }) => loaded);
+	const [agent] = agents.held;
+	const [command] = commands.held;
+	const [steps] = stepped.held;
+	const [check] = checks.held;
+	const times = schedules.held.map((each) => each.times);
 
 	const draft: Draft = {
 		...blankDraft(info.parent),
 		routine: workspace,
 		name: info.name,
-		starts: [...timed.map(({ when }) => when), ...happens, ...watched],
-		...(timed[0] === undefined ? {} : { zone: timed[0].zone }),
-		...(checked === undefined ? {} : { check: checked.checking }),
-		...(agent.kind === "ready" ? agent.held.data.task : {}),
-		...(ordered === undefined ? {} : { command: ordered.command }),
-		...(steps.kind === "ready" ? { steps: steps.held.data.steps } : {}),
+		starts: [
+			...times.map(({ when }) => when),
+			...events.held.map(({ happening }) => happening),
+			...watches.held.map(({ watched }) => watched),
+		],
+		...(times[0] === undefined ? {} : { zone: times[0].zone }),
+		...(check === undefined ? {} : { check: check.checking }),
+		...agent?.task,
+		...(command === undefined ? {} : { command: command.command }),
+		...(steps === undefined ? {} : { steps: steps.steps }),
 		...rules.held.data.setup,
 	};
 
@@ -141,10 +127,10 @@ export function RoutinePage({ workspace }: WorkspaceViewProps): ReactNode {
 
 	return (
 		<Body
-			{...(checked === undefined ? {} : { last: checked.last })}
-			{...(ordered === undefined ? {} : { printed: ordered.printed })}
+			{...(check === undefined ? {} : { last: check.last })}
+			{...(command === undefined ? {} : { printed: command.printed })}
 			draft={draft}
-			walks={steps.kind === "ready" ? steps.held.data.walks : []}
+			walks={steps?.walks ?? []}
 			held={rules.held}
 			rulesId={rulesId}
 			key={workspace}

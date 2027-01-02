@@ -7,11 +7,13 @@ export function TypedField({
 	label,
 	value,
 	pattern,
+	inputMode,
 	onChange,
 }: {
 	readonly label: string;
 	readonly value: string;
-	readonly pattern: RegExp;
+	readonly pattern: Pick<RegExp, "test">;
+	readonly inputMode?: "decimal" | "numeric";
 	readonly onChange: (value: string) => void;
 }): ReactNode {
 	const id = useId();
@@ -24,6 +26,7 @@ export function TypedField({
 			<Input
 				id={id}
 				aria-invalid={!pattern.test(shown)}
+				{...(inputMode === undefined ? {} : { inputMode })}
 				onBlur={() => {
 					setTyped(undefined);
 				}}

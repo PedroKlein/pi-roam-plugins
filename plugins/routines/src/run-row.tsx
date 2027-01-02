@@ -31,13 +31,15 @@ export function RunRow({
 	const { state, why, startedAt, endedAt, workedMs, cost, values, branch, copy } = run;
 
 	const open = endedAt === 0 && walk !== undefined;
-	const at = open ? lastOf(walk) : undefined;
+	const at = open ? walk.marks.at(-1) : undefined;
 
 	const inside = (
 		<>
 			<StateIcon state={state} />
 			<span className={styles["grow"]}>
-				<b>{at === undefined || walk === undefined ? runWords(run, t) : t("atStep", at.name, at.step, walk.of)}</b>
+				<b>
+					{at === undefined || walk === undefined ? runWords(run, t) : t("atStep", at.name, at.at + 1, walk.of)}
+				</b>
 				<span className={styles["quiet"]}>
 					{[why, dayOf(startedAt), ...values.map(({ value }) => value)].join(", ")}
 				</span>
@@ -91,11 +93,4 @@ export function RunRow({
 			) : null}
 		</li>
 	);
-}
-
-/** Where `walk` is, with how many different steps it got to. */
-function lastOf({ marks }: Walk): { readonly name: string; readonly step: number } | undefined {
-	const last = marks.at(-1);
-
-	return last && { name: last.name, step: last.at + 1 };
 }

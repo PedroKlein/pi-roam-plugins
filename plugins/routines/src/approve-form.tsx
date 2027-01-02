@@ -1,11 +1,12 @@
 // A run that waits for a yes, in the Inbox: what the step before said, and what a person can do about it.
 import { Markdown } from "@earendil-works/elanor-markdown/react";
-import { Button, ButtonLink, Notice, TextArea } from "@earendil-works/elanor-react";
+import { Button, ButtonLink, TextArea } from "@earendil-works/elanor-react";
 import { type RequestFormProps, useLinks } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 import type { Approval, Approving } from "../contract.ts";
 import { Labelled } from "./labelled.tsx";
 import styles from "./routines.module.css";
+import { SendFailed } from "./send-failed.tsx";
 import { useWords } from "./words.ts";
 
 export function ApproveForm(props: RequestFormProps<Approving, Approval>): ReactNode {
@@ -47,12 +48,7 @@ export function ApproveForm(props: RequestFormProps<Approving, Approval>): React
 					)}
 				</Labelled>
 			) : null}
-			{failed ? (
-				<Notice.Root live={false} semantic="negative">
-					<Notice.Icon />
-					<Notice.Title role="alert">{t("sendFailed")}</Notice.Title>
-				</Notice.Root>
-			) : null}
+			{failed ? <SendFailed /> : null}
 			<div className={styles["actions"]}>
 				{open ? (
 					<>

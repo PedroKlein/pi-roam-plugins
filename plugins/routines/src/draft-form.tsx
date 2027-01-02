@@ -1,5 +1,5 @@
 // An agent's draft as a person answers it, the same in the conversation and in the Inbox.
-import { Button, Notice } from "@earendil-works/elanor-react";
+import { Button } from "@earendil-works/elanor-react";
 import type { RequestId } from "@earendil-works/pi-roam/v1";
 import type { RequestFormProps } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
@@ -10,6 +10,7 @@ import { DraftFields } from "./draft-fields.tsx";
 import { isWhole } from "./draft-sheet.tsx";
 import { DraftView } from "./draft-view.tsx";
 import styles from "./routines.module.css";
+import { SendFailed } from "./send-failed.tsx";
 import { useWords } from "./words.ts";
 
 /** What was changed so far: Pi Roam drops a form's draft when the page leaves it. Gone with a reload. */
@@ -52,12 +53,7 @@ export function DraftForm(props: RequestFormProps<Draft, DraftAnswer>): ReactNod
 					<DraftView draft={draft} {...(open ? { runsAs: t("you") } : {})} />
 				</>
 			)}
-			{failed ? (
-				<Notice.Root live={false} semantic="negative">
-					<Notice.Icon />
-					<Notice.Title role="alert">{t("sendFailed")}</Notice.Title>
-				</Notice.Root>
-			) : null}
+			{failed ? <SendFailed /> : null}
 			{open ? (
 				<div className={styles["actions"]}>
 					<Button
