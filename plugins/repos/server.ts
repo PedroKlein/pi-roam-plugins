@@ -352,20 +352,18 @@ export default defineFacet((host) => {
 					).then(() => null);
 				},
 				forget: async ({ note, by }, ctx) => {
-					const place = by === undefined ? undefined : await placeFor(by, undefined, ctx);
 					const without = (all: readonly Note[]): Note[] => all.filter(({ id }) => id !== note);
 
-					if (
-						by !== undefined &&
-						place?.root !== undefined &&
-						place.kept?.problem === undefined &&
-						place.kept !== undefined
-					) {
-						await change(
-							{ by, root: place.root },
-							(all) => all.map((entry) => ({ read: entry.read, notes: without(entry.notes) })),
-							ctx,
-						);
+					if (by !== undefined) {
+						const { root, kept } = await placeFor(by, undefined, ctx);
+
+						if (root !== undefined && kept !== undefined && kept.problem === undefined) {
+							await change(
+								{ by, root },
+								(all) => all.map(({ read, notes: own }) => ({ read, notes: without(own) })),
+								ctx,
+							);
+						}
 					}
 
 					return notes.update((all) => without(all), ctx);
