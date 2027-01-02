@@ -31,8 +31,13 @@ export function firstRound(since: EpochMs, work: number, rest: number): Pomodoro
 	return { focusedAt: since, work, rest, round: 1, isBreak: false, since, until: since + work * MINUTE_MS };
 }
 
+/** Minutes of the break after four rounds. */
+export function longRest(rest: number): number {
+	return Math.max(LONG_REST, rest);
+}
+
 function restAfter({ round, rest }: Pomodoro): number {
-	return round === ROUNDS.length ? Math.max(LONG_REST, rest) : rest;
+	return round === ROUNDS.length ? longRest(rest) : rest;
 }
 
 export function roundAfter({ round }: Pomodoro): number {

@@ -100,7 +100,7 @@ it in for one of the others, which gets parked with a note.
 ### Pomodoro
 
 Pick **Pomodoro** as the time to work in rounds of 25 minutes with breaks of 5, or your own minutes. After four rounds
-the break is 15 minutes.
+the break is 15 minutes, or your own if that is longer.
 
 ![A round is over: a line above the message box offers the break](images/focus-round.webp)
 

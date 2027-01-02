@@ -170,6 +170,9 @@ it("goes in rounds with breaks that the person starts", { skip: BROWSER_SKIP }, 
 	await begin(GOAL, "Get the tests to pass");
 	await press("Pomodoro", "[data-begin]");
 	await reads("[data-begin]", "After four rounds the break is 15 minutes.");
+	await write("[data-begin] label + label input[type=number]", "20");
+	await reads("[data-begin]", "After four rounds the break is 20 minutes.");
+	await write("[data-begin] label + label input[type=number]", "5");
 	await browser.screenshot(join(SHOTS, "focus-pomodoro.png"));
 	await browser.click("[data-begin-start]");
 	await reads("[data-focus-goal]", "Round 1 of 4, 25 minutes left");

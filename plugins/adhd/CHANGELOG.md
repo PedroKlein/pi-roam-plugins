@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.4]
+
+- Pomodoro says how long your break after four rounds really is, when your own breaks are longer than 15 minutes.
+
 ## [0.4.3]
 
 - Changing the minutes of work and of the break one right after the other keeps both, and **Start this round again**

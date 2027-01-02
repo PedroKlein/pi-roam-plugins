@@ -36,7 +36,7 @@ import paper from "./notes.module.css";
 import { ParkMore } from "./park-more.tsx";
 import { textOf } from "./parts.ts";
 import { type PlaceHere, usePlaces } from "./places-here.ts";
-import { firstRound, Minutes, POMODORO } from "./pomodoro.tsx";
+import { firstRound, longRest, Minutes, POMODORO } from "./pomodoro.tsx";
 import { useFrom, useSessionHere, useShown } from "./session-here.ts";
 import { useNoted, useWriteNotes } from "./standings.ts";
 import { NEW, type Pick, Where } from "./where-to-work.tsx";
@@ -268,7 +268,13 @@ function Begin(props: {
 						<SegmentedControl.Item value={String(POMODORO)}>{t("pomodoro")}</SegmentedControl.Item>
 					</SegmentedControl.Root>
 					{minutes === POMODORO ? (
-						<Minutes line={t("longBreak")} onRest={setRest} onWork={setWork} rest={rest} work={work} />
+						<Minutes
+							line={t("longBreak", longRest(rest))}
+							onRest={setRest}
+							onWork={setWork}
+							rest={rest}
+							work={work}
+						/>
 					) : null}
 				</div>
 				<ErrorLine text={starting.error} />

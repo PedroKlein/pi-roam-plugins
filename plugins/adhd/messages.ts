@@ -151,7 +151,7 @@ export const messages = adhdPlugin.messages({
 		pomodoro: "Pomodoro",
 		minOfWork: "min of work",
 		minBreak: "min break",
-		longBreak: "After four rounds the break is 15 minutes.",
+		longBreak: (count: number) => `After four rounds the break is ${String(count)} minutes.`,
 		roundOf: (round: number) => `Round ${String(round)} of 4`,
 		timeForBreak: "time for a break",
 		onBreak: (count: number) => (count === 1 ? "Break, 1 minute left" : `Break, ${String(count)} minutes left`),
