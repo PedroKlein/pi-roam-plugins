@@ -123,12 +123,12 @@ it("routes to one of Roam's own providers as it was signed in, and not once it h
 		await ref.pin({ provider }, ctx);
 	});
 
-	const route = async (): Promise<NextRoute> =>
+	const route = async (...tried: ProviderId[]): Promise<NextRoute> =>
 		w.server.host.root(
 			async (ctx) => {
 				const ref = await ctx.get(GatewayKind.contract, { workspace, thing: w.gateway });
 
-				return must(withTicks(ref, "run")).route({ alias: HEAVY, tried: [] }, ctx);
+				return must(withTicks(ref, "run")).route({ alias: HEAVY, tried }, ctx);
 			},
 			context,
 			{ principal: { kind: "worker", session } },
@@ -146,6 +146,11 @@ it("routes to one of Roam's own providers as it was signed in, and not once it h
 	const custom = await route();
 	assert.ok(custom.kind === "route");
 	assert.equal(custom.route.provider, w.first.provider);
+
+	assert.deepEqual(await route(w.first.provider, w.second.provider), {
+		kind: "none",
+		reasons: ["OpenAI: it has custom settings, which Roam lets only its own requests use"],
+	});
 });
 
 /** Signs in to `flow` with an API key, as a person's page does; the finished attempt. */

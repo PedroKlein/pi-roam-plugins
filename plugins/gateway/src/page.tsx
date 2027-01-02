@@ -36,7 +36,8 @@ export function GatewayPage({ workspace, thing, held }: Props): ReactNode {
 	const name = gateways.kind === "ready" ? gateways.rows.find((row) => row.thing === thing)?.name : undefined;
 
 	const names = {
-		provider: (provider: ProviderId) => rows.find((row) => row.provider === provider)?.name ?? t("goneProvider"),
+		provider: (provider: ProviderId) =>
+			rows.find((row) => row.provider === provider)?.name ?? (offered.kind === "loading" ? "…" : t("goneProvider")),
 		model: (provider: ProviderId, model: ModelId) => modelName(rows, provider, model),
 	};
 

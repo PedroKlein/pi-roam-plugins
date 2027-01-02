@@ -71,6 +71,7 @@ export const messages = gatewayPlugin.messages({
 		addAlias: "Add an alias",
 		aliasName: "Name",
 		aliasPlaceholder: "medium-1",
+		aliasRule: "Use lowercase letters, digits, dots and dashes.",
 		settingsFile: "Settings file",
 		fileHint:
 			"Keeps this gateway in a file you can commit. Changes here are written to it, and changes to it show here.",

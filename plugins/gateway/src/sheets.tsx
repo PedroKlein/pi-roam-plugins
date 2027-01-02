@@ -1,5 +1,6 @@
 // The page's sheets: what can be done with a provider or an alias, adding a provider, and picking an alias's model.
 import { Search } from "@earendil-works/elanor-react";
+import { checkValue } from "@earendil-works/pi-roam/v1";
 import type { ModelId, ProviderId, ProviderRows } from "@earendil-works/pi-roam/v1/providers";
 import {
 	ActionRow,
@@ -20,7 +21,7 @@ import {
 	ValueRow,
 } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useState } from "react";
-import type { Resets, Setup } from "../contract.ts";
+import { Alias, type Resets, type Setup } from "../contract.ts";
 import { messages } from "../messages.ts";
 import type { Names } from "./list.tsx";
 import type { Configure } from "./page.tsx";
@@ -79,12 +80,13 @@ function AddAliasSheet({ configure, onClose }: SheetProps): ReactNode {
 	const { t } = useMessages(messages);
 	const action = useAction(configure);
 	const [typed, setTyped] = useState("");
+	const fits = checkValue(Alias, typed) === undefined;
 
 	return (
 		<RowSheet Icon={NeurologyIcon} line={null} onClose={onClose} title={t("addAlias")}>
 			{({ close }) => {
 				const add = () => {
-					if (typed !== "") {
+					if (fits) {
 						void action.run(async (ctx) => configure.addAlias({ alias: typed as ModelId }, ctx).then(close));
 					}
 				};
@@ -101,7 +103,8 @@ function AddAliasSheet({ configure, onClose }: SheetProps): ReactNode {
 								placeholder={t("aliasPlaceholder")}
 								value={typed}
 							/>
-							<ActionRow disabled={action.pending || typed === ""} label={t("addAlias")} onChoose={add} plain />
+							<RowNote>{t("aliasRule")}</RowNote>
+							<ActionRow disabled={action.pending || !fits} label={t("addAlias")} onChoose={add} plain />
 						</RowList>
 						<ErrorLine text={action.error} />
 					</>

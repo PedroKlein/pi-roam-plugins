@@ -170,7 +170,8 @@ export default defineFacet((host, self) => {
 							return { kind: "route", route: { provider, kind, definition, auth } };
 						} catch (error) {
 							ctx.abortSignal?.throwIfAborted();
-							reasons.push(`${provider}: ${reasonOf(error)}`);
+							const name = await things.nameOf({ thing: provider }, ctx);
+							reasons.push(`${name ?? provider}: ${reasonOf(error)}`);
 						}
 					}
 
