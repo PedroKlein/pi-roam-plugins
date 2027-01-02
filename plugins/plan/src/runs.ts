@@ -1,6 +1,15 @@
 // The writes of a script that runs a plan: its parts, their rounds, and the reviews it waits at. Pure, as in edits.ts.
-import { invalid, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
-import type { Begin, Edited, Mark, Part, PartMark, Step, Who } from "../contract.ts";
+import { agentTool, invalid, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
+import {
+	type Begin,
+	type Edited,
+	type Mark,
+	type Part,
+	type PartMark,
+	PlanKind,
+	type Step,
+	type Who,
+} from "../contract.ts";
 import { found } from "./edits.ts";
 import { failedParts, isClosed, isOpen, partsOf, stepsBefore, waitsFor } from "./steps.ts";
 
@@ -16,7 +25,7 @@ export function begun(steps: Step[], begin: Omit<Begin, "source">, by: SessionId
 	}
 
 	if (step.yours) {
-		throw invalid("args", `Step "${id}" is for a person. Wait for them with \`waitFor\`.`);
+		throw invalid("args", `Step "${id}" is for a person. Wait for them with ${agentTool(PlanKind.name, "wait")}.`);
 	}
 
 	refuseEarly(step, steps);

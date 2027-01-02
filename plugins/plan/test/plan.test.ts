@@ -87,6 +87,7 @@ describe("an agent's plan", () => {
 		await run(make());
 		assert.match(await refused(step("nope", "done")), /no step "nope"/);
 		assert.match(await refused(step("chips", "stuck")), /Say in `note` why/);
+		assert.match(await refused(call("run", { step: "version", task: "Look" })), /pedroklein__plan__plan__wait\b/);
 	});
 
 	it("takes steps in, changes and drops them, with why", async () => {
