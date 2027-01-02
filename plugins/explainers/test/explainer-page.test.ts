@@ -95,6 +95,16 @@ it("opens by itself with its parts, and leaves a card", { skip: BROWSER_SKIP }, 
 	await browser.wait(pictureOf(CARD));
 	await browser.screenshot(join(SHOTS, "explainer-card.png"));
 	noErrors(opened(), browser);
+
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", {
+		source: `const load = fetch; window.fetch = async (url, ...more) => {
+			if (String(url).endsWith("/kit")) throw new Error("offline");
+			return load(url, ...more);
+		}`,
+	});
+
+	await opened().open(path);
+	await reads(browser, CARD, "can’t be shown");
 });
 
 it("grows where somebody asks", { skip: BROWSER_SKIP }, async () => {
