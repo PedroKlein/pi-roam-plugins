@@ -7,22 +7,20 @@ import { MockupId } from "../contract.ts";
 export const Told = obj({ mockup: MockupId, round: int(), card: opt(str()) });
 
 /** What a call showed: its kept subject, or its answer while its script still runs. */
-export function toldBy({ subject, output, details }: ItemCall): Static<typeof Told> | undefined {
-	const told = subject?.["told"] ?? (details as { told?: unknown } | undefined)?.told ?? answerOf(output);
+export function toldBy({ subject, output }: ItemCall): Static<typeof Told> | undefined {
+	const told = subject?.["told"] ?? answerOf(output);
 
 	return checkValue(Told, told) === undefined ? (told as Static<typeof Told>) : undefined;
 }
 
-function answerOf(output: string | undefined): unknown {
+function answerOf(output = ""): unknown {
 	try {
-		return (JSON.parse(output ?? "{}") as { told?: unknown }).told;
+		return JSON.parse(output);
 	} catch {
 		return undefined;
 	}
 }
 
 export function subjectOf(_args: unknown, outcome?: { readonly structuredOutput: unknown }): Record<string, JsonValue> {
-	const told = (outcome?.structuredOutput as { told?: Static<typeof Told> } | undefined)?.told;
-
-	return told === undefined ? {} : { told };
+	return outcome === undefined ? {} : { told: outcome.structuredOutput as Static<typeof Told> };
 }

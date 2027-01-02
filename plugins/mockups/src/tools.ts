@@ -26,7 +26,6 @@ import {
 	type CodeModeTool,
 	defineTool,
 	getThingWith,
-	MAKER_NOTE,
 	makeAsAgents,
 	type SessionObjects,
 } from "@earendil-works/pi-roam/v1/worker/harness";
@@ -42,9 +41,9 @@ import {
 	type Studio,
 	studioFrom,
 	styleOf,
-	Wrong,
 	wantedLook,
 } from "../artifacts/studio.ts";
+import { Tuned } from "../artifacts/looks.ts";
 import { commentsText, newestOf, type RunOf, talkAbout } from "../artifacts/worker.ts";
 import { type Difference, MockupId, MockupKind, type Screen, ScreenDraft, ScreenId, Title } from "../contract.ts";
 import { compare } from "./compare.ts";
@@ -209,21 +208,14 @@ export function mockupTools(
 		}
 	};
 
-	const did = (id: MockupId, ref: Edit, text: string) => ({ mockup: id, name: ref.name.value, did: text });
-
 	return [
 		defineTool({
 			name: "make",
 			description:
-				"Makes an empty mockup, before its first `screen`. It opens for the person with its first screen, and " +
-				"leaves a card in the conversation. Only for a new subject: go on with the one there is otherwise. Without " +
-				"`style` it draws with the session's design system, or `work` if there is none. " +
-				MAKER_NOTE,
-			parameters: obj({
-				title: described(Title, 'What it is of, in a few words, such as "Hut booking".'),
-				...STYLE_ARGS,
-			}),
-			structuredOutputSchema: obj({ mockup: MockupId, name: str(), did: str(), told: Told }),
+				"Makes an empty mockup, for a new subject only: go on with the one there is otherwise. Without `style` it " +
+				"draws with the session's design system, or else `work`.",
+			parameters: obj({ title: Title, ...STYLE_ARGS }),
+			structuredOutputSchema: Told,
 			subject: subjectOf,
 			execute: async ({ title, style, values }, { conversationId }, context) =>
 				answered(
@@ -244,26 +236,21 @@ export function mockupTools(
 							await ref.hear({ run }, ctx);
 						}
 
-						return {
-							mockup: id,
-							name: title,
-							did: "made",
-							told: { mockup: id, ...(await ref.leaveCard({}, ctx)) },
-						};
+						return { mockup: id, ...(await ref.leaveCard({}, ctx)) };
 					}, context),
 				),
 		}),
 		defineTool({
 			name: "screen",
 			description:
-				"Draws a screen people see at once, and answers what is wrong with it: print that. Give `html` for a new one, " +
-				"`edits` for a small change, and only what changes otherwise.",
+				"Draws a screen people see at once, and answers what is `wrong` with it. `html` for a new one, `edits` for a " +
+				"small change; leave out what stays.",
 			parameters: obj({ ...ScreenDraft, mockup: Which }),
-			structuredOutputSchema: obj({ mockup: MockupId, name: str(), did: str(), wrong: Wrong }),
+			structuredOutputSchema: obj({ wrong: arr(str()) }),
 			execute: async ({ mockup, ...drawing }, api, context) => {
-				const { screen, ...done } = await on(
+				const { screen, id } = await on(
 					mockup,
-					async (ref, ctx, id) => {
+					async (ref, ctx, at) => {
 						const look =
 							drawing.look ?? ref.screens.value.find((each) => each.id === drawing.screen)?.look ?? "plain";
 
@@ -271,12 +258,7 @@ export function mockupTools(
 							mustHaveRead(api.conversationId, look);
 						}
 
-						const drawn = await ref.draw(drawing, ctx);
-
-						return {
-							screen: drawn,
-							...did(id, ref, drawn.version === 1 ? `drew ${drawn.title}` : `changed ${drawn.title}`),
-						};
+						return { screen: await ref.draw(drawing, ctx), id: at };
 					},
 					context,
 				);
@@ -285,17 +267,17 @@ export function mockupTools(
 					(each) => each === undefined,
 				)
 					? []
-					: await wrongWith(screen, done.mockup, api, context);
+					: await wrongWith(screen, id, api, context);
 
-				return answered({ ...done, wrong });
+				return answered({ wrong });
 			},
 		}),
 		defineTool({
 			name: "style",
 			description:
-				"Changes the look of all plain screens at once: another `style`, or other `values`. `values` replaces the " +
-				"ones tried before. To keep values for the whole project, write them to its design system.",
-			parameters: obj({ ...STYLE_ARGS, mockup: Which }),
+				"Changes the look of all plain screens, with `style` and `values` as for `make`. New `values` replace all " +
+				"earlier ones.",
+			parameters: obj({ style: opt(str({ min: 1, max: 80 })), values: opt(Tuned), mockup: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, style, values }, _api, context) =>
 				answered(
@@ -319,8 +301,7 @@ export function mockupTools(
 		defineTool({
 			name: "look",
 			description:
-				"How to draw well, and what with: tokens, parts, rules, good screens. The first `screen` waits for it. Then " +
-				"read the good screen nearest to yours whole with `screen`, and draw from that.",
+				"How to draw well, and with what: tokens, parts, rules, good screens. The first `screen` waits for it.",
 			parameters: obj({ mockup: Which, ...LOOK_ARGS }),
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, ...asked }, { conversationId }, context) =>
@@ -340,14 +321,14 @@ export function mockupTools(
 		defineTool({
 			name: "see",
 			description:
-				"A picture of a screen as people see it, and what is wrong with it. Always see a screen before you say it is " +
-				"done, and fix what looks weak. Show it to yourself with `image(result.image)`; never print its `data`.",
+				"A picture of a screen, and what is wrong with it. Show it to yourself with `image(result.image)`; never " +
+				"print its `data`.",
 			parameters: obj({
 				screen: ScreenId,
-				other: opt(described(bool(), "The look's other version: dark where it is light.")),
+				other: opt(described(bool(), "The look's other version, dark or light.")),
 				mockup: Which,
 			}),
-			structuredOutputSchema: obj({ image: Image, wrong: Wrong }),
+			structuredOutputSchema: obj({ image: Image, wrong: arr(str()) }),
 			execute: async ({ mockup, screen: id, other }, api, context) => {
 				const { seen, wrong } = await seeing(mockup, id, other === true, api, context);
 
@@ -357,12 +338,11 @@ export function mockupTools(
 		defineTool({
 			name: "check",
 			description:
-				"Compares a page you built with its screen, part by part. " +
-				"People see the result in the mockup. Give the built page's `url`; without one it takes the page the session's " +
-				"browser is at, for pages behind a sign-in. Fix what differs and check again until only what you meant is left.",
+				"Compares a page you built with its screen. Without `url` it takes the page the session's browser is at, as " +
+				"for one behind a sign-in. Fix what differs and check again until only what you meant is left.",
 			parameters: obj({
 				screen: ScreenId,
-				url: opt(described(str({ min: 1, max: 2000 }), "Where the built page runs, as this machine reaches it.")),
+				url: opt(described(str({ min: 1, max: 2000 }), "Where it runs, as this machine reaches it.")),
 				mockup: Which,
 			}),
 			structuredOutputSchema: obj({ parts: int(), differ: arr(str()), image: Image }),
@@ -427,28 +407,19 @@ export function mockupTools(
 		}),
 		defineTool({
 			name: "show",
-			description:
-				"Ends a round: leaves a card of what you drew since people last wrote. Call it once, when all is right.",
+			description: "Leaves a card of what you drew since people last wrote. Call it once, when all is right.",
 			parameters: obj({ mockup: Which }),
-			structuredOutputSchema: obj({ mockup: MockupId, name: str(), did: str(), told: Told }),
+			structuredOutputSchema: Told,
 			subject: subjectOf,
 			execute: async ({ mockup }, _api, context) =>
 				answered(
-					await on(
-						mockup,
-						async (ref, ctx, id) => ({
-							...did(id, ref, "shown"),
-							told: { mockup: id, ...(await ref.leaveCard({}, ctx)) },
-						}),
-						context,
-					),
+					await on(mockup, async (ref, ctx, id) => ({ mockup: id, ...(await ref.leaveCard({}, ctx)) }), context),
 				),
 		}),
 		defineTool({
 			name: "start",
 			description:
-				"Says which screens you are about to change, before you write them: people see that on them. Skip it when " +
-				"you write them at once.",
+				"Marks screens you are about to change, so that people see it on them. Skip it when you write them at once.",
 			parameters: obj({ screens: arr(ScreenId, { min: 1, max: 50 }), mockup: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, screens }, _api, context) =>
@@ -467,8 +438,8 @@ export function mockupTools(
 		defineTool({
 			name: "read",
 			description:
-				"What is on a mockup: pages, screens (without their HTML), notes, comments and picks, with their ids. With " +
-				"`comment`, that one's thread: its first words and the `last` ones, 30 unless you say.",
+				"What is on a mockup, with ids: pages, screens, notes, comments and picks. With `comment`, its thread: the " +
+				"first words and the `last` ones, 30 unless you say.",
 			parameters: obj({
 				comment: opt(RowId),
 				last: opt(int({ min: 1, max: THREAD_MAX })),
@@ -499,8 +470,7 @@ export function mockupTools(
 		}),
 		defineTool({
 			name: "reply",
-			description:
-				"Answers a comment, in a line: what you did, or why not. People look at it then, and close it themselves.",
+			description: "Answers a comment, in a line: what you did, or why not. People close it themselves.",
 			parameters: obj({ comment: RowId, text: Words, mockup: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, comment, text }, _api, context) =>
@@ -518,12 +488,10 @@ export function mockupTools(
 		}),
 		defineTool({
 			name: "ask",
-			description:
-				"Puts a question of yours on a part of a screen, where people answer it. For what you can't decide and can " +
-				"go on without.",
+			description: "Puts a question on a part of a screen, for what you can't decide and can go on without.",
 			parameters: obj({
 				screen: ScreenId,
-				part: opt(described(str({ min: 1, max: 120 }), "The part's `data-name`. Omit for the whole screen.")),
+				part: opt(described(str({ min: 1, max: 120 }), "Its `data-name`. Omit for the whole screen.")),
 				text: Words,
 				mockup: Which,
 			}),
@@ -559,14 +527,9 @@ export function mockupTools(
 		defineTool({
 			name: "note",
 			description:
-				"Puts a sticky note beside a screen's section: why you did it so, what you left out, what is a guess. One " +
-				"thought, two sentences at most. With `note`, changes that one; without `text`, removes it.",
-			parameters: obj({
-				screen: opt(described(ScreenId, "The note stands beside this screen's section.")),
-				text: opt(Words),
-				note: opt(described(RowId, "An existing note's id.")),
-				mockup: Which,
-			}),
+				"Puts a sticky note beside a screen's section: why you did it so, what you left out, what is a guess. Two " +
+				"sentences at most. With a `note`'s id, changes that one; without `text`, removes it.",
+			parameters: obj({ screen: opt(ScreenId), text: opt(Words), note: opt(RowId), mockup: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, screen, text, note }, _api, context) =>
 				answered(
@@ -596,13 +559,8 @@ export function mockupTools(
 		}),
 		defineTool({
 			name: "page",
-			description: "Renames a page, or removes it with all its screens. A page is made by its first screen.",
-			parameters: obj({
-				page: described(Title, "The page's title now."),
-				title: opt(described(Title, "Its new title.")),
-				remove: opt(bool()),
-				mockup: Which,
-			}),
+			description: "Gives the page titled `page` a new `title`, or removes it with all its screens.",
+			parameters: obj({ page: Title, title: opt(Title), remove: opt(bool()), mockup: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, page, title, remove }, _api, context) =>
 				answered(
@@ -629,8 +587,7 @@ export function mockupTools(
 		}),
 		defineTool({
 			name: "remove",
-			description:
-				"Removes a screen, with the comments on it. An option people didn't pick may stay: they may come back to it.",
+			description: "Removes a screen, with the comments on it. An option people didn't pick may stay.",
 			parameters: obj({ screen: ScreenId, mockup: Which }),
 			structuredOutputSchema: str(),
 			execute: async ({ mockup, screen }, _api, context) =>

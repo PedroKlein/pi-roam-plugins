@@ -126,11 +126,11 @@ describe("drawing", () => {
 		assert.match(await refused(call("screen", { screen: "new" })), /needs a `title`/);
 	});
 
-	it("shows an agent every tool, and waits until it read how to draw", async () => {
+	it("shows an agent all that its tools say, and waits until it read how to draw", async () => {
 		const api = await run('return await api("pedroklein__mockups__mockup");');
 		assert.match(api, /For a new subject: 1\. `make`/u);
-		assert.match(api, /mockup__make\(args: \{ title: string/u);
 		assert.match(api, /mockup__parts\(args:/u);
+		assert.doesNotMatch(api, /…/u, "Pi Roam cuts what is longer than 6,000 characters");
 
 		assert.match(
 			await run('return await api("pedroklein__artifacts__system");'),

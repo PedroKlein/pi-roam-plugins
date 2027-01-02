@@ -93,24 +93,17 @@ const Edit = obj({ old: str({ min: 1, max: HTML_MAX }), new: str({ max: HTML_MAX
 
 /** A screen as an agent writes it: a new one whole, one that exists only in what changes. */
 export const ScreenDraft = {
-	screen: described(ScreenId, "Your short name for the screen, in kebab case. An existing one is changed."),
-	title: opt(described(Title, "What the screen is, in a few words. Needed for a new one.")),
-	page: opt(described(Title, "The page it is on, by title; made when new. Omit for the first page.")),
-	section: opt(described(Title, 'The row it stands in, by its heading, such as "Choose a hut, three ways".')),
-	option: opt(described(str({ min: 1, max: 3 }), "A letter, for ways people choose from in one section: A, B, C.")),
-	width: opt(described(Side, "In pixels: 390 for a phone, 1280 for a desktop.")),
-	height: opt(
-		described(Side, "In pixels. The content fits it, or scrolls below it where the body has `data-scroll`."),
-	),
-	look: opt(described(Look, "`roam` for a Pi Roam plugin, drawn with Pi Roam's own parts and pages.")),
-	html: opt(described(Html, "The whole screen: styles in a `style` element, then the body's content.")),
-	edits: opt(
-		described(
-			arr(Edit, { min: 1, max: 50 }),
-			"Instead of `html`, for a small change: each `old` stands exactly once.",
-		),
-	),
-	before: opt(described(ScreenId, "Put it before this screen of its section. Omit to keep its place, or go last.")),
+	screen: described(ScreenId, "Its name, in kebab case. An existing one is changed."),
+	title: opt(described(Title, "Needed for a new one.")),
+	page: opt(described(Title, "By its title, made when new. Omit for the first.")),
+	section: opt(described(Title, 'Its row, by heading, such as "Choose a hut, three ways".')),
+	option: opt(described(str({ min: 1, max: 3 }), "A, B, C: ways people choose from in one section.")),
+	width: opt(described(Side, "390 for a phone, 1280 for a desktop.")),
+	height: opt(described(Side, "The content fits it, or scrolls with `<body data-scroll>`.")),
+	look: opt(described(Look, "`roam` for a Pi Roam plugin.")),
+	html: opt(described(Html, "Styles in a `style` element, then the body's content.")),
+	edits: opt(described(arr(Edit, { min: 1, max: 50 }), "Instead of `html`: each `old` stands exactly once.")),
+	before: opt(described(ScreenId, "The one of its section to put it before. New ones go last.")),
 };
 
 export const Drawing = obj(ScreenDraft);
