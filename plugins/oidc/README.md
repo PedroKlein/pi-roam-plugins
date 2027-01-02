@@ -16,7 +16,7 @@ For a Pi of your own, or a few friends, Roam's invite links are simpler.
 
 ## Install
 
-1. Get the library it signs in with. Roam doesn't install packages by itself:
+1. For a folder you cloned, get the library it signs in with. Pi does this itself when it installs the plugin from git:
 
    ```sh
    cd pi-roam-plugins/plugins/oidc
@@ -131,6 +131,8 @@ A session whose agents lost it says so under the message box:
 Members then need another machine to work on. With [Sandboxes](../sandboxes/README.md), an owner can add a sandbox for them.
 
 Switching the option off gives This device back to people. Agents that were kept off stay so in their session.
+
+With the option off, whoever can run commands there can also make an owner's link for themselves.
 
 ## Make sure it is always there
 
