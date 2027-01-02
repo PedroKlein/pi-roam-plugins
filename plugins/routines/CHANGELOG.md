@@ -32,3 +32,4 @@
 - Other plugins can add what starts a routine and what it does.
 - Only an Editor of a place makes routines there. A Participant could, once another plugin let them make anything.
 - Routines that would start each other in a circle are refused, whichever of their starts does it.
+- Agents change a routine with only what changes: the rest stays as it is.

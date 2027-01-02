@@ -18,6 +18,7 @@ import {
 	sessionOf,
 	str,
 	ThingsList,
+	union,
 	until,
 	Workspace,
 	WorkspaceId,
@@ -83,7 +84,7 @@ export const DESK_INSTRUCTIONS =
 	"needs: `read` when it only looks, `commands` only when it has to run some, then with `bans` for what it must never " +
 	"run, and say why in `needs`. When a command can tell that there is nothing to do, give it as `check`, so that such " +
 	"a start costs nothing; try it yourself first if you may run commands. Write the prompt for an agent that knows nothing of this chat. To change a routine, " +
-	`take its draft from ${agentTool(Desk.name, "list")}, edit it and draft it again with its \`routine\`. ` +
+	"draft it with its `routine` and only what changes. " +
 	"What differs from use to use, such as a repository, is a blank the person fills in on the card: never ask for it, " +
 	"and give what you know as its value. Work that a script does whole is a `command`, which costs nothing. A template " +
 	`file has the fields of a draft. When a person asks for something a routine here may do, look in that list, not in files: start a \`callable\` one with ${agentTool(Desk.name, "run")}. ` +
@@ -122,7 +123,7 @@ const STARTED =
 const CHECK =
 	"A shell command run before each start, where the run would work, within a minute. Nothing printed: no run, and no " +
 	"cost. What it prints is told to the run. Ended by an error message: a failed run. `changed`: only when it prints " +
-	"something else than for the last run that went well. It must change nothing.";
+	"something else than for the last run that went well. It must change nothing. `null` takes it away.";
 
 export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 	return [
@@ -131,7 +132,9 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 			description:
 				"Shows a person a routine to change and turn on. Nothing runs before they do. Answers its next times.",
 			parameters: obj({
-				routine: opt(described(WorkspaceId, "The routine to change. Omit for a new one.")),
+				routine: opt(
+					described(WorkspaceId, "The routine to change, from the list: give only what changes, the rest stays."),
+				),
 				template: opt(
 					described(
 						str({ max: 200 }),
@@ -139,9 +142,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 					),
 				),
 				values: opt(described(Values, "What you know for the blanks of `template`. The person fills in the rest.")),
-				name: opt(
-					described(str({ min: 1, max: 100 }), "What it is for, in a few words. Omit only with `template`."),
-				),
+				name: opt(described(str({ min: 1, max: 100 }), "What a new one is for, in a few words.")),
 				starts: opt(
 					described(
 						arr(Starting, { max: 10 }),
@@ -149,7 +150,7 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 					),
 				),
 				zone: opt(described(str({ min: 1, max: 60 }), "The time zone of its times. Omit for this machine's.")),
-				check: opt(described(Checking, CHECK)),
+				check: opt(described(union([Checking, nul()]), CHECK)),
 				prompt: opt(described(str({ min: 1, max: 20_000 }), PROMPT)),
 				command: opt(described(str({ min: 1, max: 4000 }), COMMAND)),
 				steps: opt(described(StepsList, STEPS)),
@@ -207,22 +208,17 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				),
 			}),
 			structuredOutputSchema: obj({ next: arr(str()), shown: str() }),
-			execute: async ({ routine, template, values = [], zone, tells, at, ...asked }, api, context) => {
+			execute: async ({ routine, template, values = [], check, tells, at, ...asked }, api, context) => {
 				const { draft, next } = await chord(async (ctx) => {
 					const desk = await theDesk(ctx);
-					const place = await placeOf(routine ?? here.info.value.workspace, ctx);
-
-					const base =
-						template === undefined
-							? blankDraft(place)
-							: draftFrom(await desk.template({ id: template }, ctx), place);
+					const { check: known, ...base } = await baseOf({ routine, template }, here.info.value.workspace, ctx);
+					const checked = check === undefined ? known : check;
 
 					const whole: Draft = {
 						...(WORK.some((key) => asked[key] !== undefined) ? withoutWork(base) : base),
 						...asked,
 						...(asked.steps === undefined ? {} : { steps: withWayBack(asked.steps) }),
-						...(routine === undefined ? {} : { routine }),
-						...(zone === undefined ? {} : { zone }),
+						...(checked === undefined || checked === null ? {} : { check: checked }),
 						...(at === undefined ? {} : { at: await desk.folder(at, ctx) }),
 						blanks: filledWith(asked.blanks ?? base.blanks, values),
 						tells: tells === undefined ? base.tells : { when: tells.when, to: whom(tells.to, here) },
@@ -303,6 +299,29 @@ export function deskTools({ here }: SessionObjects): readonly CodeModeTool[] {
 				answered(await chord(async (ctx) => (await theDesk(ctx)).routines({}, ctx), context)),
 		}),
 	];
+}
+
+/** What a draft starts from: the routine it changes, a template, or nothing yet. */
+async function baseOf(
+	{ routine, template }: { readonly routine: WorkspaceId | undefined; readonly template: string | undefined },
+	session: WorkspaceId,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<Draft> {
+	const desk = await theDesk(ctx);
+
+	if (routine !== undefined) {
+		const known = (await desk.routines({}, ctx)).find((each) => each.routine === routine);
+
+		if (known === undefined) {
+			throw invalid("args", "There is no such routine here. The list of routines has their ids.");
+		}
+
+		return known.draft;
+	}
+
+	const place = await placeOf(session, ctx);
+
+	return template === undefined ? blankDraft(place) : draftFrom(await desk.template({ id: template }, ctx), place);
 }
 
 const WORK = ["prompt", "command", "steps"] as const;

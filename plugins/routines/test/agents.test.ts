@@ -328,7 +328,7 @@ it("lists the routines of the place to its agents, with the draft to change", as
 	});
 });
 
-it("lets an approval that an agent drafts go back to the work before it", async () => {
+it("drafts a change of a routine with only what its agent says, and a way back for each approval", async () => {
 	const steps: Draft["steps"] = [
 		{ kind: "agent", name: "Write", prompt: "Write the changelog." },
 		{ kind: "approval", name: "Good?" },
@@ -336,14 +336,33 @@ it("lets an approval that an agent drafts go back to the work before it", async 
 		{ kind: "approval", name: "Send it?", back: "Write" },
 	];
 
-	const world = await started([script(call("desk__draft", { name: "Changelog", steps })), "Drafted."]);
-	await talkWith(world, await chat(world), "Drafted.");
-	const { input } = await asked(world);
+	const change = JSON.stringify({ steps, check: null });
 
-	assert.deepEqual(
-		(input as Draft).steps?.map(({ back }) => back),
-		[undefined, "Write", undefined, "Write"],
-	);
+	const world = await started([
+		script(
+			`tools.pedroklein__routines__desk__list({}).then(([{ routine }]) => tools.pedroklein__routines__desk__draft({ routine, ...${change} }))`,
+		),
+		"Drafted.",
+	]);
+
+	const before = draftIn(world, {
+		starts: [{ kind: "every", minutes: 60 }],
+		check: { command: "git log -1", changed: true },
+		failures: 5,
+		tells: { to: { kind: "nobody" }, when: "always" },
+		needs: "It reads the history.",
+	});
+
+	const routine = await save(world, "keep", before);
+	await talkWith(world, await chat(world), "Drafted.");
+	const { check: _check, ...rest } = before;
+
+	assert.deepEqual((await asked(world)).input, {
+		...rest,
+		routine,
+		prompt: "",
+		steps: steps.map((step) => (step.name === "Good?" ? { ...step, back: "Write" } : step)),
+	});
 });
 
 it("lists a routine of several steps with all of them", async () => {
