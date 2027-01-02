@@ -224,7 +224,7 @@ interface OpenRowProps extends PaneProps {
 function OpenRow({ held, acts, finding, openOne }: OpenRowProps): ReactNode {
 	const t = useWords();
 	const { review, memory } = held.data;
-	const { id, title, who, breaks, leave, risk, from } = finding;
+	const { id, who, breaks, leave, risk, from } = finding;
 	const choice = choiceOf(finding, memory.rules);
 	const fix = finding.fixes[choice?.fix ?? 0];
 	const minor = isMinor(finding, memory) || review.round > 1;
@@ -247,15 +247,7 @@ function OpenRow({ held, acts, finding, openOne }: OpenRowProps): ReactNode {
 			data-minor={minor}
 		>
 			<div className={styles["rowWords"]}>
-				<button
-					className={styles["title"]}
-					onClick={() => {
-						openOne(id);
-					}}
-					type="button"
-				>
-					{title}
-				</button>
+				<Title finding={finding} openOne={openOne} />
 				{risk === undefined ? null : (
 					<span className={styles["risk"]}>
 						{t(({ security: "riskSecurity", data: "riskData", undo: "riskUndo" } as const)[risk])}
@@ -286,20 +278,12 @@ function OpenRow({ held, acts, finding, openOne }: OpenRowProps): ReactNode {
 }
 
 function LeftRow({ finding, openOne }: RowProps): ReactNode {
-	const { id, title, choice, leave, breaks } = finding;
+	const { id, choice, leave, breaks } = finding;
 
 	return (
 		<li className={styles["row"]} data-findings-row={id} data-minor="true">
 			<div className={styles["rowWords"]}>
-				<button
-					className={styles["title"]}
-					onClick={() => {
-						openOne(id);
-					}}
-					type="button"
-				>
-					{title}
-				</button>
+				<Title finding={finding} openOne={openOne} />
 				<Quiet>{choice?.why ?? leave ?? breaks}</Quiet>
 			</div>
 		</li>
@@ -309,6 +293,20 @@ function LeftRow({ finding, openOne }: RowProps): ReactNode {
 interface RowProps {
 	readonly finding: Finding;
 	readonly openOne: (id: string) => void;
+}
+
+function Title({ finding: { id, title }, openOne }: RowProps): ReactNode {
+	return (
+		<button
+			className={styles["title"]}
+			onClick={() => {
+				openOne(id);
+			}}
+			type="button"
+		>
+			{title}
+		</button>
+	);
 }
 
 interface FixesProps {
@@ -348,15 +346,7 @@ function Fixes({ review, acts, openOne, says }: FixesProps): ReactNode {
 								{outcome === undefined ? null : <CheckIcon />}
 							</span>
 							<div className={styles["rowWords"]}>
-								<button
-									className={styles["title"]}
-									onClick={() => {
-										openOne(id);
-									}}
-									type="button"
-								>
-									{title}
-								</button>
+								<Title finding={finding} openOne={openOne} />
 								<Quiet>{t("saidLines", said)}</Quiet>
 							</div>
 							{says && !review.done && outcome !== undefined && isFarOff(finding) ? (

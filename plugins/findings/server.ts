@@ -42,12 +42,6 @@ export default defineFacet((host) => {
 				}
 			};
 
-			const people = (): void => {
-				if (caller.kind !== "person") {
-					throw forbidden("Only a person does this.");
-				}
-			};
-
 			const change = async (write: (now: Review) => Review, ctx: Context): Promise<Review> => {
 				await review.update(write, ctx);
 
@@ -98,19 +92,12 @@ export default defineFacet((host) => {
 					return memories.changed({ repo: review.value.value.repo, ids }, ctx);
 				},
 				choose: async ({ id, choice }, ctx) => {
-					people();
 					await change((now) => chosen(now, id, choice), ctx);
 
 					return null;
 				},
-				settle: async (_args, ctx) => {
-					people();
-
-					return settle(ctx);
-				},
+				settle: async (_args, ctx) => settle(ctx),
 				finish: async (_args, ctx) => {
-					people();
-
 					if (toFix(review.value.value, memory.value.rules).length > 0) {
 						throw invalid("args", "Some findings are still to be fixed. Leave them first.");
 					}
@@ -120,24 +107,10 @@ export default defineFacet((host) => {
 
 					return null;
 				},
-				who: async ({ text }, ctx) => {
-					people();
-
-					return memories.who({ repo: review.value.value.repo, who: text }, ctx);
-				},
-				bringBack: async ({ id }, ctx) => {
-					people();
-
-					return memories.drop({ repo: review.value.value.repo, ids: [id] }, ctx);
-				},
-				rule: async ({ rule, on }, ctx) => {
-					people();
-
-					return memories.rules(
-						{ repo: review.value.value.repo, rules: { ...memory.value.rules, [rule]: on } },
-						ctx,
-					);
-				},
+				who: async ({ text }, ctx) => memories.who({ repo: review.value.value.repo, who: text }, ctx),
+				bringBack: async ({ id }, ctx) => memories.drop({ repo: review.value.value.repo, ids: [id] }, ctx),
+				rule: async ({ rule, on }, ctx) =>
+					memories.rules({ repo: review.value.value.repo, rules: { ...memory.value.rules, [rule]: on } }, ctx),
 			};
 		},
 	});
