@@ -54,6 +54,7 @@ lets you try seven of them in a practice session, and adds the ones you want.
 | [Titles](plugins/titles/README.md) | Short written session titles, always in sight above the chat. |
 | [OIDC sign-in](plugins/oidc/README.md) | People sign in to a shared Pi at one or more OIDC providers, and their groups there give them their roles. |
 | [Themes](plugins/themes/README.md) | Draws Pi in the colours of your terminal's theme. |
+| [Workbench](plugins/workbench/README.md) | Tries the plugins you and Pi build in a test Pi of their own: pictures, the update on old data, what agents understand, and what is missing before it goes out. |
 
 They are tested on Pi Roam 1.12.0. Each works without the others, except Mockups, Presentations and Explainers, which
 need Artifacts.
@@ -129,6 +130,9 @@ scripts/lab.sh down    # stop it and delete its folder
 `PI_LAB=<name>` gives each agent its own lab Pi (`/tmp/pi-<name>`); `PI_LAB_PORT` picks the port. Its sessions run on
 **Fake models** (Pi Roam's test model provider, renamed): add it from the model picker ("Add a model provider", then
 `lab.faux-model.faux`), pick `faux-1`, and every message gets the answer "ok". No keys, no network.
+
+With [Workbench](plugins/workbench/README.md) in your Pi, agents try a plugin this way by themselves, with one made-up
+session instead of a whole Pi, and test its update too.
 
 ### Pictures and the docs site
 

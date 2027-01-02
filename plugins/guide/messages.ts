@@ -547,5 +547,17 @@ export const messages = guidePlugin.messages({
 		themesGood3: "The same colours on your phone",
 		themesLimit: "It changes colours only, no fonts or sizes. It needs the themes command.",
 		themesAlt: "A session drawn in the colours of Tokyo Night",
+		workbenchName: "Workbench",
+		workbenchWhy:
+			"You have Pi build plugins for itself, and want to see them work before they are in the Pi you use.",
+		workbenchHead: "Pi says the plugin is done. You apply it, and your own Pi shows an error.",
+		workbenchDoes:
+			"Pi tries each plugin in a test Pi with made-up people and data, shows you the pictures, and tests the update on data that the version before saved.",
+		workbenchGood1: "Plugins you have Pi write for you",
+		workbenchGood2: "An update that must not lose what people saved",
+		workbenchGood3: "Finding out which plugins a new Pi Roam breaks",
+		workbenchLimit:
+			"It is only for building plugins. The pictures need Chrome or Chromium on the computer that Pi runs on.",
+		workbenchAlt: "A plugin tried in a test Pi: four pictures of it, and a button that a Viewer may not use",
 	},
 });

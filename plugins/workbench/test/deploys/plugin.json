@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "example.deploys",
+	"version": "0.5.0",
+	"title": "Deploys",
+	"description": "What is live, and who a deploy waits for. The Workbench plugin's tests try it.",
+	"requires": ["pi.sessions", "pi.transcript"]
+}

@@ -47,6 +47,7 @@ scripts/           runtime.sh, link-runtime.sh, env.sh: the dev setup against th
 A plugin may keep what it knows about one repo in that repo, as `.roam/<plugin>.json` in its root. Repos does, with
 `.roam/repos.json` (`plugins/repos/src/list-file.ts`).
 
+- This repo's `.roam/workbench.json` lists the files that have to name each plugin. The Workbench plugin checks them.
 - One file per plugin, and a plugin touches no other plugin's.
 - It holds facts about that repo that are true for everyone who works on it. Nothing personal, no folder of a machine,
   no secret. What only runs on one person's Pi stays in Roam.
@@ -65,6 +66,8 @@ A plugin may keep what it knows about one repo in that repo, as `.roam/<plugin>.
 - Bugs: reproduce first, write the failing test, fix, keep the test.
 
 ## Done means evidence
+
+While you work, try the plugin with the Workbench tools if your Pi has them: they test one plugin in under a minute.
 
 Run `npm run verify` (zero warnings) before calling work done, then load the plugin into a running Pi (Apply) and show
 it working: test output, a command transcript, or what an agent in a session reports. A claim isn't evidence.
