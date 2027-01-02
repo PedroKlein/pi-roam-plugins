@@ -1,6 +1,5 @@
 // Settings kept in a file on Pi's machine: read again before they are used and while someone looks at them, and written
 // when they change in Roam. One reader or writer at a time per thing, so neither undoes the other. Server code only.
-import { watch } from "node:fs";
 import { mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
@@ -18,9 +17,6 @@ export interface Held {
 	readonly file: () => SettingsFile;
 	readonly keep: (settings: Settings, file: SettingsFile, ctx: RootCtx) => Promise<void>;
 }
-
-/** How long a file must be left alone before it is read: one `git pull` changes it more than once. */
-const SETTLE_MS = 100;
 
 const NO_FILE: SettingsFile = { path: "", problem: "", unknown: [] };
 
@@ -112,33 +108,6 @@ export async function readAgain(held: Held, ctx: RootCtx): Promise<void> {
 	});
 }
 
-/** Calls `changed` after each change of the file at `path`, until what it answers is called. */
-export async function watchFile(path: string, changed: () => void): Promise<() => void> {
-	const real = await realFile(path);
-	let settling: NodeJS.Timeout | undefined;
-
-	try {
-		const watcher = watch(dirname(real), (_event, name) => {
-			if (name === basename(real)) {
-				clearTimeout(settling);
-				settling = setTimeout(changed, SETTLE_MS);
-			}
-		});
-
-		// Its folder is gone: the file is still read before each use.
-		watcher.on("error", () => {
-			watcher.close();
-		});
-
-		return () => {
-			clearTimeout(settling);
-			watcher.close();
-		};
-	} catch {
-		return () => undefined;
-	}
-}
-
 async function write(
 	held: Held,
 	path: string,
@@ -167,14 +136,12 @@ async function readSettings(path: string): Promise<ParsedFile & { readonly text:
 
 /** Replaces the file whole, so nobody reads half of it; a link stays a link. */
 async function replaceFile(path: string, text: string): Promise<void> {
-	const real = await realFile(path);
+	const real = await realpath(onDisk(path)).catch(() => onDisk(path));
 	const next = join(dirname(real), `.${basename(real)}.${String(process.pid)}`);
 	await mkdir(dirname(real), { recursive: true });
 	await writeFile(next, text);
 	await rename(next, real);
 }
-
-const realFile = async (path: string): Promise<string> => realpath(onDisk(path)).catch(() => onDisk(path));
 
 const onDisk = (path: string): string => (path.startsWith("~/") ? join(homedir(), path.slice(2)) : path);
 

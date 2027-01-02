@@ -9,7 +9,7 @@ import {
 	obj,
 	type PiRoamPrincipal,
 	plugin,
-	reportError,
+	sleep,
 	str,
 	type ThingId,
 } from "@earendil-works/pi-roam/v1";
@@ -38,7 +38,7 @@ import { FIRST_SETTINGS, needsKey, type Provider, ProviderId, priceOf } from "./
 import { readPage } from "./src/read-page.ts";
 import { type Query, SearchError, searchWith } from "./src/search.ts";
 import { FIRST, withMoved, withoutProvider, withProvider, withSettings } from "./src/settings.ts";
-import { changeSettings, type Held, keepIn, readAgain, watchFile } from "./src/settings-file.ts";
+import { changeSettings, type Held, keepIn, readAgain } from "./src/settings-file.ts";
 import { SourceStore, serveSources } from "./src/sources.ts";
 import { checkThisDevice } from "./src/this-device.ts";
 
@@ -59,6 +59,8 @@ const Used = webPlugin.thingValue(WebKind, "used", { version: 1, schema: Usage, 
 /** The plugin a person opens a page in that agents can't read. */
 const BROWSER = plugin("pedroklein.browser").name;
 const MONTHS_KEPT = 12;
+/** How often an open settings page looks at its file. `fs.watch` isn't enough: macOS loses changes. */
+const LOOK_MS = 1000;
 /** What "Try a search" searches for. */
 const TRY: Query = { text: "weather tomorrow" };
 
@@ -121,42 +123,16 @@ export default defineFacet((host, self) => {
 
 			const again = async (ctx: Context) => runtime.value.host.root(async (root) => readAgain(held, root), ctx);
 
-			// While someone looks at the settings, a change of their file shows by itself.
-			let stop: (() => void) | undefined;
-			let watched = "";
-
-			const follow = async (ctx: Context): Promise<void> => {
-				const { path } = held.file();
-
-				if (path === watched) {
-					return;
-				}
-
-				stop?.();
-				stop = undefined;
-				watched = path;
-
-				if (path !== "") {
-					stop = await watchFile(path, () => {
-						again(ctx).catch((error: unknown) => {
-							reportError("web: the settings file wasn't read again", error, ctx);
-						});
-					});
-				}
-			};
-
 			if (caller.kind === "person") {
-				object.open(
-					async (ctx) => {
-						await again(ctx);
-						await follow(ctx);
-					},
-					() => {
-						stop?.();
-					},
-				);
+				object.open(again, () => undefined);
 
-				object.on(file, async (_change, ctx) => follow(ctx));
+				// While someone looks at the settings, a change of their file shows by itself.
+				object.onLive(async (ctx) => {
+					for (;;) {
+						await sleep(LOOK_MS, ctx);
+						await again(ctx);
+					}
+				});
 			}
 
 			const change = async (how: (now: Settings) => Settings, ctx: Ctx<PiRoamPrincipal>) =>
