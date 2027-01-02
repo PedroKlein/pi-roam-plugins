@@ -2,6 +2,7 @@
 // is in a session together.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
@@ -286,6 +287,27 @@ describe("pets on the server", () => {
 		assert.deepEqual(await hear("Go and see Moss"), { say: "I am back.", acts: [{ visit: "moss" }] });
 		assert.match(asked, /I renamed the button.*\[…\]/);
 		assert.match(asked, /I like green tea/);
+	});
+
+	it("ask only once for a remark, however long that takes", async () => {
+		let asked = 0;
+
+		const answer: FauxResponseStep = async () => {
+			asked += 1;
+			await setTimeout(7500);
+
+			return fauxAssistantMessage([fauxText('[{"say":"Long day."}]')]);
+		};
+
+		h.respond([answer, answer]);
+
+		const said = await h.host.root(async (ctx) => {
+			const brain = withTicks(await ctx.get(Brain, { session: h.session }), "send");
+
+			return brain?.muse({ pet: { name: "Kite", about: "A kite", lines: [] }, scene: "" }, ctx);
+		}, context);
+
+		assert.deepEqual([said, asked], [[{ say: "Long day." }], 1]);
 	});
 
 	it("know how long something stays off when the model says it too late", async () => {

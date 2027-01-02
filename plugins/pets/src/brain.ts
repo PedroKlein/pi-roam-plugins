@@ -145,16 +145,16 @@ export const Think = defineTask<Wanted, { phase: "think" }, { readonly value: un
 			const answers: Written[] = [];
 			let result = completed(null, "The model wrote nothing.");
 
-			for (let tries = 0; tries < TRIES; tries++) {
-				const answer = await soonest(
-					async (stop) =>
-						runtime.models.completeSimple(
-							model,
-							{ systemPrompt: PLAY, messages },
-							{ signal: stop, cacheRetention: "none", ...(level === undefined ? {} : { reasoning: level }) },
-						),
-					signal,
+			const ask = async (stop: AbortSignal) =>
+				runtime.models.completeSimple(
+					model,
+					{ systemPrompt: PLAY, messages },
+					{ signal: stop, cacheRetention: "none", ...(level === undefined ? {} : { reasoning: level }) },
 				);
+
+			for (let tries = 0; tries < TRIES; tries++) {
+				// Nobody waits for a remark, so a slow one isn't worth a second request.
+				const answer = await (input.kind === "muse" ? ask(signal) : soonest(ask, signal));
 
 				runtime.signal.throwIfAborted();
 

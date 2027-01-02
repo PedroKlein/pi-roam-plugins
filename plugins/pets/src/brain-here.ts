@@ -13,6 +13,8 @@ const LOOK_MS = 5000;
 const PATIENCE_MS = 25_000;
 const STALE_MS = 20 * 60_000;
 const DRAWING_MAX = 40_000;
+/** An answer from before is no news: a reload asks no model. */
+const OPENED_AT = Date.now();
 
 const SPOKEN: Record<Language, string> = {
 	pt: "Brazilian Portuguese",
@@ -129,7 +131,7 @@ export function useThoughts(
 
 		if (
 			session === undefined ||
-			answeredAt === 0 ||
+			answeredAt < OPENED_AT ||
 			about === now ||
 			Date.now() - at < every ||
 			!document.hasFocus()

@@ -637,7 +637,7 @@ it("offers to take somebody to what only they can answer", { skip: BROWSER_SKIP 
 
 it("still obeys while a model doesn't answer, and gives up on it", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await at(DESKTOP);
-	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: LOSES_UNICORNS });
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: losing("unicorn") });
 	await browser.call("Page.reload");
 	await tell("a unicorn, please");
 	await tell("come here");
@@ -660,6 +660,13 @@ it("says what a model makes of the work, once something happened", { skip: BROWS
 	await browser.call("Emulation.setFocusEmulationEnabled", { enabled: true });
 	await say(pi.session, "Rename the button.");
 	await browser.wait(`document.querySelector("[data-pet=Pip]")?.innerText.includes("They renamed a button.")`);
+
+	// A reload is nothing new, so it asks no model.
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: losing("pets.brain") });
+	await browser.call("Page.reload");
+	await browser.wait(`document.querySelector("[data-pet=Pip]")`);
+	await setTimeout(7000);
+	assert.equal(await browser.evaluate("window.lost"), 0);
 	assert.deepEqual(browser.errors, []);
 });
 
@@ -1092,12 +1099,12 @@ let here: Living;
 /** Whatever a pet comes up with, it is a stroll. */
 const ALWAYS_STROLLS = "Math.random = () => 0.35;";
 
-/** What is sent about a unicorn never arrives, so nothing answers it. */
-const LOSES_UNICORNS = `{
+/** What is sent with `word` in it never arrives, so nothing answers it. */
+const losing = (word: string) => `{
 	const send = WebSocket.prototype.send;
 	window.lost = 0;
 	WebSocket.prototype.send = function (data) {
-		if ((typeof data === "string" ? data : new TextDecoder().decode(data)).includes("unicorn")) {
+		if ((typeof data === "string" ? data : new TextDecoder().decode(data)).includes(${JSON.stringify(word)})) {
 			window.lost += 1;
 		} else {
 			send.call(this, data);
