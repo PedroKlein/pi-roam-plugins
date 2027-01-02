@@ -29,8 +29,8 @@ buses". The slides open over the whole window as soon as the first one is there,
 Go on in the chat: "put the costs before the plan", "slide 3 needs a chart". The agent changes the slides you talk about and
 leaves the others alone. A card in the chat opens them again, and says after a later round how many changed.
 
-**All slides** shows them side by side. The arrow keys go from slide to slide. **Make small** puts the deck in a tab beside the
-chat.
+**All slides** shows them side by side, and **Full screen** one alone. The arrow keys go from slide to slide. **Make small** puts the
+deck in a tab beside the chat.
 
 ![The deck in a tab beside the chat, with one comment to send](images/tab.webp)
 
@@ -39,33 +39,36 @@ try it on this deck. **Dark** shows the look's other version.
 
 ## Say what to change
 
-Press a part of a slide, such as the chart, and write. The comment stays on that part when the slide changes.
+Press a part of a slide, such as the chart, and write. In the tab beside the chat, and on a phone, press **Comment** first. The
+comment stays on that part when the slide changes.
 
 ![A comment on the chart of slide 3](images/comment.webp)
 
 Comments wait until you send them, several at once. They are threads: colleagues reply, **@Ana** asks Ana in their Inbox, and
-**@Pi** sends that one at once. [Artifacts](../artifacts/README.md) says more.
+**@Pi** sends that one at once. [Artifacts](../artifacts/README.md#comments) says more.
 
 ## Present
 
-**Present** turns your page into the presenter's: the slide, the next one, what you say, the time and how many slides are left.
-**Next**, the arrow keys, the space bar and clickers that send Page Down go on. **A** makes your notes smaller or larger.
+**Present** is on the card in the chat, in the tab and in the large view, for anyone who may comment. It turns your page into the
+presenter's: the slide, the next one, what you say, the time and how many slides are left. **Next**, the arrow keys, the space bar and
+clickers that send Page Down go on. The small and the large **A** change the size of your notes.
 
 ![The presenter's page, with the notes, the next slide and who is watching](images/presenter.webp)
 
-Everyone else in the session is asked to **Watch**. They see your slide change with you. **Look around** lets them go back to an
-earlier slide by themselves, and a button takes them back to you. The slides show without comments there, until somebody presses
-**Comment**. **Stop** ends it for all.
+Everyone else in the session is asked to **Watch**. They see your slide change with you. **Look around** lets them go to other
+slides by themselves, and a button takes them back to you. Each of them sees comments there only after pressing **Comment**.
+**Leave** is for one person, and **Stop** on your page ends it for all.
 
-- **On a projector**: open the session in a second window, press **Watch** and then **Full screen** there, and move that window to
-  the projector. It follows your presenter's page, and your notes stay with you.
+- **On a projector**: open the session in a second window and press **Open** on the deck's card. It follows your presenter's page at
+  once. Press **Full screen** there and move that window to the projector. Your notes stay with you.
 - **From a phone**: the presenter's page fits one, so the phone can turn the slides on the big screen.
 
 ![The presenter's page on a phone](images/phone.webp)
 
 ## Send it to someone
 
-**PDF** opens your browser's print window with one slide on each page. Choose **Save as PDF** there. Your notes aren't in it.
+**PDF** in the large view opens your browser's print window with one slide on each page. Choose **Save as PDF** there. Your notes
+aren't in it. It prints what you see, so press **Dark** or **Light** before. On a phone there is no **PDF** button.
 
 ## What the agent gets
 
@@ -90,6 +93,7 @@ named or when the session has none of its own. People still need to be Editors t
 ## Limits
 
 - It doesn't open or make PowerPoint or Keynote files.
+- A deck holds 200 slides.
 - Slides are 16:9, 1280 × 720. They stand still: no animations between or on them.
 - Slides are drawn in a sandboxed frame. They can load pictures and fonts from `https` addresses, but reach nothing of Pi's.
 - People watch only where they can open the session. Someone without a sign-in to your Pi gets the PDF.

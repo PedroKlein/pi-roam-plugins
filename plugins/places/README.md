@@ -1,16 +1,16 @@
-# Profiles and Workstreams
+# Places
 
-Places with no folder of their own, for the way you work across many repos. A workstream knows its repos, how they
-connect, and what was decided last week. Every session you start in it knows that too.
+Places for the way you work across many repos. A place has no folder of its own. It knows its repos, how they connect
+and what was decided last week, and every session you start in it knows that too.
 
-![A workstream: its memory, its repos, and what a session started here gets](images/workstream.webp)
+In Pi the plugin is called **Profiles and Workstreams**, after the two kinds of place it adds:
 
-- **Profile** (`pedroklein.places.profile`): a context such as Work or Quick. Its config reaches every session below
-  it.
-- **Workstream** (`pedroklein.places.workstream`): a logical grouping of work inside a profile (or another
-  workstream), with its own **memory** and the **repos** it works on.
+- A **Workstream** is one piece of work, with its own **memory** and the **repos** it works on.
+- A **Profile** is a context such as Work or Quick. Its settings reach every session below it.
 
-Profiles can hold profiles and workstreams; workstreams can hold workstreams; a profile never lives in a workstream.
+![A workstream: its message box, memory, repos and links](images/workstream.webp)
+
+Profiles hold profiles and workstreams. Workstreams hold workstreams, never a profile.
 
 ## When it helps
 
@@ -26,12 +26,21 @@ Profiles can hold profiles and workstreams; workstreams can hold workstreams; a 
 
 ## Install
 
-[Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/places`. It needs the [`repos` CLI](https://github.com/PedroKlein/tools) for repos, and `gh` for those on GitHub.
+[Add the plugin](../../README.md#install-a-plugin) from the folder `plugins/places`. It needs the
+[`repos` CLI](https://github.com/PedroKlein/tools) for repos, and `gh` for those on GitHub.
+
+## Make your places
+
+1. Press **New** in the sidebar, then **Profile**.
+2. On the profile's page press **New workstream** and give it a name.
+3. On the workstream's page press **Add** next to **Repos**: search, or paste a repo's URL.
+
+Agents can make them too. The [Guide](../guide/README.md#make-places-with-an-agent) plugin has a setup where one asks
+what you work on and makes the workstreams. If you have them in a folder already, [import it](#import-and-export).
 
 ## The place's page
 
-Each profile and workstream opens on one page: a message box to start a session there, then what the place holds
-and **What sessions get** (instructions, skills and the model, each opening to the places it comes from, top down).
+Each profile and workstream opens on one page: a message box to start a session there, then what the place holds.
 
 - A workstream shows its **Memory**, edited in place, and its **Repos**, each opening to its connections. **Map** draws
   the repos and how they connect, those of another workstream in a frame with its name.
@@ -39,8 +48,18 @@ and **What sessions get** (instructions, skills and the model, each opening to t
 - **Connected workstreams** lists the ones it connects with and why, from either side.
 - A profile shows its **Workstreams**, with their repos and sessions counted. **Map** draws how all of those below it
   connect.
+- **What sessions get** has the instructions, skills and model, and what a profile above gives to read. Each opens to
+  the places it comes from, top down.
+
+![The repos of a workstream and how they connect, one of them in another workstream](images/map.webp)
+
+![The workstreams of a profile and how they connect](images/workstreams.webp)
+
+![The instructions a session gets, and which place each comes from](images/instructions.webp)
 
 On a phone there are only the lists.
+
+<img src="./images/phone.webp" alt="A workstream on a phone" width="300">
 
 ### Start in the right repo
 
@@ -50,14 +69,16 @@ where before you send. Click it to pick another repo or any folder.
 
 ![The message names a repo, and the session will start in it. The menu also has the repos that are only on GitHub](images/start.webp)
 
-- It looks for the repo's name as a whole word. With several, the first one named counts. With none, the session starts
-  in the workstream's first repo.
+- It looks for the repo's name as a whole word. With several, the first one named counts.
+- With none, the session starts where the place's Session defaults say. A workstream that an agent or an import makes
+  with repos gets Session defaults for the first one on this device. One you make by hand uses those above it, until you
+  give it its own.
 - What you pick stays, whatever you type. **Undo** goes back to the message.
 - A repo that is only on GitHub is cloned with `repos` when the session starts, if you pick it. Naming it in the message
   doesn't clone anything. If the clone fails, you get your message back with the reason.
 - **Find another repo…** adds one the workstream doesn't have yet, from this machine or from GitHub, and picks it.
-- Editors who can't use this machine's repos get Roam's own message box, without this. Roam's start screen doesn't have
-  it either.
+- You get Roam's own message box, without this, while the workstream has no repos, or when you may use neither This
+  device nor a sandbox. Roam's start screen doesn't have it either.
 
 With the [Sandboxes](../sandboxes/README.md) plugin, **Runs on** next to it says which machine the session gets: This
 device, where it works in your own folder, or a sandbox, where it works on a copy.
@@ -67,25 +88,17 @@ device, where it works in your own folder, or a sandbox, where it works on a cop
 It begins with the machine of the place's Session defaults and keeps it whichever repo you name or pick. Where This
 device is disabled and there is one sandbox, it says so and there is nothing to choose.
 
-![The repos of a workstream and how they connect, one of them in another workstream](images/map.webp)
-
-![The workstreams of a profile and how they connect](images/workstreams.webp)
-
-![The instructions a session gets, and which place each comes from](images/instructions.webp)
-
-![A profile and its workstreams](images/profile.webp)
-
 ### Let participants start sessions
 
-Roam lets only Editors start sessions. With the [Sandboxes](../sandboxes/README.md) plugin, an Admin can let Participants
-do it too: **Who can start sessions…** in the ⋯ menu of a workstream, or of a profile for every workstream in it. It is
-off until then.
+Roam lets only Editors start sessions. With the [Sandboxes](../sandboxes/README.md) plugin, an Admin can let
+Participants do it too: **Who can start sessions…** in the ⋯ menu of a workstream, or of a profile for every workstream
+in it. It is off until then.
 
 ![The switch that lets participants start sessions](images/who-starts.webp)
 
-A Participant then gets a message box on the workstream's page. Their session always runs in the sandbox that the place's
-Session defaults name, with the model they name, and never on This device. If the message names a repo of the workstream
-that is already on This device and the sandbox lists it, the session starts on a copy of it.
+A Participant then gets a message box on the workstream's page. Their session always runs in the sandbox that the
+place's Session defaults name, with the model they name, and never on This device. If the message names a repo of the
+workstream that is already on This device and the sandbox lists it, the session starts on a copy of it.
 
 ![A participant's message box: the sandbox is the only choice](images/participant.webp)
 
@@ -98,64 +111,60 @@ that is already on This device and the sandbox lists it, the session starts on a
 
 ### Talk to a coordinator
 
-With the [Coordinator](../coordinator/README.md) plugin, the message box can also go to the workstream's coordinator, one
-long chat that hands the work to other sessions.
+With the [Coordinator](../coordinator/README.md) plugin, the message box can also go to the workstream's coordinator,
+one long chat that hands the work to other sessions.
 
-<img src="./images/phone.webp" alt="A workstream on a phone" width="300">
+## What a workstream holds
 
-## Workstream memory, repos, references and connections
-
-- **Memory**: one Markdown text in the prompt of every session in the workstream. Agents rewrite it whole when they
-  learn something a later session needs. A nested workstream shows only its own, and names the workstreams around it.
-  **Edit** opens it to type in: several people can at once, each edit kept as it is made, and an agent's rewrite keeps
-  what others changed since it read the text.
-- **Repos**: identities (`host/owner/repo`), resolved by the [`repos` CLI](https://github.com/PedroKlein/tools). The
-  page's **Add** searches local repos, those [other plugins offer](#offer-repos-from-your-plugin) and, with
-  `repos search --remote`, your and your orgs' repos on every account `gh` is signed in to, and takes a pasted URL. A
-  repo from GitHub or a URL is cloned with `repos resolve --clone`; one that another plugin offers is only listed. A new
-  workstream's sessions start in its first local repo's default-branch worktree, or in
-  [the repo the message names](#start-in-the-right-repo). Adding and removing need Editor; Participants can change
-  connections. Agents change repos only where they may use This device: in a sandbox they can't, and ask you to.
-- **References**: repos the workstream reads but doesn't change (an API, a library, docs), each with a reason; listed
-  with their local folders, cloned when an agent adds one. A profile's `place.json` references reach every session
-  below it. For code that a repo depends on, whoever works on it, use the [Repos](../repos/README.md) plugin.
-- **Links**: pages the workstream reads (a ticket project, a wiki page, a dashboard), each with a name and a reason;
-  written among `place.json`'s `references`, with a `url` instead of a `repo`. Prompts get the name, address and reason,
-  not the page, and sessions inside the workstream get them too, so keep to the few pages its work keeps needing. A link
-  about one repo says so with `repo`, and also shows with that repo's connections, in the list and beside the map. A link
-  gives no access: agents open it with the tools or skills they have there, which the reason can name.
+- **Memory**: one Markdown text, up to 50,000 characters, in the prompt of every session in the workstream. Agents
+  rewrite it whole when they learn something a later session needs. **Edit** opens it to type in. Several people can at
+  once, and an agent's rewrite keeps what others changed since it read the text. A workstream inside another gets only
+  its own.
+- **Repos**: the ones it works on. **Add** searches this machine and the repos that
+  [other plugins offer](#offer-repos-from-your-plugin). When you ask, it also searches yours and your orgs' on every
+  account `gh` is signed in to. A repo from GitHub or a URL is cloned; one that another plugin offers is only listed.
+- **References**: repos to read, not to change (an API, a library), each with a reason. They are in the list of repos,
+  marked "to read". Agents and `place.json` add them. For code that a repo depends on, whoever works on it, use the
+  [Repos](../repos/README.md) plugin.
+- **Links**: pages to read (a ticket project, a wiki page, a dashboard), each with a name and a reason. Prompts get the
+  name, address and reason, not the page, so keep to the few that the work keeps needing. A link gives no access: agents
+  open it with the tools or skills they have there, which the reason can name. A link about one repo also shows with
+  that repo's connections.
 - **Connections**: how two repos relate, `from` `kind` `to` (`depends-on`, `deploys-to`, `configures`, `shared-lib`,
-  `imports`, `consumes`, `related`), with a note. A profile's `place.json` connections reach every session below it.
-  Notes about a repo belong in the memory.
-- **Connected workstreams**: a connection between repos of two workstreams connects the workstreams, whichever of them
-  records it. **Connect** adds one by hand, with a reason, for what no repo connection says; it is the same reference as
-  `place.json` `workstreams`. Both workstreams show it, and only the one that made it can remove it.
-- **Workstreams around**: a session's prompt also lists, with their repos, the workstreams its own sits in (their
-  references and connections too, so shared ones are written once, at the outer one), every workstream inside it, and
-  the workstreams it references (`place.json` `workstreams`, or the `reference` tool with a `workstream`), each with
-  a reason. The other workstreams connected with it are listed with what connects them. Their memory stays theirs:
-  agents read it with `read`.
+  `imports`, `consumes`, `related`), with a note. Agents and `place.json` add them. Notes about one repo belong in the
+  memory.
+- **Connected workstreams**: a connection between repos of two workstreams connects the workstreams. **Connect** adds
+  one by hand, with a reason, for what no repo connection says. Both workstreams show it, and only the one that made it
+  can remove it.
+
+The references, links and connections in a profile's `place.json` reach every session below it.
+
+A session's prompt also names the workstreams around its own, with their repos: those it sits in, with what they read
+and connect, those inside it, and those it connects with. Their memory isn't in the prompt; agents read it with the
+`read` tool.
+
+Adding and removing repos takes Editor. Participants can change the memory, links and connections.
 
 ## Config folder
 
-Make a place with a config folder and it becomes the place's one source of truth. A folder is a path (`~/` works) or
-`host/owner/repo/…`, a folder inside a repo, found in that repo's local worktree through `repos` (so the same place works
-on any machine that has the repo):
+A place can keep its settings in a folder, which is then the one place they come from:
 
 ```text
-instructions.md            kept as the place's native Instructions item (named after the place): appended to
-                           the prompt of every session below, after the levels above
-skills/<name>/SKILL.md     listed for those sessions (name, description, where to read it); one with
-                           `disable-model-invocation: true` is listed apart, for when the person asks for it
-place.json                 Roam items made at the place
+instructions.md            the place's Instructions, for every session below, after those of the places above
+skills/<name>/SKILL.md     listed for those sessions: name, description and where to read it
+place.json                 the settings that Roam's own items are made from
 ```
 
-Config folders stack: a session gets every folder above it, outermost first. A place without a config folder gets a
-plain Instructions item instead.
+A place gets its folder when you [import it](#import-and-export), or when an agent makes the place with a
+`configFolder`. The page shows the folder but has no field to set it. It is a path (`~/` works) or `host/owner/repo/…`,
+a folder inside a repo. That one is found wherever the machine has the repo, so the same place works on all of yours.
 
-`place.json` makes Roam's own items at the place: MCP servers, the model, and switches for skills, `AGENTS.md` files and
-agent tools. For a workstream it also names the repos, references and connections. See
-[place.json](docs/place-json.md) for every key and when it is applied.
+Config folders stack: a session gets every one above it, outermost first. When two have a skill of the same name, the
+nearest counts. A skill without a description isn't listed, and `disable-model-invocation` has no effect here.
+
+`place.json` sets MCP servers, the model, and switches for skills, `AGENTS.md` files and agent tools. For a workstream
+it also names the repos, references and connections, which only an import reads. See [place.json](docs/place-json.md)
+for every key and when it is applied.
 
 ```json
 {
@@ -167,36 +176,43 @@ agent tools. For a workstream it also names the repos, references and connection
 }
 ```
 
-## Import and export
+**Apply place.json again**, in the place's **⋯** menu, reads the settings once more and says what changed:
 
-The **⋯** menu applies `place.json` again, imports and exports:
+![place.json applied again on a profile: nothing changed](images/profile.webp)
 
-- **Import** reads a folder holding a `place.json` and makes a place from it right below the place you import into,
-  and one inside it for every subfolder holding a `place.json`. Each place's config folder is its own folder. A place
-  imported before with the same `id` is updated instead (folder, `place.json` applied, a workstream's repos,
-  references and connections set to the file's). A
-  `memory.md` becomes a workstream's memory when it has none yet.
-- **Export** writes a place and the places in it into `<folder>/<name>/`: `place.json` (id, kind, name, a workstream's
-  repos, references and connections, and its
-  config folder's settings), `instructions.md`, `skills/` and, if asked, `memory.md`. A place without an id gets one.
+### Import and export
 
-Both need Editor at Global, and are also agent tools.
+Both are in the **⋯** menu of a place's page. They take Editor at Global and Use on This device, from agents too.
+
+- **Import places here…** makes a place from a folder with a `place.json`, right below the one you are on, and one
+  inside it for every subfolder that has a `place.json`. Each keeps its own folder as config folder. Global has no such
+  menu: for a place right below it, an agent can use the `import` tool.
+- A place imported before, with the same `id`, is updated instead. Its settings, repos, references, links and
+  connections become the file's, also where you changed them on the page. Its name stays.
+- A `memory.md` in the folder becomes the workstream's memory if it has none.
+- A `place.json` can start programs on this machine (its `mcp` servers), and the instructions and skills steer your
+  agents. Read a folder someone gave you before you import it.
+- **Export this place…** writes the place and those inside it to `<folder>/<name>/`, as the same files, with `memory.md`
+  only if you ask for it. A place without an `id` gets one.
 
 ## Agent tools
 
-One switchable set, under *Agent tools* in a place's Settings (`pedroklein__places__tools__*`):
+One set of switches, **Profiles and Workstreams** in a place's Settings (`pedroklein__places__tools__*`):
 
 | Tool | Does |
 | --- | --- |
-| `search` | Searches every workstream (name, path, repos, memory), also those the session isn't in. Read only |
+| `search` | Searches the workstreams by name, path, repos and memory. Answers up to 20, each with the start of its memory |
 | `read` | Reads one workstream whole |
-| `remember` | Rewrites the session's workstream memory |
-| `track` / `untrack` | Adds (cloning if needed) or removes a repo of the session's workstream. Needs This device |
-| `reference` / `unreference` | Adds (cloning if needed, with a reason) or removes a reference of the session's workstream: a repo, a page, or another workstream |
-| `connect` / `disconnect` | Adds or removes a connection between repos of the session's workstream |
-| `import` / `export` | Makes or updates places from a folder of `place.json` files; writes a place as one |
+| `remember` | Rewrites the memory of the session's workstream |
+| `track` / `untrack` | Adds a repo to the session's workstream, cloning it if needed, or removes it. Needs This device |
+| `reference` / `unreference` | Adds or removes something to read, with a reason: a repo (cloned if needed), a page or another workstream |
+| `connect` / `disconnect` | Adds or removes a connection between two repos |
+| `import` / `export` | Makes or updates places from a folder, or writes a place to one |
 
-Agents can also make places: `pedroklein__places__profile__make`, `pedroklein__places__workstream__make`.
+`search` and `read` reach every workstream in this Pi that isn't in a Private place, also ones that you can't open
+yourself. Keep what not everyone may know in a Private place, or out of the memory.
+
+Agents make places with `pedroklein__places__profile__make` and `pedroklein__places__workstream__make`.
 
 ## Offer repos from your plugin
 
@@ -208,9 +224,11 @@ name, and its error when it can't answer within 10 seconds.
 An Editor who can't use This device can add these too, as nothing is cloned. Your `find` gets who is searching in
 `ctx.principal`: return only what they may know of.
 
-As with every plugin, copy the contract instead of importing this one: `RepoSources`, a registry, and
-`WorkstreamRepos` and `PlaceNotes` (what each place is for), server-only `local`s, all in [contract.server.ts](https://github.com/PedroKlein/pi-roam-plugins/blob/main/plugins/places/contract.server.ts).
-[testing/repo-sources](https://github.com/PedroKlein/pi-roam-plugins/blob/main/testing/repo-sources/server.ts) is a small example.
+As with every plugin, copy the contract instead of importing this one: `RepoSources`, a registry, and `WorkstreamRepos`
+and `PlaceNotes` (what each place is for), server-only `local`s, all in
+[contract.server.ts](https://github.com/PedroKlein/pi-roam-plugins/blob/main/plugins/places/contract.server.ts).
+[testing/repo-sources](https://github.com/PedroKlein/pi-roam-plugins/blob/main/testing/repo-sources/server.ts) is a
+small example.
 
 ```ts
 contribute(host, myPlugin.id("repos"), (self) => {
@@ -226,12 +244,9 @@ plugin that gives a session access to its repos. It checks nobody's role: keep i
 
 ## Limits
 
-- `repos` (which uses `gh` for GitHub) and the config folder are read on the Pi's own machine (This device). Choosing a
-  config folder, importing, exporting and searching GitHub need Use on it. Editors without it can still add a repo by its
-  URL or from another plugin: it is listed, but not cloned. With a sandbox that lists This device's folders, Editors can start sessions in the
-  workstream's repos that are already there.
-- The index answers only places the caller may see, with their current names. A session's agents are present only in
-  their session, so for them it answers every place outside a Private one, and the places their session sits in.
-- A model changed by hand on a profile reaches the workstreams below at the next apply, not at once.
-- MCP servers that need a token header (not a sign-in) can't be declared yet: `place.json` takes no secrets.
-- Roam's stdio MCP servers take no environment variables: wrap the command (`env VAR=… cmd`) when one needs them.
+- Repos and config folders are on the machine Pi runs on (This device). Searching GitHub, cloning, importing and
+  exporting need Use on it. Editors without it can still add a repo by its URL, which lists it without cloning.
+- With a sandbox that lists This device's folders, Editors without This device can start sessions in the workstream's
+  repos that are already there.
+- Agents in a sandbox can't change the workstream's repos, and ask you to.
+- A model you change by hand on a profile reaches the workstreams below it at the next apply, not at once.

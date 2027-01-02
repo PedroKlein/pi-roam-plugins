@@ -1,14 +1,14 @@
 # Guide
 
-Shows what these plugins are for, takes you through them in a practice session, adds the ones you don't have, and sets up the ones that
-need it.
+Shows what these plugins are for, takes you through them in a practice session, adds the ones you don't have, and helps
+you set up the ones that need it.
 
 ![Guide’s page: the tour first, then what to set up and what isn’t added yet](images/first.webp)
 
 ## When it helps
 
-- **You just cloned this repository.** Twenty-eight folders say little. Guide says what each plugin is for and adds it with
-  one button.
+- **You just cloned this repository.** Twenty-eight folders say little. Guide says what each plugin is for and adds it
+  with one button.
 - **You want to see it before you read about it.** The tour is a real session where seven of them do their work,
   and it marks what you would miss.
 - **A plugin needs setting up.** Guide says which ones and what is missing, and an agent can set up
@@ -29,8 +29,12 @@ page: the problem it solves, a picture, what it is good for and what it won't do
 
 ![Guard’s page](images/guard.webp)
 
-A plugin you don't have also shows what it needs, looked up on the machine Pi runs on, such as Docker for Sandboxes.
-**Add** installs it from its folder, and Artifacts with it when it is Mockups, Presentations or Explainers. Pi lets only owners add plugins; everybody else reads “Ask an owner to add it”.
+**Add** installs a plugin from its folder, and Artifacts with it when it is Mockups, Presentations or Explainers. You add
+one that needs a program from its own page, which says whether the machine Pi runs on has it, such as Docker for
+Sandboxes. Pi lets only owners add plugins; everybody else reads “Ask an owner to add it”.
+
+On the pages of Ask, Plan, Guard, Annotate, ADHD and Tree, **Try it** starts the tour. Guard's page also has **Change
+its rules**, for owners.
 
 ### Take the tour
 
@@ -62,9 +66,22 @@ plugins that are on.
 
 ### Set up the plugins that need it
 
-**Set up**, on Guide's first page, lists your plugins that need something before they work, and stays there once they
-do. It looks for what is missing on the machine Pi runs on: Docker for Sandboxes, a key for Web, the `themes` command
-for Themes, agent-browser for Browser, Mockups, Presentations and Explainers. Only owners see this.
+**Set up**, on Guide's first page, lists your plugins that need something before they do all they can, and stays there
+once they have it. Only owners see this. Guide looks for these on the machine Pi runs on:
+
+| Plugin                                      | What Guide looks for                  |
+| ------------------------------------------- | ------------------------------------- |
+| Sandboxes                                   | Docker, running                       |
+| Browser, Mockups, Presentations, Explainers | `agent-browser`                       |
+| Away                                        | a Mac with Apple's Command Line Tools |
+| Places                                      | the `repos` command                   |
+| Repos                                       | git and the `repos` command           |
+| Themes                                      | the `themes` command                  |
+| OIDC sign-in                                | its sign-in library                   |
+
+Mockups, Presentations and Explainers also work without `agent-browser`, but their agents then can't see the pages they
+make. Web needs a key from a search service, which you type in its settings, never in a chat. Gateway needs a provider
+you are signed in to, and names for your models.
 
 Each has a page with its steps in order. **Check again** looks once more after you installed something.
 
@@ -73,7 +90,8 @@ Each has a page with its steps in order. **Check again** looks once more after y
 ### Set up Gateway with an agent
 
 **Set it up with an agent**, on Gateway's page, starts a session with an agent on a model of yours. It explains what a
-gateway does, asks which provider should answer first, and gives your models names such as `heavy-1`.
+gateway does, asks which provider should answer first, and gives your models names such as `heavy-1`. Guide's tab beside
+the chat says how far it is and when it's your turn.
 
 ![An agent sets up a gateway and asks who answers first](images/setup.webp)
 
@@ -94,9 +112,10 @@ each group you pick.
 
 ![An agent proposes places from the repos it found](images/places.webp)
 
+- You need to be an owner of this Pi and signed in to a provider. It costs a few requests, as with Gateway.
 - It may add to that profile and change nothing else. **Open your places**, at the end, takes that right back.
+- It finds your repos with the `repos` command. Without it, the agent asks you for them by name.
 - It guesses from the repos' names which belong together, so check its groups.
-- It costs a few requests, as with Gateway.
 
 ## How it works
 
@@ -108,7 +127,8 @@ first one. The place and its sessions open in Guide, with your sessions above th
 - It knows the plugins of this repository, at the version you cloned. After a pull, press Apply on the Plugins page.
 - Taking the tour takes Editor in Pi, because it makes that place.
 - Only Gateway and Places have a setup with an agent. For the others Guide says what is missing.
-- An agent you stop halfway keeps its right until you delete its session. The profile Projects stays until you delete it.
+- **Stop the setup** deletes the session, and the agent's right with it. If you only leave the session, the agent keeps
+  its right until you delete it. What it made stays either way: the gateway, or the profile Projects and its places.
 - The tour's agent can't answer questions of yours. It says so, also in Ask's explanations and in side chats.
 - The rings follow the other plugins' controls. A step whose control isn't on the screen shows its words alone. The Desk
   and a focus are in the sidebar of your own sessions, so the tour only says where.

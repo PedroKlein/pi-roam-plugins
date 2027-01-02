@@ -26,9 +26,13 @@ you choose a model: a session, a subagent, Session defaults.
 ## Set one up
 
 1. Sign in to your model providers in Roam as usual.
-2. Add a **Model gateway** next to them, in Global or in one project. Everything below that place can use it.
-3. Open the gateway. Under **Providers**, add them in the order you want them tried. Under **Aliases**, add aliases and
-   pick the model each provider runs them on. A provider with no model for an alias is skipped for that alias.
+2. Add a **Model gateway** next to them, in Global or in one project. Everything below that place can use it. It takes
+   Editor there, and a person: agents can't add one.
+3. Open the gateway. Under **Providers**, press **Add a provider** for each, in the order you want them tried.
+4. Under **Aliases**, press **Add an alias** and pick the model each provider runs it on. A name takes lowercase letters,
+   digits, dots and dashes. A provider with no model for an alias is skipped for that alias.
+
+The [Guide](../guide/README.md#set-up-gateway-with-an-agent) plugin has a setup where an agent does this with you.
 
 ## What a message does
 
@@ -37,9 +41,9 @@ message goes on to the next one, and the failed provider rests:
 
 | The provider answers | It rests | The message |
 | --- | --- | --- |
-| 402, or an error about a quota, credit, budget or usage limit | until its limit resets | goes to the next provider |
-| 408, 429, 5xx, or a dropped connection | as long as `retry-after` asks (an hour at most), else a minute | goes to the next provider |
-| anything else, such as 400 | no | ends with that error |
+| 402, or a 403 or 429 about a quota, credit, budget or usage limit | until its limit resets | goes to the next provider |
+| 408, another 429, 5xx, or a dropped connection | as long as `retry-after` asks (an hour at most), else a minute | goes to the next provider |
+| anything else, such as 400, or 401 for a wrong key | no | ends with that error |
 
 - Rests are shared by every session that uses the gateway. Resting providers go to the back of the queue. They are
   still tried when nobody else can answer.
@@ -95,8 +99,10 @@ writes the file it points to.
 - A change on the page is written to the file. A change to the file, such as a `git pull`, shows on the page. The
   gateway never commits.
 - Providers go by the name they have in Roam. One that isn't on this Pi is skipped and stays in the file, so the same file
-  works on Pis with different sign-ins. To share a file, give your providers the same names on each Pi. Two providers with the same name can't be told apart: rename one.
-- While the file is broken or gone, the last good settings stay in use, the page says why, and changes are refused.
+  works on Pis with different sign-ins. To share a file, give your providers the same names on each Pi. Two providers
+  with the same name can't be told apart: rename one.
+- While the file is broken or gone, the last good settings stay in use, the page says why, and changes are refused. You
+  can still rest a provider or end its rest.
 - Sign-ins, keys, the pin and rests are never in the file. Provider and model names are: mind them in a public repo.
 - Only a person with Admin on the gateway chooses the file. They need Use on This device, as Pi reads and writes the file
   there. So does everyone, agents too, whose change to the gateway is written to it.
@@ -110,10 +116,10 @@ writes the file it points to.
 | Pin | Tries one provider before all others, for every session, until you unpin it |
 | Reserve | Keeps a provider out of the order: it is used only while pinned |
 | Limit resets | When a provider that hit a limit is tried again: an hour later, or at the next UTC hour, day or month. A limit that names its period (`Daily spending limit reached`, `monthly limit`) rests until the next UTC day or month instead |
-| Rest, Use it again now | Rests a provider by hand, or ends its rest |
+| Rest it, Use it again | Rests a provider by hand until its limit would reset, or ends its rest |
 
 Only an Admin of the gateway can change it. An agent with Admin on it has the same actions as tools
-(`pedroklein__gateway__gateway__*`).
+(`pedroklein__gateway__gateway__*`), all but choosing the settings file.
 
 ## On a server with a policy
 
@@ -133,9 +139,9 @@ before.
 
 ## Limits
 
-- **Providers with custom settings** (a base URL, a header, a custom model) and **compatible endpoints** can't be
-  behind a gateway: Roam binds their sign-in to its own requests. Compatible endpoints and other gateways are refused.
-  A provider that gets custom settings later is skipped.
+- **Compatible endpoints** and other gateways can't be behind a gateway: adding one is refused. A provider with
+  **custom settings** (a base URL, a header, a custom model) can be added, but is skipped. Roam binds the sign-in of both
+  to its own requests.
 - The session's agents need Use on each provider behind the gateway. A provider they may not use is skipped.
 - An alias has the context window, thinking levels and price of its first provider's model (the pinned one while
   something is pinned), and keeps them while that provider rests. Put models of a similar size on one alias.

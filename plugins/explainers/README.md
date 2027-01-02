@@ -22,8 +22,8 @@ For the agent to see its pages, the computer it works on needs [agent-browser](h
 
 ## Ask
 
-Say what you want to understand, and that you want to see it: "Explain to me how Pi keeps my work when it stops in the middle of
-something. Build it visually."
+Say what you want to understand: "Explain to me how Pi keeps my work when it stops in the middle of something." The agent makes a
+page by itself when you ask how something works, unless three sentences are enough. To be sure of one, add "build it visually".
 
 The page opens over the whole window as soon as its first part is there, with the same chat beside it. Each part shows one idea. Many
 can be pressed: step through a run, switch between two cases, move a number. **Make small** puts the page in a tab beside the chat.
@@ -33,7 +33,7 @@ can be pressed: step through a run, switch between two cases, move a number. **M
 ## Go deeper
 
 Point at anything in a picture and press **?**. **Explain this** asks at once, also without a word. Or write what you want to know
-first.
+first. The **?** in the top right corner of a part is for all of it.
 
 ![A question on one save of the picture](images/ask.webp)
 
@@ -43,7 +43,7 @@ away.
 ![The answer, below the part it is about](images/grown.webp)
 
 **Comment** keeps a note for later instead. Comments are threads and go to Pi together, and **@Ana** asks Ana in their Inbox.
-[Artifacts](../artifacts/README.md) says more.
+[Artifacts](../artifacts/README.md#comments) says more.
 
 ## Where it comes from
 
@@ -51,8 +51,9 @@ Below each part stands what it rests on:
 
 - **Recorded**: the agent ran something and drew what happened. Press it for the command, the day and the recording itself.
 - **Read in** a file or on a page: nothing was run. Press it for the lines as they were.
-- **Changed since**: those lines, or a file the recording ran, are different now. **Check it again** asks the agent to look and to
-  correct the part. Lines that only moved don't count.
+- **Changed since**: those lines, or a file the recording ran, are different now. Press it, then **Check it again**, and the agent
+  looks and corrects the part. Lines that only moved don't count.
+- **Pi gave no source for this**: take it as the agent's own word.
 
 ![What a part was recorded and read from](images/sources.webp)
 
@@ -65,12 +66,12 @@ A short guide to explaining well, which it reads once before the first part, and
 | --- | --- |
 | `make`, `style` | makes an explainer in the session, or changes its look |
 | `look` | reads how to explain well, and what the look has: its values, parts, rules and finished parts |
-| `record` | keeps a JSON file that a program wrote, for parts to draw from |
+| `record` | keeps a file that a program wrote, JSON or text, for parts to draw from |
 | `part` | makes a part as HTML, or changes it, says what it was read or recorded from, and answers what is wrong with it. As the answer to a comment it opens below what the comment is on |
 | `check` | lists the parts whose files changed since they were read or run |
 | `see` | looks at a picture of a part, and lists what is wrong with it |
 | `show` | leaves a card with what is new since you last wrote |
-| `read`, `source` | lists the parts and comments, or gives a part's HTML |
+| `read`, `source` | lists the parts and comments, or gives a part's HTML, also an earlier version |
 | `reply` | answers a comment that needs no new part |
 | `remove` | removes a part and what is below it |
 
@@ -84,8 +85,8 @@ named or when the session has none of its own. People still need to be Editors t
 - Whether files changed is checked when the page opens and when the agent asks, not all the time. Web pages aren't checked.
 - The agent can't use files with secrets as a source or a recording: files and folders that begin with a dot, keys and certificates.
   Lines it reads are kept with the page, so everybody in the session sees them.
-- A recording holds 500,000 characters, and a source 4,000.
+- An explainer holds 100 parts and 40 recordings. A recording holds 500,000 bytes, and a source 4,000 characters.
 - Parts are drawn in a sandboxed frame. They can load pictures and fonts from `https` addresses, but reach nothing of Pi's.
 - The agent sees its pages only where agent-browser is installed. Without it, it still hears when something doesn't fit, once someone
   has the page open.
-- It can't make slides of a page yet.
+- There is no **Design system** tab here. **Dark** shows the look's other version, and the agent changes the look when you ask.
