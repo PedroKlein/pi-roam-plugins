@@ -29,6 +29,7 @@ export const PluginId = oneOf(
 	"titles",
 	"oidc",
 	"themes",
+	"workbench",
 );
 
 /** A plugin by its folder's name. */
@@ -54,7 +55,7 @@ export const GROUPS = [
 		group: "work",
 		plugins: ["guard", "sandboxes", "send-work", "coordinator", "routines", "web", "browser", "away", "pets"],
 	},
-	{ group: "own", plugins: ["places", "repos", "terminal", "gateway", "titles", "oidc", "themes"] },
+	{ group: "own", plugins: ["places", "repos", "terminal", "gateway", "titles", "oidc", "themes", "workbench"] },
 ] as const satisfies readonly { readonly group: string; readonly plugins: readonly PluginId[] }[];
 
 export const PLUGINS: readonly PluginId[] = GROUPS.flatMap(({ plugins }) => plugins);
@@ -142,6 +143,7 @@ export const PICTURES: Readonly<Record<Pictured, string>> = {
 	titles: "titles/title",
 	oidc: "oidc/sign-in",
 	themes: "themes/tokyo-night",
+	workbench: "workbench/try",
 };
 
 /** The things of other plugins that Guide sets up or opens. */

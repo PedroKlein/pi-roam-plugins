@@ -47,6 +47,7 @@ scripts/           runtime.sh, link-runtime.sh, env.sh: the dev setup against th
 A plugin may keep what it knows about one repo in that repo, as `.roam/<plugin>.json` in its root. Repos does, with
 `.roam/repos.json` (`plugins/repos/src/list-file.ts`).
 
+- This repo's `.roam/workbench.json` lists the files that have to name each plugin. The Workbench plugin checks them.
 - One file per plugin, and a plugin touches no other plugin's.
 - It holds facts about that repo that are true for everyone who works on it. Nothing personal, no folder of a machine,
   no secret. What only runs on one person's Pi stays in Roam.

@@ -8,7 +8,7 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Twenty-seven plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others, except
+Twenty-eight plugins for [Pi Roam](https://pi.dev). Take the ones you need: each works without the others, except
 Mockups, Presentations and Explainers, which need Artifacts.
 
 **New here? [Install](/install#install-a-plugin) [Guide](/guide) first.** It shows what each of the others is for, lets you
@@ -59,6 +59,7 @@ try seven of them in a practice session, and adds the ones you want.
 <a href="./titles"><img src="../plugins/titles/images/title.webp" alt=""><strong>Titles</strong><span>Short written session titles, always in sight.</span></a>
 <a href="./oidc"><img src="../plugins/oidc/images/sign-in.webp" alt=""><strong>OIDC sign-in</strong><span>People sign in to a shared Pi at your OIDC providers, with roles from their groups.</span></a>
 <a href="./themes"><img src="../plugins/themes/images/tokyo-night.webp" alt=""><strong>Themes</strong><span>Pi in the colours of your terminal's theme.</span></a>
+<a href="./workbench"><img src="../plugins/workbench/images/try.webp" alt=""><strong>Workbench</strong><span>Tries the plugins you and Pi build in a test Pi, before they reach your own.</span></a>
 </div>
 
 </div>

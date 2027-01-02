@@ -4,6 +4,7 @@
 		"plugins/*/*.ts",
 		"plugins/*/*.tsx",
 		"plugins/*/src/**/*",
+		"plugins/*/bench/**/*",
 		"plugins/*/test/**/*",
 		"testing/**/*",
 		"shots/**/*"
