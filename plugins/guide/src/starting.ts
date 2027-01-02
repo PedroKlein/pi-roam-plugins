@@ -3,10 +3,12 @@
 import {
 	type Ctx,
 	idOf,
+	type Messages,
 	PI_WORKSPACE,
 	type SessionId,
 	type ThingId,
 	ThingsList,
+	type Translator,
 	until,
 	uuidv7,
 	Workspace,
@@ -23,6 +25,8 @@ import { messages } from "../messages.ts";
 import { GATEWAY, PROFILE } from "./catalog.ts";
 import type { Standings } from "./standing.ts";
 
+type Words = typeof messages extends Messages<infer N, infer M> ? Translator<N, M> : never;
+
 export interface Starting {
 	readonly start: () => Promise<void>;
 	readonly pending: boolean;
@@ -33,7 +37,7 @@ export function useDemo(): Starting {
 	const { t } = useMessages(messages);
 
 	return useStarting(async (ctx) => {
-		const session = await (await stageIn(await homeOf(t("guide"), ctx), ctx)).demo({}, ctx);
+		const session = await (await ownStage(t, ctx)).demo({}, ctx);
 		await send(session, t("demoFirst"), ctx);
 
 		return session;
@@ -73,7 +77,7 @@ export function useGatewaySetup(gateway: ThingId | undefined, model: ModelChoice
 		}
 
 		const thing = gateway ?? (await make.makeThing({ kind: GATEWAY, name: t("models"), input: {} }, ctx)).thing;
-		const stage = await stageIn(await homeOf(t("guide"), ctx), ctx);
+		const stage = await ownStage(t, ctx);
 		const session = await stage.setUp({ setup: { kind: "gateway", thing }, model }, ctx);
 		await share.setRole({ party: { kind: "agent", session }, role: "admin", thing }, ctx);
 		await send(session, t("setupFirst"), ctx);
@@ -100,7 +104,7 @@ export function usePlacesSetup(model: ModelChoice | undefined): Starting {
 			throw new Error(t("ownerSetsUp"));
 		}
 
-		const stage = await stageIn(await homeOf(t("guide"), ctx), ctx);
+		const stage = await ownStage(t, ctx);
 		const session = await stage.setUp({ setup: { kind: "places", place }, model }, ctx);
 		await share.setRole({ party: { kind: "agent", session }, role: "editor" }, ctx);
 		await send(session, t("placesFirst"), ctx);
@@ -129,7 +133,7 @@ function useStarting(work: (ctx: Ctx) => Promise<SessionId>): Starting {
 }
 
 /** The reader's own place for these sessions, made the first time. */
-async function homeOf(name: string, ctx: Ctx): Promise<WorkspaceId> {
+async function ownHome(t: Words, ctx: Ctx): Promise<WorkspaceId> {
 	const known = await (await ctx.get(Shelf, {})).home({}, ctx);
 
 	if (known !== null) {
@@ -139,13 +143,15 @@ async function homeOf(name: string, ctx: Ctx): Promise<WorkspaceId> {
 	const make = withTicks(await ctx.get(Workspace, { workspace: PI_WORKSPACE }), "make");
 
 	if (make === undefined) {
-		throw new Error("guide: you can't make a place in this Pi");
+		throw new Error(t("tourNeedsEditor"));
 	}
 
-	return (await make.makeWorkspace({ kind: Home.name, name, input: {} }, ctx)).workspace;
+	return (await make.makeWorkspace({ kind: Home.name, name: t("guide"), input: {} }, ctx)).workspace;
 }
 
-async function stageIn(home: WorkspaceId, ctx: Ctx) {
+/** What starts Guide's sessions in the reader's own place. */
+async function ownStage(t: Words, ctx: Ctx) {
+	const home = await ownHome(t, ctx);
 	const { list } = await ctx.get(ThingsList, { workspace: home, kind: Stage.name, from: "here" });
 	const [row] = (await until(list, ({ rows }) => rows.length > 0, ctx)).rows;
 	const thing = row === undefined ? undefined : idOf(Stage, row);

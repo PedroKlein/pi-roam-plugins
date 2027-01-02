@@ -153,6 +153,7 @@ export const messages = guidePlugin.messages({
 		setupFirst: "Set up my model gateway and explain it as you go.",
 		tour: "Tour",
 		startTour: "Start the tour",
+		tourNeedsEditor: "You need to be an Editor of this Pi for that. Ask its owner.",
 		back: "Back",
 		next: "Next",
 		finish: "Finish",

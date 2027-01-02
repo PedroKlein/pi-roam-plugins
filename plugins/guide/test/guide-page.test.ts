@@ -128,7 +128,7 @@ it("goes on for whoever presses Next, and deletes the session at the end", { ski
 	const { page: at, browser, wait, press } = await opened(TOUR);
 	const folders = async () => (await readdir(temporary)).filter((name) => name.startsWith("guide-demo-"));
 	const before = await folders();
-	await at.open(GUIDE);
+	await at.open(`/-/mockups?app=${GuideApp}`);
 	await press("[data-play-demo]");
 	await wait(rings("explainThis"));
 	assert.equal((await folders()).length, before.length + 1);

@@ -29,6 +29,7 @@ export function PluginPage({ id, standings }: Shown): ReactNode {
 		return (
 			<article className={styles["detail"]}>
 				<SetupSteps id={id} standings={standings} />
+				<Next id={id} isOwner standings={standings} />
 				<details className={styles["about"]}>
 					<summary>{t("aboutIt", t(`${id}Name`))}</summary>
 					<p className={styles["does"]}>{t(`${id}Does`)}</p>
