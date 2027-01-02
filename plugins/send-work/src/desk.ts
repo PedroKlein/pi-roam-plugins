@@ -192,9 +192,12 @@ export function serveDesks(host: FacetHost<PiRoamPrincipal>): void {
 				return { workspace: (await temporary.home({ person }, ctx)).workspace, folder: "" };
 			}
 
-			const place = (await known(person, ctx)).find(({ workspace }) => workspace === to.workspace);
+			const { workspace, repo } = to;
 
-			return { workspace: to.workspace, folder: place?.folders.get(to.repo) ?? "" };
+			const place =
+				repo === "" ? undefined : (await known(person, ctx)).find((each) => each.workspace === workspace);
+
+			return { workspace, folder: place?.folders.get(repo) ?? "" };
 		};
 
 		/** Does what a new row waits for, whoever asked and whether they are still there. */
