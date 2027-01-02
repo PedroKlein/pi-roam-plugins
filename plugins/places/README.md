@@ -145,8 +145,7 @@ on any machine that has the repo):
 ```text
 instructions.md            kept as the place's native Instructions item (named after the place): appended to
                            the prompt of every session below, after the levels above
-skills/<name>/SKILL.md     listed for those sessions (name, description, where to read it); one with
-                           `disable-model-invocation: true` is listed apart, for when the person asks for it
+skills/<name>/SKILL.md     listed for those sessions (name, description, where to read it)
 place.json                 Roam items made at the place
 ```
 
