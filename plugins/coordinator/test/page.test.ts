@@ -7,12 +7,16 @@ import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
 	BACKGROUND_CONTEXT as context,
+	idOf,
 	type KindName,
 	type SessionId,
+	ThingsList,
+	until,
 	Workspace,
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	BROWSER_SKIP,
 	callAnswer,
@@ -75,16 +79,32 @@ afterEach(async () => {
 	}
 });
 
-it("is made in a place from the page", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = page;
-	await page.open(`${await pathTo(place)}?modal=pedroklein.coordinator.new/${place}`);
-	await browser.wait('document.querySelector("[data-create]:not(:disabled)") !== null');
-	await shot("new");
-	await browser.click("[data-create]");
-	await browser.wait(shows("No threads yet"));
-	assert.equal(await browser.evaluate('document.querySelectorAll("[data-open-threads]").length'), 1);
-	noErrors();
-});
+it(
+	"is made in a place from the page, for everyone also where sessions are Private",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		const { browser } = page;
+		await sessionsArePrivate();
+		await page.open(`${await pathTo(place)}?modal=pedroklein.coordinator.new/${place}`);
+		await browser.wait('document.querySelector("[data-create]:not(:disabled)") !== null');
+		await shot("new");
+		await browser.wait('document.querySelector("[data-things-private-choice][aria-checked=true]") !== null');
+		await browser.click("[data-things-private-choice]");
+		await browser.click("[data-create]");
+		await browser.wait(shows("No threads yet"));
+		const session = await sessionCalled({ server: page.server, owner: page.as, place }, "Coordinator");
+
+		const info = await as(
+			page,
+			page.as,
+			async (ctx) => (await ctx.get(Workspace, { workspace: session })).info.value,
+		);
+
+		assert.equal(info.present && info.private, false);
+		assert.equal(await browser.evaluate('document.querySelectorAll("[data-open-threads]").length'), 1);
+		noErrors();
+	},
+);
 
 it("shows its threads beside the chat, and takes the answer to a question there", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = page;
@@ -164,10 +184,10 @@ it(
 			"It is done.",
 		]);
 
-		const tell = async (text: string, until: string): Promise<void> => {
+		const tell = async (text: string, answer: string): Promise<void> => {
 			await browser.type(FIELD, text);
 			await browser.click('button[aria-label="Send"]');
-			await browser.wait(shows(until));
+			await browser.wait(shows(answer));
 		};
 
 		await page.open(await pathTo(session));
@@ -319,6 +339,16 @@ it("makes a second coordinator from before a normal session", { skip: BROWSER_SK
 	await rm(elsewhere.folder, { recursive: true, force: true });
 	noErrors();
 });
+
+const sessionsArePrivate = async (): Promise<unknown> =>
+	as(page, page.as, async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace: place, kind: SessionDefaultsKind.name, from: "here" });
+		const [row] = (await until(list, ({ rows }) => rows.length > 0, ctx)).rows;
+		const thing = must(row && idOf(SessionDefaultsKind, row));
+		const defaults = await ctx.get(SessionDefaultsKind.contract, { workspace: place, thing });
+
+		return must(withTicks(defaults, "edit")).setFields({ shared: false }, ctx);
+	});
 
 const workstream = async (): Promise<WorkspaceId> =>
 	as(page, page.as, async (ctx) => {

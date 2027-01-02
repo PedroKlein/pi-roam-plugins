@@ -15,6 +15,7 @@ import {
 	useWorkspace,
 } from "@earendil-works/pi-roam/v1/web";
 import type { ModalRouteProps } from "@earendil-works/pi-roam/v1/web/kit";
+import { useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
 import { type ReactNode, useState } from "react";
 import { messages } from "../messages.ts";
 import { coordinatorPlugin } from "../plugin.ts";
@@ -114,6 +115,8 @@ function InPlace({ place, close }: { readonly place: WorkspaceId; readonly close
 	const make = useMakeCoordinator(place);
 	const [name, setName] = useState<string>(t("coordinator"));
 	const [hidden, setHidden] = useState<boolean | undefined>(undefined);
+	const nearest = useNearestDefaults(place);
+	const isPrivateHere = nearest.kind === "ready" && nearest.defaults?.shared === false;
 
 	return (
 		<Form
@@ -126,7 +129,7 @@ function InPlace({ place, close }: { readonly place: WorkspaceId; readonly close
 				<Input maxLength={100} onValueChange={setName} value={name} />
 			</Field.Root>
 			<RowList>
-				<PrivateChoice checked={hidden ?? false} onChange={setHidden} />
+				<PrivateChoice checked={hidden ?? isPrivateHere} onChange={setHidden} />
 			</RowList>
 		</Form>
 	);
