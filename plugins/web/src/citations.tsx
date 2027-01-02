@@ -55,7 +55,7 @@ function Chips({ session }: { readonly session: SessionId }): ReactNode {
 	useEffect(() => (chat === null ? undefined : linkBareNumbers(chat, ANSWER, sources)), [chat, sources]);
 
 	useEffect(() => {
-		if (chat === null) {
+		if (chat === null || sources.length === 0) {
 			return undefined;
 		}
 

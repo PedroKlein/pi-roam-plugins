@@ -46,11 +46,10 @@ const ADDRESS_SHOWN = 60;
 const SITES_NAMED = 2;
 const UNREAD_NAMED = 4;
 
-// Pi Roam's list of tools shows only its start, about 70 characters.
+// With many plugins, Pi Roam's list of tools shows only its start, about 70 characters.
 export const WEB_DESCRIPTION =
 	"Web: search and read pages; put cite's whole links in the answer. Results are only leads: read a page before you " +
-	`rely on it. For each claim that rests on a page, copy the passage from its text into ${named("cite")} and put the ` +
-	"link it answers, address included, right after the claim.";
+	"rely on it. For each claim that rests on a page, give its passage to cite and put the link it answers after the claim.";
 
 export const WEB_INSTRUCTIONS =
 	"Search with short, specific words, several searches at once for several questions. Read the best few pages in one " +
@@ -79,7 +78,7 @@ const Page = union([
 const Cited = union([
 	obj({
 		url: str(),
-		link: described(str(), "Copy it whole right after the claim, address included: not only its number."),
+		link: str(),
 	}),
 	obj({ url: str(), problem: str() }),
 ]);
@@ -106,8 +105,8 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 		defineTool({
 			name: named("search"),
 			description:
-				"Searches the web. Answers up to 50 results `{ title, url, snippet, date? }`, and who found them. When no " +
-				"provider answers, a person is asked and you get a message later: don't wait or repeat the search.",
+				"Searches the web. When no provider answers, a person is asked and you get a message later: don't wait or " +
+				"repeat the search.",
 			parameters: obj({
 				query: str({ min: 1, max: 500 }),
 				recent: opt(described(Recent, "Only pages from the last day, week, month or year.")),
@@ -179,9 +178,8 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 		defineTool({
 			name: named("read"),
 			description:
-				"Reads pages as text, at once. Answers a list, one for each address: `{ url, title, date?, text, next? }`, or " +
-				"`{ url, problem }`. A page that needs a sign-in or blocks programs is offered to a person: you get a message " +
-				"if they open it.",
+				"Reads pages as text, at once. A page that needs a sign-in or blocks programs is offered to a person: you " +
+				"get a message if they open it.",
 			parameters: obj({
 				urls: arr(str({ min: 1, max: 4000 }), { min: 1, max: 10 }),
 				from: opt(described(int({ min: 0 }), "Where to start, for the rest of one page (its `next`).")),
@@ -260,9 +258,8 @@ export function webTools(web: HeldWeb, session: SessionId): readonly CodeModeToo
 		defineTool({
 			name: named("cite"),
 			description:
-				"Checks passages against the pages you read, and shows them to people as the sources of your answer. Answers a " +
-				"list, one for each: `{ url, link }`, or `{ url, problem }`. Copy each `link` whole " +
-				"right after its claim, such as [1](https://…): a bare [1] is no link.",
+				"Checks passages against the pages you read, and shows them to people as the sources of your answer. Copy " +
+				"each `link` whole right after its claim, such as [1](https://…): a bare [1] is no link.",
 			parameters: obj({
 				passages: arr(
 					obj({
