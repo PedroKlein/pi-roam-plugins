@@ -17,10 +17,11 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
 import { SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import { placesPlugin } from "../plugin.ts";
+import { readInstructions } from "./machine.ts";
 import type { WantedModel } from "./place-file.ts";
 
 /** A place as the caller sees it now: its name, parent and whether it is Private. */
-export interface LivePlace {
+interface LivePlace {
 	readonly name: string;
 	readonly parent: string;
 	readonly private: boolean;
@@ -57,10 +58,17 @@ export async function thingAt<K extends AnyKind>(
 	return (await ctx.get(Kind.contract, { workspace, thing: here.thing })) as Reference<K["contract"]>;
 }
 
-/** The text of the Instructions item living at `workspace`, `""` when there is none the caller may read. */
-export async function instructionsAt(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<string> {
+/** What a place tells its sessions: its config folder's `instructions.md`, else its Instructions item, if the caller may read it. */
+export async function instructionsAt(
+	{ workspace, configFolder }: { readonly workspace: string; readonly configFolder: string },
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<string> {
 	try {
-		const ref = await thingAt(InstructionsKind, workspace, ctx);
+		if (configFolder !== "") {
+			return await readInstructions(configFolder);
+		}
+
+		const ref = await thingAt(InstructionsKind, workspace as WorkspaceId, ctx);
 		const read = ref === undefined ? undefined : withTicks(ref, "read");
 
 		return read?.text.value ?? "";

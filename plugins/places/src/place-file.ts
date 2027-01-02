@@ -1,5 +1,7 @@
 // `place.json` in a config folder: what Roam items the place should have. Pure: parsing and the items it asks for.
+import type { Static } from "@earendil-works/pi-roam/v1";
 import type { McpTransportInput } from "@earendil-works/pi-roam/v1/mcp";
+import type { LinkReference, RepoConnection, RepoReference } from "../contract.ts";
 
 /** A switch thing's switches as `place.json` sets them: each left out stays on. */
 type Switches = Readonly<Record<string, boolean>>;
@@ -26,13 +28,13 @@ export function instructionsItem(text: string, place: string): WantedItem | unde
  * An agent tools item `place.json` asks for, by its tools' namespace (`pi__tools__coding`): the switches off, sorted,
  * and `enabled` for the kinds with one on/off switch of their own (code mode, subagents).
  */
-export interface WantedTools {
+interface WantedTools {
 	readonly disabled: readonly string[];
 	readonly enabled?: boolean;
 }
 
 /** How hard a model thinks, as Roam's model choices take it. */
-export const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
 /** The model new sessions below the place start with: a model id, its thinking level, and optionally its provider's name. */
 export interface WantedModel {
@@ -42,31 +44,18 @@ export interface WantedModel {
 }
 
 /** A repo kept for reading, and why. */
-export interface WantedReference {
-	readonly repo: string;
-	readonly reason: string;
-}
+export type WantedReference = Static<typeof RepoReference>;
 
 /** A page to read, why, and the repo it is about, if only one. */
-export interface WantedLink {
-	readonly url: string;
-	readonly name: string;
-	readonly reason: string;
-	readonly repo?: string;
-}
+export type WantedLink = Static<typeof LinkReference>;
+
+/** How one repo relates to another: `from` `kind` `to`, with a note. */
+export type WantedConnection = Static<typeof RepoConnection>;
 
 /** Another workstream to read, by its `place.json` id, and why. */
 export interface WantedWorkstream {
 	readonly id: string;
 	readonly reason: string;
-}
-
-/** How one repo relates to another: `from` `kind` `to`, with a note. */
-export interface WantedConnection {
-	readonly from: string;
-	readonly to: string;
-	readonly kind: (typeof CONNECTION_KINDS)[number];
-	readonly note: string;
 }
 
 /** How one repo relates to another, read "from <kind> to" (pi-repos' connection kinds, and plain `related`). */
@@ -84,7 +73,7 @@ export const CONNECTION_KINDS = [
  * What `place.json` says about the place itself: its stable id, kind and name (for import), repos, references,
  * connections and model.
  */
-export interface PlaceMeta {
+interface PlaceMeta {
 	readonly id?: string;
 	readonly kind?: "profile" | "workstream";
 	readonly name?: string;
@@ -193,7 +182,7 @@ function metaOf(json: Record<string, unknown>, problems: string[]): PlaceMeta {
 		problems.push("place.json: name must be a text of 1 to 200 characters");
 	}
 
-	if (Array.isArray(repos) && repos.every((r): r is string => typeof r === "string" && IDENTITY.test(r))) {
+	if (Array.isArray(repos) && repos.every(isIdentity)) {
 		meta.repos = repos;
 	} else if (repos !== undefined) {
 		problems.push("place.json: repos must be a list of host/owner/repo");
@@ -216,15 +205,9 @@ function referencesOf(value: unknown, problems: string[]): Pick<PlaceMeta, "refe
 	const references: WantedReference[] = [];
 	const links: WantedLink[] = [];
 
-	if (value !== undefined && !Array.isArray(value)) {
-		problems.push("place.json: references must be a list");
-	}
-
-	for (const entry of Array.isArray(value) ? (value as unknown[]) : []) {
-		const { repo, url, name, reason } = isRecord(entry) ? entry : {};
-		const why = typeof reason === "string" ? reason.slice(0, 500) : "";
-
-		const known = typeof repo === "string" && IDENTITY.test(repo) ? { repo } : undefined;
+	for (const { repo, url, name, reason } of entriesOf("references", value, problems)) {
+		const why = noteOf(reason);
+		const known = isIdentity(repo) ? { repo } : undefined;
 
 		if (url === undefined && known !== undefined) {
 			references.push({ ...known, reason: why });
@@ -246,26 +229,31 @@ function referencesOf(value: unknown, problems: string[]): Pick<PlaceMeta, "refe
 	return { references, links };
 }
 
+/** The objects in the list `value`; another entry is an empty one, which says what it lacks. */
+function entriesOf(key: string, value: unknown, problems: string[]): readonly Record<string, unknown>[] {
+	if (value !== undefined && !Array.isArray(value)) {
+		problems.push(`place.json: ${key} must be a list`);
+	}
+
+	return Array.isArray(value) ? value.map((entry: unknown) => (isRecord(entry) ? entry : {})) : [];
+}
+
+function noteOf(value: unknown): string {
+	return typeof value === "string" ? value.slice(0, 500) : "";
+}
+
+function isIdentity(value: unknown): value is string {
+	return typeof value === "string" && IDENTITY.test(value);
+}
+
 function isAddress(value: unknown): value is string {
 	return typeof value === "string" && value.length <= 2000 && WEB_ADDRESS.test(value);
 }
 
 function workstreamsOf(value: unknown, problems: string[]): WantedWorkstream[] {
-	if (value === undefined) {
-		return [];
-	}
-
-	if (!Array.isArray(value)) {
-		problems.push("place.json: workstreams must be a list");
-
-		return [];
-	}
-
-	return (value as unknown[]).flatMap((entry): WantedWorkstream[] => {
-		if (isRecord(entry) && typeof entry["id"] === "string" && FILE_ID.test(entry["id"])) {
-			const reason = typeof entry["reason"] === "string" ? entry["reason"].slice(0, 500) : "";
-
-			return [{ id: entry["id"], reason }];
+	return entriesOf("workstreams", value, problems).flatMap(({ id, reason }): WantedWorkstream[] => {
+		if (typeof id === "string" && FILE_ID.test(id)) {
+			return [{ id, reason: noteOf(reason) }];
 		}
 
 		problems.push('place.json: each workstream needs an "id" (another place.json\'s id) and an optional "reason"');
@@ -275,30 +263,11 @@ function workstreamsOf(value: unknown, problems: string[]): WantedWorkstream[] {
 }
 
 function connectionsOf(value: unknown, problems: string[]): WantedConnection[] {
-	if (value === undefined) {
-		return [];
-	}
+	return entriesOf("connections", value, problems).flatMap(({ from, to, kind: given, note }): WantedConnection[] => {
+		const kind = CONNECTION_KINDS.find((each) => each === given);
 
-	if (!Array.isArray(value)) {
-		problems.push("place.json: connections must be a list");
-
-		return [];
-	}
-
-	return (value as unknown[]).flatMap((entry): WantedConnection[] => {
-		const kind = isRecord(entry) ? CONNECTION_KINDS.find((k) => k === entry["kind"]) : undefined;
-
-		if (
-			isRecord(entry) &&
-			kind !== undefined &&
-			typeof entry["from"] === "string" &&
-			IDENTITY.test(entry["from"]) &&
-			typeof entry["to"] === "string" &&
-			IDENTITY.test(entry["to"])
-		) {
-			const note = typeof entry["note"] === "string" ? entry["note"].slice(0, 500) : "";
-
-			return [{ from: entry["from"], to: entry["to"], kind, note }];
+		if (kind !== undefined && isIdentity(from) && isIdentity(to)) {
+			return [{ from, to, kind, note: noteOf(note) }];
 		}
 
 		problems.push(

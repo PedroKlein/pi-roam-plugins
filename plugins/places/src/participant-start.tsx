@@ -11,10 +11,10 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { StartComposer } from "@earendil-works/pi-roam/v1/web/coding";
 import { Composer, TranscriptColumn } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type JSX, useEffect, useMemo, useState } from "react";
+import { type JSX, useMemo } from "react";
 import type { StartRules as StartRulesSchema } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { useOverlap } from "./overlap.ts";
+import { useRead } from "./overlap.ts";
 import type { IndexHeld } from "./place-screen.tsx";
 import styles from "./places.module.css";
 import { reposNamed } from "./start-repo.ts";
@@ -22,33 +22,8 @@ import { reposNamed } from "./start-repo.ts";
 type StartRules = Static<typeof StartRulesSchema>;
 
 /** Who may start sessions in the place `index` is opened from, and what to show once that is changed. */
-function useStartRules(index: IndexHeld): {
-	readonly rules: StartRules | undefined;
-	readonly error: string | undefined;
-	readonly setRules: (rules: StartRules) => void;
-} {
-	const { overlap, error } = useOverlap(index);
-	const [rules, setRules] = useState<StartRules | undefined>(undefined);
-	const read = index.can.read;
-
-	useEffect(() => {
-		let live = true;
-
-		if (read !== undefined) {
-			void overlap(async (ctx) => read.startRules({}, ctx)).then((result) => {
-				if (live && result.kind === "done") {
-					setRules(result.value);
-				}
-			});
-		}
-
-		return () => {
-			live = false;
-		};
-	}, [read, overlap]);
-
-	return { rules, error, setRules };
-}
+const useStartRules = (index: IndexHeld) =>
+	useRead(index, index.can.read, async (read, ctx) => read.startRules({}, ctx));
 
 /** The message box of someone who may not make a session: Roam's own, unless an Admin lets Participants start here. */
 export function ParticipantStart({
@@ -65,7 +40,7 @@ export function ParticipantStart({
 }): JSX.Element {
 	const { t } = useMessages(messages);
 	const links = useLinks();
-	const { rules, error } = useStartRules(index);
+	const { value: rules, error } = useStartRules(index);
 	const start = index.can.start?.startSession;
 	const where = useMemo(() => ({ workspace }), [workspace]);
 
@@ -127,7 +102,7 @@ export function StartRulesSheet({
 }): JSX.Element {
 	const { t } = useMessages(messages);
 	const action = useAction(index);
-	const { rules, error, setRules } = useStartRules(index);
+	const { value: rules, error, setValue: setRules } = useStartRules(index);
 	const change = index.can.start?.letParticipants;
 
 	const turnTo = async (now: StartRules, participants: boolean): Promise<void> => {

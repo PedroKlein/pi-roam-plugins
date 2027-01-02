@@ -12,11 +12,11 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { firstOffered, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { useNearestDefaults } from "@earendil-works/pi-roam/v1/web/sessions";
-import { type JSX, type ReactNode, useEffect, useState } from "react";
+import type { JSX, ReactNode } from "react";
 import type { ConfigLayer } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { repoWords } from "./connections.ts";
-import { useOverlap } from "./overlap.ts";
+import { useRead } from "./overlap.ts";
 import type { ConfigHeld, IndexHeld } from "./place-screen.tsx";
 import styles from "./places.module.css";
 import { Section } from "./section.tsx";
@@ -37,7 +37,15 @@ export function SessionGets({
 }): JSX.Element {
 	const { t } = useMessages(messages);
 	const sheet = useSheet();
-	const { layers, error } = useLayers(workspace, index, config);
+
+	// Read again when the config folder changes or is applied.
+	const { value: layers, error } = useRead(
+		index,
+		index.can.read,
+		async (read, ctx) => read.layers({ workspace }, ctx),
+		config === undefined ? "" : `${config.data.folder}|${String(config.data.report.at)}`,
+	);
+
 	const folder = config?.data.folder;
 
 	const skills = layers?.flatMap((layer) => layer.skills).length ?? 0;
@@ -165,40 +173,6 @@ export function SessionGets({
 			)}
 		</Section>
 	);
-}
-
-/** The layers, read again when the config folder changes or is applied. */
-function useLayers(
-	workspace: WorkspaceId,
-	index: IndexHeld,
-	config: ConfigHeld | undefined,
-): { readonly layers: readonly Layer[] | undefined; readonly error: string | undefined } {
-	const { overlap, error } = useOverlap(index);
-
-	const [loaded, setLoaded] = useState<{ readonly key: string; readonly layers: readonly Layer[] } | undefined>(
-		undefined,
-	);
-
-	const read = index.can.read;
-	const key = config === undefined ? "" : `${config.data.folder}|${String(config.data.report.at)}`;
-
-	useEffect(() => {
-		let live = true;
-
-		if (read !== undefined) {
-			void overlap(async (ctx) => read.layers({ workspace }, ctx)).then((result) => {
-				if (live && result.kind === "done") {
-					setLoaded({ key, layers: result.value });
-				}
-			});
-		}
-
-		return () => {
-			live = false;
-		};
-	}, [workspace, read, overlap, key]);
-
-	return { layers: loaded?.layers, error };
 }
 
 function ModelRow({

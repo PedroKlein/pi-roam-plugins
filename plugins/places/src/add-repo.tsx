@@ -4,7 +4,7 @@ import { type JSX, useEffect, useState } from "react";
 import { messages } from "../messages.ts";
 import { repoWords } from "./connections.ts";
 import { identityOf } from "./identity.ts";
-import { useOverlap } from "./overlap.ts";
+import { useOverlap, useRead } from "./overlap.ts";
 import styles from "./places.module.css";
 import type { ReposHeld } from "./repos-section.tsx";
 
@@ -39,28 +39,14 @@ export function AddRepoSheet({
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const [query, setQuery] = useState("");
-	const [local, setLocal] = useState<readonly Hit[] | undefined>(undefined);
 	const [remote, setRemote] = useState<readonly Hit[] | undefined>(undefined);
 	const [offered, setOffered] = useState<Offered | undefined>(undefined);
 	const [cloning, setCloning] = useState<string | undefined>(undefined);
 	const typed = query.trim();
 	const pasted = URL_START.test(typed);
 	const { overlap, error } = useOverlap(held);
-
 	// All of them once: the server asks a login shell for the list each time.
-	useEffect(() => {
-		let live = true;
-
-		void overlap(async (ctx) => find.local({ query: "" }, ctx)).then((result) => {
-			if (live && result.kind === "done") {
-				setLocal(result.value.map((r) => ({ identity: r.identity, detail: r.path })));
-			}
-		});
-
-		return () => {
-			live = false;
-		};
-	}, [overlap, find]);
+	const { value: local, error: localError } = useRead(held, find, async (can, ctx) => can.local({ query: "" }, ctx));
 
 	useEffect(() => {
 		let live = true;
@@ -144,9 +130,13 @@ export function AddRepoSheet({
 
 	const isNew = (hit: Hit): boolean => !held.data.repos.includes(hit.identity);
 	const isLocal = (hit: Hit): boolean => local?.some(({ identity }) => identity === hit.identity) === true;
-	const onMachine =
-		local?.filter((hit) => isNew(hit) && hit.identity.toLowerCase().includes(typed.toLowerCase())) ?? [];
+
+	const onMachine = (local ?? [])
+		.map(({ identity, path }) => ({ identity, detail: path }))
+		.filter((hit) => isNew(hit) && hit.identity.toLowerCase().includes(typed.toLowerCase()));
+
 	const device = offered?.device === true;
+	const failed = action.error ?? error ?? localError;
 
 	const sources = (offered?.sources ?? []).map(({ source, repos, problem }) => ({
 		source,
@@ -218,7 +208,7 @@ export function AddRepoSheet({
 						{device && gitHub}
 					</>
 				)}
-				{(action.error ?? error) !== undefined && <ErrorLine text={action.error ?? error} />}
+				{failed !== undefined && <ErrorLine text={failed} />}
 			</Stack>
 		</SheetFrame>
 	);

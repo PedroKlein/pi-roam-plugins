@@ -13,13 +13,7 @@ export const MemoryTexts = placesPlugin.textServer(MemoryKind, MemoryText, {
 		const source = documentSource(store, { seed: async (ctx) => rowOf(thing, ctx) });
 
 		return copied(source, async (text, ctx) => {
-			const rows = await ctx.get(PlacesStore, {});
-
-			try {
-				await rows.setMemory({ thing, text }, ctx);
-			} finally {
-				rows.release();
-			}
+			await (await ctx.get(PlacesStore, {})).setMemory({ thing, text }, ctx);
 		});
 	},
 });
@@ -52,11 +46,5 @@ function copied(source: TextSource, write: (text: string, ctx: Ctx<PiRoamPrincip
 }
 
 async function rowOf(thing: ThingId, ctx: Ctx<PiRoamPrincipal>): Promise<string> {
-	const store = await ctx.get(PlacesStore, {});
-
-	try {
-		return await store.memoryOf({ thing }, ctx);
-	} finally {
-		store.release();
-	}
+	return (await ctx.get(PlacesStore, {})).memoryOf({ thing }, ctx);
 }

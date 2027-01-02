@@ -1,48 +1,32 @@
-// The index's answers: each workstream with its path from Global, from the store's rows. Pure.
+// What the index answers from the store's rows: each place's path from Global, and each workstream. Pure.
+import type { Static } from "@earendil-works/pi-roam/v1";
+import type { WorkstreamSummary } from "../contract.ts";
+import type { PlaceRow } from "./store.ts";
 
-/** A place as the store keeps it. */
-interface Row {
-	readonly workspace: string;
-	readonly kind: string;
-	readonly parent: string;
-	readonly name: string;
-	readonly configFolder: string;
-	readonly memory: string;
-	readonly repos: readonly string[];
+type Row = Static<typeof PlaceRow>;
+
+/** `workspace` and the places it sits in, outermost first; none when it isn't among `rows`. */
+export function chainOf(rows: readonly Row[], workspace: string): Row[] {
+	const row = rows.find((each) => each.workspace === workspace);
+
+	return row === undefined ? [] : [...chainOf(rows, row.parent), row];
 }
 
-/** A workstream as the index answers it. */
-export interface Summary {
-	readonly workstream: string;
-	readonly name: string;
-	readonly path: string;
-	readonly repos: string[];
-	readonly memory: string;
-	readonly configFolder: string;
+/** "Global → Work → kms" for `workspace`. */
+export function pathOf(rows: readonly Row[], workspace: string): string {
+	return ["Global", ...chainOf(rows, workspace).map(({ name }) => name)].join(" → ");
 }
 
-/** Every workstream among `rows`, each with its path ("Global → Work → kms"). */
-export function summaries(rows: readonly Row[]): Summary[] {
-	const byId = new Map(rows.map((row) => [row.workspace, row]));
-
-	const pathOf = (workspace: string, seen: ReadonlySet<string>): string => {
-		const row = byId.get(workspace);
-
-		if (row === undefined || seen.has(workspace)) {
-			return "Global";
-		}
-
-		return `${pathOf(row.parent, new Set([...seen, workspace]))} → ${row.name}`;
-	};
-
+/** Every workstream among `rows`. */
+export function summaries(rows: readonly Row[]): Static<typeof WorkstreamSummary>[] {
 	return rows
 		.filter((row) => row.kind === "workstream")
-		.map((row) => ({
-			workstream: row.workspace,
-			name: row.name,
-			path: pathOf(row.workspace, new Set()),
-			repos: [...row.repos],
-			memory: row.memory,
-			configFolder: row.configFolder,
+		.map(({ workspace, name, repos, memory, configFolder }) => ({
+			workstream: workspace,
+			name,
+			path: pathOf(rows, workspace),
+			repos: [...repos],
+			memory,
+			configFolder,
 		}));
 }

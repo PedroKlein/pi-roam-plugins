@@ -2,10 +2,10 @@
 // same id before), and a place with the places in it becomes such a folder. Server code only.
 import { basename } from "node:path";
 import type { Ctx, PiRoamPrincipal, Reference, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { makeThing, makeWorkspace, type Things } from "@earendil-works/pi-roam/v1/server";
+import { makeThing, makeWorkspace } from "@earendil-works/pi-roam/v1/server";
 import { ConfigKind, type MemoryId, Profile, Workstream } from "../contract.ts";
-import { applyPlaceFile } from "./apply.ts";
-import { type PlaceExport, type PlaceTree, readInstructions, readPlaceJson, readTree, writeExport } from "./machine.ts";
+import { applyConfig, type Deps } from "./apply.ts";
+import { type PlaceExport, type PlaceTree, readPlaceJson, readTree, writeExport } from "./machine.ts";
 import { MemoryTexts } from "./memory-text.ts";
 import type { WantedWorkstream } from "./place-file.ts";
 import { instructionsAt, makerOf } from "./roam.ts";
@@ -13,11 +13,6 @@ import type { PlacesStore } from "./store.ts";
 import { visibleRows } from "./visible.ts";
 
 type Store = Reference<typeof PlacesStore>;
-
-interface Deps {
-	readonly things: Reference<typeof Things>;
-	readonly store: Store;
-}
 
 /** What an import did (see `ImportReport`). */
 export interface Imported {
@@ -80,7 +75,7 @@ async function linkWorkstreams(
 		}
 	}
 
-	await store.setWorkstreamLinks({ thing: at.repos, workspace, workstreams }, ctx);
+	await store.setWorkstreamLinks({ thing: at.repos, workstreams }, ctx);
 }
 
 async function importPlace(
@@ -180,32 +175,22 @@ async function updatePlace(workspace: WorkspaceId, tree: PlaceTree, deps: Deps, 
 		await deps.store.setFolder({ thing: at.config, folder: tree.folder }, ctx);
 	}
 
-	const report = await applyPlaceFile({ workspace, folder: tree.folder }, deps, ctx);
-	const [config] = await deps.store.configAt({ workspace }, ctx);
-
-	if (config !== undefined) {
-		await deps.store.setReport({ thing: config.thing, report }, ctx);
-	}
+	await applyConfig(workspace, deps, ctx);
 
 	if (at.repos !== "") {
 		const { repos, references, links, connections } = tree.file.meta;
 		await deps.store.setRepos({ thing: at.repos, repos: [...repos] }, ctx);
-
-		await deps.store.setLinks(
-			{ thing: at.repos, workspace, references: [...references], connections: [...connections] },
-			ctx,
-		);
-
-		await deps.store.setPageLinks({ thing: at.repos, workspace, links: [...links] }, ctx);
+		const own = { references: [...references], connections: [...connections] };
+		await deps.store.setLinks({ thing: at.repos, ...own }, ctx);
+		await deps.store.setPageLinks({ thing: at.repos, links: [...links] }, ctx);
 	}
 }
 
 /** Takes the file's memory where the workstream has none yet: Pi's memory is newer once agents keep it. */
 async function adoptMemory(workspace: WorkspaceId, text: string, store: Store, ctx: Ctx<PiRoamPrincipal>) {
 	const at = await store.thingsAt({ workspace }, ctx);
-	const now = (await store.all({}, ctx)).find((row) => row.workspace === workspace)?.memory ?? "";
 
-	if (at.memory !== "" && now.trim() === "") {
+	if (at.memory !== "" && (await store.memoryOf({ thing: at.memory }, ctx)).trim() === "") {
 		await MemoryTexts.writing(at.memory as MemoryId, "", { kind: "server" }, ctx, async (memory) =>
 			memory.setText(text.trim(), ctx),
 		);
@@ -251,7 +236,7 @@ export async function exportPlace(
 			delete placeJson["references"];
 			delete placeJson["connections"];
 
-			const references = [...links.references, ...(await store.pageLinksAt({ workspace: row.workspace }, ctx))];
+			const references = [...links.references, ...links.links];
 
 			if (references.length > 0) {
 				placeJson["references"] = references;
@@ -270,10 +255,7 @@ export async function exportPlace(
 		return {
 			dir,
 			placeJson,
-			instructions:
-				row.configFolder === ""
-					? await instructionsAt(row.workspace as WorkspaceId, ctx)
-					: await readInstructions(row.configFolder).catch(() => ""),
+			instructions: await instructionsAt(row, ctx),
 			skillsFrom: row.configFolder === "" ? undefined : row.configFolder,
 			memory: memory && row.kind === "workstream" ? row.memory : undefined,
 			children: await Promise.all(children.map(async (child) => build(child, fileId))),
@@ -322,7 +304,7 @@ async function placeJsonOf(folder: string): Promise<Record<string, unknown>> {
 }
 
 /** A folder name for a place's name: lowercase words joined by `-`. */
-export function slugOf(name: string): string {
+function slugOf(name: string): string {
 	const slug = name
 		.normalize("NFKD")
 		.replace(/[\u0300-\u036f]/g, "")

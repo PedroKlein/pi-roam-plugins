@@ -35,8 +35,6 @@ import {
 	IndexKind,
 	MemoryKind,
 	Profile,
-	type RepoConnection as RepoConnectionSchema,
-	type RepoReference as RepoReferenceSchema,
 	ReposKind,
 	TOOL_SWITCHES,
 	ToolsKind,
@@ -44,7 +42,7 @@ import {
 	type WorkstreamLink as WorkstreamLinkSchema,
 } from "./contract.ts";
 import { placesPlugin } from "./plugin.ts";
-import { applyPlaceFile, keepInstructions } from "./src/apply.ts";
+import { applyConfig, depsOf, keepInstructions } from "./src/apply.ts";
 import { exportPlace, importFolder } from "./src/files.ts";
 import { identityOf } from "./src/identity.ts";
 import { joinsAt, joinsOf, type PlaceNode } from "./src/joins.ts";
@@ -60,12 +58,12 @@ import {
 import { MemoryTexts } from "./src/memory-text.ts";
 import { offeredRepos, serveOffered } from "./src/offered.ts";
 import { startFor, startRules } from "./src/participants.ts";
-import { parsePlaceFile, type WantedLink } from "./src/place-file.ts";
+import { parsePlaceFile, type WantedConnection, type WantedReference } from "./src/place-file.ts";
 import { servePlaceNotes } from "./src/place-notes.ts";
 import { instructionsAt, livePlace, server } from "./src/roam.ts";
 import { isSandbox, reposInSandboxes } from "./src/sandbox.ts";
 import { PlacesStore, serveStore } from "./src/store.ts";
-import { summaries } from "./src/summaries.ts";
+import { chainOf, pathOf, summaries } from "./src/summaries.ts";
 import { checkThisDevice, mayUseThisDevice } from "./src/this-device.ts";
 import { visibleRows } from "./src/visible.ts";
 
@@ -89,47 +87,37 @@ export default defineFacet((host) => {
 	servePlaceNotes(host);
 	serveToolSwitches(host, ToolsKind, TOOL_SWITCHES, ToolSwitches);
 
+	const kept = {
+		made: async ({ workspace }: { readonly workspace: WorkspaceId }, ctx: Ctx<PiRoamPrincipal>) => {
+			await applyConfig(workspace, await depsOf(ctx), ctx);
+		},
+		workspaceGone: async (workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>) => {
+			await (await ctx.get(PlacesStore, {})).forget({ workspace }, ctx);
+		},
+	};
+
 	workspaceServer(host, Profile, {
-		making: async ({ workspace, parent, name, input, by }, ctx) => {
-			await checkConfigFolder(parent, input.configFolder, by, ctx);
+		making: async (place, ctx) => {
+			const store = await ctx.get(PlacesStore, {});
 
-			await withStore(ctx, async (store) => {
-				if ((await store.kindOf({ workspace: parent }, ctx)) === "workstream") {
-					throw invalid("args", "A profile can't live inside a workstream.");
-				}
+			if ((await store.kindOf({ workspace: place.parent }, ctx)) === "workstream") {
+				throw invalid("args", "A profile can't live inside a workstream.");
+			}
 
-				await store.putPlace({ workspace, kind: "profile", parent, name }, ctx);
-
-				if (input.fileId !== undefined) {
-					await store.setFileId({ workspace, fileId: input.fileId }, ctx);
-				}
-			});
-
-			return { things: startThings(input) };
+			return { things: await startPlace("profile", place, ctx) };
 		},
-		made: async ({ workspace }, ctx) => applyAt(workspace, ctx),
-		workspaceGone: async (workspace, ctx) => {
-			await withStore(ctx, async (store) => store.forget({ workspace }, ctx));
-		},
+		...kept,
 	});
 
 	workspaceServer(host, Workstream, {
-		making: async ({ workspace, parent, name, input, by }, ctx) => {
-			await checkConfigFolder(parent, input.configFolder, by, ctx);
-
-			await withStore(ctx, async (store) => {
-				await store.putPlace({ workspace, kind: "workstream", parent, name }, ctx);
-
-				if (input.fileId !== undefined) {
-					await store.setFileId({ workspace, fileId: input.fileId }, ctx);
-				}
-			});
-
+		making: async (place, ctx) => {
+			const { parent, input, by } = place;
+			const own = await startPlace("workstream", place, ctx);
 			const repos = input.repos ?? [];
 			const defaults = await startDefaults(parent, repos, by, ctx);
 
 			const things: WorkspaceThing[] = [
-				...startThings(input),
+				...own,
 				{ kind: MemoryKind, name: "Memory", input: {}, fixed: true },
 				{
 					kind: ReposKind,
@@ -150,10 +138,7 @@ export default defineFacet((host) => {
 
 			return { things };
 		},
-		made: async ({ workspace }, ctx) => applyAt(workspace, ctx),
-		workspaceGone: async (workspace, ctx) => {
-			await withStore(ctx, async (store) => store.forget({ workspace }, ctx));
-		},
+		...kept,
 	});
 
 	thingServer(host, ConfigKind, {
@@ -163,7 +148,7 @@ export default defineFacet((host) => {
 				await checkConfigFolder(workspace, input.folder, by, ctx);
 			}
 
-			await withStore(ctx, async (store) => store.startConfig({ thing, workspace, folder: input.folder }, ctx));
+			await (await ctx.get(PlacesStore, {})).startConfig({ thing, workspace, folder: input.folder }, ctx);
 		},
 		implement: ({ thing, workspace, caller, self }) => {
 			const runtime = self.registry(ServerRuntime);
@@ -181,27 +166,14 @@ export default defineFacet((host) => {
 					return store.setFolder({ thing, folder }, ctx);
 				},
 				apply: async (ctx) => {
-					const r = current.value;
+					const at = (current.value?.workspace ?? "") as WorkspaceId;
+					const report = await applyConfig(at, await depsOf(ctx), ctx);
 
-					if (r === null) {
+					if (report === undefined) {
 						throw invalid("args", "This config folder isn't set up yet.");
 					}
 
-					const things = await ctx.get(Things, {});
-
-					try {
-						const report = await applyPlaceFile(
-							{ workspace: r.workspace as WorkspaceId, folder: r.folder },
-							{ things, store },
-							ctx,
-						);
-
-						await store.setReport({ thing, report }, ctx);
-
-						return report;
-					} finally {
-						things.release();
-					}
+					return report;
 				},
 				prompt: async (ctx) => {
 					const folder = current.value?.folder ?? "";
@@ -217,11 +189,7 @@ export default defineFacet((host) => {
 
 						// As the server, as the item is the plugin's. It fails when another session's prompt does the same now.
 						await runtime.value.host
-							.root(async (root) => {
-								const deps = { things: await root.get(Things, {}), store: await root.get(PlacesStore, {}) };
-
-								return keepInstructions(wanted, deps, root);
-							}, ctx)
+							.root(async (root) => keepInstructions(wanted, await depsOf(root), root), ctx)
 							.catch(() => undefined);
 
 						// A workstream's references and connections are its Repos thing's (set from the file at import).
@@ -242,7 +210,7 @@ export default defineFacet((host) => {
 
 	thingServer(host, MemoryKind, {
 		making: async ({ thing, workspace }, ctx) => {
-			await withStore(ctx, async (store) => store.startMemory({ thing, workspace }, ctx));
+			await (await ctx.get(PlacesStore, {})).startMemory({ thing, workspace }, ctx);
 		},
 		texts: [MemoryTexts],
 		implement: ({ thing, caller, self }) => {
@@ -264,16 +232,9 @@ export default defineFacet((host) => {
 
 	thingServer(host, ReposKind, {
 		making: async ({ thing, workspace, input }, ctx) => {
-			await withStore(ctx, async (store) => {
-				await store.startRepos({ thing, workspace, repos: input.repos }, ctx);
-
-				await store.setLinks(
-					{ thing, workspace, references: input.references ?? [], connections: input.connections ?? [] },
-					ctx,
-				);
-
-				await store.setPageLinks({ thing, workspace, links: input.links ?? [] }, ctx);
-			});
+			const { repos, references = [], links = [], connections = [] } = input;
+			const store = await ctx.get(PlacesStore, {});
+			await store.startRepos({ thing, workspace, repos, references, links, connections }, ctx);
 		},
 		implement: ({ thing, workspace, caller, self }) => {
 			const sources = self.registry(RepoSources);
@@ -291,23 +252,22 @@ export default defineFacet((host) => {
 			const linksBut = (url: string) => links.value.filter((l) => l.url !== url);
 
 			const setWorkstreams = async (all: WorkstreamLink[], ctx: Ctx<PiRoamPrincipal>): Promise<null> =>
-				store.setWorkstreamLinks({ thing, workspace, workstreams: all }, ctx);
+				store.setWorkstreamLinks({ thing, workstreams: all }, ctx);
 
 			const setLinks = async (
-				change: { references?: RepoReference[]; connections?: RepoConnection[] },
+				change: { references?: WantedReference[]; connections?: WantedConnection[] },
 				ctx: Ctx<PiRoamPrincipal>,
 			): Promise<null> =>
 				store.setLinks(
 					{
 						thing,
-						workspace,
 						references: change.references ?? [...references.value],
 						connections: change.connections ?? [...connections.value],
 					},
 					ctx,
 				);
 
-			const sameLink = (a: RepoConnection, b: Omit<RepoConnection, "note">) =>
+			const sameLink = (a: WantedConnection, b: Omit<WantedConnection, "note">) =>
 				a.from === b.from && a.to === b.to && a.kind === b.kind;
 
 			const change = async (fn: (all: readonly string[]) => string[], ctx: Ctx<PiRoamPrincipal>): Promise<null> =>
@@ -333,9 +293,8 @@ export default defineFacet((host) => {
 				connections: () => connections,
 				workstreams: () => workstreams,
 				links: () => links,
-				referLink: async (link, ctx) =>
-					store.setPageLinks({ thing, workspace, links: [...linksBut(link.url), link] }, ctx),
-				unreferLink: async ({ url }, ctx) => store.setPageLinks({ thing, workspace, links: linksBut(url) }, ctx),
+				referLink: async (link, ctx) => store.setPageLinks({ thing, links: [...linksBut(link.url), link] }, ctx),
+				unreferLink: async ({ url }, ctx) => store.setPageLinks({ thing, links: linksBut(url) }, ctx),
 				referWorkstream: async (link, ctx) => {
 					if (
 						link.workstream === workspace ||
@@ -354,12 +313,7 @@ export default defineFacet((host) => {
 						ctx,
 					),
 				refer: async ({ repo: given, reason }, ctx) => {
-					const repo = identityOf(given);
-
-					if (repo === undefined) {
-						throw invalid("args", `Not a repo URL or host/owner/repo: ${given}`);
-					}
-
+					const repo = identified(given);
 					const path = await cloned(repo, ctx);
 					const rest = references.value.filter((r) => r.repo !== repo);
 					await setLinks({ references: [...rest, { repo, reason }] }, ctx);
@@ -406,12 +360,7 @@ export default defineFacet((host) => {
 				}),
 				clone: async ({ repo: given }, ctx) => {
 					await checkMayChange(ctx);
-					const repo = identityOf(given);
-
-					if (repo === undefined) {
-						throw invalid("args", `Not a repo URL or host/owner/repo: ${given}`);
-					}
-
+					const repo = identified(given);
 					const path = await cloned(repo, ctx);
 					await change(withRepo(repo), ctx);
 
@@ -490,7 +439,7 @@ export default defineFacet((host) => {
 
 					return {
 						kind: row.kind,
-						path: pathIn(rows, workspace),
+						path: pathOf(rows, workspace),
 						fileId: at.fileId,
 						configFolder: row.configFolder,
 						config: at.config,
@@ -501,14 +450,11 @@ export default defineFacet((host) => {
 				layers: async ({ workspace }, ctx) => configLayers(store, workspace, ctx),
 				importFolder: async ({ folder, parent }, ctx) => {
 					await checkThisDevice(here, caller, ctx);
-					const things = await ctx.get(Things, {});
 
 					try {
-						return await importFolder({ folder, parent: parent as WorkspaceId }, { things, store }, ctx);
+						return await importFolder({ folder, parent: parent as WorkspaceId }, await depsOf(ctx), ctx);
 					} catch (error) {
 						throw invalid("args", error instanceof Error ? error.message : String(error));
-					} finally {
-						things.release();
 					}
 				},
 				exportPlace: async ({ workspace, folder, memory }, ctx) => {
@@ -527,14 +473,20 @@ export default defineFacet((host) => {
 
 type StoreRef = Reference<typeof PlacesStore>;
 
+function identified(repo: string): string {
+	const identity = identityOf(repo);
+
+	if (identity === undefined) {
+		throw invalid("args", `Not a repo URL or host/owner/repo: ${repo}`);
+	}
+
+	return identity;
+}
+
 /** Keeps the server's root (read at the call), for what only the server may read (`modelChoice`). */
 function keepRoot(runtime: { readonly value: { readonly host: Pick<Host<PiRoamPrincipal>, "root"> } }): void {
 	server.host = { root: async (fn, ctx) => runtime.value.host.root(fn, ctx) };
 }
-
-type RepoReference = Static<typeof RepoReferenceSchema>;
-
-type RepoConnection = Static<typeof RepoConnectionSchema>;
 
 type WorkstreamLink = Static<typeof WorkstreamLinkSchema>;
 
@@ -562,43 +514,32 @@ async function around(store: StoreRef, workstream: string, ctx: Ctx<PiRoamPrinci
 			return [];
 		}
 
-		const links = await store.linksAt({ workspace }, ctx);
+		const { references: read, connections, links } = await store.linksAt({ workspace }, ctx);
 
 		return [
 			{
 				workstream: workspace,
 				name: row.name,
-				path: pathIn(rows, workspace),
+				path: pathOf(rows, workspace),
 				repos: [...row.repos],
-				references: [...links.references],
-				connections: [...links.connections],
-				links: [...(await store.pageLinksAt({ workspace }, ctx))],
+				references: [...read],
+				connections: [...connections],
+				links: [...links],
 				reason,
 			},
 		];
 	};
 
-	const outerIds: string[] = [];
+	const inside = (parent: string): string[] =>
+		rows
+			.filter((row) => row.parent === parent && row.kind === "workstream")
+			.flatMap((row) => [row.workspace, ...inside(row.workspace)]);
 
-	for (let at = byId.get(byId.get(workstream)?.parent ?? ""); at !== undefined && outerIds.length < 50; ) {
-		outerIds.unshift(at.workspace);
-		at = byId.get(at.parent);
-	}
+	const outerIds = chainOf(rows, workstream)
+		.slice(0, -1)
+		.map((row) => row.workspace);
 
-	const innerIds: string[] = [];
-
-	const visit = (parent: string): void => {
-		for (const row of rows.filter((r) => r.parent === parent && r.kind === "workstream")) {
-			if (!innerIds.includes(row.workspace) && innerIds.length < 200) {
-				innerIds.push(row.workspace);
-				visit(row.workspace);
-			}
-		}
-	};
-
-	if (byId.has(workstream)) {
-		visit(workstream);
-	}
+	const innerIds = byId.has(workstream) ? inside(workstream) : [];
 
 	const all = async (list: readonly { id: string; reason: string }[]) =>
 		(await Promise.all(list.map(async ({ id, reason }) => neighbour(id, reason)))).flat();
@@ -628,7 +569,7 @@ async function graphOf(
 	store: StoreRef,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<PlaceNode[]> {
-	const links = new Map((await store.allLinks({}, ctx)).map((l) => [l.workspace, l.connections]));
+	const links = new Map((await store.allConnections({}, ctx)).map((l) => [l.workspace, l.connections]));
 	const referenced = new Map((await store.allWorkstreamLinks({}, ctx)).map((l) => [l.workspace, l.workstreams]));
 
 	return rows.map(({ workspace, kind, parent, name, repos }) => ({
@@ -642,89 +583,23 @@ async function graphOf(
 	}));
 }
 
-/** "Global → Work → kms" for `workspace` among `rows`. */
-function pathIn(rows: readonly { workspace: string; parent: string; name: string }[], workspace: string): string {
-	const byId = new Map(rows.map((r) => [r.workspace, r]));
-	const names: string[] = [];
-
-	for (let at = byId.get(workspace); at !== undefined && names.length < 50; at = byId.get(at.parent)) {
-		names.unshift(at.name);
-	}
-
-	return ["Global", ...names].join(" → ");
-}
-
-/** Runs `fn` with the store, released after. */
-async function withStore<T>(
-	ctx: Ctx<PiRoamPrincipal>,
-	fn: (store: Awaited<ReturnType<typeof getStore>>) => Promise<T>,
-): Promise<T> {
-	const store = await getStore(ctx);
-
-	try {
-		return await fn(store);
-	} finally {
-		store.release();
-	}
-}
-
-async function getStore(ctx: Ctx<PiRoamPrincipal>) {
-	return ctx.get(PlacesStore, {});
-}
-
-/** Applies the place's `place.json`, if it has a config folder; its report kept on the config. */
-async function applyAt(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
-	await withStore(ctx, async (store) => {
-		const [config] = await store.configAt({ workspace }, ctx);
-
-		if (config === undefined) {
-			return;
-		}
-
-		const things = await ctx.get(Things, {});
-
-		try {
-			const report = await applyPlaceFile({ workspace, folder: config.folder }, { things, store }, ctx);
-			await store.setReport({ thing: config.thing, report }, ctx);
-		} finally {
-			things.release();
-		}
-	});
-}
-
 /** Every place from the top down to `workspace`, each with what it gives a session. */
 async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamPrincipal>) {
-	const rows = await visibleRows(store, ctx);
-	const chain: (typeof rows)[number][] = [];
-
-	for (let at = rows.find((r) => r.workspace === workspace); at !== undefined && chain.length < 50; ) {
-		chain.unshift(at);
-		const parent = at.parent;
-		at = rows.find((r) => r.workspace === parent);
-	}
-
 	return Promise.all(
-		chain.map(async ({ workspace: at, name, kind, configFolder: folder }) => {
+		chainOf(await visibleRows(store, ctx), workspace).map(async (row) => {
+			const { workspace: at, name, kind, configFolder: folder } = row;
 			const isFile = kind === "profile" && folder !== "";
 			const placeJson = isFile ? await readPlaceJson(folder).catch(() => undefined) : undefined;
 
 			const given =
-				kind === "profile"
-					? parsePlaceFile(placeJson ?? "{}").meta
-					: {
-							...(await store.linksAt({ workspace: at }, ctx)),
-							links: await store.pageLinksAt({ workspace: at }, ctx),
-						};
+				kind === "profile" ? parsePlaceFile(placeJson ?? "{}").meta : await store.linksAt({ workspace: at }, ctx);
 
 			return {
 				workspace: at,
 				name,
 				kind,
 				here: at === workspace,
-				instructions:
-					folder === ""
-						? await instructionsAt(at as WorkspaceId, ctx)
-						: await readInstructions(folder).catch(() => ""),
+				instructions: await instructionsAt(row, ctx),
 				skills: folder === "" ? [] : await readSkills(folder).catch(() => []),
 				references: [...given.references],
 				links: [...given.links],
@@ -735,15 +610,8 @@ async function configLayers(store: StoreRef, workspace: string, ctx: Ctx<PiRoamP
 }
 
 /** A profile's `place.json` references, each repo with its local folder (`""`: not here), and connections. */
-async function profileLinks(folder: string): Promise<{
-	references: { repo: string; reason: string; path: string }[];
-	links: WantedLink[];
-	connections: RepoConnection[];
-}> {
-	const text = await readPlaceJson(folder);
-
-	const { references, links, connections } = parsePlaceFile(text ?? "{}").meta;
-
+async function profileLinks(folder: string) {
+	const { references, links, connections } = parsePlaceFile((await readPlaceJson(folder)) ?? "{}").meta;
 	const local = references.length === 0 ? [] : await cachedLocalRepos().catch(() => []);
 
 	return {
@@ -756,18 +624,37 @@ async function profileLinks(folder: string): Promise<{
 /** Refuses a config folder from someone who may not read This device's files themselves. */
 async function checkConfigFolder(
 	workspace: WorkspaceId,
-	folder: string | undefined,
+	folder: string,
 	who: Parameters<typeof checkThisDevice>[1],
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<void> {
-	if (folder !== undefined && folder !== "") {
+	if (folder !== "") {
 		await checkThisDevice(workspace, who, ctx);
 	}
 }
 
-/** A place's own config: its config folder (the one source of its instructions), else an Instructions item. */
-function startThings(input: { readonly configFolder?: string; readonly instructions?: string }): WorkspaceThing[] {
+interface NewPlace {
+	readonly workspace: WorkspaceId;
+	readonly parent: WorkspaceId;
+	readonly name: string;
+	readonly input: { readonly configFolder?: string; readonly instructions?: string; readonly fileId?: string };
+	readonly by: Source;
+}
+
+/** Keeps a new place, and answers what its instructions come from: its config folder, else an Instructions item. */
+async function startPlace(
+	kind: "profile" | "workstream",
+	{ workspace, parent, name, input, by }: NewPlace,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<WorkspaceThing[]> {
 	const folder = input.configFolder ?? "";
+	await checkConfigFolder(parent, folder, by, ctx);
+	const store = await ctx.get(PlacesStore, {});
+	await store.putPlace({ workspace, kind, parent, name }, ctx);
+
+	if (input.fileId !== undefined) {
+		await store.setFileId({ workspace, fileId: input.fileId }, ctx);
+	}
 
 	return folder === ""
 		? [{ kind: InstructionsKind, name: "Instructions", input: { text: input.instructions ?? "" }, fixed: false }]

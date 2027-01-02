@@ -5,7 +5,6 @@ import {
 	bool,
 	eq,
 	type FacetHost,
-	type JsonValue,
 	method,
 	nul,
 	obj,
@@ -32,10 +31,10 @@ export const PlaceRow = obj({
 });
 
 /** The things a place was made with (`""`: none), and its kind and `place.json` id. */
-export const PlaceThings = obj({ kind: str(), fileId: str(), config: str(), memory: str(), repos: str() });
+const PlaceThings = obj({ kind: str(), fileId: str(), config: str(), memory: str(), repos: str() });
 
 /** A workstream's model: its own, or following the one above (the last one given, as JSON). */
-export const Follow = obj({ own: bool(), last: str() });
+const Follow = obj({ own: bool(), last: str() });
 
 /** An item `place.json` made: its key (place, kind, name), its thing and the fingerprint of what made it. */
 export const ManagedRow = obj({ key: str(), workspace: str(), thing: str(), fingerprint: str() });
@@ -55,44 +54,41 @@ export const PlacesStore = placesPlugin.local("store", {
 		links: queries(obj({ references: arr(RepoReference), connections: arr(RepoConnection) }), {
 			one: obj({ thing: str() }),
 		}),
-		/** A workstream's references and connections (none: empty). */
+		/** The repos and pages a workstream references, and its connections (none: empty). */
 		linksAt: method(
 			obj({ workspace: str() }),
-			obj({ references: arr(RepoReference), connections: arr(RepoConnection) }),
+			obj({ references: arr(RepoReference), links: arr(LinkReference), connections: arr(RepoConnection) }),
 		),
-		/** Every workstream's references and connections, by workspace. */
-		allLinks: method(
-			obj({}),
-			arr(obj({ workspace: str(), references: arr(RepoReference), connections: arr(RepoConnection) })),
-		),
+		/** Every workstream's connections, by workspace. */
+		allConnections: method(obj({}), arr(obj({ workspace: str(), connections: arr(RepoConnection) }))),
 		/** Replaces a repos thing's references and connections. */
-		setLinks: method(
-			obj({
-				thing: str(),
-				workspace: str(),
-				references: arr(RepoReference),
-				connections: arr(RepoConnection),
-			}),
-			nul(),
-		),
+		setLinks: method(obj({ thing: str(), references: arr(RepoReference), connections: arr(RepoConnection) }), nul()),
 		workstreamLinks: queries(obj({ workstreams: arr(WorkstreamLink) }), { one: obj({ thing: str() }) }),
 		/** Every workstream's references to other workstreams, by workspace. */
 		allWorkstreamLinks: method(obj({}), arr(obj({ workspace: str(), workstreams: arr(WorkstreamLink) }))),
 		/** The workstream a repos thing belongs to: `""` when none. */
 		reposPlace: method(obj({ thing: str() }), str()),
 		/** Replaces a repos thing's references to other workstreams. */
-		setWorkstreamLinks: method(obj({ thing: str(), workspace: str(), workstreams: arr(WorkstreamLink) }), nul()),
+		setWorkstreamLinks: method(obj({ thing: str(), workstreams: arr(WorkstreamLink) }), nul()),
 		pageLinks: queries(obj({ links: arr(LinkReference) }), { one: obj({ thing: str() }) }),
-		/** The pages a workstream references. */
-		pageLinksAt: method(obj({ workspace: str() }), arr(LinkReference)),
 		/** Replaces the pages a repos thing references. */
-		setPageLinks: method(obj({ thing: str(), workspace: str(), links: arr(LinkReference) }), nul()),
+		setPageLinks: method(obj({ thing: str(), links: arr(LinkReference) }), nul()),
 		configs: queries(obj({ workspace: str(), folder: str(), report: ApplyReport }), { one: obj({ thing: str() }) }),
 		putPlace: method(obj({ workspace: str(), kind: str(), parent: str(), name: str() }), nul()),
 		startMemory: method(obj({ thing: str(), workspace: str() }), nul()),
 		memoryOf: method(obj({ thing: str() }), str()),
 		setMemory: method(obj({ thing: str(), text: str() }), nul()),
-		startRepos: method(obj({ thing: str(), workspace: str(), repos: arr(str()) }), nul()),
+		startRepos: method(
+			obj({
+				thing: str(),
+				workspace: str(),
+				repos: arr(str()),
+				references: arr(RepoReference),
+				links: arr(LinkReference),
+				connections: arr(RepoConnection),
+			}),
+			nul(),
+		),
 		setRepos: method(obj({ thing: str(), repos: arr(str()) }), nul()),
 		startConfig: method(obj({ thing: str(), workspace: str(), folder: str() }), nul()),
 		setFolder: method(obj({ thing: str(), folder: str() }), nul()),
@@ -205,14 +201,27 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		const pageLinks = self.table(PageLinks);
 		const participantStarts = self.table(ParticipantStarts);
 
-		const write = async (ctx: Parameters<typeof self.tx>[1], fn: (tx: Tx) => void): Promise<null> =>
+		type Tx = Parameters<Parameters<typeof self.tx>[0]>[0];
+		type TxCtx = Parameters<typeof self.tx>[1];
+
+		const write = async (ctx: TxCtx, fn: (tx: Tx) => void): Promise<null> =>
 			self.tx(async (tx) => {
 				fn(tx);
 
 				return Promise.resolve(null);
 			}, ctx);
 
-		type Tx = Parameters<Parameters<typeof self.tx>[0]>[0];
+		/** Writes what a repos thing links to, with the place its repo list says it belongs to. */
+		const writeLinks = async (
+			thing: string,
+			ctx: TxCtx,
+			fn: (tx: Tx, key: { thing: string; workspace: string }) => void,
+		): Promise<null> =>
+			self.tx(async (tx) => {
+				fn(tx, { thing, workspace: (await tx.get(repoLists, { thing }))?.workspace ?? "" });
+
+				return null;
+			}, ctx);
 
 		return {
 			memories: self.queries(
@@ -237,8 +246,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				links,
 				{
 					map: ({ references, connections }) => ({
-						references: JSON.parse(references) as Static<typeof RepoReference>[],
-						connections: JSON.parse(connections) as Static<typeof RepoConnection>[],
+						references: referencesOf(references),
+						connections: connectionsOf(connections),
 					}),
 					reads: ["references", "connections"],
 				},
@@ -251,100 +260,50 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					one: ({ thing }: { thing: string }) => query(WorkstreamLinks).where((row) => eq(row.thing, thing)),
 				},
 			),
-			allWorkstreamLinks: async (_args, ctx) =>
-				self.tx(async (tx) => {
-					const out = [];
-
-					for await (const row of tx.rows(workstreamLinks, query(WorkstreamLinks))) {
-						out.push({ workspace: row.workspace, workstreams: workstreamsOf(row.workstreams) });
-					}
-
-					return out;
-				}, ctx),
-			reposPlace: async ({ thing }, ctx) =>
-				self.tx(async (tx) => (await tx.get(repoLists, { thing }))?.workspace ?? "", ctx),
-			setWorkstreamLinks: async ({ thing, workspace, workstreams }, ctx) =>
-				self.tx(async (tx) => {
-					const list = await tx.get(repoLists, { thing });
-
-					tx.put(workstreamLinks, {
-						thing,
-						workspace: list?.workspace ?? workspace,
-						workstreams: JSON.stringify(workstreams),
-					});
-
-					return null;
-				}, ctx),
 			pageLinks: self.queries(
 				pageLinks,
 				{ map: ({ links: stored }) => ({ links: pageLinksOf(stored) }), reads: ["links"] },
 				{ one: ({ thing }: { thing: string }) => query(PageLinks).where((row) => eq(row.thing, thing)) },
 			),
-			pageLinksAt: async ({ workspace }, ctx) =>
-				self.tx(async (tx) => {
-					for await (const row of tx.rows(
-						pageLinks,
-						query(PageLinks).where((r) => eq(r.workspace, workspace)),
-					)) {
-						return pageLinksOf(row.links);
-					}
+			allWorkstreamLinks: async (_args, ctx) =>
+				(await all(workstreamLinks.rows(query(WorkstreamLinks), ctx))).map(({ workspace, workstreams }) => ({
+					workspace,
+					workstreams: workstreamsOf(workstreams),
+				})),
+			reposPlace: async ({ thing }, ctx) => (await repoLists.get({ thing }, ctx))?.workspace ?? "",
+			setWorkstreamLinks: async ({ thing, workstreams }, ctx) =>
+				writeLinks(thing, ctx, (tx, key) => {
+					tx.put(workstreamLinks, { ...key, workstreams: JSON.stringify(workstreams) });
+				}),
+			setPageLinks: async ({ thing, links: wanted }, ctx) =>
+				writeLinks(thing, ctx, (tx, key) => {
+					tx.put(pageLinks, { ...key, links: JSON.stringify(wanted) });
+				}),
+			linksAt: async ({ workspace }, ctx) => {
+				const own = query(Links).where((row) => eq(row.workspace, workspace));
+				const [row] = (await links.page(own, 1, ctx)).items;
+				const ownPages = query(PageLinks).where((each) => eq(each.workspace, workspace));
+				const [pages] = (await pageLinks.page(ownPages, 1, ctx)).items;
 
-					return [];
-				}, ctx),
-			setPageLinks: async ({ thing, workspace, links: wanted }, ctx) =>
-				self.tx(async (tx) => {
-					const list = await tx.get(repoLists, { thing });
-
-					tx.put(pageLinks, {
-						thing,
-						workspace: list?.workspace ?? workspace,
-						links: JSON.stringify(wanted),
-					});
-
-					return null;
-				}, ctx),
-			linksAt: async ({ workspace }, ctx) =>
-				self.tx(async (tx) => {
-					for await (const row of tx.rows(
-						links,
-						query(Links).where((r) => eq(r.workspace, workspace)),
-					)) {
-						return {
-							references: JSON.parse(row.references) as Static<typeof RepoReference>[],
-							connections: JSON.parse(row.connections) as Static<typeof RepoConnection>[],
-						};
-					}
-
-					return { references: [], connections: [] };
-				}, ctx),
-			allLinks: async (_args, ctx) =>
-				self.tx(async (tx) => {
-					const out = [];
-
-					for await (const row of tx.rows(links, query(Links))) {
-						out.push({
-							workspace: row.workspace,
-							references: JSON.parse(row.references) as Static<typeof RepoReference>[],
-							connections: JSON.parse(row.connections) as Static<typeof RepoConnection>[],
-						});
-					}
-
-					return out;
-				}, ctx),
-			setLinks: async ({ thing, workspace, references, connections }, ctx) =>
-				self.tx(async (tx) => {
-					// The repos thing's own place, as its repo list keeps it.
-					const list = await tx.get(repoLists, { thing });
-
+				return {
+					references: referencesOf(row?.references ?? "[]"),
+					links: pageLinksOf(pages?.links ?? "[]"),
+					connections: connectionsOf(row?.connections ?? "[]"),
+				};
+			},
+			allConnections: async (_args, ctx) =>
+				(await all(links.rows(query(Links), ctx))).map(({ workspace, connections }) => ({
+					workspace,
+					connections: connectionsOf(connections),
+				})),
+			setLinks: async ({ thing, references, connections }, ctx) =>
+				writeLinks(thing, ctx, (tx, key) => {
 					tx.put(links, {
-						thing,
-						workspace: list?.workspace ?? workspace,
+						...key,
 						references: JSON.stringify(references),
 						connections: JSON.stringify(connections),
 					});
-
-					return null;
-				}, ctx),
+				}),
 			putPlace: async (row, ctx) =>
 				write(ctx, (tx) => {
 					tx.put(places, row);
@@ -353,15 +312,23 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				write(ctx, (tx) => {
 					tx.put(memories, { thing, workspace, text: "" });
 				}),
-			memoryOf: async ({ thing }, ctx) =>
-				self.tx(async (tx) => (await tx.get(memories, { thing }))?.text ?? "", ctx),
+			memoryOf: async ({ thing }, ctx) => (await memories.get({ thing }, ctx))?.text ?? "",
 			setMemory: async ({ thing, text }, ctx) =>
 				write(ctx, (tx) => {
 					tx.update(memories, { thing }, { text });
 				}),
-			startRepos: async ({ thing, workspace, repos }, ctx) =>
+			startRepos: async ({ thing, workspace, repos, references, links: pages, connections }, ctx) =>
 				write(ctx, (tx) => {
 					tx.put(repoLists, { thing, workspace, repos: JSON.stringify(repos) });
+
+					tx.put(links, {
+						thing,
+						workspace,
+						references: JSON.stringify(references),
+						connections: JSON.stringify(connections),
+					});
+
+					tx.put(pageLinks, { thing, workspace, links: JSON.stringify(pages) });
 				}),
 			setRepos: async ({ thing, repos }, ctx) =>
 				write(ctx, (tx) => {
@@ -380,18 +347,12 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.update(configs, { thing }, { report: JSON.stringify(report) });
 				}),
 			managedOf: async ({ workspace }, ctx) =>
-				self.tx(async (tx) => {
-					const rows = [];
-
-					for await (const row of tx.rows(
-						managed,
-						query(Managed).where((r) => eq(r.workspace, workspace)),
-					)) {
-						rows.push(row);
-					}
-
-					return rows;
-				}, ctx),
+				all(
+					managed.rows(
+						query(Managed).where((row) => eq(row.workspace, workspace)),
+						ctx,
+					),
+				),
 			putManaged: async (row, ctx) =>
 				write(ctx, (tx) => {
 					tx.put(managed, row);
@@ -400,21 +361,16 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				write(ctx, (tx) => {
 					tx.delete(managed, { key });
 				}),
-			kindOf: async ({ workspace }, ctx) =>
-				self.tx(async (tx) => (await tx.get(places, { workspace }))?.kind ?? "", ctx),
-			configAt: async ({ workspace }, ctx) =>
-				self.tx(async (tx) => {
-					const rows = [];
+			kindOf: async ({ workspace }, ctx) => (await places.get({ workspace }, ctx))?.kind ?? "",
+			configAt: async ({ workspace }, ctx) => {
+				const own = query(Configs).where((row) => eq(row.workspace, workspace));
 
-					for await (const row of tx.rows(
-						configs,
-						query(Configs).where((r) => eq(r.workspace, workspace)),
-					)) {
-						rows.push({ thing: row.thing, folder: row.folder, report: reportOf(row.report) });
-					}
-
-					return rows;
-				}, ctx),
+				return (await configs.page(own, 1, ctx)).items.map(({ thing, folder, report }) => ({
+					thing,
+					folder,
+					report: reportOf(report),
+				}));
+			},
 			forget: async ({ workspace }, ctx) =>
 				write(ctx, (tx) => {
 					tx.delete(places, { workspace });
@@ -429,22 +385,13 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.deleteWhere(workstreamLinks, (row) => eq(row.workspace, workspace));
 					tx.deleteWhere(pageLinks, (row) => eq(row.workspace, workspace));
 				}),
-			followOf: async ({ workspace }, ctx) =>
-				self.tx(async (tx) => {
-					const row = await tx.get(follows, { workspace });
+			followOf: async ({ workspace }, ctx) => {
+				const row = await follows.get({ workspace }, ctx);
 
-					return { own: row?.own ?? false, last: row?.last ?? "" };
-				}, ctx),
+				return { own: row?.own ?? false, last: row?.last ?? "" };
+			},
 			participantStarts: async (_args, ctx) =>
-				self.tx(async (tx) => {
-					const out = [];
-
-					for await (const row of tx.rows(participantStarts, query(ParticipantStarts))) {
-						out.push(row.workspace);
-					}
-
-					return out;
-				}, ctx),
+				(await all(participantStarts.rows(query(ParticipantStarts), ctx))).map(({ workspace }) => workspace),
 			letParticipants: async ({ workspace, on }, ctx) =>
 				write(ctx, (tx) => {
 					if (on) {
@@ -465,99 +412,64 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.deleteWhere(fileIds, (row) => eq(row.fileId, fileId));
 					tx.put(fileIds, { workspace, fileId });
 				}),
-			thingsAt: async ({ workspace }, ctx) =>
-				self.tx(async (tx) => {
-					const first = async (rows: AsyncIterable<{ thing: string }>): Promise<string> => {
-						for await (const row of rows) {
-							return row.thing;
-						}
+			thingsAt: async ({ workspace }, ctx) => {
+				const config = query(Configs).where((row) => eq(row.workspace, workspace));
+				const memory = query(Memories).where((row) => eq(row.workspace, workspace));
+				const repos = query(RepoLists).where((row) => eq(row.workspace, workspace));
 
-						return "";
-					};
+				return {
+					kind: (await places.get({ workspace }, ctx))?.kind ?? "",
+					fileId: (await fileIds.get({ workspace }, ctx))?.fileId ?? "",
+					config: (await configs.page(config, 1, ctx)).items[0]?.thing ?? "",
+					memory: (await memories.page(memory, 1, ctx)).items[0]?.thing ?? "",
+					repos: (await repoLists.page(repos, 1, ctx)).items[0]?.thing ?? "",
+				};
+			},
+			byFileId: async ({ fileId }, ctx) => {
+				const same = query(FileIds).where((row) => eq(row.fileId, fileId));
 
-					return {
-						kind: (await tx.get(places, { workspace }))?.kind ?? "",
-						fileId: (await tx.get(fileIds, { workspace }))?.fileId ?? "",
-						config: await first(
-							tx.rows(
-								configs,
-								query(Configs).where((r) => eq(r.workspace, workspace)),
-							),
-						),
-						memory: await first(
-							tx.rows(
-								memories,
-								query(Memories).where((r) => eq(r.workspace, workspace)),
-							),
-						),
-						repos: await first(
-							tx.rows(
-								repoLists,
-								query(RepoLists).where((r) => eq(r.workspace, workspace)),
-							),
-						),
-					};
-				}, ctx),
-			byFileId: async ({ fileId }, ctx) =>
-				self.tx(async (tx) => {
-					for await (const row of tx.rows(
-						fileIds,
-						query(FileIds).where((r) => eq(r.fileId, fileId)),
-					)) {
-						return row.workspace;
-					}
+				return (await fileIds.page(same, 1, ctx)).items[0]?.workspace ?? "";
+			},
+			all: async (_args, ctx) => {
+				const mem = byWorkspace(await all(memories.rows(query(Memories), ctx)));
+				const rep = byWorkspace(await all(repoLists.rows(query(RepoLists), ctx)));
+				const cfg = byWorkspace(await all(configs.rows(query(Configs), ctx)));
+				const ids = byWorkspace(await all(fileIds.rows(query(FileIds), ctx)));
 
-					return "";
-				}, ctx),
-			all: async (_args, ctx) =>
-				self.tx(async (tx) => {
-					const byWorkspace = async <T>(rows: AsyncIterable<{ workspace: string } & T>) => collect(rows);
-					const mem = await byWorkspace(tx.rows(memories, query(Memories)));
-					const rep = await byWorkspace(tx.rows(repoLists, query(RepoLists)));
-					const cfg = await byWorkspace(tx.rows(configs, query(Configs)));
-					const ids = await byWorkspace(tx.rows(fileIds, query(FileIds)));
-					const out = [];
-
-					for await (const place of tx.rows(places, query(Places))) {
-						out.push({
-							...place,
-							configFolder: cfg.get(place.workspace)?.folder ?? "",
-							memory: mem.get(place.workspace)?.text ?? "",
-							repos: reposOf(rep.get(place.workspace)?.repos ?? "[]"),
-							fileId: ids.get(place.workspace)?.fileId ?? "",
-						});
-					}
-
-					return out;
-				}, ctx),
+				return (await all(places.rows(query(Places), ctx))).map((place) => ({
+					...place,
+					configFolder: cfg.get(place.workspace)?.folder ?? "",
+					memory: mem.get(place.workspace)?.text ?? "",
+					repos: reposOf(rep.get(place.workspace)?.repos ?? "[]"),
+					fileId: ids.get(place.workspace)?.fileId ?? "",
+				}));
+			},
 		};
 	});
 }
 
-async function collect<T extends { workspace: string }>(rows: AsyncIterable<T>): Promise<Map<string, T>> {
-	const map = new Map<string, T>();
+async function all<T>(rows: AsyncIterable<T>): Promise<T[]> {
+	const out: T[] = [];
 
 	for await (const row of rows) {
-		map.set(row.workspace, row);
+		out.push(row);
 	}
 
-	return map;
+	return out;
 }
 
-function reposOf(text: string): string[] {
-	const parsed: JsonValue = JSON.parse(text) as JsonValue;
-
-	return Array.isArray(parsed) ? parsed.filter((r): r is string => typeof r === "string") : [];
+function byWorkspace<T extends { readonly workspace: string }>(rows: readonly T[]): ReadonlyMap<string, T> {
+	return new Map(rows.map((row) => [row.workspace, row]));
 }
 
-function pageLinksOf(json: string): Static<typeof LinkReference>[] {
-	return JSON.parse(json) as Static<typeof LinkReference>[];
-}
+const reposOf = (json: string) => JSON.parse(json) as string[];
 
-function workstreamsOf(text: string): Static<typeof WorkstreamLink>[] {
-	return JSON.parse(text) as Static<typeof WorkstreamLink>[];
-}
+const referencesOf = (json: string) => JSON.parse(json) as Static<typeof RepoReference>[];
 
-function reportOf(text: string): Report {
-	return JSON.parse(text) as Report;
-}
+const connectionsOf = (json: string) => JSON.parse(json) as Static<typeof RepoConnection>[];
+
+const pageLinksOf = (json: string) => JSON.parse(json) as Static<typeof LinkReference>[];
+
+const workstreamsOf = (json: string) => JSON.parse(json) as Static<typeof WorkstreamLink>[];
+
+const reportOf = (json: string) => JSON.parse(json) as Report;

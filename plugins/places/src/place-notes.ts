@@ -1,7 +1,7 @@
 // What every place is for, for other plugins' server code: Send work finds with it where a piece of work belongs.
 import type { FacetHost, PiRoamPrincipal, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { PlaceNotes } from "../contract.server.ts";
-import { cachedLocalRepos, readInstructions } from "./machine.ts";
+import { cachedLocalRepos } from "./machine.ts";
 import { instructionsAt } from "./roam.ts";
 import { PlacesStore } from "./store.ts";
 
@@ -14,16 +14,12 @@ export function servePlaceNotes(host: FacetHost<PiRoamPrincipal>): void {
 			const local = await cachedLocalRepos().catch(() => []);
 
 			return Promise.all(
-				rows.map(async ({ workspace, configFolder, memory, repos }) => {
-					const at = workspace as WorkspaceId;
-
-					const instructions =
-						configFolder === ""
-							? await instructionsAt(at, ctx)
-							: await readInstructions(configFolder).catch(() => "");
+				rows.map(async (row) => {
+					const { workspace, memory, repos } = row;
+					const instructions = await instructionsAt(row, ctx);
 
 					return {
-						workspace: at,
+						workspace: workspace as WorkspaceId,
 						about: [memory, instructions]
 							.filter((text) => text !== "")
 							.join("\n")

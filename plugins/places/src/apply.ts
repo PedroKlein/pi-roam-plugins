@@ -1,6 +1,6 @@
 // Applies a config folder's `place.json` to its place: makes Roam's own items it asks for (MCP servers, prompt
-// switches, agent tool switches, a model in Session defaults), remakes one whose entry changed, and removes the ones it made whose entry went. Items people made by
-// hand are never touched. Server code only.
+// switches, agent tool switches, a model in Session defaults), remakes one whose entry changed, and removes the ones it
+// made whose entry went. Items people made by hand are never touched. Server code only.
 import {
 	type AnyKind,
 	agentKind,
@@ -23,18 +23,20 @@ import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
 import { ModelToolsKind } from "@earendil-works/pi-roam/v1/model-tools";
 import { PortsKind } from "@earendil-works/pi-roam/v1/ports";
 import { AgentsFilesKind, InstructionsKind, SkillsKind, TemplatesKind } from "@earendil-works/pi-roam/v1/prompt";
-import { makeThing, type Things } from "@earendil-works/pi-roam/v1/server";
+import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import { TerminalToolsKind } from "@earendil-works/pi-roam/v1/terminals";
 import { CodingToolsKind } from "@earendil-works/pi-roam/v1/tools";
 import { ReviewToolsKind } from "@earendil-works/pi-roam/v1/vcs";
-import { ToolsKind } from "../contract.ts";
+import { type ApplyReport, ToolsKind } from "../contract.ts";
 import { placesPlugin } from "../plugin.ts";
 import { readInstructions, readPlaceJson } from "./machine.ts";
 import { fingerprintOf, instructionsItem, parsePlaceFile, type WantedItem } from "./place-file.ts";
 import { livePlace, modelChoice, thingAt } from "./roam.ts";
+import { type ManagedRow, PlacesStore } from "./store.ts";
+import { presentRows } from "./visible.ts";
 
 /**
  * The agent tools kinds `place.json`'s `tools` may switch, by their tools' namespace: the kind, its things' name, and
@@ -61,22 +63,36 @@ const TOOL_KINDS: ReadonlyMap<string, { readonly Kind: AnyKind; readonly name: s
 		).map(([Kind, name, enabled]) => [agentKind(Kind.name), { Kind, name, enabled }]),
 	);
 
-import type { ManagedRow, PlacesStore } from "./store.ts";
-import { presentRows } from "./visible.ts";
-
-/** What an apply did. */
-export interface ApplyResult {
-	readonly at: number;
-	readonly applied: string[];
-	readonly problems: string[];
-}
-
 type Store = Reference<typeof PlacesStore>;
 type Managed = Static<typeof ManagedRow>;
+type Report = Static<typeof ApplyReport>;
 
-interface Deps {
+/** What the plugin writes places with. */
+export interface Deps {
 	readonly things: Reference<typeof Things>;
 	readonly store: Store;
+}
+
+export async function depsOf(ctx: Ctx<PiRoamPrincipal>): Promise<Deps> {
+	return { things: await ctx.get(Things, {}), store: await ctx.get(PlacesStore, {}) };
+}
+
+/** Applies the place's `place.json` and keeps the report on its config; `undefined` when it has no config folder. */
+export async function applyConfig(
+	workspace: WorkspaceId,
+	deps: Deps,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<Report | undefined> {
+	const [config] = await deps.store.configAt({ workspace }, ctx);
+
+	if (config === undefined) {
+		return undefined;
+	}
+
+	const report = await applyPlaceFile({ workspace, folder: config.folder }, deps, ctx);
+	await deps.store.setReport({ thing: config.thing, report }, ctx);
+
+	return report;
 }
 
 /** Makes the place's items match `place.json` in `folder`; what it did and what it couldn't. */
@@ -84,23 +100,16 @@ export async function applyPlaceFile(
 	{ workspace, folder }: { readonly workspace: WorkspaceId; readonly folder: string },
 	{ things, store }: Deps,
 	ctx: Ctx<PiRoamPrincipal>,
-): Promise<ApplyResult> {
+): Promise<Report> {
 	const at = Date.now();
-	const text = await readPlaceJson(folder);
-	const parsed = text === undefined ? { items: [], problems: [] } : parsePlaceFile(text);
-
+	const parsed = parsePlaceFile((await readPlaceJson(folder)) ?? "{}");
 	const instructions = instructionsItem(await readInstructions(folder).catch(() => ""), await nameOf(workspace, ctx));
-
-	const wanted = {
-		items: instructions === undefined ? parsed.items : [instructions, ...parsed.items],
-		problems: parsed.problems,
-	};
-
-	const problems = [...wanted.problems];
+	const items = instructions === undefined ? parsed.items : [instructions, ...parsed.items];
+	const problems = [...parsed.problems];
 	const applied: string[] = [];
 	const made = new Map((await store.managedOf({ workspace }, ctx)).map((row) => [row.key, row]));
 
-	for (const item of wanted.items) {
+	for (const item of items) {
 		const key = keyOf(workspace, item);
 		const before = made.get(key);
 		made.delete(key);
@@ -113,7 +122,7 @@ export async function applyPlaceFile(
 	}
 
 	if ((await store.kindOf({ workspace }, ctx)) === "workstream") {
-		await store.setFollow({ workspace, own: wanted.items.some((item) => item.kind === "defaults") }, ctx);
+		await store.setFollow({ workspace, own: items.some((item) => item.kind === "defaults") }, ctx);
 	}
 
 	for (const gone of made.values()) {
@@ -217,7 +226,7 @@ async function nameOf(workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promis
  * defaults (made with it, for its first repo's folder) would otherwise keep the model it was made with. A model set
  * by hand (neither the one given last nor the one above) is left as it is, as is one its `place.json` sets.
  */
-export async function followModels(root: WorkspaceId, store: Store, ctx: Ctx<PiRoamPrincipal>): Promise<string[]> {
+async function followModels(root: WorkspaceId, store: Store, ctx: Ctx<PiRoamPrincipal>): Promise<string[]> {
 	// Without those still being made, which are stored before they exist: their own apply follows.
 	const rows = await presentRows(await store.all({}, ctx), ctx);
 	const lines: string[] = [];

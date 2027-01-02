@@ -12,7 +12,7 @@ import {
 	WarningIcon,
 	type WorkspaceViewProps,
 } from "@earendil-works/pi-roam/v1/web";
-import { type JSX, useEffect, useMemo, useState } from "react";
+import { type JSX, useMemo, useState } from "react";
 import {
 	ConfigKind,
 	IndexKind,
@@ -24,11 +24,10 @@ import {
 } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { ConnectedSection } from "./connected-section.tsx";
-import { useGraph } from "./graph.ts";
-import { joinsOf } from "./joins.ts";
+import { joinsOf, type PlaceNode } from "./joins.ts";
 import { LinksSection } from "./links-section.tsx";
 import { MemorySection } from "./memory-section.tsx";
-import { useOverlap } from "./overlap.ts";
+import { useRead } from "./overlap.ts";
 import { PlaceMenu, Report } from "./place-menu.tsx";
 import styles from "./places.module.css";
 import { NewWorkstreamButton, PlacesSection } from "./places-section.tsx";
@@ -42,6 +41,7 @@ import { WorkstreamStart } from "./workstream-start.ts";
 type Detail = Static<typeof PlaceDetail>;
 
 const NO_READ = [] as const;
+const NO_PLACES: readonly PlaceNode[] = [];
 const INFO = ["info"] as const;
 const CONFIG = ["folder", "report"] as const;
 
@@ -76,25 +76,7 @@ function PlaceBody({
 	/** Whether the person may say who starts sessions here. */
 	readonly saysWho: boolean;
 }): JSX.Element {
-	const { overlap, error } = useOverlap(index);
-	const [detail, setDetail] = useState<Detail | undefined>(undefined);
-	const read = index.can.read;
-
-	useEffect(() => {
-		let live = true;
-
-		if (read !== undefined) {
-			void overlap(async (ctx) => read.place({ workspace }, ctx)).then((result) => {
-				if (live && result.kind === "done") {
-					setDetail(result.value);
-				}
-			});
-		}
-
-		return () => {
-			live = false;
-		};
-	}, [workspace, read, overlap]);
+	const { value: detail, error } = useRead(index, index.can.read, async (read, ctx) => read.place({ workspace }, ctx));
 
 	if (detail === undefined) {
 		return error === undefined ? <Text>…</Text> : <ErrorLine text={error} />;
@@ -127,7 +109,15 @@ function Place({
 	const reposHold = useRepos(workspace, detail.repos === "" ? undefined : (detail.repos as IdOf<typeof ReposKind>));
 	const repos = reposHold.kind === "ready" ? reposHold.held : undefined;
 	const profile = detail.kind === "profile";
-	const places = useGraph(index, repos === undefined ? "" : JSON.stringify(repos.data));
+
+	const graph = useRead(
+		index,
+		index.can.read,
+		async (read, ctx) => read.graph({}, ctx),
+		repos === undefined ? "" : JSON.stringify(repos.data),
+	);
+
+	const places = graph.value ?? NO_PLACES;
 	const joins = useMemo(() => joinsOf(places), [places]);
 	const map = useMemo(() => workstreamMap(workspace, places, joins), [workspace, places, joins]);
 	const mapsPlaces = mapped === "workstreams" && map.layouts.length > 0;
