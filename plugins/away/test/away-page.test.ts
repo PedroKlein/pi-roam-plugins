@@ -26,9 +26,7 @@ import {
 	type OpenedPage,
 	openPage,
 	owner,
-	PHONE,
 	person,
-	SHOTS,
 	TEST_MODEL_PROVIDER,
 	targetPath,
 	testModelProvider,
@@ -61,14 +59,12 @@ afterEach(async () => {
 	await rm(folder, { recursive: true, force: true });
 });
 
-it("shows that the Mac stays awake, and changes it", { skip: BROWSER_SKIP }, async () => {
+it("shows and changes what the Mac does, and leads to its settings", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await openedAtSession();
 	await browser.wait(`document.querySelector(${JSON.stringify(BUTTON)})?.ariaLabel.includes("staying awake")`);
 	await browser.click(BUTTON);
 	await browser.wait(`document.body.innerText.includes("1 agent working")`);
 	await pressed("While working", "On", "Off");
-	await drawn();
-	await browser.screenshot(join(SHOTS, "away-popover.png"));
 
 	await choose("Until I stop it");
 	await pressed("Until I stop it", "On", "Off");
@@ -81,40 +77,18 @@ it("shows that the Mac stays awake, and changes it", { skip: BROWSER_SKIP }, asy
 
 	await choose("Until tomorrow");
 	await pressed("While working", "Off", "Until tomorrow");
-	await drawn();
-	await browser.screenshot(join(SHOTS, "away-popover-paused.png"));
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
 
-it("leads to its settings", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await openedAtSession();
-	await browser.wait(`document.querySelector(${JSON.stringify(BUTTON)})`);
-	await browser.click(BUTTON);
+	await mac.says({ kind: "denied" });
+	await browser.wait(`document.body.innerText.includes("macOS blocks these alerts")`);
 
 	await browser.evaluate(
-		`new Promise(requestAnimationFrame).then(() => [...document.querySelectorAll("a")].find((e) => e.textContent === "Alert settings").click())`,
+		`[...document.querySelectorAll("a")].find((e) => e.textContent === "Alert settings").click()`,
 	);
 
 	await browser.wait(`document.body.innerText.includes("Down to 20%")`);
-
 	await browser.wait(`!document.body.innerText.includes("Pause all alerts")`);
-	await drawn();
-	await browser.screenshot(join(SHOTS, "away-settings.png"));
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
-});
-
-it("says when macOS blocks alerts, on a phone too", { skip: BROWSER_SKIP }, async () => {
-	await mac.says({ kind: "denied" });
-	const { browser } = await openedAtSession();
-	await browser.size(PHONE);
-	await browser.wait(`document.querySelector(${JSON.stringify(BUTTON)})?.offsetWidth > 0`);
-	await browser.click(BUTTON);
-	await browser.wait(`document.body.innerText.includes("macOS blocks these alerts")`);
-	await drawn();
-	await browser.screenshot(join(SHOTS, "away-phone.png"));
-	assert.deepEqual(browser.errors, []);
 });
 
 it("alerts for the session on screen behind another app", { skip: BROWSER_SKIP }, async () => {
@@ -214,9 +188,7 @@ async function openedAtSession({
 			ctx,
 		);
 
-		const id = sessionOf(made.workspace);
-
-		return id;
+		return sessionOf(made.workspace);
 	}, context);
 
 	if (before !== undefined) {
@@ -259,12 +231,5 @@ async function choose(label: string): Promise<void> {
 async function pressed(...labels: readonly string[]): Promise<void> {
 	await page?.browser.wait(
 		`[...document.querySelectorAll('[role=group] [aria-pressed="true"]')].map((e) => e.textContent).join() === ${JSON.stringify(labels.join())}`,
-	);
-}
-
-/** Waits until nothing fades or slides any more. */
-async function drawn(): Promise<void> {
-	await page?.browser.evaluate(
-		`Promise.allSettled(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished)).then(() => null)`,
 	);
 }

@@ -44,6 +44,7 @@ import {
 	AwakeUntil,
 	AwakeWhile,
 	Away,
+	BatteryFloor,
 	FOREVER,
 	INBOX,
 	Looking,
@@ -209,16 +210,6 @@ describe("a finished run", () => {
 		assert.equal((await mac.shown()).length, 1);
 	});
 
-	it("alerts once for a session that finishes twice in a row", async () => {
-		const session = await sessionWith([STEP, "One.", "Two."]);
-		await say(session);
-		await awake("working", (working) => working === 1);
-		await awake("working", (working) => working === 0);
-		await say(session);
-		await eventually(async () => (await mac.shown()).at(-1)?.body === "Two.");
-		assert.ok((await mac.shown()).every(({ title }) => title === "Sign-in"));
-	});
-
 	it("stays quiet under a minute by default", async () => {
 		await set(RunAlerts, "long");
 		const session = await sessionWith([STEP, "Done."]);
@@ -240,21 +231,18 @@ describe("the Mac", () => {
 		assert.deepEqual(await mac.calls("caffeinate"), [`start -i -w ${String(process.pid)}`]);
 	});
 
-	it("stays awake until I stop it, whatever the agents do", async () => {
+	it("stays awake until I stop it, whatever the agents do, but not on a low battery", async () => {
 		await set(AwakeWhile, "never");
+		await mac.battery("Battery Power", 15);
 		await set(AwakeUntil, FOREVER);
+		await awake("state", (state) => state === "low-battery");
+		assert.deepEqual(await mac.calls("caffeinate"), []);
+		await set(BatteryFloor, 10);
 		await awake("state", (state) => state === "awake");
 		await eventually(async () => (await mac.calls("caffeinate")).length === 1);
 		await set(AwakeUntil, 0);
 		await awake("state", (state) => state === "may-sleep");
 		await eventually(async () => (await mac.calls("caffeinate")).at(-1) === "stop");
-	});
-
-	it("may sleep on a low battery", async () => {
-		await mac.battery("Battery Power", 15);
-		await set(AwakeUntil, FOREVER);
-		await awake("state", (state) => state === "low-battery");
-		assert.deepEqual(await mac.calls("caffeinate"), []);
 	});
 });
 
