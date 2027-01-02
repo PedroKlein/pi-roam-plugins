@@ -2,6 +2,7 @@
 import {
 	type Context,
 	idOf,
+	MyMarks,
 	type PersonId,
 	type SessionId,
 	sessionOf,
@@ -16,7 +17,7 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { SessionModels } from "@earendil-works/pi-roam/v1/providers";
 import { placedLocation } from "@earendil-works/pi-roam/v1/server/environments";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
-import { AgentConversation, AgentKind, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { AgentConversation, AgentKind, ReadAt, ROOT_MAIN, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { asPerson, type Root, type ServerHost } from "./people.ts";
 
 const NAME_MAX = 60;
@@ -51,7 +52,7 @@ export async function startSession(
 		};
 	}, context);
 
-	return asPerson(
+	const session = await asPerson(
 		host,
 		person,
 		async (ctx) => {
@@ -67,6 +68,11 @@ export async function startSession(
 		},
 		context,
 	);
+
+	// Roam shows answers as unread only to who has read up to some time there.
+	await markRead(person, session, 1, host, context);
+
+	return session;
 }
 
 /** Writes `text` in the session's main chat. Said again with the same `id`, it is heard once. */
@@ -91,6 +97,25 @@ export async function tellSession(
 			}
 
 			await chat.submit({ parts: [text], whenBusy: "steer", requestId: id }, ctx);
+		},
+		context,
+	);
+}
+
+/** The person read what the session answered until `at`. Refused when they have read further. */
+export async function markRead(
+	person: PersonId,
+	session: SessionId,
+	at: number,
+	host: ServerHost,
+	context: Context,
+): Promise<void> {
+	await asPerson(
+		host,
+		person,
+		async (ctx) => {
+			const row = session as string as WorkspaceId;
+			await (await ctx.get(MyMarks, {})).set({ workspace: row, row, mark: ReadAt.name, value: at }, ctx);
 		},
 		context,
 	);

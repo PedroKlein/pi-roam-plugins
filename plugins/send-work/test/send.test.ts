@@ -2,7 +2,18 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { sessionOf } from "@earendil-works/pi-roam/v1";
-import { answerIn, atDesk, folderOfSession, must, newWorld, send, sessionsIn, settled, type World } from "./world.ts";
+import {
+	answerIn,
+	atDesk,
+	folderOfSession,
+	isUnread,
+	must,
+	newWorld,
+	send,
+	sessionsIn,
+	settled,
+	type World,
+} from "./world.ts";
 
 describe("sending work", () => {
 	let w: World;
@@ -23,6 +34,7 @@ describe("sending work", () => {
 		assert.equal(w.asked, 0);
 		assert.ok((await sessionsIn(w, w.setup)).some((each) => sessionOf(each) === sent.session));
 		assert.equal(await answerIn(w, must(sent.session)), "It is done.");
+		assert.equal(await isUnread(w, w.setup, must(sent.session)), true);
 	});
 
 	it("goes where the model is sure of", async () => {

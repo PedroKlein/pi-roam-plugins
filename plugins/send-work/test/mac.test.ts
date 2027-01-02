@@ -5,7 +5,7 @@ import { until } from "@earendil-works/pi-roam/v1";
 import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { Mac, OpensWith } from "../contract.ts";
 import { type FakeMac, fakeMac } from "./fake-mac.ts";
-import { as, must, newWorld, sentNow, type World } from "./world.ts";
+import { as, atDesk, isUnread, must, newWorld, sentNow, type World } from "./world.ts";
 
 describe("the box on a Mac", () => {
 	let mac: FakeMac;
@@ -72,6 +72,9 @@ describe("the box on a Mac", () => {
 		const { ends } = await mac.told("sent", ({ id, state }) => id === "two" && state === "sent");
 		assert.match(ends, /^Deleted tomorrow at \d\d:\d\d, unless you keep it$/);
 		assert.equal((await mac.told("answer", ({ id }) => id === "two")).text, "It is done.");
+		const home = await atDesk(w, async (desk, ctx) => desk.home({}, ctx));
+		const session = must((await sentNow(w)).find(({ id }) => id === "two")?.session);
+		assert.equal(await isUnread(w, home, session), false);
 
 		await mac.says({ kind: "undo", id: "two" });
 		assert.equal((await mac.told("undone")).text, "What is a monad?");

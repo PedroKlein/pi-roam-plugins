@@ -33,12 +33,13 @@ import {
 	type Viewport,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
+import { markOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { BackendKind } from "../../../testing/gateway-backend/contract.ts";
 import { Desk, type Destination, type Sent } from "../contract.ts";
 
 const folderOf = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-const PLUGINS = [folderOf("../"), folderOf("../../../testing/gateway-backend/")] as const;
+const PLUGINS = [folderOf("../"), folderOf("../../../testing/gateway-backend/"), folderOf("../../ask/")] as const;
 
 const PLACES = folderOf("../../../testing/place-notes/");
 
@@ -60,7 +61,9 @@ export interface World {
 	readonly setup: WorkspaceId;
 	readonly shop: WorkspaceId;
 	/** What the model says when it is asked where work belongs, from what it was asked. */
-	finds: (asked: string) => object | string;
+	finds: (asked: string) => object | string | Promise<object>;
+	/** What the sessions say next, each once; "It is done." after that. */
+	readonly says: string[];
 	/** How often it was asked that. */
 	asked: number;
 	readonly restart: () => Promise<void>;
@@ -85,9 +88,11 @@ export async function newWorld({ places = PLACES, viewport }: Options = {}): Pro
 			const held = Buffer.concat(parts).toString();
 			const isFinding = held.includes("<places>");
 			world.asked += isFinding ? 1 : 0;
-			const found = isFinding ? world.finds(held) : "It is done.";
-			response.writeHead(200, { "content-type": "text/event-stream" });
-			response.end(streamed(typeof found === "string" ? found : JSON.stringify(found)));
+
+			void Promise.resolve(isFinding ? world.finds(held) : (world.says.shift() ?? "It is done.")).then((said) => {
+				response.writeHead(200, { "content-type": "text/event-stream" });
+				response.end(streamed(typeof said === "string" ? said : JSON.stringify(said)));
+			});
 		});
 	});
 
@@ -140,6 +145,7 @@ export async function newWorld({ places = PLACES, viewport }: Options = {}): Pro
 		shop,
 		finds: () => ({ place: 0 }),
 		asked: 0,
+		says: [],
 		restart: async () => {
 			world.server = await world.server.restart(context);
 		},
@@ -234,6 +240,18 @@ export const sessionsIn = async (w: World, workspace: WorkspaceId): Promise<read
 			.map((row) => row.workspace);
 	});
 
+/** Whether a session in `place` shows as unread in the owner's lists. */
+export const isUnread = async (w: World, place: WorkspaceId, session: SessionId): Promise<boolean> =>
+	as(w, w.owner, async (ctx) => {
+		const { children } = await ctx.get(Workspace, { workspace: place });
+
+		const row = (await until(children, () => true, ctx)).rows.find(
+			({ workspace }) => sessionOf(workspace) === session,
+		);
+
+		return row?.presence.kind === "present" && markOf(row.presence) === "unread";
+	});
+
 /** Where a session is, and the last thing it answered once it is done. */
 export const answerIn = async (w: World, session: SessionId): Promise<string> =>
 	w.server.host.root(
@@ -261,12 +279,21 @@ export function must<T>(value: T | null | undefined): T {
 	return value;
 }
 
-function streamed(content: string): string {
+/** `said` as a model's answer; an answer of `callAnswer` calls its tool. */
+function streamed(said: string): string {
 	const usage = { prompt_tokens: 9, completion_tokens: 9, total_tokens: 18 };
+	const [, args] = /codemode (\{[\s\S]*)$/.exec(said) ?? [];
+
+	const call = {
+		index: 0,
+		id: crypto.randomUUID(),
+		type: "function",
+		function: { name: "codemode", arguments: args },
+	};
 
 	const lines = [
-		{ index: 0, delta: { role: "assistant", content } },
-		{ index: 0, delta: {}, finish_reason: "stop" },
+		{ index: 0, delta: { role: "assistant", ...(args === undefined ? { content: said } : { tool_calls: [call] }) } },
+		{ index: 0, delta: {}, finish_reason: args === undefined ? "stop" : "tool_calls" },
 	].map((choice) => JSON.stringify({ id: "1", object: "chat.completion.chunk", choices: [choice], usage }));
 
 	return [...lines, "[DONE]"].map((line) => `data: ${line}\n\n`).join("");

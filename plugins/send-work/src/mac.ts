@@ -28,7 +28,7 @@ import { sendWorkPlugin } from "../plugin.ts";
 import { type MacCommand, type MacEvent, type MacPlace, startMacApp } from "./mac-app.ts";
 import { carbonOf } from "./mac-keys.ts";
 import { asPerson, type Root, type ServerHost } from "./people.ts";
-import { tellSession } from "./session.ts";
+import { markRead, tellSession } from "./session.ts";
 import { repoName } from "./words.ts";
 
 const PI_APP = "com.earendil.pi-roam";
@@ -359,6 +359,8 @@ class OwnersBox {
 				restsSince = Date.now();
 			} else if (last !== undefined && last.at >= since) {
 				this.#options.tell({ answer: { id, text: last.text, problem: "" } });
+				const { person, server } = this.#options;
+				await markRead(person, session, last.at, server, this.#ctx).catch(() => undefined);
 
 				return;
 			} else if (Date.now() - restsSince > SILENT_MS) {
