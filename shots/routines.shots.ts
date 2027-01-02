@@ -39,7 +39,7 @@ const CHECK: Given = {
 			"See if one of our main dependencies has a new major version. Read its changelog and say what it breaks here.",
 		check: { command: "npm outdated --parseable", changed: true },
 		level: "commands",
-		tools: ["web__search", "web__fetch"],
+		tools: ["pedroklein__web__web__*"],
 		bans: ["git push", "npm publish"],
 		memory: true,
 		tells: { to: { kind: "inbox" }, when: "news" },

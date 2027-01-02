@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import {
 	BACKGROUND_CONTEXT as context,
 	type IdOf,
@@ -18,6 +19,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { callAnswer, person } from "@earendil-works/pi-roam/v1/testing";
 import { type Draft, Making, type Template, WakeUp } from "../contract.ts";
+import { SHIPPED } from "../src/templates.ts";
 import {
 	answer,
 	as,
@@ -39,6 +41,7 @@ import {
 type Client = Parameters<Parameters<typeof as>[2]>[0];
 type WakeUpId = IdOf<typeof WakeUp>;
 
+const WEB = fileURLToPath(new URL("../../web/", import.meta.url));
 let w: World | undefined;
 
 const started = async (script: readonly string[]): Promise<World> => {
@@ -94,11 +97,20 @@ it("lets a run only read unless it says more", async () => {
 	assert.doesNotMatch(talk, /may not use read/);
 });
 
-it("lets a run use the tools it names", async () => {
-	const world = await started([script('tools.write({ path: "made", content: "x" })', bash("touch leak")), "Bye."]);
-	const talk = await runOf(world, { level: "edit", tools: ["pi__subagents__*"] });
-	assert.equal(existsSync(join(world.folder, "made")), true);
+it("lets a run write files when it says so, and use the tools its template names", async () => {
+	const { tools } = must(SHIPPED.find(({ name }) => name === "New major versions"));
+	const read = 'tools.pedroklein__web__web__read({ urls: ["http://127.0.0.1:1/"] })';
+
+	w = await newWorld(
+		[script('tools.write({ path: "made", content: "x" })', bash("touch leak"), read), "Bye."],
+		undefined,
+		[WEB],
+	);
+
+	const talk = await runOf(w, { level: "edit", tools });
+	assert.equal(existsSync(join(w.folder, "made")), true);
 	assert.match(talk, /may not use bash/);
+	assert.match(talk, /It is a private address/);
 });
 
 it("runs commands, but never a banned one, however it is written", async () => {

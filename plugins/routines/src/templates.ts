@@ -125,13 +125,16 @@ export const SHIPPED: readonly Template[] = [
 		name: "New major versions",
 		about: "Tells you when an npm dependency has a new major version, and what it breaks in your code.",
 		starts: [{ kind: "weekly", days: ["mon"], at: "09:00" }],
-		check: { command: `cd "$folder" && npm outdated --parseable`, changed: true },
+		check: {
+			command: `cd "$folder" && npm outdated --parseable --no-update-notifier --loglevel=error`,
+			changed: true,
+		},
 		prompt:
 			"Dependencies in {{folder}} have new versions; what started this run lists them. Look only at the ones with a new " +
 			"major version. For each, read its changelog and find where our code uses what changed. Say what breaks and how much " +
 			"work it is. Change nothing.",
 		level: "commands",
-		tools: ["web__search", "web__fetch"],
+		tools: ["pedroklein__web__web__*"],
 		bans: ["git push", "npm install", "npm update", "npm publish"],
 		needs: "It asks npm, and reads changelogs on the web.",
 		blanks: [text("folder", "Folder with the package.json", ".")],
