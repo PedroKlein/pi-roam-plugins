@@ -15,6 +15,7 @@ import {
 	type Reference,
 	type RequestId,
 	SelectionList,
+	type SelectionRow,
 	type SessionId,
 	str,
 	until,
@@ -158,7 +159,12 @@ export function serveDesk(host: FacetHost<PiRoamPrincipal>): void {
 						throw forbidden("This is the agents' list.");
 					}
 
-					return runtime.value.host.root(async (root) => listedFor(caller.session, root), ctx);
+					return runtime.value.host.root(async (root) => {
+						const near = await routinesNear(caller.session, root);
+						const all = await Promise.all(near.map(async (row) => listed(row, root)));
+
+						return all.filter((each) => each !== undefined);
+					}, ctx);
 				},
 				callable: async (_args, ctx) =>
 					caller.kind === "agent"
@@ -211,14 +217,14 @@ export function serveDesk(host: FacetHost<PiRoamPrincipal>): void {
 							throw forbidden("A run can't start another one. A routine can start when another one ends.");
 						}
 
-						if ((await listedFor(session, root)).every((each) => each.routine !== routine)) {
+						const isNear = (await routinesNear(session, root)).some(({ row }) => row === routine);
+						const rules = isNear ? await openRules(routine, root) : undefined;
+
+						if (rules === undefined) {
 							throw invalid("args", "There is no such routine here.");
 						}
 
-						const id = await thingOf(Rules, routine, root);
-						const held = id && (await root.get(Rules.contract, { workspace: routine, thing: id }));
-
-						await (held && withTicks(held, "serve"))?.called({ session, name, values }, root);
+						await withTicks(rules, "serve")?.called({ session, name, values }, root);
 
 						return null;
 					}, ctx);
@@ -506,19 +512,28 @@ async function isRun(session: SessionId, ctx: ServerCtx): Promise<boolean> {
 	return parent !== null && (await ctx.get(Workspace, { workspace: parent })).info.value.kind === Routine.name;
 }
 
-/** The routines the agents of `session` may start now. */
+/** The routines the agents of `session` may start now. Asked before every request to a model, so it reads only their rules. */
 async function callableFor(session: SessionId, ctx: ServerCtx): Promise<Callable[]> {
 	if (await isRun(session, ctx)) {
 		return [];
 	}
 
-	return (await listedFor(session, ctx))
-		.filter(({ on, draft }) => on && draft.callable)
-		.map(({ routine, name, draft }) => ({ routine, name, asks: draft.blanks.filter(({ ask }) => ask) }));
+	const all = await Promise.all(
+		(await routinesNear(session, ctx)).map(async ({ row: routine, name }) => {
+			const held = await openRules(routine, ctx);
+			const rules = held && withTicks(held, "read");
+
+			return rules?.status.value.on === true && rules.setup.value.callable
+				? { routine, name, asks: rules.setup.value.blanks.filter(({ ask }) => ask) }
+				: undefined;
+		}),
+	);
+
+	return all.filter((each) => each !== undefined);
 }
 
 /** The routines in the place of `session` and below it, which its agents reach through that place. */
-async function listedFor(session: SessionId, ctx: ServerCtx): Promise<Listed[]> {
+async function routinesNear(session: SessionId, ctx: ServerCtx): Promise<readonly SelectionRow<WorkspaceId>[]> {
 	const { parent } = (await ctx.get(Workspace, { workspace: session })).info.value;
 
 	if (parent === null) {
@@ -528,13 +543,16 @@ async function listedFor(session: SessionId, ctx: ServerCtx): Promise<Listed[]> 
 	const above = (await ctx.get(Workspace, { workspace: parent })).info.value;
 	const place = above.kind === Routine.name ? (above.parent ?? parent) : parent;
 	const { list } = await ctx.get(SelectionList, { screen: "agents", selection: AllRoutines.name, workspace: place });
-	const { rows } = await until(list, () => true, ctx);
 
-	const all = await Promise.all(
-		rows.map(async ({ row, name, parent: at }) => listed(row as WorkspaceId, name, at, ctx)),
-	);
+	return (await until(list, () => true, ctx)).rows as readonly SelectionRow<WorkspaceId>[];
+}
 
-	return all.filter((each) => each !== undefined);
+/** The rules of `routine`, unless it is private. */
+async function openRules(routine: WorkspaceId, ctx: ServerCtx): Promise<Reference<typeof Rules.contract> | undefined> {
+	const info = (await ctx.get(Workspace, { workspace: routine })).info.value;
+	const thing = info.present && !info.private ? await thingOf(Rules, routine, ctx) : undefined;
+
+	return thing && ctx.get(Rules.contract, { workspace: routine, thing });
 }
 
 /** Agents that look again while a run goes on read that they needn't. */
@@ -544,13 +562,9 @@ const lastWords = (run: Run): string =>
 		: `${run.state} now. Whoever started it gets a message when it ends: don't look again, end your turn`;
 
 async function listed(
-	routine: WorkspaceId,
-	name: string,
-	place: WorkspaceId,
+	{ row: routine, name, parent: place }: SelectionRow<WorkspaceId>,
 	ctx: ServerCtx,
 ): Promise<Listed | undefined> {
-	const info = (await ctx.get(Workspace, { workspace: routine })).info.value;
-
 	/** What the things of `kind` in it hold, for those who may read. */
 	const seen = async <K extends Part, T>(
 		kind: K,
@@ -567,17 +581,17 @@ async function listed(
 		return all.filter((each) => each !== undefined);
 	};
 
-	const [rules] = await seen(Rules, (held) => withTicks(held, "read"));
+	const own = await openRules(routine, ctx);
+	const rules = own && withTicks(own, "read");
 	const [task] = await seen(Agent, (held) => withTicks(held, "see")?.task.value);
 	const [command] = await seen(CommandLine, (held) => withTicks(held, "see")?.command.value);
 	const [steps] = await seen(Steps, (held) => withTicks(held, "see")?.steps.value);
 	const [check] = await seen(Check, (held) => withTicks(held, "see")?.checking.value);
 	const times = await seen(Schedule, (held) => withTicks(held, "see")?.times.value);
 	const events = await seen(RoamEvent, (held) => withTicks(held, "see")?.happening.value);
-
 	const watches = await seen(Watch, (held) => withTicks(held, "see")?.watched.value);
 
-	if (!info.present || info.private || rules === undefined || (task ?? command ?? steps) === undefined) {
+	if (rules === undefined || (task ?? command ?? steps) === undefined) {
 		return undefined;
 	}
 
