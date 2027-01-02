@@ -41,11 +41,13 @@ export function serveLive(host: FacetHost<PiRoamPrincipal>): void {
 			shown: self.derive([shown], ([now]) => now),
 			start: async ({ slides }) => {
 				const until = epochPlus(epochNow(), BUSY_MS);
+				const started = slides.map((slide) => ({ slide, until }));
+				busy.set([...busy.value.filter(({ slide }) => !slides.includes(slide)), ...started]);
 
-				busy.set([
-					...busy.value.filter(({ slide }) => !slides.includes(slide)),
-					...slides.map((slide) => ({ slide, until })),
-				]);
+				// Pi may stop, or change its mind, before it draws them.
+				setTimeout(() => {
+					busy.set(busy.value.filter((each) => !started.includes(each)));
+				}, BUSY_MS).unref();
 
 				return Promise.resolve(null);
 			},

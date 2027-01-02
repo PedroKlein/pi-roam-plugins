@@ -82,6 +82,16 @@ describe("a deck", () => {
 		assert.match(outline, /notes: Keep it short\./u);
 	});
 
+	it("stops saying that a slide is being changed when the agent never does", async (test) => {
+		await make("cover");
+		const waits = test.mock.method(globalThis, "setTimeout");
+		await run(call("start", { slides: ["cover"] }));
+		const [end] = waits.mock.calls.find(({ arguments: [, ms] }) => ms === 5 * 60_000)?.arguments ?? [];
+		assert.deepEqual((await now(owner)).busy, ["cover"]);
+		end?.();
+		assert.deepEqual((await now(owner)).busy, []);
+	});
+
 	it("tells the agent what it was sent about a slide", async () => {
 		await make("cover");
 
@@ -192,11 +202,14 @@ async function as<T>(who: PagePerson, act: (deck: DeckId, ctx: Ctx<PiRoamPrincip
 	}, context);
 }
 
-async function now(who: PagePerson): Promise<{ readonly slides: readonly string[] }> {
+async function now(who: PagePerson) {
 	return as(who, async (deck, ctx) => {
 		const ref = withTicks(await ctx.get(DeckKind.contract, { workspace: h.workspace, thing: deck }), "read");
 		assert.ok(ref);
 
-		return { slides: (await until(ref.slides, () => true, ctx)).map(({ id }) => id) };
+		return {
+			slides: (await until(ref.slides, () => true, ctx)).map(({ id }) => id),
+			busy: ref.busy.value.map((each) => each.slide),
+		};
 	});
 }

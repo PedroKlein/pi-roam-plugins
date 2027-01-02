@@ -8,3 +8,4 @@
 - Slides follow the same design systems and looks as Mockups.
 - PDF, with one slide on each page.
 - The agent of a session in a workstream or project reads and changes the decks that live there, without asking for more access. People still need to be Editors there to change them by hand.
+- A slide no longer says for ever that Pi is changing it when Pi stops before it draws.
