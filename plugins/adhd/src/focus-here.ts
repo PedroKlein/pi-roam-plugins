@@ -4,14 +4,13 @@ import {
 	PI_WORKSPACE,
 	RequestInbox,
 	type RequestView,
-	SelectionList,
 	type SelectionRow,
 	type SessionId,
 	sessionOf,
 } from "@earendil-works/pi-roam/v1";
 import type { SessionSummary } from "@earendil-works/pi-roam/v1/sessions";
 import { ReadAt } from "@earendil-works/pi-roam/v1/sessions";
-import { type Held, useAction, useHeld, useMe } from "@earendil-works/pi-roam/v1/web";
+import { type Held, useAction, useHeld, useMe, useSelection } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { markOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react";
@@ -28,10 +27,9 @@ import {
 } from "../contract.ts";
 import { useDesk } from "./desk-here.ts";
 
-const LIST = ["list"] as const;
 const PARKED = ["parked"] as const;
 const REVISION = ["revision"] as const;
-const EVERYWHERE = { screen: Sessions.name, selection: Sessions.name, workspace: PI_WORKSPACE } as const;
+const EVERYWHERE = { screen: Sessions.name, workspace: PI_WORKSPACE } as const;
 
 const MINUTE_MS = 60_000;
 const TICK_MS = 1000;
@@ -140,10 +138,25 @@ function tick(): number {
 
 /** The sessions, the last touched first; `undefined` until known. */
 export function useSessions(): readonly SelectionRow[] | undefined {
-	const me = useMe();
-	const hold = useHeld(SelectionList, me?.kind === "person" ? EVERYWHERE : undefined, LIST);
+	const list = useSelection(Sessions, EVERYWHERE);
 
-	return hold.kind === "ready" ? hold.held.data.list.rows : undefined;
+	return list.kind === "ready" ? list.rows : undefined;
+}
+
+/** Has `useSessions` go back as far as `wanted`: Pi gives the last 50 at first. */
+export function useSessionsBackTo(wanted: readonly SessionId[]): void {
+	const list = useSelection(Sessions, EVERYWHERE);
+	// eslint-disable-next-line @typescript-eslint/unbound-method -- it stays the same function; only its type is a method
+	const { run } = useAction();
+
+	const isShort =
+		list.kind === "ready" && list.moreAfter && wanted.some((id) => !list.rows.some((row) => idOfRow(row) === id));
+
+	useEffect(() => {
+		if (isShort) {
+			void run(list.more);
+		}
+	}, [isShort, list, run]);
 }
 
 /** The sessions that would pull the person away from `focused`: those that ask, and those busy, unread or used lately. */

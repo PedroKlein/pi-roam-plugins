@@ -4,7 +4,7 @@ import { useAction, useHost } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { Parked, Standing } from "../contract.ts";
 import { askHelper } from "./ask-helper.ts";
-import { idOfRow, momentOf, useAsked, useParking, useSessions } from "./focus-here.ts";
+import { idOfRow, momentOf, useAsked, useParking, useSessions, useSessionsBackTo } from "./focus-here.ts";
 
 const AT_ONCE = 3;
 
@@ -56,6 +56,7 @@ export function KeepNotes({ fresh = false }: { readonly fresh?: boolean }): null
 	const keeping = useAction();
 	const told = useRef(new Map<SessionId, EpochMs>());
 	const { parked = [], send } = parking ?? {};
+	useSessionsBackTo(parked.map(({ session }) => session));
 
 	const isBehind = ({ session, standing, upTo }: Parked, row: SelectionRow) =>
 		idOfRow(row) === session && (standing === null || (fresh && upTo < momentOf(row, requests)));

@@ -3,6 +3,7 @@
 ## [0.4.4]
 
 - **Waiting in sessions** on the Desk says when a session asks you something. Before, it said "Working".
+- A parked session no longer counts as gone once 50 others were used after it.
 - Pomodoro says how long your break after four rounds really is, when your own breaks are longer than 15 minutes.
 
 ## [0.4.3]

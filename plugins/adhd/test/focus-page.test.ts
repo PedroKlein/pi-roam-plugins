@@ -76,11 +76,20 @@ it("parks the others with a note, and picks them up one at a time", { skip: BROW
 });
 
 it("keeps the goal and the notes when it is stopped", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server, goTo } = await at(DESKTOP);
+	const { browser, server, goTo, session } = await at(DESKTOP);
 	const backups = await sessionCalled("Backup job");
 	await begin(GOAL);
 	await browser.click("[data-begin-start]");
+	await reads("[data-focus-stack]", "1 session parked");
+
+	// Pi lists the last 50 sessions at first.
+	for (let count = 0; count < 50; count += 1) {
+		await emptySession(`Newer ${String(count)}`);
+	}
+
+	await goTo(session);
 	await press("Stop", "[data-focus-goal]");
+	await reads("[data-pick-up]", "Open it");
 	await press("Not now", "[data-focus-page=pick-up]");
 	await reads("[data-rail-now]", GOAL);
 	await reads("[data-still-parked]", "1 session parked");
