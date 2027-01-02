@@ -1,12 +1,24 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { BROWSER_SKIP, DESKTOP, PHONE, SHOTS, targetPath } from "@earendil-works/pi-roam/v1/testing";
+import { setTimeout } from "node:timers/promises";
+import { BROWSER_SKIP, callAnswer, DESKTOP, PHONE, SHOTS, targetPath } from "@earendil-works/pi-roam/v1/testing";
 import { type FakeMac, fakeMac } from "./fake-mac.ts";
 import { atDesk, must, newWorld, send, sentNow, type World } from "./world.ts";
 
 const MESSAGE = "[contenteditable=true]";
 const BOX = "[data-box] textarea";
+
+const QUESTION = JSON.stringify({
+	questions: [
+		{
+			label: "Language",
+			prompt: "In which one?",
+			type: "single",
+			options: [{ label: "English" }, { label: "Both" }],
+		},
+	],
+});
 
 let w: World | undefined;
 
@@ -24,16 +36,33 @@ const at = async (viewport: typeof DESKTOP) => {
 };
 
 it("finds the place while a person writes, sends, and says how it stands", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await at(DESKTOP);
+	const { w: here, browser } = await at(DESKTOP);
+	let answerFirst: (found: object) => void = () => undefined;
+
+	here.finds = async (asked) =>
+		asked.includes("slow today")
+			? Promise.resolve({ place: 2, sure: true, why: "It has a checkout" })
+			: new Promise((done) => {
+					answerFirst = done;
+				});
+
 	await browser.click("[data-send-work-row]");
-	await browser.type(BOX, "Fix the build of my-tools");
+	await browser.type(BOX, "The checkout is slow");
+	await browser.wait(`document.querySelector("[data-box]").innerText.includes("Finding the place")`);
+	await browser.type(BOX, " today");
+	await browser.wait(`document.querySelector("[data-place]")?.innerText.includes("Shop")`);
+	answerFirst({ place: 1, sure: true, why: "It is the first" });
+	await setTimeout(500);
+	assert.match(await browser.evaluate<string>(`document.querySelector("[data-place]").innerText`), /Shop/);
+	await browser.type(BOX, " in my-tools");
 	await browser.wait(`document.querySelector("[data-place]")?.innerText.includes("My setup, my-tools")`);
 	await browser.screenshot(join(SHOTS, "send-found.png"));
 	await browser.enter();
 	await browser.wait(`document.querySelector("[data-sent=sent]")?.innerText.includes("Done")`);
+	await browser.wait(`document.querySelector("[data-sent] [data-session-mark=unread]") !== null`);
 	await browser.screenshot(join(SHOTS, "send-sent.png"));
 	await press("Undo", "[data-sent]");
-	await browser.wait(`document.querySelector("${BOX}").value === "Fix the build of my-tools"`);
+	await browser.wait(`document.querySelector("${BOX}").value === "The checkout is slow today in my-tools"`);
 	await browser.wait(`document.querySelector("[data-sent]") === null`);
 	assert.deepEqual(browser.errors, []);
 });
@@ -41,12 +70,19 @@ it("finds the place while a person writes, sends, and says how it stands", { ski
 it("asks which place is meant, and sends to the one a person picks", { skip: BROWSER_SKIP }, async () => {
 	const { w: here, browser } = await at(DESKTOP);
 	here.finds = () => ({ place: 1, sure: false, why: "It has a readme", other: 2, otherWhy: "Its readme is old" });
+
+	here.says.push(
+		callAnswer("codemode", { code: `return await tools.pedroklein__ask__tools__ask(${QUESTION});` }),
+		"I asked.",
+	);
+
 	await browser.click("[data-send-work-row]");
 	await browser.type(BOX, "Update the readme please");
 	await browser.wait(`document.querySelectorAll("[data-which] button").length === 2`);
 	await browser.screenshot(join(SHOTS, "send-which.png"));
 	await browser.click("[data-which] button:last-child");
 	await browser.wait(`document.querySelector("[data-sent=sent]")?.innerText.includes("Shop")`);
+	await browser.wait(`document.querySelector("[data-sent=sent]")?.innerText.includes("Asks you something")`);
 
 	assert.deepEqual(
 		(await sentNow(here)).map(({ to }) => to?.name),

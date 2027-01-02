@@ -182,25 +182,28 @@ function useFound(desk: DeskHere, text: string): { readonly found: Found | undef
 	const [known, setKnown] = useState<{ readonly text: string; readonly found: Found }>();
 	const looking = useAction();
 	// eslint-disable-next-line @typescript-eslint/unbound-method -- it stays the same function; only its type is a method
-	const { run } = looking;
+	const { overlap } = looking;
 
 	useEffect(() => {
 		if (text.length < ENOUGH) {
 			return undefined;
 		}
 
+		let current = true;
+
 		const timer = setTimeout(() => {
-			void run(async (context) => desk.act.find({ text }, context)).then((found) => {
-				if (found.kind === "done") {
+			void overlap(async (context) => desk.act.find({ text }, context)).then((found) => {
+				if (current && found.kind === "done") {
 					setKnown({ text, found: found.value });
 				}
 			});
 		}, PAUSE_MS);
 
 		return () => {
+			current = false;
 			clearTimeout(timer);
 		};
-	}, [text, run, desk.act]);
+	}, [text, overlap, desk.act]);
 
 	return { found: known?.text === text ? known.found : undefined, isFinding: looking.pending };
 }

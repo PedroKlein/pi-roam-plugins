@@ -15,7 +15,7 @@ import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { KeptFor, type Sent } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { Box, Which } from "./box.tsx";
-import { type DeskHere, useDesk, useSessions } from "./desk-here.ts";
+import { type DeskHere, useAsking, useDesk, useSessions } from "./desk-here.ts";
 import styles from "./page.module.css";
 import { Picker } from "./picker.tsx";
 import { leftOf, nameOf } from "./words.ts";
@@ -25,6 +25,7 @@ const MINUTE_MS = 60_000;
 /** How long after sending it is offered to take it back. */
 const UNDO_MS = 2 * MINUTE_MS;
 
+const NOTHING: readonly Sent[] = [];
 const PLACES = ["place"] as const;
 const ANY = ["place", "session", "temporary"] as const;
 
@@ -32,7 +33,8 @@ export function SendPage({ workspace }: WorkspaceViewProps): ReactNode {
 	const { t } = useMessages(messages);
 	const desk = useDesk();
 	const [text, setText] = useState("");
-	const sessions = useSessions();
+	const sessions = useSessions(desk?.sent ?? NOTHING);
+	const asking = useAsking();
 	const now = useSyncExternalStore(everyMinute, thisMinute, thisMinute);
 
 	if (desk === undefined) {
@@ -56,6 +58,7 @@ export function SendPage({ workspace }: WorkspaceViewProps): ReactNode {
 							now={now}
 							onBack={setText}
 							sent={each}
+							asks={asking.has(each.session ?? undefined)}
 							session={sessions.find(({ row }) => row === (each.session as string | null))}
 						/>
 					))}
@@ -83,13 +86,15 @@ interface RowProps {
 	readonly sent: Sent;
 	/** Its session, once it has one. */
 	readonly session: SelectionRow | undefined;
+	/** Whether that waits for the person's answer. */
+	readonly asks: boolean;
 	readonly home: WorkspaceId;
 	readonly now: number;
 	/** Takes the words of what was taken back. */
 	readonly onBack: (text: string) => void;
 }
 
-function Row({ desk, sent, session, home, now, onBack }: RowProps): ReactNode {
+function Row({ desk, sent, session, asks, home, now, onBack }: RowProps): ReactNode {
 	const { t } = useMessages(messages);
 	const links = useLinks();
 	const acting = useAction();
@@ -131,7 +136,7 @@ function Row({ desk, sent, session, home, now, onBack }: RowProps): ReactNode {
 						<Place home={home} now={now} sent={sent} session={session} />
 					</small>
 				</span>
-				<Standing isTemporary={isTemporary} sent={sent} session={session} />
+				<Standing asks={asks} isTemporary={isTemporary} sent={sent} session={session} />
 				{!isWaiting && (!fresh || now - at > UNDO_MS) ? null : (
 					<Button density="compact" hierarchy="tertiary" onClick={() => void undo()}>
 						{t(isWaiting ? "takeBack" : "undo")}
@@ -165,7 +170,7 @@ function Row({ desk, sent, session, home, now, onBack }: RowProps): ReactNode {
 	);
 }
 
-function Place({ sent: { to, state }, session, home, now }: Omit<RowProps, "desk" | "onBack">): ReactNode {
+function Place({ sent: { to, state }, session, home, now }: Omit<RowProps, "desk" | "asks" | "onBack">): ReactNode {
 	const { t } = useMessages(messages);
 	const [kept] = usePreference(KeptFor);
 	const place = useWorkspace(session?.parent, INFO);
@@ -194,8 +199,9 @@ function Place({ sent: { to, state }, session, home, now }: Omit<RowProps, "desk
 function Standing({
 	sent,
 	session,
+	asks,
 	isTemporary,
-}: Pick<RowProps, "sent" | "session"> & { readonly isTemporary: boolean }) {
+}: Pick<RowProps, "sent" | "session" | "asks"> & { readonly isTemporary: boolean }) {
 	const { t } = useMessages(messages);
 
 	if (session === undefined) {
@@ -209,10 +215,14 @@ function Standing({
 		none: t(isTemporary ? "answered" : "done"),
 	} as const;
 
+	// An agent that waits for an answer may count as working.
+	const standing = asks ? "needs-you" : session.attention;
+	const mark = asks ? "idle" : markOf(session);
+
 	return (
-		<span className={styles["standing"]} data-standing={session.attention}>
-			{session.attention === "none" ? null : <SessionMark reason={reasonOf(session)} status={markOf(session)} />}
-			{words[session.attention]}
+		<span className={styles["standing"]} data-standing={standing}>
+			{mark === "idle" ? null : <SessionMark reason={reasonOf(session)} status={mark} />}
+			{words[standing]}
 		</span>
 	);
 }
