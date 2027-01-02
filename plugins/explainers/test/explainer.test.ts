@@ -127,7 +127,7 @@ describe("what the agent reads", () => {
 		assert.doesNotMatch(text, /…/u);
 	});
 
-	it("keeps its prompt the same while parts are made and comments come and go", async () => {
+	it("keeps its prompt the same while parts are made, comments come and go, and a page finds faults", async () => {
 		await learn();
 		await run(part("saves"));
 		const before = h.sections().get("pedroklein-explainers");
@@ -136,6 +136,18 @@ describe("what the agent reads", () => {
 		await run(part("plug"));
 		await ask("c1", "saves", "Save 5");
 		await run(part("save-5", { answers: "c1" }));
+
+		await as(async (explainer, ctx) => {
+			const at = { workspace: h.workspace, thing: explainer };
+			const page = withTicks(await ctx.get(ExplainerKind.contract, at), "join");
+			await page?.faults({ piece: "plug", version: 1, faults: ["cut off on the right"] }, ctx);
+		});
+
+		assert.match(
+			await run(`${call("show", {}).replace("return", "const { wrong } =")} return wrong.join();`),
+			/plug.*cut off/u,
+		);
+
 		assert.equal(h.sections().get("pedroklein-explainers"), before);
 	});
 });

@@ -1,6 +1,6 @@
-// The explainers in the main agent's prompt: when to make one, how to answer on one, and what a page found wrong. It
-// stands before the conversation, so each change of it makes the next request pay for all of that again: what comes and
-// goes, such as comments, is in the messages instead.
+// The explainers in the main agent's prompt: when to make one, and how to answer on one. It stands before the
+// conversation, so each change of it makes the next request pay for all of that again: what comes and goes is in the
+// messages and the tools' answers instead.
 import { agentTool, withTicks } from "@earendil-works/pi-roam/v1";
 import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord, type PromptSection } from "@earendil-works/pi-roam/v1/worker";
@@ -47,14 +47,7 @@ export function explainerSection(
 							await chord(async (ctx) => can.hear({ run }, ctx), context);
 						}
 
-						const pieces = can.pieces.value;
-
-						return [
-							`Explainer "${ref.name.value}" (${thing}).`,
-							...pieces
-								.filter(({ faults }) => faults.length > 0)
-								.map(({ id, faults }) => `- wrong on ${titleOf(pieces, id)}: ${faults.join("; ")}`),
-						];
+						return [`Explainer "${ref.name.value}" (${thing}).`];
 					}),
 			);
 
