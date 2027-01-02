@@ -1,8 +1,6 @@
 import { arr, bool, map, num, obj, oneOf, opt, type Static, str } from "@earendil-works/pi-roam/v1";
 import { type ConfigState, defineConfigFile } from "@earendil-works/pi-roam/v1/server";
-
-/** The most providers that work at once. */
-export const PROVIDERS_MAX = 16;
+import { PROVIDERS_MAX } from "../contract.ts";
 
 const Provider = obj({
 	title: str({ min: 1, max: 60 }),

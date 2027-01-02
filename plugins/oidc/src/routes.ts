@@ -92,9 +92,7 @@ export function providerRoutes(provider: Provider, { flow, setup, signedIn }: De
 
 				if (allowed.length === 0) {
 					await forget(way, identity, ctx);
-				}
 
-				if (allowed.length === 0) {
 					return refusal({
 						title: messages("refusedTitle"),
 						problem:

@@ -16,13 +16,11 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { SettingsDetailSheet } from "@earendil-works/pi-roam/v1/web/things";
 import { type ReactNode, useState } from "react";
-import { BACK_KEY, LINK_PATH, type OidcSettings } from "../contract.ts";
+import { BACK_KEY, LINK_PATH, type OidcSettings, PROVIDERS_MAX } from "../contract.ts";
 import { messages } from "../messages.ts";
 import styles from "./settings.module.css";
 
 const FILE = "pedroklein.oidc.json";
-/** As many as `PROVIDERS_MAX` on the server. */
-const PROVIDERS_MAX = 16;
 
 const LIST = ["list"] as const;
 

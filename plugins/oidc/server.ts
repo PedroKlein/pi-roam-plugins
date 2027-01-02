@@ -22,13 +22,13 @@ import {
 	WorkerRunnerWraps,
 } from "@earendil-works/pi-roam/v1/server";
 import { SignInFlow, SignInProviders } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { OidcMode, OidcSettings } from "./contract.ts";
+import { OidcMode, OidcSettings, PROVIDERS_MAX } from "./contract.ts";
 import { oidcPlugin } from "./plugin.ts";
 import { checkAgents, rememberGroups, settleAgents, settleDevice, settleRoles } from "./src/access.ts";
 import { AgentGuard } from "./src/agents.ts";
 import { keepsOffDevice, serveAgentsDevice } from "./src/agents-device.ts";
 import { endOld } from "./src/ending.ts";
-import { OidcFile, PROVIDERS_MAX, type Setup, setupOf } from "./src/file.ts";
+import { OidcFile, type Setup, setupOf } from "./src/file.ts";
 import { Flow } from "./src/flow.ts";
 import { Kept, serveKept } from "./src/kept.ts";
 import { onlyOidc } from "./src/only-oidc.ts";

@@ -17,6 +17,9 @@ import {
 import { messages } from "./messages.ts";
 import { oidcPlugin } from "./plugin.ts";
 
+/** The most providers that work at once. */
+export const PROVIDERS_MAX = 16;
+
 /** What keeps a provider of the file from working: found in the file, or at the last sign-in. */
 const Problem = union([
 	obj({ kind: oneOf("bad-key", "too-many", "no-groups") }),
