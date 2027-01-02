@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, it } from "node:test";
+import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context, type RequestId, until, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { callAnswer } from "@earendil-works/pi-roam/v1/testing";
 import { type Approving, type Draft, type Step, Steps, type Walk } from "../contract.ts";
@@ -12,7 +12,6 @@ import {
 	as,
 	asked,
 	draftIn,
-	endWorld,
 	held,
 	must,
 	newWorld,
@@ -24,15 +23,6 @@ import {
 	type World,
 	withRules,
 } from "./world.ts";
-
-let w: World | undefined;
-
-afterEach(async () => {
-	if (w !== undefined) {
-		await endWorld(w);
-		w = undefined;
-	}
-});
 
 const agent = (name: string, prompt: string, change: object = {}): Step => ({ kind: "agent", name, prompt, ...change });
 
@@ -61,7 +51,7 @@ const BUILD = command("Build", 'echo "$step_text" >> told; echo x >> built; echo
 const TESTS = command("Tests", '[ "$(wc -l < built)" -ge 2 ] || { echo "One is too few"; exit 1; }', { back: "Build" });
 
 it("goes back to an earlier step with what was wrong, and on once it is good", async () => {
-	w = await newWorld();
+	const w = await newWorld();
 	const last = command("Say", 'echo "After: $step_text"');
 	const routine = await save(w, "once", ofSteps(w, [BUILD, TESTS, last]));
 	const run = await runEnds(w, routine);
@@ -80,7 +70,7 @@ it("goes back to an earlier step with what was wrong, and on once it is good", a
 });
 
 it("fails once a step sent back too often", async () => {
-	w = await newWorld();
+	const w = await newWorld();
 	const never = command("Tests", "echo Still red; exit 1", { back: "Build", times: 1 });
 	const routine = await save(w, "once", ofSteps(w, [BUILD, never]));
 	const run = await runEnds(w, routine);
@@ -90,7 +80,7 @@ it("fails once a step sent back too often", async () => {
 });
 
 it("gives each agent a session of its own, with what it may do and what the ones before it said", async () => {
-	w = await newWorld([callAnswer("bash", { command: "touch made" }), "Said by an agent."]);
+	const w = await newWorld([callAnswer("bash", { command: "touch made" }), "Said by an agent."]);
 
 	const routine = await save(
 		w,
@@ -116,7 +106,7 @@ it("gives each agent a session of its own, with what it may do and what the ones
 it("hands on the last answer of an agent that finished with only a line", async () => {
 	const plan = "Collapse the spaces.\n\n1. Change slug.js.\n2. Add a test.";
 	const code = `await tools.pedroklein__routines__rules__finish({ result: "done", note: "Planned it" }); return "ok";`;
-	w = await newWorld([callAnswer("codemode", { code }), plan]);
+	const w = await newWorld([callAnswer("codemode", { code }), plan]);
 	const go: Step = { kind: "approval", name: "Go on?", back: "Plan" };
 	await save(w, "once", ofSteps(w, [agent("Plan", "Make a plan."), go, command("End", "echo Done")]));
 	const { input } = await waiting(w);
@@ -124,7 +114,7 @@ it("hands on the last answer of an agent that finished with only a line", async 
 });
 
 it("shows a person every line that a command printed, and hands them on as they are", async () => {
-	w = await newWorld();
+	const w = await newWorld();
 	const lines = command("Tests", "echo '> one'; echo two");
 	const go: Step = { kind: "approval", name: "Go on?", back: "Tests" };
 	const routine = await save(w, "once", ofSteps(w, [lines, go, command("End", 'echo "$step_text" > told')]));
@@ -145,7 +135,7 @@ const waiting = async (world: World): Promise<{ request: RequestId; input: Appro
 	(await asked(world)) as { request: RequestId; input: Approving };
 
 it("waits for a person, who sends it back with a comment and then says to go on", async () => {
-	w = await newWorld();
+	const w = await newWorld();
 	const routine = await save(w, "once", ofSteps(w, APPROVED));
 	const first = await waiting(w);
 	assert.deepEqual([first.input.step, first.input.from, first.input.said], ["Is it right?", "Build", "Built 1"]);
@@ -173,7 +163,7 @@ it("waits for a person, who sends it back with a comment and then says to go on"
 });
 
 it("takes its question back when the run is stopped", async () => {
-	w = await newWorld();
+	const w = await newWorld();
 	const routine = await save(w, "once", ofSteps(w, APPROVED));
 	await waiting(w);
 	const [run] = await runsWhen(w, routine, ([one]) => one?.state === "asks");
@@ -187,8 +177,7 @@ it("takes its question back when the run is stopped", async () => {
 });
 
 it("refuses steps that couldn't work", async () => {
-	w = await newWorld();
-	const world = w;
+	const world = await newWorld();
 
 	for (const [steps, why] of [
 		[[], /Give it a step/],

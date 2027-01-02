@@ -9,14 +9,12 @@ import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type KindName, ThingsList, until, Workspace } from "@earendil-works/pi-roam/v1";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import type { Draft } from "../contract.ts";
-import { as, draftIn, endWorld, later, must, newWorld, runEnds, save, type World } from "./world.ts";
+import { as, draftIn, later, must, newWorld, runEnds, save, type World } from "./world.ts";
 
 const SANDBOXES = fileURLToPath(new URL("../../sandboxes/", import.meta.url));
 const realPath = process.env["PATH"];
 const realShell = process.env["SHELL"];
-const realNow = Date.now;
 
-let w: World | undefined;
 let bin = "";
 
 // No container is made: the model asks for nothing there.
@@ -29,13 +27,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-	Date.now = realNow;
-
-	if (w !== undefined) {
-		await endWorld(w);
-		w = undefined;
-	}
-
 	process.env["PATH"] = realPath;
 
 	if (realShell === undefined) {
@@ -50,7 +41,6 @@ afterEach(async () => {
 /** A world with a sandbox, and its place's folder there. */
 async function sandboxed(): Promise<[World, Location]> {
 	const world = await newWorld(["Looked at it."], undefined, [SANDBOXES]);
-	w = world;
 
 	const machine = await world.server.host.root(async (ctx) => {
 		const kind = "pedroklein.sandboxes.sandbox" as KindName;

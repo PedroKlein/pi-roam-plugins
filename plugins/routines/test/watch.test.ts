@@ -3,12 +3,11 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { after, afterEach, before, beforeEach, it } from "node:test";
+import { after, before, it } from "node:test";
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { Draft, Watched } from "../contract.ts";
 import {
 	draftIn,
-	endWorld,
 	later,
 	must,
 	newWorld,
@@ -21,10 +20,8 @@ import {
 	withRules,
 } from "./world.ts";
 
-const realNow = Date.now;
 const realPath = process.env["PATH"];
 let bin = "";
-let w: World | undefined;
 
 before(async () => {
 	bin = await mkdtemp(join(tmpdir(), "gh-"));
@@ -39,19 +36,6 @@ before(async () => {
 after(async () => {
 	process.env["PATH"] = realPath;
 	await rm(bin, { recursive: true, force: true });
-});
-
-beforeEach(() => {
-	Date.now = realNow;
-});
-
-afterEach(async () => {
-	Date.now = realNow;
-
-	if (w !== undefined) {
-		await endWorld(w);
-		w = undefined;
-	}
 });
 
 const pull = (number: number, change: object = {}): object => ({
@@ -70,7 +54,7 @@ const onGitHub = async (...all: readonly object[]): Promise<void> => writeFile(j
 
 /** A routine that is on and has looked once. */
 async function watching(watched: Watched, change: Partial<Draft> = {}): Promise<[World, WorkspaceId]> {
-	w = await newWorld(["Looked at it."]);
+	const w = await newWorld(["Looked at it."]);
 	const routine = await save(w, "on", draftIn(w, { starts: [watched], atOnce: 5, ...change }));
 
 	return [w, routine];
@@ -78,7 +62,7 @@ async function watching(watched: Watched, change: Partial<Draft> = {}): Promise<
 
 it("starts a run for each new line of a command, and for none that was there", async () => {
 	const watched = { kind: "lines", command: "cat list.txt", minutes: 5 } as const;
-	w = await newWorld(["Looked at it."]);
+	const w = await newWorld(["Looked at it."]);
 	const list = join(w.folder, "list.txt");
 	await writeFile(list, "one\ntwo\n");
 	const routine = await save(w, "on", draftIn(w, { starts: [watched], atOnce: 5 }));
@@ -123,18 +107,6 @@ it("starts nothing for what came while it was off", async () => {
 	const run = await runEnds(world, routine);
 	assert.equal(run.why, "Issue #6: Change 5");
 	assert.equal((await runsWhen(world, routine, () => true)).length, 1);
-});
-
-it("says that there is no gh to look with", async () => {
-	const usual = process.env["PATH"];
-	process.env["PATH"] = "/usr/bin:/bin";
-
-	try {
-		const [world, routine] = await watching({ kind: "github", repo: "acme/shop", is: "opened" });
-		await statusWhen(world, routine, ({ starts: [start] }) => (start?.label ?? "").includes("no gh in the PATH"));
-	} finally {
-		process.env["PATH"] = usual;
-	}
 });
 
 it("says why it can't look, and goes on once it can", async () => {

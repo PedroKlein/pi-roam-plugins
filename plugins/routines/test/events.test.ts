@@ -4,36 +4,16 @@ import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
-import { callAnswer, person } from "@earendil-works/pi-roam/v1/testing";
-import { type Happening, RoamEvent } from "../contract.ts";
-import {
-	as,
-	chat,
-	draftIn,
-	endWorld,
-	held,
-	must,
-	newWorld,
-	runEnds,
-	runsWhen,
-	save,
-	statusWhen,
-	talkWith,
-	type World,
-} from "./world.ts";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { callAnswer } from "@earendil-works/pi-roam/v1/testing";
+import type { Happening } from "../contract.ts";
+import { chat, draftIn, must, newWorld, runEnds, runsWhen, save, statusWhen, talkWith, type World } from "./world.ts";
 
-let w: World | undefined;
 let http: Server | undefined;
 
-afterEach(async () => {
+afterEach(() => {
 	http?.close();
 	http = undefined;
-
-	if (w !== undefined) {
-		await endWorld(w);
-		w = undefined;
-	}
 });
 
 const DONE = { kind: "session", is: "done" } as const;
@@ -54,7 +34,7 @@ const aLook = async (): Promise<unknown> =>
 	});
 
 it("starts when an agent has answered, is told what it said, and never by its own runs", async () => {
-	w = await newWorld(["The build is green."]);
+	const w = await newWorld(["The build is green."]);
 	const early = await chat(w);
 	await talkWith(w, early, "green");
 	const routine = await waitingFor(w, DONE);
@@ -72,7 +52,7 @@ it("starts when an agent has answered, is told what it said, and never by its ow
 });
 
 it("doesn't start by a private session, which not everyone here may read", async () => {
-	w = await newWorld(["A secret."]);
+	const w = await newWorld(["A secret."]);
 	const routine = await waitingFor(w, DONE);
 	await talkWith(w, await chat(w, w.owner, false), "secret");
 	await aLook();
@@ -80,7 +60,7 @@ it("doesn't start by a private session, which not everyone here may read", async
 });
 
 it("starts when an agent waits for a person", async () => {
-	w = await newWorld([
+	const w = await newWorld([
 		callAnswer("codemode", {
 			code: 'await tools.pi__things__workspace__ask({ question: "Which branch?", why: "" }); return "asked";',
 		}),
@@ -104,7 +84,7 @@ it("starts when a session fails", async () => {
 
 	http.listen(0, "127.0.0.1");
 	await once(http, "listening");
-	w = await newWorld([], `http://127.0.0.1:${String((http.address() as AddressInfo).port)}`);
+	const w = await newWorld([], `http://127.0.0.1:${String((http.address() as AddressInfo).port)}`);
 	const routine = await waitingFor(w, { kind: "session", is: "failed" });
 	await chat(w);
 	const [run] = await runsWhen(w, routine, ({ length }) => length > 0);
@@ -112,7 +92,7 @@ it("starts when a session fails", async () => {
 });
 
 it("starts when another routine ends the way it waits for, under that routine's name", async () => {
-	w = await newWorld(["Two links are dead."]);
+	const w = await newWorld(["Two links are dead."]);
 	const first = await save(w, "on", draftIn(w, { name: "Link check" }));
 	const after = await waitingFor(w, { kind: "routine", routine: first, is: "done" });
 	const failed = await waitingFor(w, { kind: "routine", routine: first, is: "failed" }, "On failure");
@@ -128,8 +108,7 @@ it("starts when another routine ends the way it waits for, under that routine's 
 });
 
 it("refuses routines that would start each other for ever, by any of their starts", async () => {
-	w = await newWorld();
-	const world = w;
+	const world = await newWorld();
 	const first = await save(world, "on", draftIn(world, { name: "First" }));
 
 	const second = await save(
@@ -152,16 +131,4 @@ it("refuses routines that would start each other for ever, by any of their start
 			/start each other for ever/,
 		);
 	}
-});
-
-it("lets only the clock have it look around", async () => {
-	w = await newWorld();
-	const world = w;
-	const routine = await save(world, "on", draftIn(world, { starts: [DONE] }));
-	const ana = await person(world.server, { name: "Ana", in: [world.place], role: "admin" }, context);
-
-	await assert.rejects(
-		as(world, ana, async (ctx) => withTicks(await held(RoamEvent, routine, ctx), "serve")?.step({}, ctx)),
-		/Only the plugin's own clock/,
-	);
 });

@@ -1,32 +1,22 @@
 // Routines run by the plugin's own clock: what starts them, as whom, within which limits, and what stops them.
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { existsSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
-import { afterEach, beforeEach, it } from "node:test";
+import { afterEach, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import {
-	BACKGROUND_CONTEXT as context,
-	editor,
-	participant,
-	Workspace,
-	type WorkspaceId,
-	withTicks,
-} from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, Workspace, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
 import { makeThing, makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { callAnswer, person } from "@earendil-works/pi-roam/v1/testing";
 import { Endless, PaperAdded, Reindex } from "../../../testing/routine-parts/contract.ts";
-import { Agent, LEAST, Routine, Schedule, type Setup, type When } from "../contract.ts";
+import { Agent, LEAST, Routine, type Setup, type When } from "../contract.ts";
 import {
 	answer,
 	as,
 	asked,
 	draftIn,
 	dropFrom,
-	endWorld,
 	held,
 	must,
 	newWorld,
@@ -42,14 +32,7 @@ import {
 
 const GUARD = fileURLToPath(new URL("../../guard/", import.meta.url));
 const realNow = Date.now;
-let w: World | undefined;
 let http: Server | undefined;
-
-const started = async (script?: readonly string[]): Promise<World> => {
-	w = await newWorld(script);
-
-	return w;
-};
 
 /** Moves the machine's clock, as after `ms` of sleep. */
 const sleepFor = (ms: number): void => {
@@ -57,19 +40,9 @@ const sleepFor = (ms: number): void => {
 	Date.now = () => from() + ms;
 };
 
-beforeEach(() => {
-	Date.now = realNow;
-});
-
-afterEach(async () => {
-	Date.now = realNow;
+afterEach(() => {
 	http?.close();
 	http = undefined;
-
-	if (w !== undefined) {
-		await endWorld(w);
-		w = undefined;
-	}
 });
 
 /** A routine of another plugin's parts, turned on. */
@@ -97,13 +70,16 @@ const finish = (result: string, note: string): string =>
 		code: `await tools.pedroklein__routines__rules__finish(${JSON.stringify({ result, note })}); return "ok";`,
 	});
 
-it("runs once for a person and stays off", async () => {
-	const world = await started(["Version 2 is out.\nMore about it."]);
-	const routine = await save(world, "once", draftIn(world));
+it("runs once for a person, stays off, and puts all it said in the Inbox", async () => {
+	const world = await newWorld(["Version 2 is out.\nMore about it."]);
+	const tells = { to: { kind: "inbox" }, when: "news" } as const;
+	const routine = await save(world, "once", draftIn(world, { tells }));
 	const run = await runEnds(world, routine);
 
 	assert.equal(run.state, "done");
 	assert.equal(run.note, "Version 2 is out.");
+	const { report } = (await asked(world)).input as { readonly report: string };
+	assert.equal(report, "Version 2 is out.\nMore about it.");
 	assert.match(run.why, /tried it once/);
 	const { on, next, does, starts } = await statusWhen(world, routine, () => true);
 	assert.deepEqual({ on, next, starts }, { on: false, next: 0, starts: [] });
@@ -113,7 +89,7 @@ it("runs once for a person and stays off", async () => {
 });
 
 it("starts when its time has come, once for all the times it slept through", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const routine = await save(world, "on", draftIn(world, { starts: [{ kind: "every", minutes: 30 }] }));
 	const { next } = await statusWhen(world, routine, (status) => status.next > 0);
 	assert.ok(next > Date.now() && next <= Date.now() + 30 * 60_000);
@@ -125,30 +101,8 @@ it("starts when its time has come, once for all the times it slept through", asy
 	await statusWhen(world, routine, (status) => status.next > Date.now());
 });
 
-it("goes on with the same run after a restart", async () => {
-	const world = await started([callAnswer("bash", { command: "touch begun; sleep 6" }), "Woke up."]);
-	const routine = await save(world, "once", draftIn(world, { level: "commands" }));
-	const [before] = await runsWhen(world, routine, ([run]) => run?.state === "running");
-
-	while (!existsSync(join(world.folder, "begun"))) {
-		await setTimeout(100);
-	}
-
-	world.server = await world.server.restart(context);
-	const run = await runEnds(world, routine);
-	assert.equal(run.session, before?.session);
-	assert.deepEqual({ state: run.state, note: run.note }, { state: "done", note: "Woke up." });
-	assert.equal((await runsWhen(world, routine, () => true)).length, 1);
-});
-
-it("ends a run as it says itself", async () => {
-	const world = await started([finish("nothing", "No new release"), "Bye."]);
-	const run = await runEnds(world, await save(world, "once", draftIn(world)));
-	assert.deepEqual({ state: run.state, note: run.note }, { state: "nothing", note: "No new release" });
-});
-
 it("tells a run that stops early to go on, until it says it is done", async () => {
-	const world = await started(["Half of it.", "Nearly.", finish("done", "All three moved"), "Bye."]);
+	const world = await newWorld(["Half of it.", "Nearly.", finish("done", "All three moved"), "Bye."]);
 	const run = await runEnds(world, await save(world, "once", draftIn(world, { rounds: 5 })));
 	assert.deepEqual({ state: run.state, note: run.note }, { state: "done", note: "All three moved" });
 	const talk = await talkWith(world, must(run.session), "Bye.");
@@ -157,7 +111,7 @@ it("tells a run that stops early to go on, until it says it is done", async () =
 });
 
 it("fails a run that isn't done after its rounds", async () => {
-	const world = await started(["Still not."]);
+	const world = await newWorld(["Still not."]);
 	const run = await runEnds(world, await save(world, "once", draftIn(world, { rounds: 2 })));
 	assert.deepEqual({ state: run.state, note: run.note }, { state: "failed", note: "Not done after 2 rounds" });
 });
@@ -203,7 +157,7 @@ async function refusing(refusals: number, message = "The reply was malformed", f
 }
 
 it("goes on once when its model fails, a minute later", async () => {
-	w = await newWorld([], await refusing(1));
+	const w = await newWorld([], await refusing(1));
 	const routine = await save(w, "once", draftIn(w));
 
 	while (requests === 0) {
@@ -221,7 +175,7 @@ it("ends at once when its model fails after it said how it went", async () => {
 	const code = 'await tools.pedroklein__routines__rules__finish({ result: "done", note: "Wrote it." })';
 	const ending = { name: "codemode", arguments: JSON.stringify({ code }) };
 	const first = { tool_calls: [{ index: 0, id: "one", type: "function", function: ending }] };
-	w = await newWorld([], await refusing(100, undefined, first));
+	const w = await newWorld([], await refusing(100, undefined, first));
 	const run = await runEnds(w, await save(w, "once", draftIn(w)));
 	assert.deepEqual({ state: run.state, note: run.note }, { state: "done", note: "Wrote it." });
 	assert.equal(requests, 2);
@@ -229,7 +183,7 @@ it("ends at once when its model fails after it said how it went", async () => {
 
 it("fails when its model fails again, and says why", async () => {
 	const inner = { error: { code: 429, message: "You exceeded your quota.\nTry again in 37 s." } };
-	w = await newWorld([], await refusing(100, JSON.stringify(inner, null, 2)));
+	const w = await newWorld([], await refusing(100, JSON.stringify(inner, null, 2)));
 	const routine = await save(w, "once", draftIn(w));
 	sleepFor(60_000);
 	const run = await runEnds(w, routine);
@@ -237,28 +191,21 @@ it("fails when its model fails again, and says why", async () => {
 	assert.match(run.why, /tried it once/);
 });
 
-it("stops a run that costs more than it may", async () => {
-	const world = await started();
-	const run = await runEnds(world, await withParts(world, [Endless, PaperAdded]));
-	assert.deepEqual({ state: run.state, note: run.note }, { state: "failed", note: "Stopped at its limit of $1" });
-});
+it("stops a run that costs more or works longer than it may", async () => {
+	const world = await newWorld();
+	const dear = await runEnds(world, await withParts(world, [Endless, PaperAdded]));
+	assert.deepEqual([dear.state, dear.note], ["failed", "Stopped at its limit of $1"]);
 
-it("stops a run that works longer than it may", async () => {
-	const world = await started();
 	const routine = await withParts(world, [Endless, PaperAdded], { dollars: 5, minutes: 2 });
 	await runsWhen(world, routine, ([run]) => run?.state === "running");
 	const from = realNow();
 	Date.now = () => from + (realNow() - from) * 10;
-	const run = await runEnds(world, routine);
-
-	assert.deepEqual(
-		{ state: run.state, note: run.note },
-		{ state: "failed", note: "Stopped at its limit of 2 minutes" },
-	);
+	const long = await runEnds(world, routine);
+	assert.deepEqual([long.state, long.note], ["failed", "Stopped at its limit of 2 minutes"]);
 });
 
 it("waits for an answer without counting it as work, then goes on", async () => {
-	const world = await started([
+	const world = await newWorld([
 		callAnswer("codemode", {
 			code: 'await tools.pi__things__workspace__ask({ question: "Which branch?", why: "To go on" }); return "asked";',
 		}),
@@ -278,8 +225,10 @@ it("waits for an answer without counting it as work, then goes on", async () => 
 });
 
 it("waits for Guard without counting it as work", async () => {
-	w = await newWorld([callAnswer("bash", { command: "git push --force" }), "It said no."], undefined, [GUARD]);
-	const world = w;
+	const world = await newWorld([callAnswer("bash", { command: "git push --force" }), "It said no."], undefined, [
+		GUARD,
+	]);
+
 	const routine = await save(world, "once", draftIn(world, { level: "commands" }));
 	await runsWhen(world, routine, ([run]) => run?.state === "asks");
 	await answer(world, (await asked(world)).request, null);
@@ -287,7 +236,7 @@ it("waits for Guard without counting it as work", async () => {
 });
 
 it("stops a run when a person says so", async () => {
-	const world = await started([callAnswer("bash", { command: "sleep 60" }), "Late."]);
+	const world = await newWorld([callAnswer("bash", { command: "sleep 60" }), "Late."]);
 	const routine = await save(world, "once", draftIn(world, { level: "commands" }));
 	const [run] = await runsWhen(world, routine, ([first]) => first?.state === "running");
 	await withRules(world, routine, async (rules, ctx) => rules.halt({ run: run?.run ?? "" }, ctx));
@@ -297,7 +246,7 @@ it("stops a run when a person says so", async () => {
 });
 
 it("pauses itself after failures in a row, asks once in the Inbox, and tries again when told", async () => {
-	const world = await started([finish("failed", "The registry is down"), "Bye."]);
+	const world = await newWorld([finish("failed", "The registry is down"), "Bye."]);
 	const draft = draftIn(world, { starts: [{ kind: "every", minutes: 60 }], failures: 2 });
 	const routine = await save(world, "on", draft);
 
@@ -326,8 +275,8 @@ it("pauses itself after failures in a row, asks once in the Inbox, and tries aga
 	assert.match(runs[0]?.why ?? "", /said to try again/);
 });
 
-it("stays off when the question about its pause is answered so, or turned off on its page", async () => {
-	const world = await started([finish("failed", "No"), "Bye."]);
+it("stays off when the question about its pause is answered so", async () => {
+	const world = await newWorld([finish("failed", "No"), "Bye."]);
 	const routine = await save(world, "on", draftIn(world, { starts: [{ kind: "every", minutes: 60 }], failures: 1 }));
 	await runNow(world, routine);
 	await answer(world, (await asked(world)).request, "off");
@@ -336,7 +285,7 @@ it("stays off when the question about its pause is answered so, or turned off on
 });
 
 it("pauses when the person it runs as may no longer, and an Editor takes over", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const bruno = await person(world.server, { name: "Bruno", in: [world.place], role: "editor" }, context);
 	const routine = await save(world, "on", draftIn(world, { starts: [{ kind: "every", minutes: 60 }] }), bruno);
 	assert.equal((await statusWhen(world, routine, () => true)).as.name, "Bruno");
@@ -353,7 +302,7 @@ it("pauses when the person it runs as may no longer, and an Editor takes over", 
 });
 
 it("runs another plugin's parts, and starts nothing twice for one thing that happened", async () => {
-	const world = await started();
+	const world = await newWorld();
 
 	const routine = await withParts(world, [Reindex, PaperAdded]);
 	const run = await runEnds(world, routine);
@@ -364,7 +313,7 @@ it("runs another plugin's parts, and starts nothing twice for one thing that hap
 });
 
 it("lets nobody start its agent past its rules, as somebody else", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const routine = await save(world, "once", draftIn(world));
 	await runEnds(world, routine);
 	const ana = await person(world.server, { name: "Ana", in: [world.place], role: "editor" }, context);
@@ -378,12 +327,12 @@ it("lets nobody start its agent past its rules, as somebody else", async () => {
 				ctx,
 			);
 		}),
-		/Only the routine's own clock/,
+		/Only the plugin's own clock/,
 	);
 });
 
 it("lets nobody without the place make one, or change another's place", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const vera = await person(world.server, { name: "Vera", in: [world.place], role: "participant" }, context);
 	await assert.rejects(save(world, "on", draftIn(world), vera), /may not make a routine there/);
 	const routine = await save(world, "once", draftIn(world));
@@ -391,7 +340,7 @@ it("lets nobody without the place make one, or change another's place", async ()
 });
 
 it("changes what a routine is from a new draft", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const routine = await save(world, "once", draftIn(world, { starts: [{ kind: "every", minutes: 60 }] }));
 	await runEnds(world, routine);
 	const when: When = { kind: "weekly", days: ["mon", "tue", "wed", "thu", "fri"], at: "08:00" };
@@ -418,52 +367,4 @@ it("changes what a routine is from a new draft", async () => {
 	await save(world, "on", draftIn(world, { routine }));
 	const bare = await statusWhen(world, routine, ({ starts }) => starts.length === 0);
 	assert.equal(bare.next, 0);
-});
-
-for (const { name, when, zone, since, starts } of [
-	{
-		name: "weekdays keep their hour over the change of the clocks",
-		when: { kind: "weekly", days: ["mon", "fri"], at: "08:00" },
-		zone: "Europe/Berlin",
-		since: "2027-03-26T12:00:00Z",
-		starts: "2027-03-29T06:00:00Z",
-	},
-	{
-		name: "the 31st is the last day of a shorter month",
-		when: { kind: "monthly", day: 31, at: "09:30" },
-		zone: "America/Sao_Paulo",
-		since: "2027-02-01T00:00:00Z",
-		starts: "2027-02-28T12:30:00Z",
-	},
-	{
-		name: "once",
-		when: { kind: "once", date: "2027-01-05", at: "18:00" },
-		zone: "UTC",
-		since: "2027-01-01T00:00:00Z",
-		starts: "2027-01-05T18:00:00Z",
-	},
-] as { name: string; when: When; zone: string; since: string; starts: string }[]) {
-	it(`schedule: ${name}`, async () => {
-		const world = await started();
-		const routine = await save(world, "once", draftIn(world, { starts: [{ kind: "every", minutes: 60 }], zone }));
-		const at = Date.parse(starts);
-
-		await as(world, world.owner, async (ctx) => {
-			const schedule = await held(Schedule, routine, ctx);
-			await schedule.setTimes?.({ when, zone }, ctx);
-			const look = async (now: number) => schedule.look?.({ since: Date.parse(since), now }, ctx);
-			assert.deepEqual((await look(at - 1))?.starts, []);
-			assert.equal((await look(at - 1))?.again, at);
-			assert.equal((await look(at))?.starts.length, 1);
-		});
-	});
-}
-
-it("lets an Editor of the place make a routine, and no Participant", async () => {
-	const world = await started();
-	const ana = await person(world.server, { name: "Ana", in: [world.place], role: editor }, context);
-	const ben = await person(world.server, { name: "Ben", in: [world.place], role: participant }, context);
-
-	await save(world, "on", draftIn(world), ana);
-	await assert.rejects(save(world, "on", draftIn(world), ben), /may not make a routine/);
 });

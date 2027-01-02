@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, it } from "node:test";
+import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context, until, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { callAnswer, person } from "@earendil-works/pi-roam/v1/testing";
 import { type Blank, type Draft, Making, type Template, type Values } from "../contract.ts";
@@ -14,7 +14,6 @@ import {
 	asked,
 	chat,
 	draftIn,
-	endWorld,
 	must,
 	newWorld,
 	runEnds,
@@ -26,28 +25,6 @@ import {
 	withRules,
 } from "./world.ts";
 
-const realNow = Date.now;
-let w: World | undefined;
-
-beforeEach(() => {
-	Date.now = realNow;
-});
-
-afterEach(async () => {
-	Date.now = realNow;
-
-	if (w !== undefined) {
-		await endWorld(w);
-		w = undefined;
-	}
-});
-
-const started = async (script: readonly string[] = ["All good."]): Promise<World> => {
-	w = await newWorld(script);
-
-	return w;
-};
-
 const REPO: Blank = { key: "repo", label: "Repository", value: "", choices: [], ask: true };
 const STRICT: Blank = { key: "strict", label: "How strict", value: "low", choices: ["low", "high"], ask: false };
 const HOURLY = { kind: "every", minutes: 60 } as const;
@@ -56,8 +33,14 @@ const INBOX = { to: { kind: "inbox" }, when: "news" } as const;
 const runWith = async (world: World, routine: WorkspaceId, values: Values): Promise<unknown> =>
 	withRules(world, routine, async (rules, ctx) => rules.runNow({ values }, ctx));
 
-it("fills a run's blanks in, and asks only for the ones that change", async () => {
-	const world = await started();
+it("fills a run's blanks in, and starts nothing with an empty one or a choice that is none", async () => {
+	const world = await newWorld();
+	const draft = draftIn(world, { starts: [HOURLY], blanks: [REPO] });
+	await assert.rejects(save(world, "on", draft), /Fill in Repository first/);
+	const wrong = { ...STRICT, value: "lots" };
+	await assert.rejects(save(world, "once", { ...draft, blanks: [wrong] }), /How strict is one of: low, high/);
+	await assert.rejects(save(world, "keep", { ...draft, blanks: [REPO, REPO] }), /Two blanks are called "repo"/);
+
 	const prompt = "Review {{repo}}, {{ strict }}ly. Keep {{this}}.";
 	const routine = await save(world, "keep", draftIn(world, { prompt, blanks: [REPO, STRICT] }));
 
@@ -74,17 +57,8 @@ it("fills a run's blanks in, and asks only for the ones that change", async () =
 	);
 });
 
-it("never starts by itself with an empty blank or a choice that is none", async () => {
-	const world = await started();
-	const draft = draftIn(world, { starts: [HOURLY], blanks: [REPO] });
-	await assert.rejects(save(world, "on", draft), /Fill in Repository first/);
-	const wrong = { ...STRICT, value: "lots" };
-	await assert.rejects(save(world, "once", { ...draft, blanks: [wrong] }), /How strict is one of: low, high/);
-	await assert.rejects(save(world, "keep", { ...draft, blanks: [REPO, REPO] }), /Two blanks are called "repo"/);
-});
-
 it("runs a command without a model, with its blanks as variables and never as code", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const command = 'printf "for %s\\nlooked at %s" "$ROUTINE_TEXT" "$repo"';
 	const check = { command: 'echo "check $repo"', changed: false };
 	const routine = await save(world, "keep", draftIn(world, { prompt: "", command, check, blanks: [REPO] }));
@@ -100,20 +74,21 @@ it("runs a command without a model, with its blanks as variables and never as co
 	assert.deepEqual(world.server.errors, []);
 });
 
-for (const [name, command, state, note] of [
-	["prints nothing", "true", "done", ""],
-	["ends with an error", "echo half; echo no space left >&2; exit 3", "failed", "no space left"],
-	["ends with a code alone", "exit 1", "failed", "It ended with code 1"],
-] as const) {
-	it(`tells how a command that ${name} went`, async () => {
-		const world = await started();
+it("tells how a command went", async () => {
+	const world = await newWorld();
+
+	for (const [command, state, note] of [
+		["true", "done", ""],
+		["echo half; echo no space left >&2; exit 3", "failed", "no space left"],
+		["exit 1", "failed", "It ended with code 1"],
+	] as const) {
 		const run = await runEnds(world, await save(world, "once", draftIn(world, { prompt: "", command })));
-		assert.deepEqual({ state: run.state, note: run.note }, { state, note });
-	});
-}
+		assert.deepEqual([run.state, run.note], [state, note]);
+	}
+});
 
 it("stops a command with its run", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const command = "sleep 6; touch late";
 	const routine = await save(world, "once", draftIn(world, { prompt: "", command }));
 	const [run] = await runsWhen(world, routine, ([first]) => first?.state === "running");
@@ -128,7 +103,7 @@ it("stops a command with its run", async () => {
 });
 
 it("doesn't run a command again after a restart in its middle", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const command = "echo ran >> times; sleep 60";
 	const routine = await save(world, "once", draftIn(world, { prompt: "", command }));
 	await runsWhen(world, routine, ([first]) => first?.state === "running");
@@ -142,7 +117,7 @@ it("doesn't run a command again after a restart in its middle", async () => {
 });
 
 it("has several starts, and keeps them apart when it is changed", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const failed = { kind: "session", is: "failed" } as const;
 	const daily = { kind: "weekly" as const, days: ["mon" as const], at: "08:00" };
 	const draft = draftIn(world, { starts: [HOURLY, daily, failed] });
@@ -163,7 +138,7 @@ it("has several starts, and keeps them apart when it is changed", async () => {
 });
 
 it("turns from an agent into a command and back", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const draft = draftIn(world);
 	const routine = await save(world, "once", draft);
 	await runEnds(world, routine);
@@ -174,7 +149,7 @@ it("turns from an agent into a command and back", async () => {
 });
 
 it("puts what came out in the Inbox of the person it runs as, when there is something to say", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const file = join(world.folder, "found");
 	await writeFile(file, "");
 
@@ -214,17 +189,8 @@ it("puts what came out in the Inbox of the person it runs as, when there is some
 	assert.deepEqual(world.server.errors, []);
 });
 
-it("puts all of what an agent answered in the Inbox, not only its first line", async () => {
-	const world = await started(["Two wait.\n\n- 41\n- 42"]);
-	const routine = await save(world, "once", draftIn(world, { tells: INBOX }));
-	assert.equal((await runEnds(world, routine)).note, "Two wait.");
-	const { input } = await asked(world);
-	assert.equal((input as { readonly report: string }).report, "Two wait.\n\n- 41\n- 42");
-	assert.deepEqual(world.server.errors, []);
-});
-
 it("tells a session, whose agent goes on with it", async () => {
-	const world = await started(["Hello.", "I read it."]);
+	const world = await newWorld(["Hello.", "I read it."]);
 	const session = await chat(world);
 	await talkWith(world, session, "Hello.");
 	const tells = { to: { kind: "session", session }, when: "news" } as const;
@@ -235,7 +201,7 @@ it("tells a session, whose agent goes on with it", async () => {
 });
 
 it("doesn't tell a session its person may not write to", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const ana = await person(world.server, { name: "Ana", in: [world.place], role: "editor" }, context);
 	const session = await chat(world, world.owner, false);
 	const tells = { to: { kind: "session", session }, when: "always" } as const;
@@ -245,7 +211,7 @@ it("doesn't tell a session its person may not write to", async () => {
 it("is started by an agent that hears how it ended, when it may be", async () => {
 	const values = [{ key: "repo", value: "acme/api" }];
 
-	const world = await started([
+	const world = await newWorld([
 		callAnswer("codemode", {
 			code: `const out = []; for (const { routine, name } of await tools.pedroklein__routines__desk__list({})) {
 				await tools.pedroklein__routines__desk__run({ routine, values: ${JSON.stringify(values)} })
@@ -268,7 +234,7 @@ it("is started by an agent that hears how it ended, when it may be", async () =>
 });
 
 it("keeps a person's templates, one a name, and nobody else's", async () => {
-	const world = await started();
+	const world = await newWorld();
 	const { place: _place, zone: _zone, ...rest } = draftIn(world);
 
 	const template: Template = {

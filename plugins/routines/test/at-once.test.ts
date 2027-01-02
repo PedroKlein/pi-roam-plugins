@@ -4,21 +4,12 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, it } from "node:test";
+import { it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { callAnswer } from "@earendil-works/pi-roam/v1/testing";
 import type { Draft, Run } from "../contract.ts";
-import { draftIn, endWorld, must, newWorld, runEnds, runNow, runsWhen, save, type World } from "./world.ts";
-
-let w: World | undefined;
-
-afterEach(async () => {
-	if (w !== undefined) {
-		await endWorld(w);
-		w = undefined;
-	}
-});
+import { draftIn, must, newWorld, runEnds, runNow, runsWhen, save, type World } from "./world.ts";
 
 const git = (folder: string, ...args: readonly string[]): string =>
 	execFileSync("git", ["-c", "user.name=Ana", "-c", "user.email=ana@example.com", ...args], {
@@ -28,7 +19,7 @@ const git = (folder: string, ...args: readonly string[]): string =>
 
 /** A place whose folder is a repository with one commit, and that folder. */
 async function inRepository(script?: readonly string[]): Promise<[World, string]> {
-	w = await newWorld(script, undefined, [], "code");
+	const w = await newWorld(script, undefined, [], "code");
 	const code = join(w.folder, "code");
 	git(code, "init", "-q", "-b", "main");
 	git(code, "config", "user.name", "Ana");
@@ -46,7 +37,7 @@ const ofCommand = (world: World, command: string, change: Partial<Draft> = {}): 
 const isRunning = ({ state }: Run): boolean => state === "running";
 
 it("has as many runs at the same time as it may, and the rest wait", async () => {
-	w = await newWorld();
+	const w = await newWorld();
 	const routine = await save(w, "once", ofCommand(w, "sleep 8; echo slept", { atOnce: 2 }));
 	await runNow(w, routine);
 	await runNow(w, routine);
@@ -144,7 +135,7 @@ it("removes a command's copy when it ends, but never changes that are in no comm
 });
 
 it("refuses runs that would change the same files at the same time, and a copy where there is no repository", async () => {
-	w = await newWorld();
+	const w = await newWorld();
 	const both = draftIn(w, { level: "edit", atOnce: 2 });
 	await assert.rejects(save(w, "once", both), /at the same time need/);
 	const run = await runEnds(w, await save(w, "once", { ...both, apart: true }));

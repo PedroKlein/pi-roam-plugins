@@ -2,14 +2,13 @@
 import assert from "node:assert/strict";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, it } from "node:test";
+import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context, until, type WorkspaceId, withTicks } from "@earendil-works/pi-roam/v1";
 import { person } from "@earendil-works/pi-roam/v1/testing";
 import { Check, type Checking, type Draft } from "../contract.ts";
 import {
 	as,
 	draftIn,
-	endWorld,
 	held,
 	must,
 	newWorld,
@@ -22,26 +21,10 @@ import {
 	type World,
 } from "./world.ts";
 
-const realNow = Date.now;
-let w: World | undefined;
-
-beforeEach(() => {
-	Date.now = realNow;
-});
-
-afterEach(async () => {
-	Date.now = realNow;
-
-	if (w !== undefined) {
-		await endWorld(w);
-		w = undefined;
-	}
-});
-
 const HOURLY = { kind: "every", minutes: 60 } as const;
 
 async function checking(check: Checking, change: Partial<Draft> = {}): Promise<[World, WorkspaceId]> {
-	w = await newWorld(["Looked at it."]);
+	const w = await newWorld(["Looked at it."]);
 
 	return [w, await save(w, "on", draftIn(w, { starts: [HOURLY], check, ...change }))];
 }
@@ -113,7 +96,7 @@ it("fails a run whose check fails, and pauses like after any failure", async () 
 });
 
 it("runs in any case when a person starts it, and is told the same", async () => {
-	w = await newWorld(["Looked at it."]);
+	const w = await newWorld(["Looked at it."]);
 	const check = { command: "true", changed: false };
 	const quiet = await save(w, "once", draftIn(w, { check }));
 	const { state, session } = await runEnds(w, quiet);

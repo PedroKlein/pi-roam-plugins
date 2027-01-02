@@ -2,6 +2,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { afterEach } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
@@ -67,6 +68,19 @@ export interface World {
 	readonly place: WorkspaceId;
 }
 
+const realNow = Date.now;
+const worlds: World[] = [];
+
+// After each test its worlds end, and the clock is right again.
+afterEach(async () => {
+	Date.now = realNow;
+
+	for (const { server, folder } of worlds.splice(0)) {
+		await server.close(context);
+		await rm(folder, { recursive: true, force: true });
+	}
+});
+
 /** A place whose agents say `script`, one answer a turn, the last one again and again, or what the model at `baseUrl` does,
  * with `plugins` beside this one. The place works in the folder `below` its own, for what a run makes beside it. */
 export async function newWorld(
@@ -106,7 +120,10 @@ export async function newWorld(
 		return (await makeWorkspace(things, Project, { workspace: pi, name: "Home", input, by }, ctx)).workspace;
 	}, context);
 
-	return { server, owner, folder, place };
+	const world = { server, owner, folder, place };
+	worlds.push(world);
+
+	return world;
 }
 
 export function must<T>(value: T | null | undefined): T {
@@ -115,11 +132,6 @@ export function must<T>(value: T | null | undefined): T {
 	}
 
 	return value;
-}
-
-export async function endWorld({ server, folder }: World): Promise<void> {
-	await server.close(context);
-	await rm(folder, { recursive: true, force: true });
 }
 
 export const as = async <T>(w: World, who: PagePerson, work: (ctx: Client) => Promise<T>): Promise<T> =>

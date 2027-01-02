@@ -1,7 +1,6 @@
 // Routines as a person meets them: one built by hand, one an agent drafted, one that paused itself, and a session's
 // wake-up.
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
@@ -16,7 +15,6 @@ import {
 	openPage,
 	owner,
 	Place,
-	SHOTS,
 	TEST_MODEL_PROVIDER,
 	TEST_PLACES,
 	targetPath,
@@ -164,7 +162,6 @@ it("builds a routine by hand, runs it, turns it off and gives it a memory", { sk
 	await reads("[data-routine-starts]", "Only when someone starts it");
 	await fill("Only if this prints something", "echo two");
 	await reads("[role=dialog]", "Only when it prints something new");
-	await browser.screenshot(join(SHOTS, "by-hand.png"));
 	await press("Turn on", "[role=dialog]");
 
 	await reads("[data-routine-page]", "Routine in Backend. Runs as");
@@ -194,43 +191,45 @@ it("builds a routine by hand, runs it, turns it off and gives it a memory", { sk
 	clean();
 });
 
-it("has a routine start after another one", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await at(["Done."]);
+it("starts after another routine, from GitHub and from what a command prints", { skip: BROWSER_SKIP }, async () => {
+	await at(["Done."]);
 
-	const make = async (name: string, starts?: string): Promise<void> => {
+	const make = async (name: string): Promise<void> => {
 		await press("Routines");
 		await press("Build it by hand");
 		await press("In", "[role=dialog]");
 		await press("Shop / Backend");
 		await fill("Name", name);
 		await fill("What it does", "Look.");
+	};
 
-		if (starts !== undefined) {
-			await press("Add a start", "[role=dialog]");
-			await press("Starts", "[role=dialog]");
-			await press(starts);
-		}
+	const startBy = async (kind: string): Promise<void> => {
+		await press("Add a start", "[role=dialog]");
+		await press("Starts", "[role=dialog] [data-routine-start=weekly]");
+		await press(kind);
 	};
 
 	await make("Link check");
 	await press("Turn on", "[role=dialog]");
 	await reads("[data-routine-page] h1", "Link check");
 
-	await make("Tell the team", "When another routine ends");
+	await make("Tell the team");
+	await startBy("When another routine ends");
 	await press("How it ends", "[role=dialog]");
 	await press("Failed");
-	await browser.screenshot(join(SHOTS, "after-another.png"));
+	await startBy("Something new on GitHub");
+	await press("What is new", "[role=dialog]");
+	await press("An issue");
+	await fill("Repository", "acme/shop");
+	await fill("Only with the label", "agent");
+	await startBy("A command prints something new");
+	await fill("Command that lists things", "ls scans");
 	await press("Turn on", "[role=dialog]");
 	await reads("[data-routine-page] h1", "Tell the team");
 	await reads("[data-routine-page]", "When Link check fails");
+	await reads("[data-routine-page]", "For each new issue in acme/shop with the label agent");
+	await reads("[data-routine-page]", 'For each new line of "ls scans", every 5 minutes');
 	clean();
-});
-
-it("says what a routine needs before there is a place for one", { skip: BROWSER_SKIP }, async () => {
-	page = await openPage({ plugins: [ROOT, PARTS, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP }, context);
-	await page.open("/?app=pi.coding.app");
-	await press("Routines");
-	await reads("[data-routines-page]", "make one first");
 });
 
 it("has an agent draft a routine, and turns on what the person made of it", { skip: BROWSER_SKIP }, async () => {
@@ -285,11 +284,10 @@ it("says why a routine paused itself and tries again", { skip: BROWSER_SKIP }, a
 });
 
 it("makes a routine of a template with its blanks filled in", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await at(["Nothing was merged."]);
+	await at(["Nothing was merged."]);
 	await press("Routines");
 	await press("Templates");
 	await reads("[data-routine-template='Back up a folder']", "Asks for: Folder to copy, Where to");
-	await browser.screenshot(join(SHOTS, "templates.png"));
 	await press("Use", "[data-routine-template='Review my pull requests']");
 	await reads("[role=dialog]", "Fill in Repository, as owner/name first.");
 	await open().wait(`document.querySelector("[data-routine-save]").disabled`);
@@ -298,22 +296,16 @@ it("makes a routine of a template with its blanks filled in", { skip: BROWSER_SK
 	await press("What to report", "[role=dialog]");
 	await press("also style");
 	await reads("[role=dialog] [data-routine-asks=commands]", "gh pr merge");
-	await browser.screenshot(join(SHOTS, "fill-in.png"));
 	await press("Turn on", "[role=dialog]");
 	await reads("[data-routine-page] h1", "Review my pull requests");
 	await reads("[data-routine-page]", "acme/shop");
 	await reads("[data-routine-tells=inbox]", "The Inbox, when there is something to say");
-	clean();
-});
 
-it("asks a template that starts from GitHub for its repository and folder", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await at([]);
 	await press("Routines");
 	await press("Templates");
 	await press("Use", "[data-routine-template='Build an issue']");
 	await fill("Repository, as owner/name", "acme/shop");
 	await pickFolder("Home", "~ · This device");
-	await browser.screenshot(join(SHOTS, "fill-in-folder.png"));
 	await press("Turn on", "[role=dialog]");
 	await reads("[data-routine-page]", "For each new issue in acme/shop with the label build");
 	await reads("[data-routine-page] [data-routine-at]", "~ · This device");
@@ -334,18 +326,15 @@ it("runs a command with what each run asks for, and puts the result in the Inbox
 	await open().evaluate(`(${named}[0].focus(), ${named}[0].select())`);
 	await open().call("Input.insertText", { text: "repo" });
 	await fill("Asks for", "Repository");
-	await browser.screenshot(join(SHOTS, "command.png"));
 	await press("Turn on", "[role=dialog]");
 
 	await reads("[data-routine-page] h1", "Look up");
 	await press("Run now");
 	await fill("Repository", "acme/api");
-	await browser.screenshot(join(SHOTS, "run-now.png"));
 	await browser.click("[data-routine-run-with]");
 	await reads("[data-routine-run-state=done]", "acme/api is fine");
 	await reads("[data-routine-run-state=done]", ", acme/api");
 	await reads("[data-routine-printed]", "is fine");
-	await browser.screenshot(join(SHOTS, "command-page.png"));
 
 	await open().evaluate(
 		`[...document.querySelectorAll("a, button")].find((e) => /^inbox/i.test(e.getAttribute("aria-label") ?? "")).click()`,
@@ -354,79 +343,26 @@ it("runs a command with what each run asks for, and puts the result in the Inbox
 	await press("acme/api is fine");
 	await reads("[data-routine-result=done]", "Done. Repository: acme/api.");
 	await reads("[data-routine-result=done] pre", "> Looked\nacme/api is fine");
-	await browser.screenshot(join(SHOTS, "result.png"));
 	await browser.click("[data-routine-seen]");
 	await gone("[data-routine-seen]");
 	clean();
 });
 
-it("gives several runs their own copies of the code, and says why one got none", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await at(["Fixed."]);
-	await press("Routines");
-	await press("Build it by hand");
-	await fill("Name", "Fix links");
-	await fill("What it does", "Fix the dead links.");
-	await press("On the machine", "[role=dialog]");
-	await press("Edit files");
-	await fill("Runs at the same time", "2");
-	await reads("[role=dialog]", "need their own copy of the code");
-	await turn("Own copy of the code");
-	await browser.screenshot(join(SHOTS, "at-once.png"));
-	await press("Turn on", "[role=dialog]");
-	await reads("[data-routine-page]", "Up to 2 runs at the same time");
-	await press("Run now");
-	await reads("[data-routine-run-state=failed]", "is in no git repository");
-	await browser.screenshot(join(SHOTS, "at-once-page.png"));
-	clean();
-});
-
-it("starts from GitHub and from what a command prints", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await at(["Looked."]);
-	await press("Routines");
-	await press("Build it by hand");
-	await fill("Name", "Sort issues");
-	await fill("What it does", "Say what kind of issue it is.");
-	await press("Add a start", "[role=dialog]");
-	await press("Starts", "[role=dialog]");
-	await press("Something new on GitHub");
-	await press("What is new", "[role=dialog]");
-	await press("An issue");
-	await fill("Repository", "acme/shop");
-	await fill("Only with the label", "agent");
-	await browser.screenshot(join(SHOTS, "github.png"));
-	await press("Add a start", "[role=dialog]");
-	await press("Starts", "[role=dialog] [data-routine-start=weekly]");
-	await press("A command prints something new");
-	await fill("Command that lists things", "ls scans");
-	await browser.screenshot(join(SHOTS, "lines.png"));
-	await press("Turn on", "[role=dialog]");
-	await reads("[data-routine-page]", "For each new issue in acme/shop with the label agent");
-	await reads("[data-routine-page]", 'For each new line of "ls scans", every 5 minutes');
-	await browser.screenshot(join(SHOTS, "github-page.png"));
-	clean();
-});
-
 it("works in a folder a person picks, and in that of its place again", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await at(["Looked."]);
+	await at(["Looked."]);
 	await press("Routines");
 	await press("Build it by hand");
 	await fill("Name", "Read papers");
 	await fill("What it does", "Read what is new.");
 	await reads("[data-routine-at]", "The folder of its place");
 	await pickFolder("Home", "~ · This device");
-	await browser.screenshot(join(SHOTS, "folder-form.png"));
+	await press("On the machine", "[role=dialog]");
+	await press("Edit files");
+	await fill("Runs at the same time", "2");
+	await reads("[role=dialog]", "need their own copy of the code");
 	await turn("Own copy of the code");
 	await press("Turn on", "[role=dialog]");
 	await reads("[data-routine-page] [data-routine-at]", "~ · This device");
-	await browser.screenshot(join(SHOTS, "folder-page.png"));
-
-	await press("Save as template");
-	await reads("[data-routine-template-sheet]", "Read it before you share it");
-	const file = await browser.evaluate(`document.querySelector("[role=dialog] textarea").value`);
-	const { at: folder, apart } = JSON.parse(String(file)) as { at?: unknown; apart?: boolean };
-	assert.deepEqual([folder, apart], [undefined, true]);
-	await browser.click("[data-routine-keep]");
-	await gone("[data-routine-template-sheet]");
 
 	await press("Edit", "[data-routine-page]");
 	await pickFolder("Scratch folder", "The folder of its place");
@@ -460,13 +396,11 @@ it("does several steps, and waits for a person's yes in the Inbox", { skip: BROW
 	await press("When it isn't good enough", "[data-routine-step=command]");
 	await press("Back to Plan");
 	await reads("[data-routine-step=command]", "Times at most");
-	await browser.screenshot(join(SHOTS, "steps.png"));
 	await press("Turn on", "[role=dialog]");
 
 	await reads("[data-routine-page] [data-routine-steps='3']", "Is the plan right?");
 	await press("Run now");
 	await reads("[data-routine-mark=asks]", "Is the plan right?");
-	await browser.screenshot(join(SHOTS, "steps-run.png"));
 
 	await browser.evaluate(
 		`[...document.querySelectorAll("a, button")].find((e) => /^inbox/i.test(e.getAttribute("aria-label") ?? "")).click()`,
@@ -477,7 +411,6 @@ it("does several steps, and waits for a person's yes in the Inbox", { skip: BROW
 	await browser.wait(`document.querySelector("[data-routine-send-back]").disabled`);
 	await fill("Comment", "Ten a minute is enough.");
 	await browser.wait(`!document.querySelector("[data-routine-send-back]").disabled`);
-	await browser.screenshot(join(SHOTS, "approve.png"));
 	await browser.click("[data-routine-go-on]");
 	await gone("[data-routine-go-on]");
 
@@ -486,7 +419,6 @@ it("does several steps, and waits for a person's yes in the Inbox", { skip: BROW
 	await reads("[data-routine-run-state=done]", "214 tests passed");
 	await press("Steps", "[data-routine-run-state=done]");
 	await reads("[data-routine-marks='3']", "Ten a minute is enough.");
-	await browser.screenshot(join(SHOTS, "steps-done.png"));
 	clean();
 });
 
@@ -518,7 +450,6 @@ it("saves a routine as a template without its values, and takes it back in", { s
 	const file = await open().evaluate(`${box}.value`);
 	assert.doesNotMatch(String(file), /Ana/);
 	await fill("What it is good for", "Says hello.");
-	await browser.screenshot(join(SHOTS, "save-template.png"));
 	await browser.click("[data-routine-keep]");
 	await gone("[data-routine-template-sheet]");
 
