@@ -67,6 +67,8 @@ A plugin may keep what it knows about one repo in that repo, as `.roam/<plugin>.
 
 ## Done means evidence
 
+While you work, try the plugin with the Workbench tools if your Pi has them: they test one plugin in under a minute.
+
 Run `npm run verify` (zero warnings) before calling work done, then load the plugin into a running Pi (Apply) and show
 it working: test output, a command transcript, or what an agent in a session reports. A claim isn't evidence.
 
