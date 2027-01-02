@@ -8,3 +8,4 @@
 - Below each part: what was recorded or read for it, and a warning when that changed.
 - Comments, threads, mentions, design systems and looks as in Mockups and Presentations.
 - The agent of a session in a workstream or project reads and changes the explainers that live there, without asking for more access. People still need to be Editors there to change them by hand.
+- Lines that can't be read in a source, such as "1, 3-4", no longer keep the part from being made: the agent is told which source is no good.

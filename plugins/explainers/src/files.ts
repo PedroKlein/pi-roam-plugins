@@ -74,7 +74,8 @@ export async function linesAt(
 	const [from = 1, to = lines === undefined ? all.length : from] = lines?.split("-").map(Number) ?? [];
 	const text = all.slice(from - 1, to).join("\n");
 
-	if (from < 1 || to < from || from > all.length) {
+	// Numbers that can't be read, as in "3, 7", are never in order.
+	if (!(from >= 1 && to >= from && from <= all.length)) {
 		throw invalid("args", `${file} has ${String(all.length)} lines, so not ${lines ?? "these"}.`);
 	}
 

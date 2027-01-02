@@ -191,8 +191,16 @@ describe("where a part comes from", () => {
 
 	it("makes a part although one of its sources is no good, and says which", async () => {
 		await learn();
-		const sources = [{ file: "tasks.md", lines: "3-4" }, { file: "gone.md" }, { url: "example.com/tasks" }];
+
+		const sources = [
+			{ file: "tasks.md", lines: "3-4" },
+			{ file: "tasks.md", lines: "1, 3-4" },
+			{ file: "gone.md" },
+			{ url: "example.com/tasks" },
+		];
+
 		const wrong = await run(drawn("saves", { sources }));
+		assert.match(wrong, /tasks\.md has 5 lines, so not 1, 3-4/u);
 		assert.match(wrong, /gone\.md can't be read/u);
 		assert.match(wrong, /example\.com\/tasks/u);
 		assert.equal((await now())[0]?.sources.length, 1);
