@@ -134,7 +134,13 @@ async function theirBrowser(binary: string, first: string, second: string): Prom
 
 	const process: ChildProcess = spawn(
 		binary,
-		[`--remote-debugging-port=${String(THEIR_PORT)}`, `--user-data-dir=${folder}`, first],
+		[
+			`--remote-debugging-port=${String(THEIR_PORT)}`,
+			`--user-data-dir=${folder}`,
+			// Chromium starts for root, in a container, only without its sandbox.
+			"--no-sandbox",
+			first,
+		],
 		{ stdio: "ignore" },
 	);
 
