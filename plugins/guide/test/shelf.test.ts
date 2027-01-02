@@ -1,5 +1,6 @@
 // Which plugins Guide says are here, for whom, and whose place is whose.
 import assert from "node:assert/strict";
+import { readdir } from "node:fs/promises";
 import { afterEach, it } from "node:test";
 import {
 	BACKGROUND_CONTEXT as context,
@@ -50,14 +51,18 @@ it("says which plugins are on, off or missing, and follows an owner who adds one
 	});
 });
 
-it("has a picture of each plugin beside it", async () => {
+it("knows every plugin of this repository, each with a picture", async () => {
 	const world = await started();
 
 	await as(world, world.owner, async (ctx) => {
 		const shelf = await ctx.get(Shelf, {});
+		const known = shelf.plugins.value.map((row) => row.id);
+		const beside = await readdir(folderOfPlugin("."), { withFileTypes: true });
+		const folders = beside.filter((each) => each.isDirectory() && each.name !== "guide").map(({ name }) => name);
+		assert.deepEqual(known.toSorted(), folders.toSorted());
 		const without = [];
 
-		for (const id of ["demo" as const, ...shelf.plugins.value.map((row) => row.id)]) {
+		for (const id of ["demo" as const, ...known]) {
 			if ((await shelf.picture({ id }, ctx))?.startsWith("data:image/webp;base64,") !== true) {
 				without.push(id);
 			}

@@ -57,17 +57,12 @@ async function opened(plugins: readonly string[], as: Parameters<typeof openPage
 	return { page, browser, wait, press };
 }
 
-it("adds a plugin from the folder beside it", { skip: BROWSER_SKIP }, async () => {
+it("adds a plugin from the folder beside it, and what it stands on with it", { skip: BROWSER_SKIP }, async () => {
 	const { page: at, wait, press } = await opened([]);
 	await at.open(GUIDE);
 	await wait('[data-plugin="tree"][data-standing="missing"]');
 	await press('[data-add="tree"]');
 	await wait('[data-plugin="tree"][data-standing="on"]');
-});
-
-it("adds what a plugin stands on with it", { skip: BROWSER_SKIP }, async () => {
-	const { page: at, wait, press } = await opened([]);
-	await at.open(GUIDE);
 	await press('[data-add="presentations"]');
 	await press('button[data-add="presentations"]');
 	await wait('[data-plugin="presentations"][data-standing="on"]');
@@ -129,6 +124,7 @@ it("goes on for whoever presses Next, and deletes the session at the end", { ski
 	const folders = async () => (await readdir(temporary)).filter((name) => name.startsWith("guide-demo-"));
 	const before = await folders();
 	await at.open(`/-/mockups?app=${GuideApp}`);
+	await wait('[data-check-again], [data-step="agentBrowser"][data-done="true"]');
 	await press("[data-play-demo]");
 	await wait(rings("explainThis"));
 	assert.equal((await folders()).length, before.length + 1);
@@ -239,15 +235,12 @@ it("tells somebody who isn't an owner to ask one, and lets them play", { skip: B
 	await wait('[data-guide="more"]');
 });
 
-it("leaves Pi's own start as it was, with a tile to it", { skip: BROWSER_SKIP }, async () => {
-	const { page: at, browser } = await opened([]);
+it("has a tile on Pi's own start and a command on every page", { skip: BROWSER_SKIP }, async () => {
+	const { page: at, browser, wait } = await opened([]);
 	await at.open("/");
 	await browser.wait(`[...document.querySelectorAll("a, button")].some((each) => each.innerText.trim() === "Guide")`);
 	assert.equal(await browser.evaluate(`document.querySelector("[data-guide]")`), null);
-});
 
-it("opens from the commands on the coding page", { skip: BROWSER_SKIP }, async () => {
-	const { page: at, browser, wait } = await opened([]);
 	await at.open("/?app=pi.coding.app");
 	await wait("[data-coding-sidebar]");
 

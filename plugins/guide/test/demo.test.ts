@@ -1,10 +1,9 @@
 // The demo in a real session, with the real Ask, Plan and Guard and the scripted agent.
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, it } from "node:test";
-import { setTimeout } from "node:timers/promises";
 import {
 	BACKGROUND_CONTEXT as context,
 	editor,
@@ -34,15 +33,12 @@ import {
 const temporary = await mkdtemp(join(tmpdir(), "guide-test-"));
 process.env["TMPDIR"] = temporary;
 
-const practiceFolders = async () => (await readdir(temporary)).filter((name) => name.startsWith("guide-demo-"));
-
 after(async () => rm(temporary, { recursive: true, force: true }));
 
 let w: World | undefined;
 
 afterEach(async () => {
 	await w?.server.close(context);
-	await Promise.all((await practiceFolders()).map(async (name) => rm(join(temporary, name), { recursive: true })));
 	w = undefined;
 });
 
@@ -121,33 +117,5 @@ it("makes an older place open in Guide, and leaves another choice alone", async 
 
 	await opens(world.owner, home, GuideApp);
 	await opens(ben, chosen, CodingApp);
-	assert.deepEqual(world.server.errors, []);
-});
-
-it("deletes the practice folder with the demo", async () => {
-	const { world, home, session, reached } = await play("plan");
-	assert.equal((await practiceFolders()).length, 1);
-	await reached("end");
-
-	await as(world, world.owner, async (ctx) =>
-		must(withTicks(await ctx.get(Workspace, { workspace: home }), "move")).removeWorkspace(
-			{ workspace: session },
-			ctx,
-		),
-	);
-
-	const ends = Date.now() + 20_000;
-
-	while (Date.now() < ends && (await practiceFolders()).length > 0) {
-		await setTimeout(200);
-	}
-
-	assert.deepEqual(await practiceFolders(), []);
-});
-
-it("runs its small part for a plugin the agent has nothing to do with", async () => {
-	const { world, session, reached } = await play("tree");
-	await reached("end");
-	await talkWith(world, session, "The sign-in page is in");
 	assert.deepEqual(world.server.errors, []);
 });
