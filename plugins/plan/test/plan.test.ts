@@ -2,32 +2,17 @@
 // the tools take and refuse, what the prompt says, and when a person's step stands in the Inbox.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
-import {
-	type Ctx,
-	BACKGROUND_CONTEXT as context,
-	idOf,
-	type PiRoamPrincipal,
-	type RequestId,
-	RequestInbox,
-	ThingsList,
-	until,
-	withTicks,
-} from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, withTicks } from "@earendil-works/pi-roam/v1";
 import {
 	owner as machineOwner,
-	type PagePerson,
 	TEST_MODEL_PROVIDER,
 	type TestHarness,
-	type TestServer,
 	testHarness,
 	testServer,
-	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { type PlanId, PlanKind, type Step } from "../contract.ts";
-
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
+import type { Step } from "../contract.ts";
+import { asked, inbox, onPlan, PLAN, planNow, ROOT, type Site } from "./world.ts";
 
 const STEPS = [
 	{ id: "chips", title: "Port the chip tests", doneWhen: "All 5 pass" },
@@ -36,21 +21,20 @@ const STEPS = [
 	{ id: "open", title: "Open the pull request", after: ["editor", "version"] },
 ];
 
-let t: TestServer;
+let w: Site;
 let h: TestHarness;
-let owner: PagePerson;
 
 beforeEach(async () => {
-	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
-	h = await testHarness(t, { plugins: [ROOT] }, context);
-	owner = await machineOwner(t, context);
+	const server = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+	h = await testHarness(server, { plugins: [ROOT] }, context);
+	w = { server, owner: await machineOwner(server, context) };
 });
 
 afterEach(async () => {
 	try {
 		await h.close(context);
 	} finally {
-		await t.close(context);
+		await w.server.close(context);
 	}
 });
 
@@ -128,10 +112,9 @@ describe("an agent's plan", () => {
 		await run(make());
 		await run(step("chips", "done"));
 
-		await asOwner(async (ctx) => {
-			const ref = await planAs(ctx);
-			await withTicks(ref, "edit")?.comment({ step: "editor", text: "Keep the old helper" }, ctx);
-		});
+		await onPlan(w, h.workspace, async (plan, ctx) =>
+			withTicks(plan, "edit")?.comment({ step: "editor", text: "Keep the old helper" }, ctx),
+		);
 
 		assert.equal(
 			(await promptAfter())?.replace(/\([0-9a-f-]{36}\)/, "(id)"),
@@ -139,7 +122,7 @@ describe("an agent's plan", () => {
 				"<pedroklein-plan>",
 				'Your plan "Port the page tests" (id), 1 of 4 done. Open steps:',
 				"- editor [free]: Port the editor tests",
-				`  ${owner.name} wrote: Keep the old helper`,
+				`  ${w.owner.name} wrote: Keep the old helper`,
 				"- version [for a person here, everyone here was asked]: Check the Roam version",
 				"  Open Settings, then About.",
 				"- open [waits for editor, version]: Open the pull request",
@@ -150,25 +133,18 @@ describe("an agent's plan", () => {
 	});
 });
 
-describe("a person's step", () => {
-	it("is asked for only once the steps before it are done", async () => {
-		const [chips, , version] = STEPS;
-		await run(call("make", { title: "Later", steps: [chips, { ...version, after: ["chips"] }] }));
-		await inboxHolds(0);
-		await run(step("chips", "done"));
-		await asked();
-	});
-
-	it("leaves the Inbox when the agent closes it", async () => {
-		await run(make());
-		await asked();
-		await run(step("version", "skipped", "Not needed"));
-		await inboxHolds(0);
-	});
+it("asks a person for their step once the steps before it are done, until the agent closes it", async () => {
+	const [chips, , version] = STEPS;
+	await run(call("make", { title: "Later", steps: [chips, { ...version, after: ["chips"] }] }));
+	await inboxIsEmpty();
+	await run(step("chips", "done"));
+	await asked(w);
+	await run(step("version", "skipped", "Not needed"));
+	await inboxIsEmpty();
 });
 
 function call(tool: string, args: object): string {
-	return `return await tools.pedroklein__plan__plan__${tool}(${JSON.stringify(args)});`;
+	return `return await ${PLAN}${tool}(${JSON.stringify(args)});`;
 }
 
 function make(): string {
@@ -211,55 +187,10 @@ async function promptAfter(): Promise<string | undefined> {
 	return h.sections().get("pedroklein-plan");
 }
 
-async function asOwner<T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> {
-	return (await t.client(owner, context)).root(fn, context);
-}
-
-async function planAs(ctx: Ctx<PiRoamPrincipal>) {
-	const { list } = await ctx.get(ThingsList, { workspace: h.workspace, kind: PlanKind.name, from: "" });
-	const { rows } = await until(list, (now) => now.rows.length > 0, within("the plan's row", ctx));
-	const row = rows.at(-1);
-	const thing: PlanId | undefined = row === undefined ? undefined : idOf(PlanKind, row);
-	assert.ok(thing);
-
-	return ctx.get(PlanKind.contract, { workspace: h.workspace, thing });
-}
-
 async function steps(): Promise<readonly Step[]> {
-	return asOwner(async (ctx) => {
-		const read = withTicks(await planAs(ctx), "read");
-		assert.ok(read);
-
-		return [...(await until(read.steps, () => true, ctx))];
-	});
+	return (await planNow(w, h.workspace)).steps;
 }
 
-async function inbox<T>(ok: (requests: RequestId[]) => T | undefined): Promise<T> {
-	return asOwner(async (ctx) => {
-		const box = await ctx.get(RequestInbox, {});
-		const watching = await box.revision.watch(ctx);
-
-		try {
-			for (;;) {
-				const revision = box.revision.value;
-				const found = ok((await box.actionablePage({ limit: 10 }, ctx)).rows.map(({ request }) => request));
-
-				if (found !== undefined) {
-					return found;
-				}
-
-				await until(box.revision, (now) => now !== revision, within("the Inbox", ctx));
-			}
-		} finally {
-			await watching.stop();
-		}
-	});
-}
-
-async function asked(): Promise<RequestId> {
-	return inbox(([request]) => request);
-}
-
-async function inboxHolds(count: number): Promise<void> {
-	await inbox((requests) => (requests.length === count ? true : undefined));
+async function inboxIsEmpty(): Promise<void> {
+	await inbox(w, (requests) => (requests.length === 0 ? true : undefined));
 }

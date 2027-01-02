@@ -1,29 +1,24 @@
 // A script that runs a plan with subagents, on a real session's worker with a scripted model: how many work at once,
 // what the plan says of them, and what a failed one holds up.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
 import { findPackageJSON } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { BACKGROUND_CONTEXT as context, idOf, ThingsList, until, withTicks } from "@earendil-works/pi-roam/v1";
+import { afterEach, beforeEach, it } from "node:test";
+import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import {
 	owner as machineOwner,
-	type PagePerson,
 	TEST_MODEL_PROVIDER,
 	type TestHarness,
-	type TestServer,
 	testHarness,
 	testServer,
-	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { PlanKind, type Script, type Step } from "../contract.ts";
+import type { Step } from "../contract.ts";
 import { partsOf } from "../src/steps.ts";
+import { PLAN, planNow, ROOT, type Site } from "./world.ts";
 
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const ROAM = findPackageJSON("@earendil-works/pi-roam/v1", import.meta.url) ?? "";
 const SUBAGENTS = join(dirname(ROAM), "plugins/subagents");
-const PLAN = "tools.pedroklein__plan__plan__";
 
 const MAKE = `const made = await ${PLAN}make({ title: "Move the plugins", steps: [
 	{ id: "update", title: "Update each plugin", detail: "One commit each." },
@@ -32,21 +27,20 @@ const MAKE = `const made = await ${PLAN}make({ title: "Move the plugins", steps:
 
 type Reply = ReturnType<typeof fauxAssistantMessage>;
 
-let t: TestServer;
+let w: Site;
 let h: TestHarness;
-let owner: PagePerson;
 
 beforeEach(async () => {
-	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
-	h = await testHarness(t, { plugins: [ROOT, SUBAGENTS], settings: "agent thing" }, context);
-	owner = await machineOwner(t, context);
+	const server = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+	h = await testHarness(server, { plugins: [ROOT, SUBAGENTS], settings: "agent thing" }, context);
+	w = { server, owner: await machineOwner(server, context) };
 });
 
 afterEach(async () => {
 	try {
 		await h.close(context);
 	} finally {
-		await t.close(context);
+		await w.server.close(context);
 	}
 });
 
@@ -101,7 +95,7 @@ it("gives the parts of a step to subagents, four at a time, and ends the step wi
 		["a", "b", "c", "d", "e", "f"].map((name) => ["done", `Moved ${name}`]),
 	);
 
-	assert.match((await planNow()).script?.source ?? "", /Promise\.all/);
+	assert.match((await planNow(w, h.workspace)).script?.source ?? "", /Promise\.all/);
 });
 
 it("holds up the later steps while a part has failed, and takes that part again", async () => {
@@ -220,21 +214,5 @@ function calls(code: string): Reply {
 }
 
 async function steps(): Promise<readonly Step[]> {
-	return (await planNow()).steps;
-}
-
-async function planNow(): Promise<{ steps: Step[]; script: Script | null }> {
-	return (await t.client(owner, context)).root(async (ctx) => {
-		const { list } = await ctx.get(ThingsList, { workspace: h.workspace, kind: PlanKind.name, from: "" });
-		const row = (await until(list, (now) => now.rows.length > 0, within("the plan's row", ctx))).rows.at(-1);
-		const thing = row === undefined ? undefined : idOf(PlanKind, row);
-		assert.ok(thing);
-		const read = withTicks(await ctx.get(PlanKind.contract, { workspace: h.workspace, thing }), "read");
-		assert.ok(read);
-
-		return {
-			steps: [...(await until(read.steps, () => true, ctx))],
-			script: await until(read.script, () => true, ctx),
-		};
-	}, context);
+	return (await planNow(w, h.workspace)).steps;
 }

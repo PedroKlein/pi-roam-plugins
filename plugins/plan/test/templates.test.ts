@@ -3,17 +3,13 @@ import assert from "node:assert/strict";
 import { findPackageJSON } from "node:module";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
-	idOf,
 	type JsonValue,
 	type PiRoamPrincipal,
 	participant,
-	ThingsList,
 	until,
-	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import {
 	owner as machineOwner,
@@ -21,37 +17,33 @@ import {
 	person,
 	TEST_MODEL_PROVIDER,
 	type TestHarness,
-	type TestServer,
 	testHarness,
 	testServer,
-	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
-import { PlanKind, type Step, type Template, Templates } from "../contract.ts";
+import { type Step, type Template, Templates } from "../contract.ts";
 import { partsOf } from "../src/steps.ts";
+import { as, PLAN, planNow, ROOT, type Site } from "./world.ts";
 
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const ROAM = findPackageJSON("@earendil-works/pi-roam/v1", import.meta.url) ?? "";
 const SUBAGENTS = join(dirname(ROAM), "plugins/subagents");
-const PLAN = "tools.pedroklein__plan__plan__";
 
 type Reply = ReturnType<typeof fauxAssistantMessage>;
 
-let t: TestServer;
+let w: Site;
 let h: TestHarness;
-let owner: PagePerson;
 
 beforeEach(async () => {
-	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
-	h = await testHarness(t, { plugins: [ROOT, SUBAGENTS], settings: "agent thing" }, context);
-	owner = await machineOwner(t, context);
+	const server = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER], bases: "installed" }, context);
+	h = await testHarness(server, { plugins: [ROOT, SUBAGENTS], settings: "agent thing" }, context);
+	w = { server, owner: await machineOwner(server, context) };
 });
 
 afterEach(async () => {
 	try {
 		await h.close(context);
 	} finally {
-		await t.close(context);
+		await w.server.close(context);
 	}
 });
 
@@ -130,15 +122,6 @@ describe("following a template", () => {
 		assert.match(next, /To try again/);
 		assert.equal((await steps())[2]?.status, "todo");
 	});
-
-	it("names the templates there are when asked for another", async () => {
-		const said = await ask(
-			`try { await ${PLAN}follow({ template: "Bake", name: "Bread", about: "Bread" }); } catch (error) { return error.message; }`,
-			() => says("No"),
-		);
-
-		assert.match(said, /no template "Bake".*Review a big change, Simplify a folder, Same change in many files/);
-	});
 });
 
 describe("templates people save", () => {
@@ -152,9 +135,16 @@ describe("templates people save", () => {
 	};
 
 	it("are for every agent, whose own steps it leaves to them", async () => {
-		await asPerson(owner, async (can, ctx) => can.keep(MINE, ctx));
+		await asPerson(w.owner, async (can, ctx) => can.keep(MINE, ctx));
 		const listed = await ask(`return JSON.stringify(await ${PLAN}templates({}));`, () => says("No"));
 		assert.match(listed, /Add a plugin/);
+
+		const refused = await ask(
+			`try { await ${PLAN}follow({ template: "Bake", name: "Bread", about: "Bread" }); } catch (error) { return error.message; }`,
+			() => says("No"),
+		);
+
+		assert.match(refused, /no template "Bake".*Review a big change, .*, Add a plugin/);
 
 		const { came } = await followed("Add a plugin", "Findings", () => says("No"));
 		assert.deepEqual(came, []);
@@ -168,28 +158,26 @@ describe("templates people save", () => {
 		);
 	});
 
-	it("are replaced under the same title, and removed only by who saved them", async () => {
-		const ben = await person(t, { name: "Ben", in: [h.workspace], role: participant }, context);
-		await asPerson(owner, async (can, ctx) => can.keep(MINE, ctx));
-		await asPerson(owner, async (can, ctx) => can.keep({ ...MINE, about: "Newer" }, ctx));
-		const [kept, ...others] = await keptFor(owner);
+	it("are replaced under the same title, removed only by who saved them, and refused when they can't be followed", async () => {
+		const ben = await person(w.server, { name: "Ben", in: [h.workspace], role: participant }, context);
+		await asPerson(w.owner, async (can, ctx) => can.keep(MINE, ctx));
+		await asPerson(w.owner, async (can, ctx) => can.keep({ ...MINE, about: "Newer" }, ctx));
+		const [kept, ...others] = await keptFor(w.owner);
 		assert.ok(kept);
 		assert.deepEqual([kept.template.about, kept.mine, others.length], ["Newer", true, 0]);
 		assert.equal((await keptFor(ben))[0]?.mine, false);
 		await asPerson(ben, async (can, ctx) => can.remove({ id: kept.id }, ctx));
-		assert.equal((await keptFor(owner)).length, 1);
-		await asPerson(owner, async (can, ctx) => can.remove({ id: kept.id }, ctx));
-		assert.deepEqual(await keptFor(owner), []);
-	});
+		assert.equal((await keptFor(w.owner)).length, 1);
+		await asPerson(w.owner, async (can, ctx) => can.remove({ id: kept.id }, ctx));
+		assert.deepEqual(await keptFor(w.owner), []);
 
-	it("are refused when their steps wait for each other", async () => {
 		const circle = [
 			{ id: "a", title: "A", after: ["b"] },
 			{ id: "b", title: "B", after: ["a"] },
 		];
 
 		await assert.rejects(
-			asPerson(owner, async (can, ctx) => can.keep({ ...MINE, steps: circle }, ctx)),
+			asPerson(w.owner, async (can, ctx) => can.keep({ ...MINE, steps: circle }, ctx)),
 			/wait for each other/,
 		);
 	});
@@ -260,16 +248,7 @@ function replies(result: Record<string, JsonValue>): Reply {
 }
 
 async function steps(): Promise<readonly Step[]> {
-	return (await t.client(owner, context)).root(async (ctx) => {
-		const { list } = await ctx.get(ThingsList, { workspace: h.workspace, kind: PlanKind.name, from: "" });
-		const row = (await until(list, (now) => now.rows.length > 0, within("the plan's row", ctx))).rows.at(-1);
-		const thing = row === undefined ? undefined : idOf(PlanKind, row);
-		assert.ok(thing);
-		const read = withTicks(await ctx.get(PlanKind.contract, { workspace: h.workspace, thing }), "read");
-		assert.ok(read);
-
-		return read.steps.value;
-	}, context);
+	return (await planNow(w, h.workspace)).steps;
 }
 
 async function shelf(ctx: Ctx<PiRoamPrincipal>) {
@@ -280,7 +259,7 @@ async function asPerson<T>(
 	who: PagePerson,
 	act: (can: Awaited<ReturnType<typeof shelf>>, ctx: Ctx<PiRoamPrincipal>) => Promise<T>,
 ): Promise<T> {
-	return (await t.client(who, context)).root(async (ctx) => act(await shelf(ctx), ctx), context);
+	return as(w, async (ctx) => act(await shelf(ctx), ctx), who);
 }
 
 async function keptFor(who: PagePerson) {

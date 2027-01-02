@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import {
 	BACKGROUND_CONTEXT as context,
 	participant,
@@ -31,8 +30,7 @@ import {
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
 import { type NewStep, PlanKind } from "../contract.ts";
-
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
+import { PLAN, ROOT } from "./world.ts";
 
 const TITLE = "Port the page tests to Roam 1.12";
 
@@ -79,7 +77,7 @@ beforeEach(async () => {
 
 afterEach(async () => page?.close(context));
 
-it("follows a plan from its card to its end", { skip: BROWSER_SKIP }, async () => {
+it("follows a plan from its card to its end, on a phone too", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await sessionSaying([
 		MADE,
 		"The chip tests pass.",
@@ -105,8 +103,15 @@ it("follows a plan from its card to its end", { skip: BROWSER_SKIP }, async () =
 	await reads(browser, "[data-plan-ask]", "Open Settings, then About.");
 	await reads(browser, "[data-plan-moment=done]", "Finished: Read what changed in Roam’s page tests");
 
+	await browser.size(PHONE);
+	await browser.colorScheme("dark");
+	await browser.screenshot(join(SHOTS, "plan-phone.png"));
 	await browser.click("[data-plan-line] button");
 	await reads(browser, "[data-plan]", "2 of 7 done");
+	await browser.screenshot(join(SHOTS, "plan-phone-pane.png"));
+	assert.equal(await browser.evaluate<boolean>("document.documentElement.scrollWidth > innerWidth"), false);
+	await browser.size(DESKTOP);
+	await browser.colorScheme("light");
 	await browser.screenshot(join(SHOTS, "plan-pane.png"));
 
 	await browser.click('[data-plan-step="editor"] [aria-expanded]');
@@ -132,14 +137,6 @@ it("follows a plan from its card to its end", { skip: BROWSER_SKIP }, async () =
 
 	await browser.screenshot(join(SHOTS, "plan-finished.png"));
 	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("goes on when I continue a stopped plan", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await sessionSaying([MADE, "The chip tests pass.", "Going on."]);
-	await browser.click("[data-plan-continue]");
-	await browser.wait(`document.body.innerText.includes("Going on.")`);
-	assert.ok(await browser.evaluate<boolean>(`document.body.innerText.includes("Continue the plan.")`));
 	assert.deepEqual(server.errors, []);
 });
 
@@ -180,22 +177,23 @@ it("keeps a finished plan as a template, and starts one from the list", { skip: 
 	assert.deepEqual(server.errors, []);
 });
 
-it("says in one line where the plan stands", { skip: BROWSER_SKIP }, async () => {
+it("says where the plan stands, from Continue to my step in the Inbox", { skip: BROWSER_SKIP }, async () => {
 	const { browser, server } = await sessionSaying([
 		MADE,
 		"The chip tests pass.",
-		script("for (let i = 0; i < 150; i++) await tools.pedroklein__plan__plan__read({});"),
+		script(`for (let i = 0; i < 150; i++) await ${PLAN}read({});`),
 		"Still porting.",
 		script(call("step", { step: "editor", status: "stuck", note: "Chromium is missing" })),
 		"I am stuck.",
 		script(...["editor", "skill", "verify"].map((step) => call("step", { step, status: "done", note: "It passes" }))),
 		"Over to you.",
+		"Thanks.",
 	]);
 
 	await browser.colorScheme("dark");
 	await browser.click("[data-plan-line] button");
-	await browser.type('[contenteditable="true"]', "Go on.");
-	await browser.click('button[aria-label="Send"]');
+	await browser.click("[data-plan-continue]");
+	await reads(browser, "body", "Continue the plan.");
 	await reads(browser, "[data-plan-line=now]", "Now\nPort the editor tests\nNext\nUpdate the skill’s references");
 	await browser.screenshot(join(SHOTS, "plan-now.png"));
 	await browser.wait(`document.body.innerText.includes("Still porting.")`);
@@ -206,6 +204,15 @@ it("says in one line where the plan stands", { skip: BROWSER_SKIP }, async () =>
 	await say(browser, "It is there now.", "Over to you.");
 	await reads(browser, "[data-plan-line=you]", "Your step\nCheck the Roam version on your Mac");
 	await browser.screenshot(join(SHOTS, "plan-you.png"));
+
+	await press(browser, "/^inbox/i.test(e.getAttribute('aria-label') ?? '')");
+	await reads(browser, "body", "Waiting for me");
+	await press(browser, "e.textContent.includes('Check the Roam version')");
+	await browser.click("[data-plan-said]");
+	await browser.call("Input.insertText", { text: "1.12.0" });
+	await browser.screenshot(join(SHOTS, "plan-inbox.png"));
+	await browser.click("[data-plan-did]");
+	await browser.wait(`!document.querySelector("[data-plan-ask]")`);
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
@@ -245,13 +252,13 @@ it("shows a script's subagents, and sends its work back", { skip: BROWSER_SKIP }
 
 	// The subagents get the same answers: only the main agent may use `run`, so only it makes the plan.
 	const { browser, server } = await sessionSaying([
-		script(`try { tools.pedroklein__plan__plan__run; } catch { return; } ${call("make", { title: TITLE, steps })}`),
+		script(`try { ${PLAN}run; } catch { return; } ${call("make", { title: TITLE, steps })}`),
 		"The chip tests pass.",
 		script(
 			`await Promise.all(["chips", "editor"].map((part) =>
-				tools.pedroklein__plan__plan__run({ step: "port", part, task: "Port " + part })));`,
-			'const said = await tools.pedroklein__plan__plan__wait({ step: "look", show: "Both files are ported." });',
-			'await tools.pedroklein__plan__plan__run({ step: "port", part: "your note", task: said.said });',
+				${PLAN}run({ step: "port", part, task: "Port " + part })));`,
+			`const said = await ${PLAN}wait({ step: "look", show: "Both files are ported." });`,
+			`await ${PLAN}run({ step: "port", part: "your note", task: said.said });`,
 			call("wait", { step: "look", show: "The old helper is back." }),
 		),
 		"The tests are ported.",
@@ -272,20 +279,6 @@ it("shows a script's subagents, and sends its work back", { skip: BROWSER_SKIP }
 	await press(browser, "e.closest('[data-plan-script-view]')");
 	await press(browser, "e.matches('[data-plan-go]')");
 	await reads(browser, "body", "The tests are ported.");
-	assert.deepEqual(browser.errors, []);
-	assert.deepEqual(server.errors, []);
-});
-
-it("asks for my step in the Inbox", { skip: BROWSER_SKIP }, async () => {
-	const { browser, server } = await sessionSaying([MADE, "The chip tests pass.", "Thanks."]);
-	await press(browser, "/^inbox/i.test(e.getAttribute('aria-label') ?? '')");
-	await browser.wait(`document.body.innerText.includes("Waiting for me")`);
-	await press(browser, "e.textContent.includes('Check the Roam version')");
-	await browser.click("[data-plan-said]");
-	await browser.call("Input.insertText", { text: "1.12.0" });
-	await browser.screenshot(join(SHOTS, "plan-inbox.png"));
-	await browser.click("[data-plan-did]");
-	await browser.wait(`!document.querySelector("[data-plan-ask]")`);
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
 });
@@ -324,19 +317,6 @@ it("gives a step to someone, and closes it for them", { skip: BROWSER_SKIP }, as
 	await reads(browser, "[data-plan]", "1 of 3 done");
 	assert.deepEqual(browser.errors, []);
 	assert.deepEqual(server.errors, []);
-});
-
-it("fits a phone", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying([MADE, "The chip tests pass."]);
-	await browser.size(PHONE);
-	await browser.colorScheme("dark");
-	await reads(browser, "[data-plan-line]", "Port the editor tests");
-	await browser.screenshot(join(SHOTS, "plan-phone.png"));
-	await browser.click("[data-plan-line] button");
-	await reads(browser, "[data-plan]", "2 of 7 done");
-	await browser.screenshot(join(SHOTS, "plan-phone-pane.png"));
-
-	assert.equal(await browser.evaluate<boolean>("document.documentElement.scrollWidth > innerWidth"), false);
 });
 
 it("shares a plan between the sessions of a place", { skip: BROWSER_SKIP }, async () => {
@@ -384,7 +364,7 @@ it("shares a plan between the sessions of a place", { skip: BROWSER_SKIP }, asyn
 });
 
 function call(tool: string, args: object): string {
-	return `await tools.pedroklein__plan__plan__${tool}(${JSON.stringify(args)});`;
+	return `await ${PLAN}${tool}(${JSON.stringify(args)});`;
 }
 
 function script(...calls: readonly string[]): string {
