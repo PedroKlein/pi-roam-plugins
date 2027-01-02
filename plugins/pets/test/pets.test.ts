@@ -310,23 +310,18 @@ describe("pets on the server", () => {
 		assert.deepEqual([said, asked], [[{ say: "Long day." }], 1]);
 	});
 
-	it("know how long something stays off when the model says it too late", async () => {
+	it("mend what a small model gets wrong, or ask it again", async () => {
+		const job = { do: "start", message: "Fix the cart test." };
+
 		h.respond([
 			fauxAssistantMessage([fauxText('{"acts":[{"off":["sail"]},{"be":"stay","for":20},{"trick":"sit"}]}')]),
+			fauxAssistantMessage([fauxText('{"job":{"do":"start"}}')]),
+			fauxAssistantMessage([fauxText(JSON.stringify({ job }))]),
 		]);
 
 		assert.deepEqual((await hear("Tira a vela por 20 segundos"))?.acts, [
 			{ off: ["sail"], for: 20 },
 			{ trick: "sit" },
-		]);
-	});
-
-	it("ask the model again when it wants to start work without saying which", async () => {
-		const job = { do: "start", message: "Fix the cart test." };
-
-		h.respond([
-			fauxAssistantMessage([fauxText('{"job":{"do":"start"}}')]),
-			fauxAssistantMessage([fauxText(JSON.stringify({ job }))]),
 		]);
 
 		assert.deepEqual(await hear("Get someone to fix the cart test"), { acts: [], job });
