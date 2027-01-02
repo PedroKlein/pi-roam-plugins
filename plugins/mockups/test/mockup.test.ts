@@ -172,6 +172,32 @@ describe("drawing", () => {
 		);
 	});
 
+	it("isn't said to be under way for ever when the agent never draws", async (test) => {
+		await make();
+		await run(screen("map"));
+		const ended: (() => void)[] = [];
+		const wait = globalThis.setTimeout;
+
+		const timer = test.mock.method(globalThis, "setTimeout", ((end: () => void, ms?: number) => {
+			if (ms === 5 * 60_000) {
+				ended.push(end);
+			}
+
+			return wait(end, ms);
+		}) as typeof wait);
+
+		const busy = async () => (await now(owner)).busy.map((each) => each.screen);
+		await run(call("start", { screens: ["map"] }));
+		timer.mock.restore();
+		assert.deepEqual(await busy(), ["map"]);
+
+		for (const end of ended) {
+			end();
+		}
+
+		assert.deepEqual(await busy(), []);
+	});
+
 	it("leaves the option's letter out of its title", async () => {
 		await make();
 		await run(screen("a", { option: "A", title: "A · By person" }));
@@ -753,6 +779,7 @@ async function now(who: PagePerson) {
 			notes: ref.notes.value,
 			comments: talk.comments.value,
 			picks: ref.picks.value,
+			busy: ref.busy.value,
 		};
 	}, context);
 }
