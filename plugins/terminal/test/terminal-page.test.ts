@@ -32,7 +32,7 @@ afterEach(async () => {
 	assert.deepEqual(errors, []);
 });
 
-describe("an app's key", { timeout: 60_000 }, () => {
+describe("an app's key", () => {
 	it("opens the app in the window where Pi works, and hides and shows it", async () => {
 		p = await page(DESKTOP);
 		await p.save(KEYS);
@@ -125,7 +125,7 @@ describe("an app's key", { timeout: 60_000 }, () => {
 	});
 });
 
-describe("the list to open from", { timeout: 60_000 }, () => {
+describe("the list to open from", () => {
 	it("opens an app in another worktree of the repo, beside the one where Pi works", async () => {
 		p = await page(DESKTOP);
 		await p.save(KEYS);
@@ -214,7 +214,7 @@ describe("the list to open from", { timeout: 60_000 }, () => {
 	});
 });
 
-describe("in the desktop app, which draws its buttons over the page's top", { timeout: 60_000 }, () => {
+describe("in the desktop app, which draws its buttons over the page's top", () => {
 	for (const [size, viewport] of Object.entries({ DESKTOP, PHONE })) {
 		it(`keeps everything below them (${size})`, async () => {
 			p = await page(viewport);
@@ -238,7 +238,7 @@ describe("in the desktop app, which draws its buttons over the page's top", { ti
 	}
 });
 
-describe("beside the chat", { timeout: 60_000 }, () => {
+describe("beside the chat", () => {
 	it("moves out of the window, and lines go to the message", async () => {
 		p = await page(DESKTOP);
 		await p.save(KEYS);
@@ -263,7 +263,7 @@ describe("beside the chat", { timeout: 60_000 }, () => {
 	});
 });
 
-describe("the saved apps", { timeout: 60_000 }, () => {
+describe("the saved apps", () => {
 	it("takes a new one with a key and a repo, which opens there", async () => {
 		p = await page(DESKTOP);
 		await p.goTo((await p.session()).session);
@@ -287,7 +287,7 @@ describe("the saved apps", { timeout: 60_000 }, () => {
 	});
 });
 
-describe("what Pi waits for", { timeout: 60_000 }, () => {
+describe("what Pi waits for", () => {
 	it("stands under the message box until someone stops it", async () => {
 		p = await page(DESKTOP);
 
