@@ -8,7 +8,6 @@ const SHELL_SECONDS = 20;
 export const SAID_MAX = 16 * 1024 * 1024;
 
 export interface RunOptions {
-	readonly cwd?: string;
 	readonly env?: Readonly<Record<string, string>>;
 	/** What it reads: a text, or a file. */
 	readonly input?: string | { readonly file: string };
@@ -36,7 +35,7 @@ export async function shellEnv(): Promise<readonly string[]> {
 /** Runs `argv` and answers its trimmed output; rejects with what it said when it fails. */
 export async function run(
 	argv: readonly string[],
-	{ cwd, env = {}, input = "", output, seconds = 120 }: RunOptions = {},
+	{ env = {}, input = "", output, seconds = 120 }: RunOptions = {},
 ): Promise<string> {
 	const [program = "", ...args] = [...(await shellEnv()), ...argv];
 	const from = typeof input === "string" ? undefined : await open(input.file, "r");
@@ -45,7 +44,6 @@ export async function run(
 	try {
 		return await new Promise<string>((resolve, reject) => {
 			const child = spawn(program, args, {
-				cwd,
 				env: { ...process.env, ...env },
 				stdio: [from?.fd ?? "pipe", to?.fd ?? "pipe", "pipe"],
 				timeout: seconds * 1000,

@@ -72,7 +72,7 @@ export function serveSandbox(host: FacetHost<PiRoamPrincipal>, hub: RunnerHub): 
 			return {
 				status: machineStatus(self, thing),
 				making: () => making.value,
-				runners: () => self.derive([self.get(RunnerNames, {}).list], ([list]) => list),
+				runners: () => self.get(RunnerNames, {}).list,
 				setMaking: async (next, ctx) => {
 					const now = making.value.value;
 

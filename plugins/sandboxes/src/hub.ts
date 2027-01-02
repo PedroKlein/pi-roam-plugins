@@ -184,10 +184,10 @@ export class RunnerHub {
 
 	/** The one a sandbox's settings name. */
 	engineOf(runner: string): Engine {
-		return runner === "" ? HERE : this.engine(runner);
-	}
+		if (runner === "") {
+			return HERE;
+		}
 
-	engine(runner: string): Engine {
 		return {
 			runner,
 			run: async (args, options) => runOn(await this.#peerOf(runner), args, options),

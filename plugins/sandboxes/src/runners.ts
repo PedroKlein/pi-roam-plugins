@@ -131,7 +131,7 @@ export function serveRunners(host: FacetHost<PiRoamPrincipal>, hub: RunnerHub, r
 				}, ctx);
 
 				if (isConnected) {
-					void versionOf(hub.engine(name)).then(
+					void versionOf(hub.engineOf(name)).then(
 						(version) => {
 							versions.set({ ...versions.value, [name]: version });
 						},
@@ -161,7 +161,7 @@ export function serveRunners(host: FacetHost<PiRoamPrincipal>, hub: RunnerHub, r
 			const { counts } = self.get(Boxes, {});
 
 			return {
-				runners: () => self.derive([names.list], ([list]) => list),
+				runners: () => names.list,
 				here: () => self.derive([counts], ([all]) => all.find(({ runner }) => runner === "")?.sandboxes ?? 0),
 				invite: async (_args, ctx) => names.invite({}, ctx),
 				remove: async (args, ctx) => names.remove(args, ctx),
