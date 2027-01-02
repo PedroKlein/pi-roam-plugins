@@ -49,6 +49,8 @@ import { subjectOf, Told } from "./told.ts";
 
 const BY_NAME = (verb: string) => agentTool(ReviewKind.name, verb);
 
+const Folder = opt(described(str({ min: 1, max: 1000 }), "A folder of the repo, when it isn't the one you work in."));
+
 const Which = opt(described(ReviewId, "The review's id. Omit for your session's newest."));
 
 /** The prompt keeps only its first 120 characters. */
@@ -87,9 +89,7 @@ export function findingsTools({ here }: SessionObjects, harness: Harness): reado
 				title: described(Title, 'What you look at, in a few words, such as "Last commit".'),
 				about: opt(described(str({ max: 200 }), "What the change does, in a few words.")),
 				mode: opt(described(Mode, "`cut` to look for code that can go. Each fix then takes lines away.")),
-				folder: opt(
-					described(str({ min: 1, max: 1000 }), "A folder of the repo, when it isn't the one you work in."),
-				),
+				folder: Folder,
 			}),
 			structuredOutputSchema: obj({
 				review: ReviewId,
@@ -143,18 +143,21 @@ export function findingsTools({ here }: SessionObjects, harness: Harness): reado
 			parameters: obj({
 				findings: arr(NewFinding, { max: FINDINGS_MAX }),
 				again: opt(described(bool(), "True for the first report of a second look.")),
+				folder: Folder,
 				review: Which,
 			}),
 			structuredOutputSchema: obj({ told: Told, open: int() }),
 			subject: subjectOf,
-			execute: async ({ findings, again = false, review }, { conversationId }, context) => {
-				const blobs = await blobsAt(harness, conversationKey(conversationId), findings, context);
+			execute: async ({ findings, again = false, folder, review }, { conversationId }, context) => {
+				const { repo, blobs } = await blobsAt(harness, conversationKey(conversationId), folder, findings, context);
 
 				return answered(
 					await chord(async (ctx) => {
 						const id = await named(review, ctx);
 						const ref = await getThingWith(ReviewKind, id, "tell", ctx);
-						const now = await ref.report({ findings, again, blobs }, ctx);
+						// Files of the same name in another repo than the reviewed one say nothing about it.
+						const own = ref.review.value.repo === repo ? blobs : [];
+						const now = await ref.report({ findings, again, blobs: own }, ctx);
 
 						return { told: { kind: "found" as const, review: id, round: now.round }, open: open(now).length };
 					}, context),
@@ -229,18 +232,20 @@ async function placeOf(
 async function blobsAt(
 	harness: Harness,
 	conversation: ConversationKey,
+	folder: string | undefined,
 	findings: readonly NewFinding[],
 	context: Context,
-): Promise<{ id: string; blob: string }[]> {
+): Promise<{ readonly repo?: string; readonly blobs: { id: string; blob: string }[] }> {
 	const files = findings.flatMap(({ id, file }) => (file === undefined ? [] : [{ id, file }]));
 
 	if (files.length === 0) {
-		return [];
+		return { blobs: [] };
 	}
 
-	const { env, folder } = await placeOf(harness, conversation, undefined, context);
+	const at = await placeOf(harness, conversation, folder, context);
+	const { name, root } = await repoAt(at.env, at.folder, context);
 
-	return blobsOf(env, (await repoAt(env, folder, context)).root, files, context);
+	return { repo: name, blobs: await blobsOf(at.env, root, files, context) };
 }
 
 /** The ids of what was left in files that hold something else now. */

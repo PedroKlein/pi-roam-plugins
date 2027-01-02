@@ -1,7 +1,7 @@
 // A review as an agent and a person work on it, on a real server and a real session's worker with a scripted model.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -210,6 +210,32 @@ describe("what was left in a repo", () => {
 		await run(report([again]));
 		assert.deepEqual(idsOf(await decide(async (can, ctx) => can.settle({}, ctx))), ["folder-gone"]);
 		assert.deepEqual((await seen()).memory.left, []);
+	});
+
+	it("looks at its file in the folder that was reviewed", async () => {
+		const folder = join(repo, "other");
+		mkdirSync(folder);
+		execFileSync("git", ["init", "-q"], { cwd: folder });
+		writeFileSync(join(folder, "settings.ts"), "one\n");
+
+		const changed = async () => {
+			const { left } = (await run(call("start", { title: "Other", folder }))) as { left: { changed: boolean }[] };
+
+			return left.map((each) => each.changed);
+		};
+
+		const leave = async (more: object) => {
+			await run(report([FOLDER], more));
+			await decide(async (can, ctx) => can.finish({}, ctx));
+		};
+
+		assert.deepEqual(await changed(), []);
+		await leave({});
+		assert.deepEqual(await changed(), [false]);
+		await leave({ folder });
+		assert.deepEqual(await changed(), [false]);
+		writeFileSync(join(folder, "settings.ts"), "two\n");
+		assert.deepEqual(await changed(), [true]);
 	});
 
 	it("goes when a person brings it back, and says who uses the repo", async () => {
