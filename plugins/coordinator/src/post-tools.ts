@@ -68,9 +68,7 @@ export const postTools: readonly HarnessTool[] = [
 		name: "write_coordinator",
 		direct: true,
 		scope: "main",
-		description:
-			"Writes to the coordinator of another place. People here see your message on a card first, may change it, and " +
-			"send it or not. The answer comes to you by itself.",
+		description: "Writes a message to the coordinator of another place, for a person here to send.",
 		parameters: obj({
 			to: described(str({ min: 1, max: 200 }), "The other coordinator's place, or its id."),
 			message: described(text, "What you tell or ask, for a reader who knows nothing of this chat."),
@@ -89,7 +87,7 @@ export const postTools: readonly HarnessTool[] = [
 		name: "answer_coordinator",
 		direct: true,
 		scope: "main",
-		description: "Answers a message of another coordinator, once. Say all that they need.",
+		description: "Answers a message of another coordinator. Say all that they need.",
 		parameters: obj({ message: described(str(), "The message's id."), answer: text }),
 		structuredOutputSchema: str(),
 		execute: async ({ message, answer }, api, context) => {

@@ -60,7 +60,7 @@ export function deskTools(at: DeskId): readonly HarnessTool[] {
 			name: "start_thread",
 			direct: true,
 			scope: "main",
-			description: "Starts a thread on a task. Its report comes to you by itself.",
+			description: "Starts a thread on a task.",
 			parameters: obj(Start),
 			structuredOutputSchema: Thread,
 			execute: async (asked, { callId }, context) =>
@@ -103,8 +103,7 @@ export function deskTools(at: DeskId): readonly HarnessTool[] {
 			direct: true,
 			scope: "main",
 			description:
-				"Your threads and how they stand. For when someone asks, or to find the one that did earlier work; reports " +
-				"come by themselves.",
+				"Your threads and how they stand. For when someone asks, or to find the one that did earlier work.",
 			parameters: obj({
 				archived: opt(described(bool(), "Lists the archived ones instead, the last archived first.")),
 			}),
@@ -123,9 +122,7 @@ export function deskTools(at: DeskId): readonly HarnessTool[] {
 			name: "archive_threads",
 			direct: true,
 			scope: "main",
-			description:
-				"Archives threads whose work is finished: they leave the lists, with everything in them kept. " +
-				"`tell_thread` brings one back.",
+			description: "Archives threads whose work is finished: they leave the lists, with everything in them kept.",
 			parameters: obj({
 				sessions: described(arr(SessionId, { min: 1, max: 100 }), "The threads."),
 				said: opt(
