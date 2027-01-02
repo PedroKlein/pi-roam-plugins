@@ -43,7 +43,7 @@ import { pausedWords } from "./paused-form.tsx";
 import styles from "./routines.module.css";
 import { RunRow } from "./run-row.tsx";
 import { RunSheet } from "./run-sheet.tsx";
-import { failuresInARow } from "./runs.ts";
+import { failuresInARow, runsSince } from "./runs.ts";
 import { Section } from "./section.tsx";
 import { StepsList } from "./steps-list.tsx";
 import { TellsLine } from "./tells-field.tsx";
@@ -519,16 +519,17 @@ function RunsSection({ held, walks }: { readonly held: HeldRules; readonly walks
 	const { runs } = held.data;
 	const shown = all ? runs : runs.slice(0, FIRST_RUNS);
 	const month = new Date();
-	const since = new Date(month.getFullYear(), month.getMonth(), 1).getTime();
-	const recent = runs.filter(({ startedAt }) => startedAt >= since);
-	const cost = recent.reduce((sum, run) => sum + run.cost, 0);
+	const recent = runsSince(runs, new Date(month.getFullYear(), month.getMonth(), 1).getTime());
+	const cost = recent.runs.reduce((sum, run) => sum + run.cost, 0);
 
 	return (
 		<div className={styles["column"]}>
 			<Section
 				actions={
-					recent.length === 0 ? null : (
-						<span className={styles["quiet"]}>{t("thisMonth", recent.length, dollars(cost))}</span>
+					recent.runs.length === 0 ? null : (
+						<span className={styles["quiet"]}>
+							{t(recent.whole ? "thisMonth" : "lastRuns", recent.runs.length, dollars(cost))}
+						</span>
 					)
 				}
 				title={t("runs")}

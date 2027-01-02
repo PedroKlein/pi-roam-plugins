@@ -33,3 +33,4 @@
 - Only an Editor of a place makes routines there. A Participant could, once another plugin let them make anything.
 - Routines that would start each other in a circle are refused, whichever of their starts does it.
 - Agents change a routine with only what changes: the rest stays as it is.
+- A routine's page says what this month's runs cost, or what those cost that it still keeps.

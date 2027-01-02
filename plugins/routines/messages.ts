@@ -63,6 +63,7 @@ export const messages = routinesPlugin.messages({
 		runs: "Runs",
 		noRuns: "It hasn't run yet.",
 		thisMonth: (count: number, cost: string) => `${String(count)} this month, ${cost}`,
+		lastRuns: (count: number, cost: string) => `Last ${String(count)} runs, ${cost}`,
 		olderRuns: "Older runs",
 		minutes: (count: number) => (count === 0 ? "< 1 min" : `${String(count)} min`),
 		inMinutes: (count: number) => (count <= 0 ? "now" : `in ${String(count)} min`),

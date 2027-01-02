@@ -85,6 +85,13 @@ function trimmed(runs: readonly Run[]): Run[] {
 	return runs.filter((run) => !isEnded(run) || kept.has(run));
 }
 
+/** The runs from `time` on, and whether they are all of them or only those still kept. */
+export function runsSince(runs: readonly Run[], time: number): { runs: Run[]; whole: boolean } {
+	const recent = runs.filter(({ startedAt }) => startedAt >= time);
+
+	return { runs: recent, whole: recent.filter(isEnded).length < KEPT };
+}
+
 export const changed = (runs: readonly Run[], id: string, change: (run: Run) => Run): Run[] =>
 	runs.map((run) => (run.run === id ? change(run) : run));
 
