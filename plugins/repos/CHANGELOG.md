@@ -5,6 +5,8 @@
 - Getting, searching and listing repos on This device needs Use on it, for people and agents. On a shared Pi, a session
   anyone started could clone there and read and write its folders.
 - A session on another machine, such as a sandbox, clones the repos it reads there. The kind goes to version 3.
+- Agents are told that taking a repo off a list kept in the repo takes its notes out of the file too. They were told the
+  notes stay.
 
 ## [0.2.0]
 

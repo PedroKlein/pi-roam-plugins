@@ -149,7 +149,9 @@ export function readsTools(things: readonly Held[], whereOf: WhereOf): readonly 
 		}),
 		defineTool({
 			name: named("remove"),
-			description: "Takes a repo off what your repo reads. Its folder and the notes on it stay. Answers `{}`.",
+			description:
+				"Takes a repo off what your repo reads. Its folder stays. So do its notes, unless your repo keeps the list in " +
+				"a file: they go with the entry. Answers `{}`.",
 			parameters: obj({ repo: RepoArg, by: ReaderArg }),
 			structuredOutputSchema: obj({}),
 			execute: async ({ repo, by }, { conversationId }, context) => {

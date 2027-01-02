@@ -61,6 +61,7 @@ when it isn't committed yet. **Keep in Roam instead** moves the list back and de
   repo is public, so `gh` has to be signed in. If it can't tell for your own repo, the
   dialog says so and moves the whole list.
 - A repo that came with a file appears on the page after the first session in it, and **Get it** clones what it reads.
+- Taking a repo off a list in a file takes its notes out of the file too. If you committed them, git has them.
 - The plugin never commits, and leaves a file it can't read as it is.
 
 ## Share several lists at once
