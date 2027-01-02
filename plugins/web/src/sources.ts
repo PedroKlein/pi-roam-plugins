@@ -188,7 +188,7 @@ function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 		const of = ({ session }: { readonly session: SessionId }) => query(Rows).where((row) => eq(row.session, session));
 
 		type Tx = Parameters<Parameters<typeof self.tx>[0]>[0];
-		type Change = (tx: Tx) => Promise<void>;
+		type Change = (tx: Tx) => Promise<void> | void;
 
 		const write = async (change: Change, ctx: Context): Promise<null> =>
 			self.tx(async (tx) => {
@@ -245,10 +245,8 @@ function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.put(texts, { session, id, text });
 				}, ctx),
 			unread: async ({ session, url }, ctx) =>
-				write(async (tx) => {
+				write((tx) => {
 					tx.update(rows, { session, id: pageOf(url) }, { asked: undefined });
-
-					return Promise.resolve();
 				}, ctx),
 			page: async ({ session, url }, ctx) =>
 				self.tx(async (tx) => {
@@ -302,10 +300,8 @@ function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				},
 			),
 			keepPages: async (row, ctx) =>
-				write(async (tx) => {
+				write((tx) => {
 					tx.put(calls, row);
-
-					return Promise.resolve();
 				}, ctx),
 			add: async ({ session, text }, ctx) =>
 				write(async (tx) => {
@@ -340,24 +336,18 @@ function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					}
 				}, ctx),
 			want: async (key, ctx) =>
-				write(async (tx) => {
+				write((tx) => {
 					tx.update(rows, key, { asked: "wanted" });
-
-					return Promise.resolve();
 				}, ctx),
 			drop: async ({ dropped, ...key }, ctx) =>
-				write(async (tx) => {
+				write((tx) => {
 					tx.update(rows, key, { dropped, asked: undefined });
-
-					return Promise.resolve();
 				}, ctx),
 			clear: async ({ session }, ctx) =>
-				write(async (tx) => {
+				write((tx) => {
 					tx.deleteWhere(rows, (row) => eq(row.session, session));
 					tx.deleteWhere(texts, (row) => eq(row.session, session));
 					tx.deleteWhere(calls, (row) => eq(row.session, session));
-
-					return Promise.resolve();
 				}, ctx),
 		};
 	});

@@ -95,7 +95,8 @@ export function StoppedTitle(): ReactNode {
 	return <span className={styles["title"]}>{t("stoppedTitle")}</span>;
 }
 
-const FAILED = {
+/** Why a provider didn't answer, as a message that takes its name. */
+export const FAILED = {
 	key: "refusedKey",
 	limit: "overLimit",
 	"no-json": "gaveNoJson",

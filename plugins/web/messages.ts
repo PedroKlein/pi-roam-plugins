@@ -132,7 +132,6 @@ export const messages = webPlugin.messages({
 		addName: (name: string) => `Add ${name}`,
 		moveName: (name: string) => `Move ${name}, use the arrow keys`,
 		costBrave: "$5 per 1,000 searches, $5 free each month",
-		costExa: (price: number) => `$${String(price)} per 1,000 searches, $10 free each month`,
 		costExaFrom: "From $4 per 1,000 searches, $10 free each month",
 		costSearxng: "Free, you run it",
 		limitSearxng: "Google and others can block it for a while",

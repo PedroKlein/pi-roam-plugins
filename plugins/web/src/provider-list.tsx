@@ -5,7 +5,7 @@ import { ChevronRightIcon, ErrorLine, useAction, useMessages } from "@earendil-w
 import { type DragEvent, type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import type { Settings, Tried } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { KeyForm } from "./forms.tsx";
+import { FAILED, KeyForm } from "./forms.tsx";
 import { COUNTRIES, LANGUAGES } from "./places.ts";
 import { needsKey, PROVIDER_IDS, PROVIDER_NAMES, type Provider, type ProviderId } from "./providers.ts";
 import styles from "./web.module.css";
@@ -295,14 +295,6 @@ function KeyRow({
 		</div>
 	);
 }
-
-const FAILED = {
-	"no-key": "addKeyFirst",
-	key: "refusedKey",
-	limit: "overLimit",
-	"no-json": "gaveNoJson",
-	"no-answer": "gaveNoAnswer",
-} as const;
 
 function TrySearch({ provider, keys }: { readonly provider: Provider; readonly keys: Keys }): ReactNode {
 	const { t } = useMessages(messages);
