@@ -58,37 +58,6 @@ afterEach(async () => {
 	await page?.close(context);
 });
 
-it("draws with a look, tries its choices, and shows its other version", { skip: BROWSER_SKIP }, async () => {
-	const [overview, invoices] = STARTERS.work.screens;
-
-	const { browser } = await sessionSaying(opened(), [
-		script(
-			tool("mockup__make", { title: "Tally", values: [{ name: "main", value: "#0b6b50" }] }),
-			tool("mockup__look", {}),
-		),
-		script(tool("mockup__screen", { screen: "overview", ...overview })),
-		script(tool("mockup__screen", { screen: "invoices", ...invoices })),
-		"Two screens of Tally.",
-	]);
-
-	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
-	await browser.screenshot(join(SHOTS, "look-canvas.png"));
-	await press(browser, "Dark");
-	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
-	await browser.screenshot(join(SHOTS, "look-dark.png"));
-	await press(browser, "Dark");
-	await press(browser, "Design system");
-	await browser.wait(`document.querySelectorAll("[data-system] iframe[data-drawn=true]").length > 8`);
-	await browser.wait(`document.querySelector("[data-system] button[aria-pressed=true]").innerText.trim() === "Pine"`);
-	await browser.screenshot(join(SHOTS, "look-system.png"));
-	await press(browser, "Plum");
-	await browser.wait(`document.querySelector("[data-system] button[aria-pressed=true]").innerText.trim() === "Plum"`);
-	await press(browser, "Screens");
-	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
-	await browser.screenshot(join(SHOTS, "look-tried.png"));
-	noErrors(opened(), browser);
-});
-
 it("carries what people type from screen to screen in Play", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [
 		script(
@@ -232,36 +201,60 @@ it("draws a plugin's parts in the other places of a session", { skip: BROWSER_SK
 	noErrors(opened(), browser);
 });
 
-it("keeps a look for a whole project, and changes it there", { skip: BROWSER_SKIP }, async () => {
-	const green = [{ name: "main", value: "#0b6b50" }];
+it(
+	"tries a look's choices, shows its dark version, and keeps it for a whole project",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		const [overview, invoices] = STARTERS.work.screens;
 
-	const { browser } = await sessionSaying(opened(), [
-		script(
-			systemTool("make", {
-				name: "Trail look",
-				from: "work",
-				rules: [{ kind: "never", text: "Two main buttons." }],
-			}),
-			tool("mockup__make", { title: "Tally", values: green }),
-			tool("mockup__look", {}),
-			tool("mockup__screen", { screen: "overview", ...STARTERS.work.screens[0] }),
-		),
-		"Drawn with Trail look.",
-	]);
+		const { browser } = await sessionSaying(opened(), [
+			script(
+				systemTool("make", {
+					name: "Trail look",
+					from: "work",
+					rules: [{ kind: "never", text: "Two main buttons." }],
+				}),
+				tool("mockup__make", { title: "Tally", values: [{ name: "main", value: "#0b6b50" }] }),
+				tool("mockup__look", {}),
+			),
+			script(tool("mockup__screen", { screen: "overview", ...overview })),
+			script(tool("mockup__screen", { screen: "invoices", ...invoices })),
+			"Drawn with Trail look.",
+		]);
 
-	await browser.wait(`document.querySelectorAll("${DRAWN}").length === 1`);
-	await press(browser, "Design system");
-	await reads(browser, "[data-system]", "Trail look");
-	await reads(browser, "[data-system]", "Two main buttons.");
-	await browser.screenshot(join(SHOTS, "look-keep.png"));
-	await press(browser, "Use in all of Trailhead");
-	await reads(browser, "[data-system]", "Every session in Trailhead draws with it.");
-	await press(browser, "Plum");
-	await press(browser, "Change it for all of Trailhead");
-	await reads(browser, "[data-system]", "Every session in Trailhead draws with it.");
-	await browser.wait(`document.querySelector("[data-system] button[aria-pressed=true]").innerText.trim() === "Plum"`);
-	noErrors(opened(), browser);
-});
+		const pressed = async (choice: string) =>
+			browser.wait(
+				`document.querySelector("[data-system] button[aria-pressed=true]")?.innerText.trim() === ${JSON.stringify(choice)}`,
+			);
+
+		await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
+		await browser.screenshot(join(SHOTS, "look-canvas.png"));
+		await press(browser, "Dark");
+		await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
+		await browser.screenshot(join(SHOTS, "look-dark.png"));
+		await press(browser, "Dark");
+
+		await press(browser, "Design system");
+		await browser.wait(`document.querySelectorAll("[data-system] iframe[data-drawn=true]").length > 8`);
+		await reads(browser, "[data-system]", "Trail look");
+		await reads(browser, "[data-system]", "Two main buttons.");
+		await pressed("Pine");
+		await browser.screenshot(join(SHOTS, "look-system.png"));
+		await press(browser, "Use in all of Trailhead");
+		await reads(browser, "[data-system]", "Every session in Trailhead draws with it.");
+
+		await press(browser, "Plum");
+		await pressed("Plum");
+		await press(browser, "Screens");
+		await browser.wait(`document.querySelectorAll("${DRAWN}").length === 2`);
+		await browser.screenshot(join(SHOTS, "look-tried.png"));
+		await press(browser, "Design system");
+		await press(browser, "Change it for all of Trailhead");
+		await reads(browser, "[data-system]", "Every session in Trailhead draws with it.");
+		await pressed("Plum");
+		noErrors(opened(), browser);
+	},
+);
 
 function opened(): OpenedPage {
 	assert.ok(page !== undefined, "no page is open");

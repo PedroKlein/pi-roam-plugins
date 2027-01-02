@@ -69,27 +69,31 @@ afterEach(async () => {
 	await page?.close(context);
 });
 
-it("opens by itself once, and again from its card or its tab", { skip: BROWSER_SKIP }, async () => {
+it("opens by itself once, and leaves one card for each round that opens it again", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [
 		...HUT_BOOKING,
+		script(call("show", {})),
 		"I’d take B.",
 		...NEXT.map((next) => script(call("screen", next))),
+		script(call("show", {})),
 		script(call("show", {})),
 		"The button says the price.",
 	]);
 
 	const large = `document.querySelectorAll("${LARGE} ${DRAWN}").length`;
+	const cards = `[...document.querySelectorAll("${CARD}")].map((e) => e.innerText.match(/\\d+ screens?( changed)?/)?.[0]).join()`;
 	await browser.wait(`${large} === 5`);
 	await reads(browser, "[data-chat]", "I’d take B.");
 	await browser.click(`${LARGE} button[aria-label="Close"]`);
 	await browser.wait(`document.querySelector("${LARGE}") === null`);
-	await reads(browser, CARD, "5 screens");
+	await browser.wait(`${cards} === "5 screens"`);
 	await browser.wait(`document.querySelectorAll("${CARD} iframe[data-drawn=true]").length === 3`);
 	await browser.screenshot(join(SHOTS, "mockup-card.png"));
 
 	await browser.type('[contenteditable="true"]', "Let people choose beds");
 	await browser.click('button[aria-label="Send"]');
-	await reads(browser, CARD, "2 screens changed");
+	await reads(browser, "body", "The button says the price.");
+	await browser.wait(`${cards} === "6 screens,2 screens changed"`);
 	assert.ok(await browser.evaluate<boolean>(`document.querySelector("${LARGE}") === null`), "it opened again");
 
 	await press(browser, "Open");
@@ -103,245 +107,82 @@ it("opens by itself once, and again from its card or its tab", { skip: BROWSER_S
 	noErrors(opened(), browser);
 });
 
-it("leaves one card for each round, however often Pi shows it", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), [
-		...HUT_BOOKING,
-		script(call("show", {})),
-		script(call("show", {})),
-		"I’d take B.",
-		...NEXT.map((next) => script(call("screen", next))),
-		script(call("show", {})),
-		script(call("show", {})),
-		"The button says the price.",
-	]);
+it(
+	"keeps a comment closed while it is added, and lets people change and remove it",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
+		await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
+		await reads(browser, "[data-chat]", "I’d take B.");
+		await pressPart(browser, "map-first", { x: 0.5, y: 0.9 });
+		await browser.type("[data-aside] textarea", "Say what it costs, too.");
 
-	const cards = `[...document.querySelectorAll("${CARD}")].map((e) => e.innerText.match(/\\d+ screens?( changed)?/)?.[0]).join()`;
-	await reads(browser, "[data-chat]", "I’d take B.");
-	await browser.click(`${LARGE} button[aria-label="Close"]`);
-	await browser.wait(`${cards} === "5 screens"`);
-	await browser.type('[contenteditable="true"]', "Let people choose beds");
-	await browser.click('button[aria-label="Send"]');
-	await reads(browser, "body", "The button says the price.");
-	await browser.wait(`${cards} === "6 screens,2 screens changed"`);
-	noErrors(opened(), browser);
-});
-
-it("keeps a comment closed that was closed while it was being added", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
-
-	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
-	await reads(browser, "[data-chat]", "I’d take B.");
-	await pressPart(browser, "map-first", { x: 0.5, y: 0.9 });
-	await browser.type("[data-aside] textarea", "Say what it costs, too.");
-
-	await browser.evaluate(`(() => {
+		await browser.evaluate(`(() => {
 		[...document.querySelectorAll("[data-aside] button")].find((e) => e.innerText === "Add").click();
 		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 	})()`);
 
-	await reads(browser, "[data-chat]", "1 comment not sent");
-	await sleep(500);
-	assert.ok(await browser.evaluate<boolean>(`document.querySelector("[data-aside]") === null`), "the comment opened");
-});
+		await reads(browser, "[data-chat]", "1 comment not sent");
+		await sleep(500);
 
-it("lets people change and remove what they said", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
-	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
-	await reads(browser, "[data-chat]", "I’d take B.");
-	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
-	await browser.click(`${LARGE} [data-comment]`);
-	await reply(browser, "In euros.");
-	await pressKey(browser, "Enter", 13);
-	await reads(browser, "[data-aside]", "In euros.");
+		assert.ok(
+			await browser.evaluate<boolean>(`document.querySelector("[data-aside]") === null`),
+			"the comment opened",
+		);
 
-	await press(browser, "Edit", "[data-aside]");
-	const field = `document.querySelector("[data-aside] textarea")`;
-	await browser.wait(`${field}?.value === "Say what it costs, too."`);
-	await pressEscape(browser);
-	await browser.wait(`${field} === null && document.querySelector("[data-aside]")`);
-	await press(browser, "Edit", "[data-aside]");
-	await browser.wait(field);
-	await browser.type("[data-aside] textarea", " Per night.");
-	await browser.screenshot(join(SHOTS, "mockup-comment-edit.png"));
-	await press(browser, "Save", "[data-aside]");
-	await reads(browser, "[data-aside] [data-said]", "edited");
-	await reads(browser, "[data-aside] [data-said]", "Per night.");
-	assert.ok(await browser.evaluate<boolean>(`${field} === null`), "it is still being changed");
+		await browser.click(`${LARGE} [data-comment]`);
+		await reply(browser, "In euros.");
+		await pressKey(browser, "Enter", 13);
+		await reads(browser, "[data-aside]", "In euros.");
 
-	const said = `[...document.querySelectorAll("[data-aside] [data-said]")].map((e) => e.innerText)`;
-	await press(browser, "Remove", "[data-aside] [data-said]:last-child");
-	await reads(browser, "[data-aside]", "Remove this reply?");
-	await browser.screenshot(join(SHOTS, "mockup-comment-remove.png"));
-	await press(browser, "Remove", "[data-aside] [data-said]:last-child");
-	await browser.wait(`${said}.length === 1 && ${said}[0].includes("Per night.")`);
+		await press(browser, "Edit", "[data-aside]");
+		const field = `document.querySelector("[data-aside] textarea")`;
+		await browser.wait(`${field}?.value === "Say what it costs, too."`);
+		await pressEscape(browser);
+		await browser.wait(`${field} === null && document.querySelector("[data-aside]")`);
+		await press(browser, "Edit", "[data-aside]");
+		await browser.wait(field);
+		await browser.type("[data-aside] textarea", " Per night.");
+		await browser.screenshot(join(SHOTS, "mockup-comment-edit.png"));
+		await press(browser, "Save", "[data-aside]");
+		await reads(browser, "[data-aside] [data-said]", "edited");
+		await reads(browser, "[data-aside] [data-said]", "Per night.");
+		assert.ok(await browser.evaluate<boolean>(`${field} === null`), "it is still being changed");
 
-	await press(browser, "Remove", "[data-aside]");
-	await reads(browser, "[data-aside]", "Remove this comment?");
-	await press(browser, "Keep", "[data-aside]");
-	await press(browser, "Remove", "[data-aside]");
-	await reads(browser, "[data-aside]", "Remove this comment?");
-	await press(browser, "Remove", "[data-aside]");
-	await browser.wait(`!document.querySelector("[data-aside], ${LARGE} [data-comment], ${LARGE} [data-unsent]")`);
-	noErrors(opened(), browser);
-});
+		const said = `[...document.querySelectorAll("[data-aside] [data-said]")].map((e) => e.innerText)`;
+		await press(browser, "Remove", "[data-aside] [data-said]:last-child");
+		await reads(browser, "[data-aside]", "Remove this reply?");
+		await browser.screenshot(join(SHOTS, "mockup-comment-remove.png"));
+		await press(browser, "Remove", "[data-aside] [data-said]:last-child");
+		await browser.wait(`${said}.length === 1 && ${said}[0].includes("Per night.")`);
 
-it("zooms as far as the fingers pinch in WebKit, where they are", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
-	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
-	await reads(browser, "[data-chat]", "I’d take B.");
-	const before = await inCanvas(browser, "[data-screen]");
-	assert.ok(before.left > 40 && before.top > 40 && before.right < before.width - 40, "there is no room around them");
+		await press(browser, "Remove", "[data-aside]");
+		await reads(browser, "[data-aside]", "Remove this comment?");
+		await press(browser, "Keep", "[data-aside]");
+		await press(browser, "Remove", "[data-aside]");
+		await reads(browser, "[data-aside]", "Remove this comment?");
+		await press(browser, "Remove", "[data-aside]");
+		await browser.wait(`!document.querySelector("[data-aside], ${LARGE} [data-comment], ${LARGE} [data-unsent]")`);
+		noErrors(opened(), browser);
+	},
+);
 
-	// Chromium has no such events.
-	await browser.evaluate(`(() => {
-		const canvas = document.querySelector("${LARGE} [data-canvas]");
-		const { left, top } = document.querySelector('${LARGE} [data-screen="list-first"]').getBoundingClientRect();
-		for (const [type, scale] of [["gesturestart", 1], ["gesturechange", 1.5], ["gesturechange", 2], ["gestureend", 2]]) {
-			canvas.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { scale, clientX: left, clientY: top }));
-		}
-	})()`);
-
-	const after = await inCanvas(browser, "[data-screen]");
-	assert.ok(Math.abs((after.right - after.left) / (before.right - before.left) - 2) < 0.02, "it isn't twice as large");
-	assert.ok(Math.abs(after.left - before.left) < 1 && Math.abs(after.top - before.top) < 1, "it moved away");
-	noErrors(opened(), browser);
-});
-
-it("brings any edge to the middle, and never loses the screens", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
-	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
-	await reads(browser, "[data-chat]", "I’d take B.");
-	const all = "[data-screen], h2, [data-note]";
-	await wheel(browser, { deltaY: -200, modifiers: 2 });
-
-	for (const [deltaX, deltaY, edge, whole] of [
-		[-20_000, 0, "left", "width"],
-		[20_000, 0, "right", "width"],
-		[0, -20_000, "top", "height"],
-		[0, 20_000, "bottom", "height"],
-	] as const) {
-		await wheel(browser, { deltaX, deltaY });
-		const now = await inCanvas(browser, all);
-		assert.ok(Math.abs(now[edge] - now[whole] / 2) < 30, `its ${edge} isn't in the middle: ${JSON.stringify(now)}`);
-	}
-
-	noErrors(opened(), browser);
-});
-
-it("zooms by keys, and onto a box dragged with Ctrl", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
-	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
-	await reads(browser, "[data-chat]", "I’d take B.");
-	const zoom = async () => Number.parseInt(await browser.evaluate<string>(ZOOM), 10);
-	const first = await zoom();
-	const whole = await inCanvas(browser, "[data-screen]");
-	await browser.evaluate(`document.querySelector("${LARGE} [data-canvas]").focus()`);
-
-	await pressKey(browser, "+", 187);
-	assert.ok(Math.abs((await zoom()) / first - 1.25) < 0.05, "+ doesn't zoom in");
-	await pressKey(browser, "-", 189);
-	await pressKey(browser, "-", 189);
-	assert.ok(Math.abs((await zoom()) / first - 0.8) < 0.05, "- doesn't zoom out");
-	await pressKey(browser, "0", 48);
-	assert.deepEqual(await inCanvas(browser, "[data-screen]"), whole);
-
-	const canvas = await browser.box(`${LARGE} [data-canvas]`);
-	const pay = `${LARGE} [data-screen="pay"]`;
-	const { x, y, width, height } = await browser.box(pay);
-
-	const drag = async (...types: readonly string[]): Promise<void> => {
-		for (const type of types) {
-			const isEnd = type !== "mousePressed";
-
-			await browser.call("Input.dispatchMouseEvent", {
-				type,
-				x: x + (isEnd ? width : 0),
-				y: y + (isEnd ? height : 0),
-				button: "left",
-				buttons: type === "mouseReleased" ? 0 : 1,
-				clickCount: 1,
-				modifiers: 2,
-			});
-		}
-	};
-
-	await drag("mousePressed", "mouseMoved");
-	await pressEscape(browser);
-	await drag("mouseReleased");
-	assert.equal(await zoom(), first, "Escape didn't take the box away");
-	assert.ok(await browser.evaluate<boolean>(`document.querySelector("${LARGE}") !== null`), "Escape closed the view");
-
-	await drag("mousePressed", "mouseMoved", "mouseReleased");
-	const shown = await browser.box(pay);
-
-	assert.ok(
-		Math.abs(Math.max(shown.width / canvas.width, shown.height / canvas.height) - 1) < 0.02,
-		"it doesn't fill it",
-	);
-
-	assert.ok(Math.abs(shown.x + shown.width / 2 - canvas.x - canvas.width / 2) < 2, "it isn't in the middle");
-	assert.ok(await browser.evaluate<boolean>(`document.querySelector("[data-aside]") === null`), "it opened a comment");
-
-	await comment(browser, "pay", { x: 0.5, y: 0.5 }, "2 + 2 - 0");
-	const after = await zoom();
-	await browser.click(`${LARGE} [data-comment]`);
-	await reply(browser, "1 + 0 - 1");
-	assert.equal(await zoom(), after, "typing zoomed");
-	noErrors(opened(), browser);
-});
-
-it("keeps names, picks and headings apart, however small it is drawn", { skip: BROWSER_SKIP }, async () => {
-	const { browser } = await sessionSaying(opened(), [...HUT_BOOKING, "I’d take B."]);
-	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
-
-	for (let step = 0; step < 12; step += 1) {
-		const over = await browser.evaluate<readonly string[]>(`(() => {
-			const boxes = [...document.querySelectorAll("${LARGE} [data-canvas] :is(h2, header > span, header > button, [data-drawn])")]
-				.filter((e) => e.checkVisibility())
-				.map((e) => ({ name: e.innerText || e.title, box: e.getBoundingClientRect() }));
-			return boxes.flatMap((a, at) => boxes.slice(at + 1).filter((b) =>
-				Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
-				Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 1).map((b) => a.name + " / " + b.name));
-		})()`);
-
-		assert.deepEqual(over, [], `at ${await browser.evaluate<string>(ZOOM)}`);
-		await wheel(browser, { deltaY: 60, modifiers: 2 });
-	}
-
-	noErrors(opened(), browser);
-});
-
-it("keeps each page where one left it, and a comment in the window", { skip: BROWSER_SKIP }, async () => {
-	const [hut] = HUTS;
-
+it("moves and zooms", { skip: BROWSER_SKIP }, async () => {
 	const { browser } = await sessionSaying(opened(), [
 		...HUT_BOOKING,
-		script(call("screen", { ...hut, screen: "map-page", page: "Map" })),
+		script(call("screen", { ...HUTS[0], screen: "map-page", page: "Map" })),
 		"I’d take B.",
 	]);
 
 	await reads(browser, "[data-chat]", "I’d take B.");
 	await press(browser, "Page 1", LARGE);
 	await browser.wait(`document.querySelectorAll("${LARGE} ${DRAWN}").length === 5`);
-	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
-	await browser.click(`${LARGE} [data-comment]`);
-	await reads(browser, "[data-aside]", "Resolve");
 
-	for (const deltaX of [-400, 400, 400, 300]) {
-		await wheel(browser, { deltaX });
-		const { left, right, width } = await inCanvas(browser, "[data-aside]");
-		assert.ok(left >= 0 && right <= width, `it is cut off: ${JSON.stringify({ left, right, width })}`);
+	for (const check of [pinches, reachesEveryEdge, zoomsByKeysAndBox, keepsNamesApart, keepsEachPage]) {
+		await press(browser, "Show everything", LARGE);
+		await check(browser);
 	}
 
-	await wheel(browser, { deltaY: -400, modifiers: 2 });
-	const zoom = await browser.evaluate<string>(ZOOM);
-	await press(browser, "Map", LARGE);
-	await browser.wait(`document.querySelector('${LARGE} [data-screen="map-page"] [data-drawn=true]')`);
-	assert.notEqual(await browser.evaluate<string>(ZOOM), zoom);
-	const { left, right, top, bottom, width, height } = await inCanvas(browser, "[data-screen]");
-	assert.ok(left >= 0 && top >= 0 && right <= width && bottom <= height, "the other page isn't in view");
-	await press(browser, "Page 1", LARGE);
-	await browser.wait(`${ZOOM} === ${JSON.stringify(zoom)}`);
 	noErrors(opened(), browser);
 });
 
@@ -810,6 +651,148 @@ async function enter(name: string, role: "participant" | "viewer", home: Workspa
 	await browser.evaluate(`localStorage.setItem(${JSON.stringify(SIGN_IN_STORAGE)}, ${JSON.stringify(token)})`);
 
 	return browser;
+}
+
+/** It zooms as far as the fingers pinch in WebKit, where they are. */
+async function pinches(browser: Browser): Promise<void> {
+	const before = await inCanvas(browser, "[data-screen]");
+
+	assert.ok(before.left > 40 && before.top > 40 && before.right < before.width - 40, "there is no room around them");
+
+	// Chromium has no such events.
+	await browser.evaluate(`(() => {
+		const canvas = document.querySelector("${LARGE} [data-canvas]");
+		const { left, top } = document.querySelector('${LARGE} [data-screen="list-first"]').getBoundingClientRect();
+		for (const [type, scale] of [["gesturestart", 1], ["gesturechange", 1.5], ["gesturechange", 2], ["gestureend", 2]]) {
+			canvas.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { scale, clientX: left, clientY: top }));
+		}
+	})()`);
+
+	const after = await inCanvas(browser, "[data-screen]");
+
+	assert.ok(Math.abs((after.right - after.left) / (before.right - before.left) - 2) < 0.02, "it isn't twice as large");
+
+	assert.ok(Math.abs(after.left - before.left) < 1 && Math.abs(after.top - before.top) < 1, "it moved away");
+}
+
+/** It brings any edge to the middle, and never loses the screens. */
+async function reachesEveryEdge(browser: Browser): Promise<void> {
+	const all = "[data-screen], h2, [data-note]";
+	await wheel(browser, { deltaY: -200, modifiers: 2 });
+
+	for (const [deltaX, deltaY, edge, whole] of [
+		[-20_000, 0, "left", "width"],
+		[20_000, 0, "right", "width"],
+		[0, -20_000, "top", "height"],
+		[0, 20_000, "bottom", "height"],
+	] as const) {
+		await wheel(browser, { deltaX, deltaY });
+		const now = await inCanvas(browser, all);
+
+		assert.ok(Math.abs(now[edge] - now[whole] / 2) < 30, `its ${edge} isn't in the middle: ${JSON.stringify(now)}`);
+	}
+}
+
+/** It zooms by keys, and onto a box dragged with Ctrl. */
+async function zoomsByKeysAndBox(browser: Browser): Promise<void> {
+	const zoom = async () => Number.parseInt(await browser.evaluate<string>(ZOOM), 10);
+	const first = await zoom();
+	const whole = await inCanvas(browser, "[data-screen]");
+	await browser.evaluate(`document.querySelector("${LARGE} [data-canvas]").focus()`);
+
+	await pressKey(browser, "+", 187);
+	assert.ok(Math.abs((await zoom()) / first - 1.25) < 0.05, "+ doesn't zoom in");
+	await pressKey(browser, "-", 189);
+	await pressKey(browser, "-", 189);
+	assert.ok(Math.abs((await zoom()) / first - 0.8) < 0.05, "- doesn't zoom out");
+	await pressKey(browser, "0", 48);
+	assert.deepEqual(await inCanvas(browser, "[data-screen]"), whole);
+
+	const canvas = await browser.box(`${LARGE} [data-canvas]`);
+	const pay = `${LARGE} [data-screen="pay"]`;
+	const { x, y, width, height } = await browser.box(pay);
+
+	const drag = async (...types: readonly string[]): Promise<void> => {
+		for (const type of types) {
+			const isEnd = type !== "mousePressed";
+
+			await browser.call("Input.dispatchMouseEvent", {
+				type,
+				x: x + (isEnd ? width : 0),
+				y: y + (isEnd ? height : 0),
+				button: "left",
+				buttons: type === "mouseReleased" ? 0 : 1,
+				clickCount: 1,
+				modifiers: 2,
+			});
+		}
+	};
+
+	await drag("mousePressed", "mouseMoved");
+	await pressEscape(browser);
+	await drag("mouseReleased");
+	assert.equal(await zoom(), first, "Escape didn't take the box away");
+
+	assert.ok(await browser.evaluate<boolean>(`document.querySelector("${LARGE}") !== null`), "Escape closed the view");
+
+	await drag("mousePressed", "mouseMoved", "mouseReleased");
+	const shown = await browser.box(pay);
+
+	assert.ok(
+		Math.abs(Math.max(shown.width / canvas.width, shown.height / canvas.height) - 1) < 0.02,
+		"it doesn't fill it",
+	);
+
+	assert.ok(Math.abs(shown.x + shown.width / 2 - canvas.x - canvas.width / 2) < 2, "it isn't in the middle");
+
+	assert.ok(await browser.evaluate<boolean>(`document.querySelector("[data-aside]") === null`), "it opened a comment");
+
+	await comment(browser, "pay", { x: 0.5, y: 0.5 }, "2 + 2 - 0");
+	const after = await zoom();
+	await browser.click(`${LARGE} [data-comment]`);
+	await reply(browser, "1 + 0 - 1");
+	assert.equal(await zoom(), after, "typing zoomed");
+	await press(browser, "Close", "[data-aside]");
+}
+
+/** It keeps names, picks and headings apart, however small it is drawn. */
+async function keepsNamesApart(browser: Browser): Promise<void> {
+	for (let step = 0; step < 12; step += 1) {
+		const over = await browser.evaluate<readonly string[]>(`(() => {
+			const boxes = [...document.querySelectorAll("${LARGE} [data-canvas] :is(h2, header > span, header > button, [data-drawn])")]
+				.filter((e) => e.checkVisibility())
+				.map((e) => ({ name: e.innerText || e.title, box: e.getBoundingClientRect() }));
+			return boxes.flatMap((a, at) => boxes.slice(at + 1).filter((b) =>
+				Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+				Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 1).map((b) => a.name + " / " + b.name));
+		})()`);
+
+		assert.deepEqual(over, [], `at ${await browser.evaluate<string>(ZOOM)}`);
+		await wheel(browser, { deltaY: 60, modifiers: 2 });
+	}
+}
+
+/** It keeps each page where one left it, and a comment in the window. */
+async function keepsEachPage(browser: Browser): Promise<void> {
+	await comment(browser, "map-first", { x: 0.5, y: 0.9 }, "Say what it costs, too.");
+	await browser.click(`${LARGE} [data-comment]`);
+	await reads(browser, "[data-aside]", "Resolve");
+
+	for (const deltaX of [-400, 400, 400, 300]) {
+		await wheel(browser, { deltaX });
+		const { left, right, width } = await inCanvas(browser, "[data-aside]");
+		assert.ok(left >= 0 && right <= width, `it is cut off: ${JSON.stringify({ left, right, width })}`);
+	}
+
+	await wheel(browser, { deltaY: -400, modifiers: 2 });
+	const zoom = await browser.evaluate<string>(ZOOM);
+	await press(browser, "Map", LARGE);
+	await browser.wait(`document.querySelector('${LARGE} [data-screen="map-page"] [data-drawn=true]')`);
+	assert.notEqual(await browser.evaluate<string>(ZOOM), zoom);
+	const { left, right, top, bottom, width, height } = await inCanvas(browser, "[data-screen]");
+	assert.ok(left >= 0 && top >= 0 && right <= width && bottom <= height, "the other page isn't in view");
+	await press(browser, "Page 1", LARGE);
+	await browser.wait(`${ZOOM} === ${JSON.stringify(zoom)}`);
 }
 
 /** Presses a screen with the mouse, at a share of its width and height. */

@@ -137,6 +137,7 @@ describe("drawing", () => {
 			/`read\(\{ how: true \}\)` says how/u,
 		);
 
+		assert.match(await refused(screen("pay")), /no mockup yet/u);
 		await run(call("make", { title: "Hut booking" }));
 		assert.match(await refused(screen("pay")), /Not drawn\. First read .*mockup__look\(\{\}\)/u);
 		assert.match(await run(call("look", {})), /# Drawing well[\s\S]*## Good screens/u);
@@ -209,10 +210,6 @@ describe("drawing", () => {
 			screens.map(({ title }) => title),
 			["By person", "By time", "Can wait - later"],
 		);
-	});
-
-	it("says there is no mockup yet when the session has none", async () => {
-		assert.match(await refused(screen("pay")), /no mockup yet/);
 	});
 
 	it("lists what is on it, and Pi Roam's parts", async () => {
